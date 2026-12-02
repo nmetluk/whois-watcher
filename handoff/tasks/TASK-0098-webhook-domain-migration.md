@@ -9,7 +9,7 @@ depends_on: []
 branch: task/0098-webhook-domain-migration
 owner: Codex
 session: docs/sessions/2026-12-02_task-0098-webhook-domain-migration.md
-pr: ""
+pr: https://github.com/nmetluk/whois-watcher/pull/60
 created: 2026-12-02
 ---
 

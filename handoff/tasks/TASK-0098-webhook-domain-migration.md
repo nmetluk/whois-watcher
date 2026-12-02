@@ -1,7 +1,7 @@
 ---
 id: TASK-0098
 title: Перенос webhook и WebApp на новый домен
-status: in_review
+status: blocked
 milestone: operations
 adr: ""
 area: infra
@@ -11,6 +11,7 @@ owner: Codex
 session: docs/sessions/2026-12-02_task-0098-webhook-domain-migration.md
 pr: https://github.com/nmetluk/whois-watcher/pull/60
 created: 2026-12-02
+blocked_reason: Production migration complete; report PR #60 CI blocked by inherited Ruff errors in unchanged src/bot/webapp/api.py and tests/integration/test_groups_integration.py
 ---
 
 # TASK-0098 — Перенос webhook и WebApp на новый домен

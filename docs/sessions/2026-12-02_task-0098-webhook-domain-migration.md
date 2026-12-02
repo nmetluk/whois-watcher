@@ -49,6 +49,17 @@ webhook и WebApp на новый домен после появления DNS-�
   миграции не менялись. Полные pytest/mypy/frontend-сборка не запускались.
 - Финальный real-world `/start`, `/whois` и открытие mini-app выполняет владелец.
 
+## GitHub CI и PR
+
+Отчёт опубликован в PR #60: https://github.com/nmetluk/whois-watcher/pull/60.
+Handoff validation проходит. Общий CI падает на существующих Ruff-ошибках
+в неизменённых файлах: `src/bot/webapp/api.py` (SIM102 на строках 736/739,
+UP038 на 1119) и `tests/integration/test_groups_integration.py` (F401 на 22).
+Отличий в `src/` и `tests/` от базового main у этого PR нет. Исправление
+унаследованных ошибок требует отдельного code-таска; Python-тесты и mypy в CI
+не дошли до выполнения. Публикация отчёта выполнена, merge остаётся архитектору.
+Статус handoff blocked относится к CI-гейту отчётного PR, а не к переносу в проде.
+
 ## Открытые вопросы
 
 - Существующий `whois-watcher.service` имеет failed-статус из-за доступа к

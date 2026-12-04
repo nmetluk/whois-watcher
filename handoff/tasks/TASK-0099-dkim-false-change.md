@@ -1,7 +1,7 @@
 ---
 id: TASK-0099
 title: Ложные повторные уведомления об изменении DKIM-селекторов
-status: claimed
+status: blocked
 milestone: operations
 adr: ""
 area: code
@@ -9,8 +9,9 @@ depends_on: []
 branch: task/0099-dkim-false-change
 owner: Codex
 session: docs/sessions/2026-12-05_task-0099-dkim-false-change.md
-pr: ""
+pr: https://github.com/nmetluk/whois-watcher/pull/61
 created: 2026-12-05
+blocked_reason: Production hotfix verified; PR CI gate has inherited Ruff/Black/mypy errors in unchanged files; full local integrations require Docker daemon
 ---
 
 # TASK-0099 — Повторные ложные DKIM-уведомления

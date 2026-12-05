@@ -13,6 +13,21 @@ env:
   PYTHON_VERSION: "3.12"
 
 jobs:
+  webapp-build:
+    name: WebApp build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: webapp/package-lock.json
+      - run: npm ci
+        working-directory: webapp
+      - run: npm run build
+        working-directory: webapp
+
   lint-and-test:
     name: Lint, type-check, tests
     runs-on: ubuntu-latest

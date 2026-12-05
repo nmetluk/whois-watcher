@@ -733,12 +733,12 @@ async def create_group(request: web.Request) -> web.Response:
         return web.json_response({"error": "name required"}, status=400)
     if len(name) > 100:
         return web.json_response({"error": "name too long (max 100 chars)"}, status=400)
-    if color is not None:
-        if not isinstance(color, str) or len(color) > 2 or color not in {f"a{i}" for i in range(8)}:
-            return web.json_response({"error": "invalid color (use a0..a7 or omit)"}, status=400)
-    if icon is not None:
-        if not isinstance(icon, str) or len(icon) > 32:
-            return web.json_response({"error": "icon too long (max 32 chars)"}, status=400)
+    if color is not None and (
+        not isinstance(color, str) or len(color) > 2 or color not in {f"a{i}" for i in range(8)}
+    ):
+        return web.json_response({"error": "invalid color (use a0..a7 or omit)"}, status=400)
+    if icon is not None and (not isinstance(icon, str) or len(icon) > 32):
+        return web.json_response({"error": "icon too long (max 32 chars)"}, status=400)
     async with get_session() as session:
         grepo = GroupRepository(session)
         try:
@@ -996,9 +996,8 @@ async def bulk_actions(request: web.Request) -> web.Response:
     async with get_session() as session:
         if action == "delete":
             if ids:
-                stmt = (
-                    delete(UserDomain)
-                    .where(UserDomain.id.in_(ids), UserDomain.user_id == user.id)
+                stmt = delete(UserDomain).where(
+                    UserDomain.id.in_(ids), UserDomain.user_id == user.id
                 )
                 res = await session.execute(stmt)
                 processed = getattr(res, "rowcount", len(ids)) or len(ids)
@@ -1028,7 +1027,9 @@ async def bulk_actions(request: web.Request) -> web.Response:
         actor=str(user.id),
         context={"action": action, "processed": processed, "count": len(ids)},
     )
-    return web.json_response({"ok": True, "action": action, "processed": processed, "errors": errors[:5]})
+    return web.json_response(
+        {"ok": True, "action": action, "processed": processed, "errors": errors[:5]}
+    )
 
 
 @routes.post("/settings")
@@ -1116,7 +1117,7 @@ async def import_domains(request: web.Request) -> web.Response:
     user: User = request["user"]
     data = await request.json()
     text = data.get("text") or data.get("content") or ""
-    if isinstance(text, (bytes, bytearray)):
+    if isinstance(text, bytes | bytearray):
         text = text.decode("utf-8", errors="ignore")
     elif not isinstance(text, str):
         text = str(text)
@@ -1129,7 +1130,9 @@ async def import_domains(request: web.Request) -> web.Response:
         service = DomainService(
             domain_repo=dom_repo, cache_repo=cache_repo, facade=facade, limits=limits
         )
-        parsed = parse_domain_file(text.encode("utf-8") if text else b"", limits.max_domains_per_user)
+        parsed = parse_domain_file(
+            text.encode("utf-8") if text else b"", limits.max_domains_per_user
+        )
         imported = 0
         errs: list[dict[str, Any]] = []
         for dom in parsed.valid_domains[: limits.max_domains_per_user]:
@@ -1151,15 +1154,21 @@ async def import_domains(request: web.Request) -> web.Response:
             category="webapp",
             message="import via webapp",
             actor=str(user.id),
-            context={"imported": imported, "valid": len(parsed.valid_domains), "invalid": len(parsed.invalid_lines)},
+            context={
+                "imported": imported,
+                "valid": len(parsed.valid_domains),
+                "invalid": len(parsed.invalid_lines),
+            },
         )
-        return web.json_response({
-            "ok": True,
-            "imported": imported,
-            "invalid": len(parsed.invalid_lines),
-            "truncated": bool(parsed.truncated),
-            "errors": errs[:5],
-        })
+        return web.json_response(
+            {
+                "ok": True,
+                "imported": imported,
+                "invalid": len(parsed.invalid_lines),
+                "truncated": bool(parsed.truncated),
+                "errors": errs[:5],
+            }
+        )
 
 
 # --- Setup ---

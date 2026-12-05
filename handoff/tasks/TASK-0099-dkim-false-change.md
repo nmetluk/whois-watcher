@@ -1,7 +1,7 @@
 ---
 id: TASK-0099
 title: Ложные повторные уведомления об изменении DKIM-селекторов
-status: blocked
+status: claimed
 milestone: operations
 adr: ""
 area: code
@@ -11,7 +11,6 @@ owner: Codex
 session: docs/sessions/2026-12-05_task-0099-dkim-false-change.md
 pr: https://github.com/nmetluk/whois-watcher/pull/61
 created: 2026-12-05
-blocked_reason: Production hotfix verified; PR CI gate has inherited Ruff/Black/mypy errors in unchanged files; full local integrations require Docker daemon
 ---
 
 # TASK-0099 — Повторные ложные DKIM-уведомления
@@ -37,9 +36,12 @@ blocked_reason: Production hotfix verified; PR CI gate has inherited Ruff/Black/
   production-образе. На исходном коде четыре новых проверки падают.
 - Hotfix установлен после свежего проверенного ручного бекапа БД.
 - Три live-проверки больше не показывают ложного изменения.
-- Подробности и унаследованные ограничения CI — в per-session отчёте.
+- По дополнительному поручению владельца исправлены общие lint/type/format
+  ошибки; локально проходят все проверки и 1101 unit-тест.
+- Владелец поручил выполнить merge PR #61 после полного зелёного GitHub CI.
 
 ## Definition of Done
 
 Неизменившийся пустой набор не создаёт DKIM-уведомление; реальные изменения
-покрыты тестами; код и отчёт опубликованы в отдельном PR. Merge — архитектор.
+покрыты тестами; код и отчёт опубликованы в отдельном PR. По поручению владельца
+PR #61 сливается после успешного полного CI, включая интеграции.

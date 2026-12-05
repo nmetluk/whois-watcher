@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from src.dns_report.types import DnsReportResult
+from src.dns_report.types import DnsRecord, DnsReportResult
 
 # Порядок секций в отчёте (профессиональная логика: зона → делегирование →
 # адреса → почта → политики → безопасность).
@@ -70,7 +70,7 @@ def format_dns_report(result: DnsReportResult) -> str:
     lines.append("")
 
     # Группировка
-    by_type: dict[str, list] = {}
+    by_type: dict[str, list[DnsRecord]] = {}
     for rec in result.records:
         by_type.setdefault(rec.rtype, []).append(rec)
 

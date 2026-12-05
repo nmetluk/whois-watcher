@@ -140,7 +140,9 @@ async def fetch_dns_report(
     result = DnsReportResult(
         domain=normalized,
         unicode_domain=from_punycode(normalized),
-        resolver_used=", ".join(resolver.nameservers) if resolver.nameservers else "system",
+        resolver_used=(
+            ", ".join(str(ns) for ns in resolver.nameservers) if resolver.nameservers else "system"
+        ),
     )
 
     # Прямые типы — параллельно (каждый сам ловит свои ошибки)

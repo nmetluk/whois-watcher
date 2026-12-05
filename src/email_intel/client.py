@@ -128,7 +128,9 @@ async def fetch_email_intel(
 
         # TXT для SPF
         spf_record: SPFRecord | None = None
-        if isinstance(txt_answers, Exception):
+        if isinstance(txt_answers, BaseException):
+            if not isinstance(txt_answers, Exception):
+                raise txt_answers
             if classify_dns_exc(txt_answers) == "unreachable":
                 logger.warning(
                     "email_intel TXT dns_unreachable for %s: %s", normalized, txt_answers

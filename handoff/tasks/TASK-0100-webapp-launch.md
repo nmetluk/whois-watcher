@@ -9,7 +9,7 @@ depends_on: []
 branch: task/0100-webapp-launch
 owner: Codex
 session: docs/sessions/2026-12-05_task-0100-webapp-launch.md
-pr: ""
+pr: https://github.com/nmetluk/whois-watcher/pull/62
 created: 2026-12-05
 ---
 

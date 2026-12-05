@@ -46,6 +46,10 @@ Bot API недоступно и в этой сессии не менялось.
 - TypeScript + Vite build на сервере прошли.
 - Browser smoke: интерфейс загружается, ожидаемая ошибка вне Telegram.
 - Меню Bot API повторно прочитано: адрес соответствует новой сборке.
+- Ruff/Black новых файлов, pre-commit изменённых файлов и handoff validate проходят.
+- Полный pre-commit --all-files обнаружил прежние дефекты форматирования
+  в scripts/handoff.py, одном SVG и TASK-0090. Изменения этих посторонних
+  файлов отменены; глобальный pre-commit не заявляется зелёным.
 - Полные backend Ruff/Black/mypy/pytest выполняются в GitHub CI.
 
 ## Открытые вопросы
@@ -55,3 +59,7 @@ Bot API недоступно и в этой сессии не менялось.
 - Сократить шрифт Material Symbols: текущий файл около 5.35 MB.
 - Проверять UI/entrypoint/assets мониторингом, а не только HTTP health.
 - Объединить release backend/frontend и устранить накопленный production drift.
+
+## PR
+
+[PR #62](https://github.com/nmetluk/whois-watcher/pull/62) — открыт на ревью.

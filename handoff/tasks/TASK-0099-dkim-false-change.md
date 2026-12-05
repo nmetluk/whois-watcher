@@ -1,7 +1,7 @@
 ---
 id: TASK-0099
 title: Ложные повторные уведомления об изменении DKIM-селекторов
-status: claimed
+status: done
 milestone: operations
 adr: ""
 area: code

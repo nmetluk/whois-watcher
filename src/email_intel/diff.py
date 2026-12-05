@@ -151,14 +151,12 @@ def _dmarc_changed(old: DMARCRecord | None, new: DMARCRecord | None) -> bool:
 def _dkim_changed(old: DKIMInfo | None, new: DKIMInfo | None) -> bool:
     """Проверка изменения DKIM-селекторов.
 
-    Сравнивает списки селекторов.
+    Сравнивает наборы селекторов. None и пустой список — одно состояние:
+    кэш восстанавливает пустой список как None, а DNS-клиент — как DKIMInfo([]).
     """
-    if old is None and new is None:
-        return False
-    if (old is None) != (new is None):
-        return True
-    assert old is not None and new is not None  # для mypy
-    return set(old.selectors) != set(new.selectors)
+    old_selectors = set(old.selectors) if old is not None else set()
+    new_selectors = set(new.selectors) if new is not None else set()
+    return old_selectors != new_selectors
 
 
 __all__ = ["EmailIntelDiff", "compute_email_diff"]

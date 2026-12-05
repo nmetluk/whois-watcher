@@ -19,7 +19,7 @@ import os
 import pytest
 from sqlalchemy import delete, func, select
 
-from src.db.models import DomainGroup, User, UserDomain, UserDomainGroup
+from src.db.models import User, UserDomain, UserDomainGroup
 from src.db.repositories.groups import GroupRepository
 
 pytestmark = pytest.mark.arq  # запускается вместе с интеграц. arq (pytest-docker)
@@ -50,7 +50,9 @@ async def test_create_get_scoped_by_user(real_db_session) -> None:
     other = await _mk_user(s, 9_730_002)
     repo = GroupRepository(s)
 
-    g = await repo.create(owner.id, name="Клиент А", kind="client", color="a1", icon="folder_special")
+    g = await repo.create(
+        owner.id, name="Клиент А", kind="client", color="a1", icon="folder_special"
+    )
     assert g.id is not None
     # владелец видит
     assert (await repo.get(owner.id, g.id)) is not None
@@ -132,7 +134,9 @@ async def test_detach_keeps_domain_and_group(real_db_session) -> None:
     # членства нет (для этой группы), но домен и группа на месте
     assert (
         await s.scalar(
-            select(func.count()).select_from(UserDomainGroup).where(UserDomainGroup.group_id == g.id)
+            select(func.count())
+            .select_from(UserDomainGroup)
+            .where(UserDomainGroup.group_id == g.id)
         )
     ) == 0
     assert (await repo.get(owner.id, g.id)) is not None
@@ -154,7 +158,9 @@ async def test_cascade_on_group_and_domain_delete(real_db_session) -> None:
     assert await repo.delete(owner.id, g1.id) is True
     assert (
         await s.scalar(
-            select(func.count()).select_from(UserDomainGroup).where(UserDomainGroup.group_id == g1.id)
+            select(func.count())
+            .select_from(UserDomainGroup)
+            .where(UserDomainGroup.group_id == g1.id)
         )
     ) == 0
 
@@ -166,7 +172,9 @@ async def test_cascade_on_group_and_domain_delete(real_db_session) -> None:
     # membership ушёл, но сама группа осталась
     assert (
         await s.scalar(
-            select(func.count()).select_from(UserDomainGroup).where(UserDomainGroup.group_id == g2.id)
+            select(func.count())
+            .select_from(UserDomainGroup)
+            .where(UserDomainGroup.group_id == g2.id)
         )
     ) == 0
     assert (await repo.get(owner.id, g2.id)) is not None

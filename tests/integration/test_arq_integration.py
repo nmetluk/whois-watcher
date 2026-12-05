@@ -8,11 +8,13 @@ TTL, index usage for due selection).
 from __future__ import annotations
 
 import os
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, create_autospec
 
 import pytest
+from aiogram import Bot
 from arq import ArqRedis
 from redis.asyncio import Redis
 
@@ -43,21 +45,25 @@ def _setup_test_env(integration_postgres_url: str, integration_redis_url: str) -
 
 
 @pytest.fixture(scope="function")
-async def real_arq_redis(integration_redis_url: str) -> ArqRedis:
+async def real_arq_redis(integration_redis_url: str) -> AsyncIterator[ArqRedis]:
     """Real arq redis client (for enqueue etc)."""
     from arq.connections import ArqRedis as ArqRedisClient
 
     redis = ArqRedisClient.from_url(integration_redis_url)
-    yield redis
-    await redis.close()
+    try:
+        yield redis
+    finally:
+        await redis.aclose()
 
 
 @pytest.fixture(scope="function")
-async def real_sync_redis(integration_redis_url: str) -> Redis:
+async def real_sync_redis(integration_redis_url: str) -> AsyncIterator[Redis]:
     """Real redis client for sync_redis in ctx (used by redis-guard)."""
     redis = Redis.from_url(integration_redis_url, decode_responses=True)
-    yield redis
-    await redis.close()
+    try:
+        yield redis
+    finally:
+        await redis.aclose()
 
 
 @pytest.fixture(scope="function")
@@ -66,7 +72,7 @@ def _ctx(real_sync_redis: Redis, real_arq_redis: ArqRedis) -> dict[str, Any]:
     return {
         "sync_redis": real_sync_redis,
         "redis": real_arq_redis,
-        "bot": AsyncMock(),
+        "bot": AsyncMock(spec=Bot),
     }
 
 
@@ -134,23 +140,32 @@ async def test_check_email_deep_integration(
     fake_result = DeepEmailResult(domain="example.com", is_reachable=True)
 
     with pytest.MonkeyPatch.context() as mp:
+        from src.tasks.check_email_deep import fetch_deep_email
+
+        fetch = create_autospec(fetch_deep_email, return_value=fake_result)
         mp.setattr(
             "src.tasks.check_email_deep.fetch_deep_email",
-            AsyncMock(return_value=fake_result),
+            fetch,
         )
 
         # First call
         res1 = await check_email_deep(ctx, "example.com")
-        assert res1["status"] in ("success", "already_in_progress")
+        assert res1["status"] == "success"
 
         # Second immediate call should hit redis guard (real redis)
-        await check_email_deep(ctx, "example.com")
-        # At minimum, no crash, and guard key was set in real redis
-        key = "deep_email_in_progress:example.com"
-        # The guard uses set nx ex, check if key exists
-        exists = await real_sync_redis.exists(key)
-        # May be 0 or 1 depending on timing/ttl in test
-        assert exists in (0, 1)
+        res2 = await check_email_deep(ctx, "example.com")
+        assert res2["status"] == "already_in_progress"
+        fetch.assert_awaited_once()
+        key = "email_deep_in_progress:example.com"
+        assert await real_sync_redis.exists(key) == 1
+        assert await real_sync_redis.ttl(key) > 0
+
+        from src.db.repositories import EmailDeepCacheRepository
+
+        cached = await EmailDeepCacheRepository(real_db_session).get("example.com")
+        assert cached is not None
+        assert cached.is_reachable
+        await real_sync_redis.delete(key)
 
 
 # --- Optional: scheduler tick test (simple due selection) ---

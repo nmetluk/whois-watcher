@@ -41,6 +41,7 @@ WhoisErrorType = Literal[
     "rate_limited",
     "parse_error",
     "network_error",
+    "unavailable",  # ADR 045: upstream вернул текст сбоя вместо WHOIS-данных
     "unsupported_tld",  # ни RDAP, ни известный WHOIS-сервер не определены
 ]
 

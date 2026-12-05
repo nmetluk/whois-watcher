@@ -31,7 +31,9 @@ class GroupRepository(BaseRepository):
         name = name.strip()
         if not name or len(name) > 100:
             raise ValueError("name must be 1-100 chars")
-        if color is not None and (not isinstance(color, str) or len(color) > 2 or color not in {f"a{i}" for i in range(8)}):
+        if color is not None and (
+            not isinstance(color, str) or len(color) > 2 or color not in {f"a{i}" for i in range(8)}
+        ):
             raise ValueError("color must be a0..a7 or None")
         if icon is not None and (not isinstance(icon, str) or len(icon) > 32):
             raise ValueError("icon must be <=32 chars or None")
@@ -94,7 +96,11 @@ class GroupRepository(BaseRepository):
                 raise ValueError("name must be 1-100 chars")
             grp.name = name
         if color is not None:
-            if not isinstance(color, str) or len(color) > 2 or color not in {f"a{i}" for i in range(8)}:
+            if (
+                not isinstance(color, str)
+                or len(color) > 2
+                or color not in {f"a{i}" for i in range(8)}
+            ):
                 raise ValueError("color must be a0..a7 or None")
             grp.color = color
         if icon is not None:

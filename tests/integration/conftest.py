@@ -6,7 +6,7 @@ import os
 import socket
 import subprocess
 import time
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
 import pytest
@@ -117,13 +117,30 @@ async def real_db_session(integration_postgres_url: str, apply_migrations_once: 
 
     engine = create_async_engine(integration_postgres_url, echo=False)
     async_session = async_sessionmaker(engine, expire_on_commit=False)
-    async with async_session() as session:
-        yield session
-    await engine.dispose()
+    try:
+        async with async_session() as session:
+            yield session
+    finally:
+        await engine.dispose()
 
 
 @pytest.fixture(scope="function")
-def real_redis(integration_redis_url: str) -> Any:
+async def real_redis(integration_redis_url: str) -> AsyncIterator[Any]:
     import redis.asyncio as redis
 
-    return redis.from_url(integration_redis_url, decode_responses=True)
+    client = redis.from_url(integration_redis_url, decode_responses=True)
+    try:
+        yield client
+    finally:
+        await client.aclose()
+
+
+@pytest.fixture(autouse=True)
+async def close_application_db_pool() -> AsyncIterator[None]:
+    """ARQ tasks use the application pool; dispose it before this loop closes."""
+    from src.db.session import dispose_engine
+
+    try:
+        yield
+    finally:
+        await dispose_engine()

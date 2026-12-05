@@ -50,7 +50,9 @@ Bot API недоступно и в этой сессии не менялось.
 - Полный pre-commit --all-files обнаружил прежние дефекты форматирования
   в scripts/handoff.py, одном SVG и TASK-0090. Изменения этих посторонних
   файлов отменены; глобальный pre-commit не заявляется зелёным.
-- Полные backend Ruff/Black/mypy/pytest выполняются в GitHub CI.
+- GitHub CI первого коммита: frontend build, backend Ruff/Black/mypy/pytest
+  проходят; Handoff validate также зелёный. Повторный прогон проверяется
+  на финальном head PR.
 
 ## Открытые вопросы
 

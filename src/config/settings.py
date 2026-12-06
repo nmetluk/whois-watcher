@@ -338,6 +338,11 @@ class Settings(BaseSettings):
     # ------------------------------------------------------------------
     # Вычисляемые свойства
     # ------------------------------------------------------------------
+    webapp_health_enabled: bool = Field(
+        False,
+        description="Check public WebApp HTML, assets and unauthenticated API every five minutes.",
+    )
+
     @computed_field  # type: ignore[prop-decorator]
     @property
     def postgres_dsn(self) -> str:

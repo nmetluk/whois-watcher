@@ -5,7 +5,7 @@ import '@fontsource/pt-sans/400.css';
 import '@fontsource/pt-sans/700.css';
 import '@fontsource/pt-sans/400-italic.css';
 import '@fontsource/pt-sans/700-italic.css';
-import 'material-symbols/rounded.css';
+import './styles/icons.css';
 import './styles/index.css';
 import App from './App.tsx';
 

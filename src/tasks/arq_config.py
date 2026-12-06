@@ -139,8 +139,10 @@ def _build_functions() -> list[Any]:
     from src.tasks.send_ssl_reminder import send_ssl_expiry_reminder
     from src.tasks.ssl_reminders_scheduler import ssl_reminders_scheduler
     from src.tasks.ssl_scheduler import ssl_scheduler_tick
+    from src.tasks.webapp_health import webapp_health_check
 
     return [
+        webapp_health_check,
         backup_postgres,
         check_domain,
         check_email_deep,
@@ -201,8 +203,15 @@ def _build_cron_jobs() -> list[Any]:
     from src.tasks.ssl_reminders_scheduler import ssl_reminders_scheduler
     from src.tasks.ssl_scheduler import ssl_scheduler_tick
     from src.tasks.subdomain_scheduler import subdomain_scheduler_tick
+    from src.tasks.webapp_health import webapp_health_check
 
     return [
+        cron(
+            webapp_health_check,
+            name="webapp_health_check",
+            minute={0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55},
+            run_at_startup=True,
+        ),
         cron(
             scheduler_tick,
             name="scheduler_tick",

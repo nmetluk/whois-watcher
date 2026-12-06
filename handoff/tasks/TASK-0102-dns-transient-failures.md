@@ -1,7 +1,7 @@
 ---
 id: TASK-0102
 title: DNS: временный сбой не означает удаление записи
-status: claimed
+status: in_review
 milestone: operations
 adr: ""
 area: code
@@ -9,7 +9,7 @@ depends_on: []
 branch: task/0102-dns-transient-failures
 owner: Codex
 session: docs/sessions/2026-12-06_task-0102-dns-transient-failures.md
-pr: ""
+pr: https://github.com/nmetluk/whois-watcher/pull/64
 created: 2026-12-06
 ---
 

@@ -1,7 +1,7 @@
 ---
 id: TASK-0103
 title: WebApp: контроль загрузки и компактные иконки
-status: claimed
+status: in_review
 milestone: operations
 adr: ""
 area: code
@@ -9,7 +9,7 @@ depends_on: []
 branch: task/0103-webapp-reliability
 owner: Codex
 session: docs/sessions/2026-12-06_task-0103-webapp-reliability.md
-pr: ""
+pr: https://github.com/nmetluk/whois-watcher/pull/65
 created: 2026-12-06
 ---
 

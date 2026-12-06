@@ -220,6 +220,7 @@ LOCALE: dict[str, str] = {
     "notify_config.type.track_dns": "Track DNS",
     "notify_config.type.dns_a_change": "A records change",
     "notify_config.type.dns_aaaa_change": "AAAA records change",
+    "notify_config.type.mute_ip_same_ns": "Mute IP changes while NS stay the same",
     "notify_config.type.dns_ns_change": "NS change (including WHOIS mismatch)",
     "notify_config.type.dns_unreachable": "DNS unreachable",
     # Email-intel (ADR 036)
@@ -686,6 +687,7 @@ LOCALE: dict[str, str] = {
     ),
     "notifications.ssl_change.reachable": ("✅ <b>{domain}</b> — HTTPS is back online"),
     # DNS (Stage 14, ADR 032)
+    "notifications.dns_change.ns_unchanged": "NS servers have not changed: {records}",
     "notifications.dns_change.a_changed": (
         "🟠 <b>{domain}</b> — A records changed\n\nNow: {records}"
     ),

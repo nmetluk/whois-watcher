@@ -177,6 +177,9 @@ class UserDomain(Base):
     notify_dns_aaaa_change: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("true")
     )
+    mute_ip_same_ns: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
     # Гибридная семантика: обычная смена NS-записей (info) И расхождение
     # DNS-NS vs WHOIS-NS (critical) — оба под этим одним toggle'ом, но
     # с разным эмодзи/тоном в сообщении.

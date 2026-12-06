@@ -105,6 +105,32 @@ def _patch_repos(
         )
 
 
+async def test_dns_failure_does_not_resolve_ns_mismatch(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unittest.mock import create_autospec
+
+    from src.db.repositories import DNSCacheRepository, DomainRepository
+    from src.tasks.check_dns import check_dns
+
+    cache_repo = create_autospec(DNSCacheRepository, instance=True)
+    cache_repo.get.return_value = _make_cache(ns_mismatch_active=True)
+    domain_repo = create_autospec(DomainRepository, instance=True)
+    domain_repo.get_subscribers_for_domain.return_value = []
+    _patch_repos(
+        monkeypatch,
+        cache_repo=cache_repo,
+        domain_repo=domain_repo,
+        resolve_result=DNSError(domain="example.com", error_type="timeout", message="timeout"),
+    )
+    sync_redis = AsyncMock()
+    sync_redis.set.return_value = True
+    arq_redis = AsyncMock()
+    await check_dns(_ctx(sync_redis=sync_redis, arq_redis=arq_redis), "example.com")
+    assert "ns_mismatch_active" not in cache_repo.upsert.await_args.kwargs
+    assert not any(
+        c.args[3] == "ns_mismatch_resolved" for c in arq_redis.enqueue_job.await_args_list
+    )
+
+
 class TestSkipsWhenAlreadyInProgress:
     async def test_returns_early_if_redis_flag_held(self) -> None:
         sync_redis = AsyncMock()

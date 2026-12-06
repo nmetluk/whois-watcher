@@ -104,6 +104,7 @@ async def _try_resolver(domain: str, resolver_addr: str) -> DNSResult:
     nxdomain = False
     timeout_seen = False
     servfail_seen = False
+    unexpected_seen = False
 
     for rtype in RECORD_TYPES:
         try:
@@ -128,6 +129,7 @@ async def _try_resolver(domain: str, resolver_addr: str) -> DNSResult:
             servfail_seen = True
             continue
         except dns.exception.DNSException as exc:
+            unexpected_seen = True
             # Catch-all для редких dnspython exceptions
             logger.warning(
                 "dns_client.unexpected domain=%s rtype=%s resolver=%s error=%s",
@@ -147,22 +149,21 @@ async def _try_resolver(domain: str, resolver_addr: str) -> DNSResult:
 
     has_any_record = any(records[rt] for rt in RECORD_TYPES)
 
+    # Never publish empty lists for failed individual queries: they would
+    # look like deletions. Try the next resolver with a complete snapshot.
+    if timeout_seen or servfail_seen or unexpected_seen:
+        return DNSError(
+            domain=domain,
+            error_type=(
+                "timeout" if timeout_seen else "servfail" if servfail_seen else "internal_error"
+            ),
+            message=f"Incomplete DNS snapshot at {resolver_addr}",
+        )
+
     if not has_any_record:
         # Ни одного типа записей не получили — это либо все
         # timeout/servfail (real failure), либо домен реально
         # пустой (no_dns)
-        if timeout_seen:
-            return DNSError(
-                domain=domain,
-                error_type="timeout",
-                message=f"all queries timed out at {resolver_addr}",
-            )
-        if servfail_seen:
-            return DNSError(
-                domain=domain,
-                error_type="servfail",
-                message=f"all queries SERVFAIL at {resolver_addr}",
-            )
         # Домен существует, но нет ни одного типа записей
         return DNSRecords(
             domain=domain,

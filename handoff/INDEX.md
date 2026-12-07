@@ -2,12 +2,13 @@
 
 > АВТО-генерируется `python scripts/handoff.py board`. Не править руками.
 
-Всего задач: 100
+Всего задач: 101
 
 | ID | Статус | Майлстоун | ADR | Область | Тема | Ветка |
 |----|--------|-----------|-----|---------|------|-------|
 | TASK-0056 | open | v0.14.1 | — | code | v0.14 cleanup — подключить no_expiry_tlds + sweep getattr-на-ORM | — |
 | TASK-0065 | open | v0.15.1 | 042 | code | Бекапы — офсайт-копия + шифрование (durability) + мелочи аудита v0.15 | — |
+| TASK-0132 | claimed | operations | — | infra | CI: пул личных VDS runners и безопасное переключение | task/0132-vds-ci-runners |
 | TASK-0100 | in_review | operations | — | code | WebApp: восстановить запуск и безопасное обновление статики | task/0100-webapp-launch |
 | TASK-0101 | in_review | operations | — | code | DNS: фильтр смены IP при прежних NS и достоверные уведомления | task/0101-dns-stable-ns |
 | TASK-0102 | in_review | operations | — | code | DNS: временный сбой не означает удаление записи | task/0102-dns-transient-failures |

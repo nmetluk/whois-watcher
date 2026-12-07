@@ -6,6 +6,14 @@ on:
     tags: ["v*"]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 # Кэш uv-зависимостей шарим между запусками по ключу uv.lock — это
 # существенно сокращает время «холодного» install.
@@ -15,9 +23,14 @@ env:
 jobs:
   webapp-build:
     name: WebApp build
-    runs-on: ubuntu-latest
+    # Forks normally stay on GitHub-hosted runners. Approval of every external
+    # contributor is enforced in repository settings; see docs/ci-runners.md.
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_POOL == 'vds' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","linux","x64","whois-watcher-ci"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: "22"
@@ -30,7 +43,8 @@ jobs:
 
   lint-and-test:
     name: Lint, type-check, tests
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_POOL == 'vds' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","linux","x64","whois-watcher-ci"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: 20
 
     # БД и Redis нужны конкретным интеграционным тестам и для проверки,
     # что миграции применяются. Юнит-тесты сами по себе не ходят в БД,
@@ -48,7 +62,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
         ports:
-          - 5432:5432
+          - 127.0.0.1::5432
 
       redis:
         image: redis:7
@@ -58,11 +72,13 @@ jobs:
           --health-timeout 5s
           --health-retries 5
         ports:
-          - 6379:6379
+          - 127.0.0.1::6379
 
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Install uv
         uses: astral-sh/setup-uv@v8.1.0
@@ -96,11 +112,11 @@ jobs:
           WEBHOOK_BASE_URL: "https://ci.example.com"
           WEBHOOK_SECRET: "ci-webhook-secret"
           POSTGRES_HOST: "localhost"
-          POSTGRES_PORT: "5432"
+          POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
           POSTGRES_USER: "whoiswatcher"
           POSTGRES_PASSWORD: "testpass"
           POSTGRES_DB: "whoiswatcher"
           REDIS_HOST: "localhost"
-          REDIS_PORT: "6379"
+          REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
           ENVIRONMENT: "development"
         run: uv run pytest -v

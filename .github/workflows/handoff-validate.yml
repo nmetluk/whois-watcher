@@ -17,14 +17,25 @@ on:
       - 'handoff/**'
       - 'scripts/handoff.py'
       - 'docs/sessions/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: handoff-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   validate:
     name: Validate handoff tasks
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_POOL == 'vds' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","linux","x64","whois-watcher-ci"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: 5
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v5

@@ -115,13 +115,15 @@ async def test_mx_success_returns_result() -> None:
         mock_build.return_value = mock_res
         mock_parse.return_value = [MagicMock(host="mx.ex.com", priority=10)]
 
-        # Other gathers return exceptions that are swallowed (txt etc)
+        # Other record types are confirmed absent, not a network failure
         with (
             patch(
-                "src.email_intel.client._resolve_txt", new=AsyncMock(return_value=Exception("no"))
+                "src.email_intel.client._resolve_txt",
+                new=AsyncMock(return_value=dns.resolver.NoAnswer()),
             ),
             patch(
-                "src.email_intel.client._resolve_dmarc", new=AsyncMock(return_value=Exception("no"))
+                "src.email_intel.client._resolve_dmarc",
+                new=AsyncMock(return_value=dns.resolver.NoAnswer()),
             ),
             patch("src.email_intel.client._resolve_dkim", new=AsyncMock(return_value={})),
         ):
@@ -141,8 +143,14 @@ async def test_mx_nxdomain_returns_nxdomain_error() -> None:
         mock_build.return_value = mock_res
 
         with (
-            patch("src.email_intel.client._resolve_txt", new=AsyncMock(return_value=Exception())),
-            patch("src.email_intel.client._resolve_dmarc", new=AsyncMock(return_value=Exception())),
+            patch(
+                "src.email_intel.client._resolve_txt",
+                new=AsyncMock(return_value=dns.resolver.NoAnswer()),
+            ),
+            patch(
+                "src.email_intel.client._resolve_dmarc",
+                new=AsyncMock(return_value=dns.resolver.NoAnswer()),
+            ),
             patch("src.email_intel.client._resolve_dkim", new=AsyncMock(return_value={})),
         ):
             res = await fetch_email_intel("example.com")
@@ -160,8 +168,14 @@ async def test_mx_noanswer_is_valid_empty_mx() -> None:
         mock_build.return_value = mock_res
 
         with (
-            patch("src.email_intel.client._resolve_txt", new=AsyncMock(return_value=Exception())),
-            patch("src.email_intel.client._resolve_dmarc", new=AsyncMock(return_value=Exception())),
+            patch(
+                "src.email_intel.client._resolve_txt",
+                new=AsyncMock(return_value=dns.resolver.NoAnswer()),
+            ),
+            patch(
+                "src.email_intel.client._resolve_dmarc",
+                new=AsyncMock(return_value=dns.resolver.NoAnswer()),
+            ),
             patch("src.email_intel.client._resolve_dkim", new=AsyncMock(return_value={})),
         ):
             res = await fetch_email_intel("example.com")
@@ -180,8 +194,14 @@ async def test_mx_lifetime_timeout_is_dns_unreachable() -> None:
         mock_build.return_value = mock_res
 
         with (
-            patch("src.email_intel.client._resolve_txt", new=AsyncMock(return_value=Exception())),
-            patch("src.email_intel.client._resolve_dmarc", new=AsyncMock(return_value=Exception())),
+            patch(
+                "src.email_intel.client._resolve_txt",
+                new=AsyncMock(return_value=dns.resolver.NoAnswer()),
+            ),
+            patch(
+                "src.email_intel.client._resolve_dmarc",
+                new=AsyncMock(return_value=dns.resolver.NoAnswer()),
+            ),
             patch("src.email_intel.client._resolve_dkim", new=AsyncMock(return_value={})),
         ):
             res = await fetch_email_intel("example.com")
@@ -200,8 +220,14 @@ async def test_mx_nonameservers_is_dns_unreachable() -> None:
         mock_build.return_value = mock_res
 
         with (
-            patch("src.email_intel.client._resolve_txt", new=AsyncMock(return_value=Exception())),
-            patch("src.email_intel.client._resolve_dmarc", new=AsyncMock(return_value=Exception())),
+            patch(
+                "src.email_intel.client._resolve_txt",
+                new=AsyncMock(return_value=dns.resolver.NoAnswer()),
+            ),
+            patch(
+                "src.email_intel.client._resolve_dmarc",
+                new=AsyncMock(return_value=dns.resolver.NoAnswer()),
+            ),
             patch("src.email_intel.client._resolve_dkim", new=AsyncMock(return_value={})),
         ):
             res = await fetch_email_intel("example.com")

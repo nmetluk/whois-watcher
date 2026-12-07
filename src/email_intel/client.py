@@ -86,17 +86,9 @@ async def fetch_email_intel(
         )
         mx_answers, txt_answers, dmarc_txt, dkim_selectors = results
 
-        # Проверяем на критические ошибки
-        if isinstance(dmarc_txt, Exception) and _is_nxdomain_like(dmarc_txt):
-            # NXDOMAIN на DMARC не критичен (может не быть DMARC)
-            dmarc_txt = None
-        elif isinstance(dmarc_txt, Exception):
-            dmarc_txt = None
-
-        # DKIM-селекторы: если ошибка — пустой результат
-        if isinstance(dkim_selectors, Exception):
-            dkim_selectors = {}
-
+        for result in results:
+            if isinstance(result, BaseException) and not isinstance(result, Exception):
+                raise result
         # MX-ошибка: NXDOMAIN → nxdomain error; NoAnswer/отсутствие → пустой MX (ok);
         # любой другой DNS-сбой (timeout/NoNameservers/...) → dns_unreachable (НЕ ложное «MX нет»)
         mx_records: list[Any] = []
@@ -126,16 +118,30 @@ async def fetch_email_intel(
         else:
             mx_records = parse_mx_records(list(mx_answers))  # type: ignore
 
+        # A partial DNS failure cannot prove that SPF/DMARC/DKIM disappeared.
+        # Reject the snapshot so the task retains the last known records.
+        for kind, answer in (("TXT", txt_answers), ("DMARC", dmarc_txt), ("DKIM", dkim_selectors)):
+            if isinstance(answer, Exception) and classify_dns_exc(answer) == "unreachable":
+                logger.warning(
+                    "email_intel partial DNS failure kind=%s domain=%s", kind, normalized
+                )
+                return EmailIntelError(
+                    domain=normalized,
+                    error_type="dns_unreachable",
+                    message=f"DNS unreachable resolving {kind}",
+                )
+
+        if isinstance(dmarc_txt, Exception):
+            dmarc_txt = None
+        if isinstance(dkim_selectors, Exception):
+            dkim_selectors = {}
+
         # TXT для SPF
         spf_record: SPFRecord | None = None
         if isinstance(txt_answers, BaseException):
             if not isinstance(txt_answers, Exception):
                 raise txt_answers
-            if classify_dns_exc(txt_answers) == "unreachable":
-                logger.warning(
-                    "email_intel TXT dns_unreachable for %s: %s", normalized, txt_answers
-                )
-            # TXT error — не критично, нет SPF (даже при сбое; graceful)
+            # Transient errors were rejected above; this is confirmed absence.
             txt_records = []
         else:
             txt_records = [txt_to_str(r) for r in list(txt_answers)]
@@ -214,7 +220,7 @@ async def _resolve_dmarc(
 async def _resolve_dkim(
     resolver: dns.asyncresolver.Resolver,
     domain: str,
-) -> dict[str, str]:
+) -> dict[str, str] | Exception:
     """Резолв DKIM-селекторов (selector._domainkey.<domain> TXT).
 
     Проверяет предопределённый набор селекторов и возвращает найденные.
@@ -230,6 +236,10 @@ async def _resolve_dkim(
     dkim_results = await asyncio.gather(*tasks, return_exceptions=True)
 
     for selector, result in zip(DKIM_SELECTORS, dkim_results, strict=False):
+        if isinstance(result, Exception):
+            return result
+        if isinstance(result, BaseException):
+            raise result
         if isinstance(result, str):
             results[selector] = result
 
@@ -248,9 +258,10 @@ async def _resolve_dkim_selector(
         if answer:
             return txt_to_str(answer[0])
         return ""
-    except dns.exception.DNSException:
-        # Нет DKIM-записи — нормально
-        return ""
+    except dns.exception.DNSException as exc:
+        if classify_dns_exc(exc) == "no_records":
+            return ""
+        return exc
     except Exception as exc:
         return exc
 

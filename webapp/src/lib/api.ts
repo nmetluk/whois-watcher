@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { messages } from '../locales/ru';
 const BASE = '/api/webapp';
 
 function getInitData(): string {
@@ -25,7 +26,7 @@ async function request(path: string, init: RequestInit = {}): Promise<any> {
   if (!res.ok) {
     let errBody: any = {};
     try { errBody = await res.json(); } catch {}
-    const msg = errBody?.error || `HTTP ${res.status}`;
+    const msg = res.status === 401 ? messages.telegramRequired : errBody?.error || `HTTP ${res.status}`;
     const e: any = new Error(msg);
     e.status = res.status;
     throw e;

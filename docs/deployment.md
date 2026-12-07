@@ -435,6 +435,12 @@ curl -I http://<ваш-домен>/
 
 ```bash
 sudo tee /etc/nginx/sites-available/<ваш-домен>.conf > /dev/null <<'EOF'
+map $uri $ww_webapp_cache_control {
+    default "";
+    ~^/app/ "no-cache";
+    ~^/api/webapp/ "no-store";
+}
+
 # HTTP — редирект на HTTPS + поддержка ACME renewals
 server {
     listen 80;
@@ -468,7 +474,8 @@ server {
     add_header Strict-Transport-Security "max-age=31536000" always;
     add_header X-Content-Type-Options nosniff always;
     # CSP for Telegram WebApp static (F7 аудита v0.16). Adjust connect-src если API на другом origin.
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://telegram.org https://web.telegram.org 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'self';" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://telegram.org https://web.telegram.org 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https:; frame-ancestors 'self' https://web.telegram.org; base-uri 'self';" always;
+    add_header Cache-Control $ww_webapp_cache_control always;
     # Примечание по replay (F10 аудита v0.16): защита initData от replay — только
     # короткий TTL (webapp_initdata_ttl, дефолт 1ч). Отдельный nonce-store не
     # используется (принятый риск).
@@ -489,6 +496,19 @@ server {
         proxy_read_timeout    30s;
     }
 
+    # Замените путь проекта на фактический. Отсутствующий JS должен давать 404,
+    # а не HTML SPA: иначе браузер покажет пустой экран с MIME-ошибкой.
+    location /app/assets/ {
+        alias /srv/whois-watcher/webapp/dist/assets/;
+        limit_except GET HEAD { deny all; }
+    }
+    location /app/ {
+        alias /srv/whois-watcher/webapp/dist/;
+        index index.html;
+        try_files $uri $uri/ /app/index.html;
+        limit_except GET HEAD { deny all; }
+    }
+
     # Healthcheck — без записи в access_log
     location = /health {
         proxy_pass http://127.0.0.1:8091/health;
@@ -500,6 +520,29 @@ EOF
 sudo nginx -t
 sudo systemctl reload nginx
 ```
+
+### Обновление WebApp
+
+Нельзя запускать `npm run build` в каталоге, чью `dist/` сейчас отдаёт nginx:
+Vite очищает старые assets, хотя открытые WebView ещё могут их запрашивать.
+Сначала снимите свежий ручной `pg_dump` (см. обязательный раздел выше), затем:
+
+```bash
+cd /path/to/whois-watcher
+python scripts/deploy_webapp.py --db-backup /path/to/fresh-manual.dump
+```
+
+Зависимости frontend предварительно устанавливаются `npm ci` в `webapp/`.
+Скрипт проверяет свежесть и читаемость дампа, собирает UI во временный каталог,
+сохраняет прежнюю статику рядом с бекапом, добавляет assets без удаления старых
+и атомарно заменяет `index.html`. Выведенный release fingerprint можно добавить
+как `?v=<release>` к URL кнопки меню для сброса кэша старых WebView.
+Сборка WebApp проверяется отдельным job в CI.
+
+У кнопки меню и основного Mini App разные настройки. После смены домена URL
+основного приложения нужно отдельно обновить в `@BotFather` → `/mybots` → бот
+→ Bot Settings → Configure Mini App. Изменение `setChatMenuButton` не меняет
+основное приложение. См. [Telegram Mini Apps](https://core.telegram.org/api/bots/webapps).
 
 ### Проверки доступности
 

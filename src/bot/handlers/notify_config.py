@@ -241,9 +241,18 @@ _ALLOWED_TOGGLE_FIELDS: frozenset[str] = frozenset(
         "track_ssl",
         "notify_ssl_expiry",
         "notify_ssl_change_issuer",
+        "track_dns",
+        "notify_dns_a_change",
+        "notify_dns_aaaa_change",
+        "mute_ip_same_ns",
+        "notify_dns_ns_change",
+        "notify_dns_unreachable",
         # Email-intel (TASK-0018, ADR 036)
         "track_email",
         "notify_email_change",
+        "track_subdomains",
+        "notify_subdomain_new",
+        "notify_subdomain_removed",
     }
 )
 

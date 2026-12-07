@@ -234,6 +234,7 @@ LOCALE: dict[str, str] = {
     "notify_config.type.track_dns": "Отслеживать DNS",
     "notify_config.type.dns_a_change": "Смена A-записей",
     "notify_config.type.dns_aaaa_change": "Смена AAAA-записей",
+    "notify_config.type.mute_ip_same_ns": "Не сообщать о смене IP при прежних NS",
     "notify_config.type.dns_ns_change": "Смена NS (включая mismatch с WHOIS)",
     "notify_config.type.dns_unreachable": "DNS недоступен",
     # Email-intel (ADR 036)
@@ -707,6 +708,7 @@ LOCALE: dict[str, str] = {
     ),
     "notifications.ssl_change.reachable": ("✅ <b>{domain}</b> — HTTPS снова работает"),
     # DNS (Этап 14, ADR 032)
+    "notifications.dns_change.ns_unchanged": "NS-серверы не изменились: {records}",
     "notifications.dns_change.a_changed": (
         "🟠 <b>{domain}</b> — изменились A-записи\n\nТеперь: {records}"
     ),

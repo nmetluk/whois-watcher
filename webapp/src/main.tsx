@@ -8,5 +8,6 @@ import '@fontsource/pt-sans/700-italic.css';
 import './styles/icons.css';
 import './styles/index.css';
 import App from './App.tsx';
+import { AppErrorBoundary } from './components/AppErrorBoundary';
 
-createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);
+createRoot(document.getElementById('root')!).render(<React.StrictMode><AppErrorBoundary><App /></AppErrorBoundary></React.StrictMode>);

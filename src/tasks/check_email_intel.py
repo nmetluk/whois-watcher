@@ -290,7 +290,9 @@ async def _handle_failure(
 
         # became_unreachable шлём сразу, без ожидания следующего успешного
         # fetch'а — иначе пользователь узнает о падении с задержкой в часы.
-        if old_result is None:
+        # update_fail retains the last good record snapshot. fail_count is
+        # therefore the failure-streak marker, not is_reachable alone.
+        if old_result is None or fail_count > 1:
             return
         diff = compute_email_diff(old_result, error)
         if diff.has_any_changes:

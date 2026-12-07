@@ -17,6 +17,11 @@ timeout/concurrency и read-only `GITHUB_TOKEN`. PostgreSQL и Redis испол�
 случайные порты на localhost вместо общих 5432/6379. Существующие проверки
 и их имена сохранены. Отдельный smoke проверяет каждый VDS.
 
+Найден скрытый запуск Compose в CI: переопределённая `docker_services`
+зависит от родительской фикстуры, которая выполняла Compose до проверки `CI`.
+В CI её setup/cleanup отключены; используются только GitHub-managed services.
+Локальные команды pytest-docker сохранены через штатные функции плагина.
+
 В настройках GitHub установлена политика одобрения всех внешних участников.
 Штатные fork PR остаются на GitHub-hosted CI; ограничение публичного
 постоянного runner'а явно описано в `docs/ci-runners.md`.

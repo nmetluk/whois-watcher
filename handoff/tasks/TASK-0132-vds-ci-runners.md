@@ -38,6 +38,8 @@ created: 2026-12-08
   отдельный пользователь, rootless Docker, systemd, checksum runner archive.
 - `tests/unit/test_ci_runner_provisioning.py`: защита checksum/extraction,
   исключений с token и повторного запуска bootstrap.
+- `tests/integration/conftest.py`: отключить лишний Compose setup/cleanup
+  родительской фикстуры в CI, где сервисами уже управляет GitHub runner.
 - `docs/ci-runners.md`: установка, эксплуатация, переключение и ограничения.
 
 ## Миграции БД

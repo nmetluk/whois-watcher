@@ -32,6 +32,10 @@ gh variable set CI_RUNNER_POOL --body vds --repo nmetluk/whois-watcher
 Тесты получают их через `job.services.*.ports`; фиксированные 5432/6379
 не занимают. Это позволяет разным проектам и workflow работать одновременно.
 Сервисы удаляет GitHub runner после job; глобальный `docker prune` не нужен.
+В CI отключены setup/cleanup родительской фикстуры `pytest-docker`: без этого
+она запускала бы второй комплект сервисов через Compose ещё до проверки `CI`
+в локальной фикстуре. Для GitHub-managed services Compose не требуется;
+локальный режим pytest-docker сохраняет штатные setup/cleanup команды плагина.
 
 Если пул недоступен, для новых запусков включить GitHub-hosted CI:
 

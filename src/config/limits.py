@@ -29,6 +29,10 @@ class Limits(BaseSettings):
         extra="ignore",
     )
 
+    webapp_health_timeout_seconds: int = Field(15, ge=1, le=60)
+    webapp_health_max_html_bytes: int = Field(262144, ge=1024)
+    webapp_health_max_assets: int = Field(16, ge=1, le=100)
+
     # ------------------------------------------------------------------
     # Лимиты пользователя
     # ------------------------------------------------------------------

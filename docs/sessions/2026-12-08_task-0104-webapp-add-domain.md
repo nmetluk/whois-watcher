@@ -39,8 +39,9 @@ already_tracked классифицируются явно; нормализов�
 - 17 новых backend HTTP/lifecycle тестов: настоящие DomainService/WhoisFacade,
   nested app DI, spec/autospec репозитории и Redis, IDN/поддомен/кэш/duplicate,
   все AddStatus, invalid body, limit, missing queue, import counts, 401 auth.
-- 13 frontend тестов формы/API: pending/duplicate/retry/errors/RU/EN,
-  Telegram header, нормализованный ответ, отклонение фиктивного HTTP 200.
+- 14 frontend тестов формы/API: pending/duplicate/retry/errors/RU/EN,
+  Telegram header, нормализованный ответ, отклонение фиктивного HTTP 200,
+  отсутствие неожиданного возврата после ухода с незавершённой формы.
 - Локально 1183 unit-теста прошли; Ruff/Black/mypy (165 файлов) чистые.
 - npm build прошёл, компактные иконки и error boundary сохранены.
 - Frontend tests включены в существующий WebApp CI job.

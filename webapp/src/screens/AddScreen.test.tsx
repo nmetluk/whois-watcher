@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AddScreen } from './AddScreen';
 import { addDomain } from '../lib/api';
 import { messages } from '../locales/ru';
@@ -16,10 +16,10 @@ beforeEach(() => {
 function form() {
   const onAdded = vi.fn();
   const toast = vi.fn();
-  render(<AddScreen onAdded={onAdded} toast={toast} />);
+  const rendered = render(<AddScreen onAdded={onAdded} toast={toast} />);
   const input = screen.getByLabelText<HTMLInputElement>(messages.domainLabel);
   const button = screen.getByRole<HTMLButtonElement>('button', { name: messages.addDomainTitle });
-  return { onAdded, toast, input, button, submit: () => fireEvent.submit(input.closest('form')!) };
+  return { onAdded, toast, input, button, unmount: rendered.unmount, submit: () => fireEvent.submit(input.closest('form')!) };
 }
 
 describe('Add domain form', () => {
@@ -83,5 +83,19 @@ describe('Add domain form', () => {
     render(<AddScreen onAdded={vi.fn()} toast={vi.fn()} />);
     expect(screen.getByLabelText('Domain name')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add domain' })).toBeTruthy();
+  });
+
+  it('does not navigate a user back after they leave the pending form', async () => {
+    let complete!: (result: AddDomainResponse) => void;
+    add.mockImplementation(() => new Promise(resolve => { complete = resolve; }));
+    const view = form();
+    fireEvent.change(view.input, { target: { value: 'example.com' } });
+    view.submit();
+    view.unmount();
+    await act(async () => {
+      complete({ ok: true, domain: 'example.com', status: 'added_pending' });
+    });
+    expect(view.onAdded).not.toHaveBeenCalled();
+    expect(view.toast).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { addDomain } from '../lib/api';
 import { getMessages } from '../locales';
 
@@ -14,6 +14,11 @@ export function AddScreen({ onAdded, toast }: AddScreenProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submitting = useRef(false);
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -23,6 +28,7 @@ export function AddScreen({ onAdded, toast }: AddScreenProps) {
     setError(null);
     try {
       const result = await addDomain(domain.trim());
+      if (!active.current) return;
       const success = result.status === 'added_pending'
         ? messages.domainAddedPending
         : result.status === 'already_tracked'
@@ -30,6 +36,7 @@ export function AddScreen({ onAdded, toast }: AddScreenProps) {
       toast(success.replace('{domain}', result.domain), 'check_circle');
       onAdded();
     } catch (reason) {
+      if (!active.current) return;
       const code = reason instanceof Error ? reason.message : '';
       const status = reason && typeof reason === 'object' && 'status' in reason ? reason.status : null;
       setError(status === 401 ? messages.telegramRequired
@@ -39,7 +46,7 @@ export function AddScreen({ onAdded, toast }: AddScreenProps) {
               : messages.addDomainFailed);
     } finally {
       submitting.current = false;
-      setPending(false);
+      if (active.current) setPending(false);
     }
   }
 

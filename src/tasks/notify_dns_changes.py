@@ -83,6 +83,10 @@ async def send_dns_change_notice(
     user_id: int,
     domain: str,
     change_type: str,
+    *,
+    ns_unchanged: bool | None = None,
+    ns_records: list[str] | None = None,
+    records: list[str] | None = None,
 ) -> None:
     """Шлёт пользователю уведомление о смене DNS-записей."""
     bot: Bot = ctx["bot"]
@@ -101,7 +105,10 @@ async def send_dns_change_notice(
         user_domain = await domain_repo.get_for_user(user_id, domain)
         if user_domain is None or user_domain.is_muted or not user_domain.track_dns:
             return
-        if not getattr(user_domain, user_flag, False):
+        if not getattr(user_domain, user_flag):
+            return
+        is_ip_change = change_type in {"a_changed", "aaaa_changed"}
+        if is_ip_change and ns_unchanged is True and user_domain.mute_ip_same_ns:
             return
 
         users = await user_repo.get_by_ids([user_id])
@@ -115,7 +122,7 @@ async def send_dns_change_notice(
 
         # Контекстные параметры для локали
         safe_domain = html.escape(domain)
-        format_args: dict[str, str] = {"domain": safe_domain}
+        format_args: dict[str, str] = {"domain": safe_domain, "records": "—"}
         if cache is not None:
             if change_type == "a_changed":
                 format_args["records"] = _format_records(cache.a_records)
@@ -125,6 +132,17 @@ async def send_dns_change_notice(
                 format_args["records"] = _format_records(cache.ns_records)
 
         text_body = t(locale_key, user.language, **format_args)
+        if is_ip_change:
+            # Use the check snapshot, never infer NS stability from the latest cache.
+            if records is not None:
+                format_args["records"] = _format_records(records)
+                text_body = t(locale_key, user.language, **format_args)
+            if ns_unchanged is True and ns_records:
+                text_body += "\n\n" + t(
+                    "notifications.dns_change.ns_unchanged",
+                    user.language,
+                    records=_format_records(ns_records),
+                )
         keyboard = change_notification(domain, lang=user.language)
         telegram_id = user.telegram_id
 

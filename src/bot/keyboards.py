@@ -382,6 +382,7 @@ _TOGGLE_FIELDS: tuple[tuple[str, str], ...] = (
     ("track_dns", "notify_config.type.track_dns"),
     ("notify_dns_a_change", "notify_config.type.dns_a_change"),
     ("notify_dns_aaaa_change", "notify_config.type.dns_aaaa_change"),
+    ("mute_ip_same_ns", "notify_config.type.mute_ip_same_ns"),
     ("notify_dns_ns_change", "notify_config.type.dns_ns_change"),
     ("notify_dns_unreachable", "notify_config.type.dns_unreachable"),
     # Email-intel (TASK-0018, ADR 036)

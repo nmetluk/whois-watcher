@@ -263,11 +263,21 @@ async def _check_dns_locked(
         if sub.is_muted or not sub.track_dns:
             continue
         for change_type in change_types:
+            context: dict[str, Any] = {}
+            if change_type in {"a_changed", "aaaa_changed"} and isinstance(result, DNSRecords):
+                context = {
+                    "ns_unchanged": diff.ns_unchanged,
+                    "ns_records": list(result.ns_records),
+                    "records": list(
+                        result.a_records if change_type == "a_changed" else result.aaaa_records
+                    ),
+                }
             await arq_redis.enqueue_job(
                 "send_dns_change_notice",
                 sub.user_id,
                 domain,
                 change_type,
+                **context,
             )
             enqueued += 1
 

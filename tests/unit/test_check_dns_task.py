@@ -474,3 +474,42 @@ class TestErrorBranch:
         calls = arq_redis.enqueue_job.await_args_list
         assert len(calls) == 1
         assert calls[0].args[3] == "became_unreachable"
+
+
+async def test_ip_job_carries_original_ns_and_records(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unittest.mock import create_autospec
+
+    from arq import ArqRedis
+    from redis.asyncio import Redis
+
+    from src.db.models import UserDomain
+    from src.db.repositories import DNSCacheRepository, DomainRepository
+    from src.tasks.check_dns import check_dns
+    from src.tasks.notify_dns_changes import send_dns_change_notice
+
+    sync_redis = create_autospec(Redis, instance=True)
+    sync_redis.set = AsyncMock(spec=Redis.set, return_value=True)
+    sync_redis.delete = AsyncMock(spec=Redis.delete)
+    arq_redis = create_autospec(ArqRedis, instance=True)
+    cache_repo = create_autospec(DNSCacheRepository, instance=True)
+    cache_repo.get.return_value = _make_cache(ns_records=["NS1.example.com."])
+    domain_repo = create_autospec(DomainRepository, instance=True)
+    domain_repo.get_subscribers_for_domain.return_value = [
+        UserDomain(user_id=1, is_muted=False, track_dns=True)
+    ]
+    _patch_repos(
+        monkeypatch,
+        cache_repo=cache_repo,
+        domain_repo=domain_repo,
+        resolve_result=_make_records(a=["192.0.2.2"], ns=["ns1.example.com"]),
+    )
+    await check_dns(_ctx(sync_redis=sync_redis, arq_redis=arq_redis), "example.com")
+    job = arq_redis.enqueue_job.await_args
+    assert job.args == ("send_dns_change_notice", 1, "example.com", "a_changed")
+    assert job.kwargs == {
+        "ns_unchanged": True,
+        "ns_records": ["ns1.example.com"],
+        "records": ["192.0.2.2"],
+    }
+    sender = create_autospec(send_dns_change_notice)
+    await sender({}, *job.args[1:], **job.kwargs)

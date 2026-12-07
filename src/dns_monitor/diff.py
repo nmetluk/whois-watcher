@@ -54,6 +54,7 @@ class DNSDiff:
     aaaa_changed: bool = False
     aaaa_asn_changed: bool = False
     ns_changed: bool = False
+    ns_unchanged: bool = False
     became_unreachable: bool = False
     became_reachable: bool = False
 
@@ -146,8 +147,9 @@ def compute_dns_diff(
         diff.aaaa_asn_changed = True
 
     # NS-записи
-    old_ns = sorted(old.ns_records or [])
-    new_ns = sorted(new.ns_records)
+    old_ns = {ns.lower().rstrip(".") for ns in old.ns_records or []}
+    new_ns = {ns.lower().rstrip(".") for ns in new.ns_records}
+    diff.ns_unchanged = bool(old_ns and new_ns and old_ns == new_ns)
     if old_ns != new_ns:
         diff.ns_changed = True
 

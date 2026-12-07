@@ -1,7 +1,7 @@
 ---
 id: TASK-0132
 title: CI: пул личных VDS runners и безопасное переключение
-status: claimed
+status: in_review
 milestone: operations
 adr: ""
 area: infra
@@ -9,7 +9,7 @@ depends_on: []
 branch: task/0132-vds-ci-runners
 owner: Codex
 session: docs/sessions/2026-12-08_task-0132-vds-ci-runners.md
-pr: ""
+pr: https://github.com/nmetluk/whois-watcher/pull/67
 created: 2026-12-08
 ---
 
@@ -66,10 +66,10 @@ PostgreSQL/Redis и smoke всех трёх VDS.
 - [x] Workflow и CLI реализованы
 - [x] Три runner'а зарегистрированы и online; переключатель включён
 - [x] Локальные lint/type/actionlint и unit-тесты bootstrap проходят
-- [ ] Полный backend CI и WebApp build зелёные на VDS
-- [ ] Smoke всех трёх VDS зелёный
-- [ ] Per-session отчёт заполнен результатами CI
-- [ ] PR открыт, handoff validation проходит
+- [x] Полный backend CI и WebApp build зелёные на VDS
+- [x] Smoke всех трёх VDS зелёный
+- [x] Per-session отчёт заполнен результатами CI
+- [x] PR открыт, handoff validation проходит
 
 ## Ссылки
 

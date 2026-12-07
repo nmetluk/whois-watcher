@@ -36,7 +36,15 @@ YAML-условие само по себе не защищает от измен
 - Ruff / Black / mypy: чисто, 164 source files.
 - Unit bootstrap: 6 passed (checksum, extraction, отсутствие token в ошибке,
   отсутствие повторного root-вызова изменяемых runner-файлов).
-- Полный GitHub CI и smoke: результаты будут добавлены после первого запуска.
+- Полный [GitHub CI на VDS](https://github.com/nmetluk/whois-watcher/actions/runs/47943605836):
+  **1196 passed**, включая интеграции и round-trip миграций на PostgreSQL;
+  Ruff / Black / mypy и WebApp build зелёные.
+- [Smoke каждого VDS](https://github.com/nmetluk/whois-watcher/actions/runs/47943605773):
+  все три зелёные, включая rootless Docker, tmpfs и реальные PostgreSQL/Redis.
+- [Handoff validation](https://github.com/nmetluk/whois-watcher/actions/runs/47943605751):
+  зелёный, 101 задача.
+- Начальные неиспользуемые тестовые тома удалены только из отдельного rootless
+  Docker этого проекта; глобальная очистка Docker хоста не выполнялась.
 
 ## Эксплуатация
 
@@ -56,4 +64,12 @@ Production приложения, схема и данные БД этой зад
 
 ## PR
 
-Будет указан после публикации.
+[PR #67](https://github.com/nmetluk/whois-watcher/pull/67) — готов к review.
+Runner'ы зарегистрированы, `CI_RUNNER_POOL=vds` включён. Workflow ветки `main`
+переключится после merge PR; до merge старая версия main использует GitHub-hosted CI.
+
+## Коммиты
+
+- `fcd5147` — пул VDS, bootstrap CLI, документация и smoke.
+- `b46ea1d` — убрать лишний Compose setup/cleanup в CI.
+- `4801460` — tmpfs для данных CI-сервисов на постоянных runner'ах.

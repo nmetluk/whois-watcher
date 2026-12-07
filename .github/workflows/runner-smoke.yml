@@ -34,6 +34,7 @@ jobs:
         ports:
           - 127.0.0.1::5432
         options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=512m
           --health-cmd pg_isready --health-interval 5s
           --health-timeout 5s --health-retries 10
       redis:
@@ -41,6 +42,7 @@ jobs:
         ports:
           - 127.0.0.1::6379
         options: >-
+          --tmpfs /data:rw,size=64m
           --health-cmd "redis-cli ping" --health-interval 5s
           --health-timeout 5s --health-retries 10
     steps:

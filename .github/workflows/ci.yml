@@ -57,6 +57,7 @@ jobs:
           POSTGRES_PASSWORD: testpass
           POSTGRES_DB: whoiswatcher
         options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=512m
           --health-cmd pg_isready
           --health-interval 10s
           --health-timeout 5s
@@ -67,6 +68,7 @@ jobs:
       redis:
         image: redis:7
         options: >-
+          --tmpfs /data:rw,size=64m
           --health-cmd "redis-cli ping"
           --health-interval 10s
           --health-timeout 5s

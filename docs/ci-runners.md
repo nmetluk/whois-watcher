@@ -32,6 +32,8 @@ gh variable set CI_RUNNER_POOL --body vds --repo nmetluk/whois-watcher
 Тесты получают их через `job.services.*.ports`; фиксированные 5432/6379
 не занимают. Это позволяет разным проектам и workflow работать одновременно.
 Сервисы удаляет GitHub runner после job; глобальный `docker prune` не нужен.
+Данные PostgreSQL/Redis находятся в tmpfs с пределами 512/64 MiB:
+после удаления контейнера на постоянном runner'е не остаются анонимные тома.
 В CI отключены setup/cleanup родительской фикстуры `pytest-docker`: без этого
 она запускала бы второй комплект сервисов через Compose ещё до проверки `CI`
 в локальной фикстуре. Для GitHub-managed services Compose не требуется;

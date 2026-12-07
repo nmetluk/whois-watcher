@@ -128,8 +128,8 @@ async def _check_dns_locked(
 
     # 5. NS-mismatch transitions (ortogonal к compute_dns_diff —
     # последний сравнивает только DNS-состояния между собой).
-    new_ns_mismatch_active = False
-    if isinstance(result, DNSRecords) and whois_ns:
+    new_ns_mismatch_active = bool(old.ns_mismatch_active) if old is not None else False
+    if isinstance(result, DNSRecords) and result.ns_records and whois_ns:
         new_ns_mismatch_active = detect_ns_mismatch(result.ns_records, whois_ns)
     old_ns_mismatch_active = bool(old.ns_mismatch_active) if old is not None else False
 

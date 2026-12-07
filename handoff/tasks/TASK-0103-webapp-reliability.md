@@ -1,7 +1,7 @@
 ---
 id: TASK-0103
 title: WebApp: контроль загрузки и компактные иконки
-status: in_review
+status: done
 milestone: operations
 adr: ""
 area: code

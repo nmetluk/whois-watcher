@@ -1,10 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { DomainRow } from '../components/DomainRow';
+import { getMessages } from '../locales';
 import { fetchPortfolio } from '../lib/api';
 import type { WebAppDomain } from '../lib/api';
 const FILTERS = [{id:'all',label:'Все'},{id:'soon',label:'Истекающие'},{id:'crit',label:'Критичные'},{id:'problem',label:'С проблемами'},{id:'expired',label:'Истёкшие'},{id:'nodata',label:'Без данных'},{id:'silent',label:'Без уведомлений'},{id:'wish',label:'Wishlist'}];
-export const ListScreen: React.FC<any> = ({ onOpenDomain }) => {
+interface ListScreenProps {
+  onOpenDomain: (domain: WebAppDomain) => void;
+  onAdd: () => void;
+}
+export const ListScreen: React.FC<ListScreenProps> = ({ onOpenDomain, onAdd }) => {
   const [st, setSt] = useState({query:'', filter:'all', sort:'expiry'});
   const [domains, setDomains] = useState<WebAppDomain[]>([]);
   const [loading, setLoading] = useState(false);
@@ -24,7 +29,8 @@ export const ListScreen: React.FC<any> = ({ onOpenDomain }) => {
     </div>
     {loading && <div className="tg-pad">Загрузка...</div>}
     {!loading && err && <div className="tg-empty2"><Icon name="cloud_off" /><b>Не удалось загрузить</b><span>{err}</span><button className="pv-btn" onClick={load}>Повторить</button></div>}
-    {!loading && !err && domains.length === 0 && <div className="tg-empty2"><Icon name="travel_explore" /><b>Доменов нет</b><span>Добавьте первый через /add в боте или экран «Ещё»</span></div>}
+    {!loading && !err && domains.length === 0 && <div className="tg-empty2"><Icon name="travel_explore" /><b>Доменов нет</b><span>{getMessages().addDomainEmptyHelp}</span></div>}
+    <button className="tg-fab" type="button" onClick={onAdd} aria-label={getMessages().addDomainTitle} title={getMessages().addDomainTitle}><Icon name="add" /></button>
     {domains.map(d => <DomainRow key={d.id} d={d} onOpen={onOpenDomain} />)}
   </>;
 };

@@ -53,8 +53,19 @@ export async function toggleNotify(domainId: number | string, enabled: boolean) 
   return api.post(`/domain/${domainId}/toggle`, { enabled });
 }
 
-export async function addDomain(domain: string) {
-  return api.post('/add', { domain });
+export type AddDomainResponse = {
+  ok: true;
+  domain: string;
+  status: 'added' | 'added_pending' | 'already_tracked';
+};
+
+export async function addDomain(domain: string): Promise<AddDomainResponse> {
+  const result = await api.post('/add', { domain });
+  if (!result || result.ok !== true || typeof result.domain !== 'string'
+      || !['added', 'added_pending', 'already_tracked'].includes(result.status)) {
+    throw new Error('invalid_response');
+  }
+  return result;
 }
 
 export async function removeDomain(domainId: number | string) {

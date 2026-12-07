@@ -1,7 +1,7 @@
 ---
 id: TASK-0100
 title: WebApp: восстановить запуск и безопасное обновление статики
-status: in_review
+status: done
 milestone: operations
 adr: ""
 area: code

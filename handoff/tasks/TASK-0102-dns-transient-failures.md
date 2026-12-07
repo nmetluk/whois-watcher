@@ -1,7 +1,7 @@
 ---
 id: TASK-0102
 title: DNS: временный сбой не означает удаление записи
-status: in_review
+status: done
 milestone: operations
 adr: ""
 area: code

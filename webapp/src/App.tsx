@@ -6,7 +6,9 @@ import { DomainScreen } from './screens/DomainScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { CalendarScreen } from './screens/CalendarScreen';
 import { AlertsScreen } from './screens/AlertsScreen';
-import { MoreScreen, GroupsScreen, WishlistScreen, StatsScreen, ImportScreen, SettingsScreen, AddScreen } from './screens/MoreScreen';
+import { MoreScreen, GroupsScreen, WishlistScreen, StatsScreen, ImportScreen, SettingsScreen } from './screens/MoreScreen';
+import { AddScreen } from './screens/AddScreen';
+import { getMessages } from './locales';
 import type { WebAppDomain } from './lib/api';
 
 const TABS = [ { id: 'list', icon: 'language', label: 'Домены' }, { id: 'dashboard', icon: 'monitoring', label: 'Дашборд' }, { id: 'calendar', icon: 'calendar_month', label: 'Календарь' }, { id: 'alerts', icon: 'notifications', label: 'Алерты' }, { id: 'more', icon: 'menu', label: 'Ещё' } ] as const;
@@ -44,7 +46,7 @@ export default function App() {
 
   const showTabbar = !top;
   let headerTitle: string = TABS.find(t => t.id === tab)!.label;
-  if (top) headerTitle = top.type === 'domain' ? (top.d?.unicode || 'Домен') : (top.type || 'Экран');
+  if (top) headerTitle = top.type === 'domain' ? (top.d?.unicode || 'Домен') : (top.type === 'add' ? getMessages().addDomainTitle : top.type || 'Экран');
 
   const renderScreen = () => {
     if (top && top.type === 'domain') return <DomainScreen d={top.d} onBack={back} toast={toast} />;
@@ -53,8 +55,8 @@ export default function App() {
     if (top && top.type === 'stats') return <StatsScreen />;
     if (top && top.type === 'import') return <ImportScreen toast={toast} />;
     if (top && top.type === 'settings') return <SettingsScreen toast={toast} />;
-    if (top && top.type === 'add') return <AddScreen toast={toast} />;
-    if (tab === 'list') return <ListScreen onOpenDomain={openDomain} toast={toast} />;
+    if (top && top.type === 'add') return <AddScreen toast={toast} onAdded={() => goTab('list')} />;
+    if (tab === 'list') return <ListScreen onOpenDomain={openDomain} onAdd={() => push({ type: 'add' })} />;
     if (tab === 'dashboard') return <DashboardScreen onOpenDomain={openDomain} goToListWithFilter={(f:string)=>{goTab('list'); toast('Фильтр '+f);}} toast={toast} />;
     if (tab === 'calendar') return <CalendarScreen onOpenDomain={openDomain} toast={toast} />;
     if (tab === 'alerts') return <AlertsScreen onOpenDomain={openDomain} toast={toast} />;

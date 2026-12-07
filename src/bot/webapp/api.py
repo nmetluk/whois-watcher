@@ -20,6 +20,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.webapp.auth import create_webapp_auth_middleware
+from src.bot.webapp.dependencies import WEBAPP_ARQ_REDIS, WEBAPP_SETTINGS
 from src.config.limits import Limits, get_limits
 from src.config.settings import Settings
 from src.db.models import User, UserDomain, WhoisCache
@@ -60,6 +61,8 @@ _WEBAPP_FILTERS = {
 }
 
 _WEBAPP_SORTS = {"expiry", "name", "added", "health"}
+
+_ADD_SUCCESS_STATUSES = frozenset({"added", "added_pending", "already_tracked"})
 
 
 def _fmt_date(d: datetime | date | None) -> str | None:
@@ -921,14 +924,22 @@ async def toggle_notifications(request: web.Request) -> web.Response:
 async def add_domain(request: web.Request) -> web.Response:
     """POST /api/webapp/add — add domain (uses DomainService for limits/ownership)."""
     user: User = request["user"]
-    data = await request.json()
-    domain_input = data.get("domain", "").strip()
+    try:
+        data = await request.json()
+    except ValueError:
+        return web.json_response({"error": "invalid_domain"}, status=400)
+    if not isinstance(data, dict) or not isinstance(data.get("domain"), str):
+        return web.json_response({"error": "invalid_domain"}, status=400)
+    domain_input = data["domain"].strip()
+    arq_redis = request.config_dict.get(WEBAPP_ARQ_REDIS)
+    if arq_redis is None:
+        return web.json_response({"error": "queue_unavailable"}, status=503)
 
     limits = get_limits()
     async with get_session() as session:
         dom_repo = DomainRepository(session)
         cache_repo = WhoisCacheRepository(session)
-        facade = WhoisFacade(cache_repo, None, limits)  # type: ignore[arg-type]  # arq_redis not available/required in this context; add uses cache+limits mainly
+        facade = WhoisFacade(cache_repo, arq_redis, limits)
         service = DomainService(
             domain_repo=dom_repo, cache_repo=cache_repo, facade=facade, limits=limits
         )
@@ -937,17 +948,22 @@ async def add_domain(request: web.Request) -> web.Response:
             notify_days=user.notify_days or [30, 7, 1],
             domain_input=domain_input,
         )
-        if getattr(result, "status", "ok") == "ok":
+        if result.status in _ADD_SUCCESS_STATUSES:
             await audit(
                 level="info",
                 category="webapp",
                 message="domain added via webapp",
                 actor=str(user.id),
-                context={"domain": domain_input},
+                context={"domain": result.normalized_domain, "status": result.status},
             )
-            return web.json_response({"ok": True, "domain": domain_input})
+            return web.json_response(
+                {"ok": True, "domain": result.normalized_domain, "status": result.status},
+                status=200 if result.status == "already_tracked" else 201,
+            )
         else:
-            return web.json_response({"error": getattr(result, "status", "error")}, status=400)
+            return web.json_response(
+                {"error": result.status}, status=409 if result.status == "limit_reached" else 400
+            )
 
 
 @routes.delete("/domain/{domain_id:\\d+}")
@@ -1115,7 +1131,12 @@ async def remove_wishlist(request: web.Request) -> web.Response:
 async def import_domains(request: web.Request) -> web.Response:
     """POST /api/webapp/import — CSV/TXT import (real via csv_io + DomainService, TASK-0081)."""
     user: User = request["user"]
+    arq_redis = request.config_dict.get(WEBAPP_ARQ_REDIS)
+    if arq_redis is None:
+        return web.json_response({"error": "queue_unavailable"}, status=503)
     data = await request.json()
+    if not isinstance(data, dict):
+        return web.json_response({"error": "invalid_request"}, status=400)
     text = data.get("text") or data.get("content") or ""
     if isinstance(text, bytes | bytearray):
         text = text.decode("utf-8", errors="ignore")
@@ -1126,7 +1147,7 @@ async def import_domains(request: web.Request) -> web.Response:
     async with get_session() as session:
         dom_repo = DomainRepository(session)
         cache_repo = WhoisCacheRepository(session)
-        facade = WhoisFacade(cache_repo, None, limits)  # type: ignore[arg-type]
+        facade = WhoisFacade(cache_repo, arq_redis, limits)
         service = DomainService(
             domain_repo=dom_repo, cache_repo=cache_repo, facade=facade, limits=limits
         )
@@ -1142,8 +1163,8 @@ async def import_domains(request: web.Request) -> web.Response:
                     notify_days=user.notify_days or [30, 7, 1],
                     domain_input=dom,
                 )
-                st = getattr(res, "status", "ok")
-                if st in ("ok", "already_tracked", "promoted"):
+                st = res.status
+                if st in _ADD_SUCCESS_STATUSES:
                     imported += 1
                 else:
                     errs.append({"domain": dom, "status": st})
@@ -1208,7 +1229,7 @@ def create_webapp_app(*, settings: Settings, limits: Limits | None = None) -> we
     # For now rely on global nginx / later redis rate in middleware if needed.
 
     sub.add_routes(routes)
-    sub["settings"] = settings
+    sub[WEBAPP_SETTINGS] = settings
     return sub
 
 

@@ -1,7 +1,7 @@
 ---
 id: TASK-0101
 title: DNS: фильтр смены IP при прежних NS и достоверные уведомления
-status: in_review
+status: done
 milestone: operations
 adr: ""
 area: code

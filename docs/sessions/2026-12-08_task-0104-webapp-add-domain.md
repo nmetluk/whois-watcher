@@ -65,3 +65,10 @@ Wishlist, импорт/экспорт, пагинация и статистик�
 `lib/` скрывало новый frontend API test в src/lib. Правило ограничено
 корневой Python build-директорией; API test включён в git. Финальный CI
 должен запускать оба frontend test files (14 тестов), а не только форму.
+
+## PR и CI
+
+[PR #66](https://github.com/nmetluk/whois-watcher/pull/66) — открыт на ревью.
+Полный CI после включения обоих test files зелёный: 1207 backend тестов
+на PostgreSQL/Redis, 14 frontend тестов, TypeScript/Vite, Ruff/Black/mypy
+и handoff validation. Следующий коммит уточняет только отчёт/статус задачи.

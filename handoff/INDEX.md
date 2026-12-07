@@ -35,7 +35,7 @@
 | TASK-0129 | open | audit | — | audit | Аудит завершённого WebApp и выпуска | — |
 | TASK-0130 | open | audit | — | audit | Аудит уведомлений и инцидентов | — |
 | TASK-0131 | open | audit | — | audit | Аудит новых мониторингов и интеграций | — |
-| TASK-0104 | claimed | service-core | — | code | План развития и рабочее добавление домена в WebApp | task/0104-webapp-add-domain |
+| TASK-0104 | in_review | service-core | — | code | План развития и рабочее добавление домена в WebApp | task/0104-webapp-add-domain |
 | TASK-0001 | done | v0.8.1 | 034 | code | Багфикс wishlist ↔ tracked (авто-промоут) | task/0001-wishlist-tracked-fix |
 | TASK-0002 | done | v0.9.0 | 035 | code | PSL — зависимость tldextract + src/utils/domains.py | task/0002-psl-utils-domains |
 | TASK-0003 | done | v0.9.0 | 035 | code | Схема user_domains (registrable_domain, is_subdomain) + WHOIS-джойны | task/0003-subdomain-schema-whois-joins |

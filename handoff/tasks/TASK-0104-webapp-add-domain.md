@@ -1,7 +1,7 @@
 ---
 id: TASK-0104
 title: План развития и рабочее добавление домена в WebApp
-status: claimed
+status: in_review
 milestone: service-core
 adr: ""
 area: code
@@ -9,7 +9,7 @@ depends_on: []
 branch: task/0104-webapp-add-domain
 owner: Codex
 session: docs/sessions/2026-12-08_task-0104-webapp-add-domain.md
-pr: ""
+pr: https://github.com/nmetluk/whois-watcher/pull/66
 created: 2026-12-08
 ---
 

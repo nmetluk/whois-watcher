@@ -8,10 +8,11 @@ area: code
 depends_on: []
 branch: task/0104-webapp-add-domain
 owner: Codex
-session: docs/sessions/2026-12-08_task-0104-webapp-add-domain.md
+session: docs/sessions/2026-12-09_task-0104-webapp-add-domain-resume.md
 pr: https://github.com/nmetluk/whois-watcher/pull/66
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/70
+validated_head_sha: cc19f29e3813c33983267c3b8e38ce48a756a959
 ---
 
 # TASK-0104 — План развития и рабочее добавление домена в WebApp

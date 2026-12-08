@@ -17,3 +17,14 @@ html, body { height: 100%; overflow: hidden; }
 #root > .tg-screen { height: 100%; }
 /* На широких экранах (десктопный Telegram) KPI-плитки в 4 колонки */
 @media (min-width: 640px) { .tg-kpis { grid-template-columns: repeat(4, 1fr); } }
+
+.tg-add-domain { max-width: 32rem; margin: 0 auto; padding: 20px 16px; }
+.tg-add-domain h2 { margin: 0 0 12px; font-size: 20px; }
+.tg-add-domain p { color: var(--pv-fg-muted); line-height: 1.5; }
+.tg-add-domain label { display: block; margin: 20px 0 8px; font-weight: 700; }
+.tg-add-domain input { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid var(--pv-border); border-radius: 10px; background: var(--pv-panel); color: var(--pv-fg); font: inherit; }
+.tg-add-domain input:focus-visible { outline: 2px solid var(--pv-cta); outline-offset: 2px; }
+.tg-add-domain input[aria-invalid="true"] { border-color: var(--pv-red); }
+.tg-add-domain p[role="alert"] { color: var(--pv-red); }
+.tg-add-domain button { margin-top: 16px; width: 100%; justify-content: center; }
+.tg-add-domain button:disabled { opacity: .6; cursor: default; }

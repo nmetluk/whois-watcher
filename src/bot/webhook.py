@@ -28,6 +28,7 @@ from redis.asyncio import Redis
 
 from src.bot.commands import COMMANDS_EN, COMMANDS_RU
 from src.bot.webapp.api import setup_webapp_on_main
+from src.bot.webapp.dependencies import WEBAPP_ARQ_REDIS
 from src.config.limits import get_limits
 from src.config.settings import Settings
 from src.db.session import dispose_engine
@@ -72,6 +73,7 @@ def create_app(
         # Dispatcher'а — хэндлерам доступен как параметр ``arq_redis``.
         arq_redis = await create_pool(get_redis_settings())
         dp["arq_redis"] = arq_redis
+        _app[WEBAPP_ARQ_REDIS] = arq_redis
 
         webhook_url = settings.webhook_url
         try:

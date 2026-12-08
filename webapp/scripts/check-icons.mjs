@@ -9,8 +9,8 @@ const used = new Set();
 function visit(folder) {
   for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
     const filename = path.join(folder, entry.name);
-    if (entry.isDirectory()) visit(filename);
-    else if (/\.tsx?$/.test(filename)) {
+    if (entry.isDirectory() && entry.name !== 'test') visit(filename);
+    else if (/\.tsx?$/.test(filename) && !/\.(test|spec)\.tsx?$/.test(filename)) {
       for (const candidate of literals(fs.readFileSync(filename, 'utf8'))) {
         if (available.has(candidate)) used.add(candidate);
       }

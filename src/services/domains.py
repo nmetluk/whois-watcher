@@ -77,14 +77,6 @@ class DomainService:
         # WHOIS-операции работаем по registrable-домену (eTLD+1)
         registrable = get_registrable_domain(normalized)
 
-        # Проверка лимита и дубля.
-        current_count = await self._domains.count_by_user(user_id)
-        if current_count >= self._limits.max_domains_per_user:
-            return AddDomainResult(
-                status="limit_reached",
-                normalized_domain=normalized,
-                limit=self._limits.max_domains_per_user,
-            )
         # Проверка дубля (wishlist не учитывается — независимые списки, ADR 039)
         existing = await self._domains.get_for_user(user_id, normalized)
         if existing is not None:
@@ -95,6 +87,15 @@ class DomainService:
                 normalized_domain=normalized,
                 whois_data=_cache_to_data(cached, normalized) if cached else None,
                 notify_days_label=_format_days(notify_days),
+            )
+
+        # Лимит ограничивает только новые записи, не повторное добавление.
+        current_count = await self._domains.count_by_user(user_id)
+        if current_count >= self._limits.max_domains_per_user:
+            return AddDomainResult(
+                status="limit_reached",
+                normalized_domain=normalized,
+                limit=self._limits.max_domains_per_user,
             )
 
         # Вставка в user_domains.

@@ -101,14 +101,17 @@ async def test_cached_add_is_successful_without_unnecessary_lookup(repositories)
     queue.enqueue_job.assert_not_awaited()
 
 
-async def test_duplicate_is_idempotent_success(repositories):
+@pytest.mark.parametrize("count", [0, 10, 11])
+async def test_duplicate_is_idempotent_success_even_at_limit(repositories, count):
     domain, _, queue = repositories
+    domain.count_by_user.return_value = count
     domain.get_for_user.return_value = UserDomain(domain="example.com")
     async with client_for(queue) as client:
         response = await client.post("/api/webapp/add", json={"domain": "example.com"})
         assert response.status == 200
         assert (await response.json())["status"] == "already_tracked"
     domain.add.assert_not_awaited()
+    domain.count_by_user.assert_not_awaited()
     queue.enqueue_job.assert_not_awaited()
 
 
@@ -205,3 +208,17 @@ async def test_bot_startup_shares_existing_queue_with_webapp(monkeypatch: pytest
     finally:
         await bot.session.close()
         await dp.storage.close()
+
+
+async def test_import_duplicate_at_limit_is_success_without_writes(repositories):
+    domain, _, queue = repositories
+    domain.count_by_user.return_value = 10
+    domain.get_for_user.return_value = UserDomain(user_id=17, domain="example.com")
+    async with client_for(queue) as client:
+        response = await client.post("/api/webapp/import", json={"text": "example.com"})
+        assert response.status == 200
+        result = await response.json()
+        assert result["imported"] == 1
+        assert result["errors"] == []
+    domain.add.assert_not_awaited()
+    queue.enqueue_job.assert_not_awaited()

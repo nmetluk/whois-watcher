@@ -7,13 +7,15 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, create_autospec
 
 import pytest
 
 from src.config.limits import Limits
 from src.db.models import UserDomain, WhoisCache
+from src.db.repositories import DomainRepository, WhoisCacheRepository
 from src.services.domains import DomainService
+from src.services.whois_facade import WhoisFacade
 
 
 def _limits(*, max_domains: int = 100) -> Limits:
@@ -50,10 +52,14 @@ class TestAddForUser:
         assert result.status == "invalid_domain"
 
     async def test_limit_reached(self) -> None:
-        domain_repo = AsyncMock()
+        domain_repo = create_autospec(DomainRepository, instance=True)
+        domain_repo.get_for_user.return_value = None
         domain_repo.count_by_user.return_value = 100
         service = _make_service(
-            domain_repo=domain_repo, cache_repo=AsyncMock(), limits=_limits(max_domains=100)
+            domain_repo=domain_repo,
+            cache_repo=create_autospec(WhoisCacheRepository, instance=True),
+            facade=create_autospec(WhoisFacade, instance=True),
+            limits=_limits(max_domains=100),
         )
         result = await service.add_for_user(
             user_id=1, notify_days=[30, 7, 1], domain_input="example.com"

@@ -1,13 +1,13 @@
 ---
 id: TASK-0133
 title: Handoff — безопасные статусы и проверка GitHub
-status: open
+status: claimed
 milestone: workflow
 adr: ""
 area: infra
 depends_on: [TASK-0132]
-branch: ""
-owner: ""
+branch: task/0133-handoff-verified-transitions
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-08

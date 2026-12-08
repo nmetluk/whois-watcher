@@ -63,3 +63,15 @@ RU/EN локали также проверяются сохранёнными re
 следующие фичи не реализовывались. Архитектурных вопросов по текущему scope нет.
 После полного зелёного CI — submit с этим новым отчётом и проверка CI отдельного
 финального коммита статуса. Merge остаётся за архитектором.
+
+## Повторная сдача
+
+На `cc19f29e3813c33983267c3b8e38ce48a756a959` прошли
+[полный CI](https://github.com/nmetluk/whois-watcher/actions/runs/48184035690)
+(**1298 backend-тестов**, frontend tests/build, линтеры и типы),
+[handoff validation](https://github.com/nmetluk/whois-watcher/actions/runs/48184035735)
+и [smoke всех трёх VDS](https://github.com/nmetluk/whois-watcher/actions/runs/48184035495).
+Новый submit проверил настоящий PR/HEAD и все checks, записал ссылку на этот
+отчёт, validated_head_sha и in_review в TASK-0104; INDEX обновлён тем же CLI.
+После отдельного коммита статуса проверяется CI конечного SHA без повторного
+submit ради обновления SHA-свидетельства. PR #66 остаётся на ревью, без merge.

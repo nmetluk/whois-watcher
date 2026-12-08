@@ -11,6 +11,7 @@ owner: Codex
 session: docs/sessions/2026-12-06_task-0102-dns-transient-failures.md
 pr: https://github.com/nmetluk/whois-watcher/pull/64
 created: 2026-12-06
+merge_commit: 4005fdff0788b4b6ebae1d83a16dc27a6337dbaf
 ---
 
 # TASK-0102 — Сбой DNS не равен удалению записи

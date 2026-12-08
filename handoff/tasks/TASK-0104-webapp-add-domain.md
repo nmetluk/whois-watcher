@@ -1,7 +1,7 @@
 ---
 id: TASK-0104
 title: План развития и рабочее добавление домена в WebApp
-status: in_review
+status: claimed
 milestone: service-core
 adr: ""
 area: code
@@ -11,6 +11,7 @@ owner: Codex
 session: docs/sessions/2026-12-08_task-0104-webapp-add-domain.md
 pr: https://github.com/nmetluk/whois-watcher/pull/66
 created: 2026-12-08
+issue: https://github.com/nmetluk/whois-watcher/issues/70
 ---
 
 # TASK-0104 — План развития и рабочее добавление домена в WebApp
@@ -39,6 +40,34 @@ Ruff/Black/mypy, frontend build/test если затронут, полный CI,
 Отчёт в docs/sessions; реальная проверка владельцем отдельно от автотестов.
 Перед любым production deploy/migration — свежий проверенный ручной бекап,
 снимок релиза и план отката. Один таск — одна ветка — один PR.
+
+## Возобновление после приёмки handoff — 2026-12-09
+
+Назначение: [Issue #70](https://github.com/nmetluk/whois-watcher/issues/70),
+продолжение существующего [PR #66](https://github.com/nmetluk/whois-watcher/pull/66)
+в `task/0104-webapp-add-domain`. TASK-0133 уже принят в main через PR #69.
+Не создавать повторный claim, новую ветку или новый PR для этой реализации.
+
+1. В чистой рабочей копии fetch origin, открыть существующую task-ветку и
+   объединить свежий origin/main обычным merge без force push/rebase чужой
+   истории. Разрешить конфликты с сохранением всех принятых изменений.
+2. Сохранить VDS runs-on/переключатель, permissions, timeouts, случайные
+   localhost-порты и tmpfs PostgreSQL/Redis, новую CLI-логику/тесты handoff.
+   Frontend tests должны остаться в WebApp CI вместе с build.
+3. План и TASK-0104…0131 теперь опубликованы архитектором в main как
+   документация. Не перезаписывать STATE/ACTIVE устаревшей копией PR,
+   не терять TASK-0132/0133 и их done/merge evidence. INDEX пересобрать CLI.
+4. Через `status TASK-0104 claimed` обозначить доработку; проверить исходные
+   критерии feature и frontend/backend контракты на новой базе, исправить
+   выявленные дефекты внутри scope. Следующие фичи не реализовывать.
+5. Создать новый session-отчёт с фактической проверкой интеграции, сохранить
+   старый отчёт как историю, запушить и получить полный зелёный CI.
+   Сдать текущий head через новый submit; после коммита статуса проверить
+   CI финального SHA и вернуть PR архитектору без самостоятельного merge.
+
+Если публикация workflow блокируется credential scope, не удалять CI-тесты
+и не публиковать секреты: зафиксировать конкретную причину в Issue/отчёте.
+Production deploy в это назначение не входит.
 
 ## Миграции и границы текущего инкремента
 

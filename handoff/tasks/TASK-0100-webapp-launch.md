@@ -11,6 +11,7 @@ owner: Codex
 session: docs/sessions/2026-12-05_task-0100-webapp-launch.md
 pr: https://github.com/nmetluk/whois-watcher/pull/62
 created: 2026-12-05
+merge_commit: fa308d69e785ddd3ef84cdea4a4350ec17641849
 ---
 
 # TASK-0100 — Восстановление запуска WebApp

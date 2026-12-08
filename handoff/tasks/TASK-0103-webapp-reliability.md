@@ -11,6 +11,7 @@ owner: Codex
 session: docs/sessions/2026-12-06_task-0103-webapp-reliability.md
 pr: https://github.com/nmetluk/whois-watcher/pull/65
 created: 2026-12-06
+merge_commit: 1a7bf178a213d6766b8d8f0004fbf54929fb90c1
 ---
 
 # TASK-0103 — Контроль загрузки и компактные иконки WebApp

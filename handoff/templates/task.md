@@ -10,6 +10,8 @@ branch: ""
 owner: ""
 session: ""
 pr: ""
+validated_head_sha: ""
+merge_commit: ""
 created: YYYY-MM-DD
 ---
 
@@ -20,9 +22,11 @@ created: YYYY-MM-DD
 > `handoff/STATE.md` и репозитория.
 >
 > **Перед стартом (обязательно, см. `handoff/README.md`):**
-> `git checkout main && git pull --rebase origin main` → только потом
+> `git switch main`, затем `git pull --ff-only origin main` → только потом
 > `claim`. Ветка от устаревшего main откатывает чужую работу. Статусы —
-> только через `handoff.py status` (без `completed`). Миграции —
+> через CLI: `claim`, `submit --pr URL --session PATH`, `done` (после merge).
+> `validated_head_sha` записывается submit до коммита статуса; перед merge
+> проверить CI последнего head, не создавать цикл SHA-коммитов. Миграции —
 > `down_revision` сверить с актуальным alembic-head на свежем main.
 
 ## Цель

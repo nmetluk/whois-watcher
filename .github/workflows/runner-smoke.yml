@@ -1,0 +1,66 @@
+name: VDS runner smoke
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/**'
+      - 'scripts/provision_ci_runner.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runner-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    # Each host is checked separately, including Docker before real test jobs.
+    if: vars.CI_RUNNER_POOL == 'vds' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    name: Smoke (${{ matrix.host }})
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [runner-github, runner-github2, runner-github3]
+    runs-on: [self-hosted, linux, x64, whois-watcher-ci, '${{ matrix.host }}']
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: smoke-test-only
+        ports:
+          - 127.0.0.1::5432
+        options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=512m
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 127.0.0.1::6379
+        options: >-
+          --tmpfs /data:rw,size=64m
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - name: Verify rootless Docker and real services
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+          REDIS_CONTAINER: ${{ job.services.redis.id }}
+          PG_PORT: ${{ job.services.postgres.ports['5432'] }}
+          REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+        run: |
+          test "$(id -u)" != 0
+          docker info --format '{{json .SecurityOptions}}' | grep -q rootless
+          docker exec "$PG_CONTAINER" psql -U postgres -Atc 'SELECT 1' | grep -qx 1
+          docker exec "$REDIS_CONTAINER" redis-cli ping | grep -qx PONG
+          python3 - <<'PY'
+          import os
+          import socket
+          for key in ('PG_PORT', 'REDIS_PORT'):
+              with socket.create_connection(('127.0.0.1', int(os.environ[key])), timeout=5):
+                  pass
+          PY

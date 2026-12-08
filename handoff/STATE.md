@@ -665,3 +665,18 @@ boundary, frontend CI и безопасный отдельный деплой. �
 корректная активация со свежим проверенным дампом. Проверка на телефоне
 остаётся за владельцем. Main Mini App URL в BotFather отдельно от Bot API
 menu, в этой сессии не изменён и через Bot API не прочитан.
+
+## Последняя сессия — 2026-12-08 (TASK-0132)
+
+CI подготовлен для пула из трёх личных VDS: отдельные repository runner'ы,
+пользователь без sudo и rootless Docker на каждом. `CI_RUNNER_POOL=vds`
+включён; внешний fork штатно проверяется на GitHub-hosted runner'е, в настройках
+обязательно одобрение всех внешних участников. Ограничения постоянных публичных
+runner'ов и откат описаны в `docs/ci-runners.md`.
+
+[PR #67](https://github.com/nmetluk/whois-watcher/pull/67): полный CI на VDS зелёный,
+1196 тестов на реальных PostgreSQL/Redis, WebApp build, handoff и smoke всех
+трёх серверов. CI fixtures больше не поднимают второй комплект сервисов через
+Compose; данные сервисов в tmpfs не оставляют анонимные тома на диске.
+В `main` новая маршрутизация появится после merge. Production бота не менялся.
+Отчёт: `docs/sessions/2026-12-08_task-0132-vds-ci-runners.md`.

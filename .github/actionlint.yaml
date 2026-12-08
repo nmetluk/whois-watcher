@@ -1,0 +1,6 @@
+self-hosted-runner:
+  labels:
+    - whois-watcher-ci
+    - runner-github
+    - runner-github2
+    - runner-github3

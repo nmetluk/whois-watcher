@@ -10,6 +10,19 @@ from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
 import pytest
+from pytest_docker.plugin import get_cleanup_command, get_setup_command
+
+
+@pytest.fixture(scope="session")
+def docker_setup() -> list[str] | str:
+    """GitHub manages CI services; even the parent fixture must not start Compose."""
+    return [] if os.getenv("CI") else get_setup_command()
+
+
+@pytest.fixture(scope="session")
+def docker_cleanup() -> list[str] | str:
+    """Do not invoke Compose for GitHub-managed containers at teardown either."""
+    return [] if os.getenv("CI") else get_cleanup_command()
 
 
 @pytest.fixture(scope="session")

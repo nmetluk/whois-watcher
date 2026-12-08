@@ -1,7 +1,7 @@
 ---
 id: TASK-0133
 title: Handoff — безопасные статусы и проверка GitHub
-status: claimed
+status: in_review
 milestone: workflow
 adr: ""
 area: infra
@@ -12,7 +12,7 @@ session: docs/sessions/2026-12-09_task-0133-handoff-verified-transitions.md
 pr: https://github.com/nmetluk/whois-watcher/pull/69
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/68
-validated_head_sha: 98cb677d9643639fce2be79325f5607b6be9b7fe
+validated_head_sha: ffa7ea7a4a6988b3ae8e80d49348ad830064a98c
 ---
 
 # TASK-0133 — Handoff: безопасные статусы и проверка GitHub

@@ -120,3 +120,11 @@ bytes task/INDEX — остаться прежними.
 offline validate; результаты полного CI и повторного submit передаются в PR.
 Правка остаётся в той же task-ветке и PR #69. Workflow, VDS, production и
 чужие task-файлы не менялись; merge не выполняется.
+
+Повторный submit успешно проверил исправления на
+`ffa7ea7a4a6988b3ae8e80d49348ad830064a98c` и снова записал in_review через CLI.
+[CI исправлений](https://github.com/nmetluk/whois-watcher/actions/runs/48180017153):
+**1278 passed**, WebApp build и Ruff/Black/mypy успешны;
+[handoff validation](https://github.com/nmetluk/whois-watcher/actions/runs/48180017097)
+также успешен. После отдельного коммита статуса проверяется CI последнего
+SHA в PR #69; validated_head_sha больше не обновляется ради коммита статуса.

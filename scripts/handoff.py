@@ -221,7 +221,7 @@ def find_task(task_id: str) -> Path:
         raise WorkflowError("невалидный task id")
     matches = list(TASKS_DIR.glob(f"{task_id}-*.md"))
     if not matches:
-        sys.exit(f"error: задача {task_id} не найдена в {TASKS_DIR}")
+        raise WorkflowError(f"задача {task_id} не найдена в {TASKS_DIR}")
     if len(matches) != 1 or read_frontmatter(matches[0])[0].get("id") != task_id:
         raise WorkflowError(f"неоднозначная задача {task_id}")
     if sum(t.get("id") == task_id for t in load_tasks()) != 1:

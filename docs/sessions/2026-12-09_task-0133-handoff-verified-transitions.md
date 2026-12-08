@@ -35,10 +35,13 @@
 ошибки записи/git/gh/auth/network, submit/done и их status-alias, CI/SHA,
 небезопасные/неопубликованные отчёты, legacy и повторные вызовы.
 
-Локально: Ruff для scripts/handoff.py и src/tests, Black для изменённых
-файлов и src/tests, mypy src; целевые и общие unit-тесты. Полный PostgreSQL/Redis
-прогон — действующий CI на VDS; результаты последнего head передаются в PR.
-Результаты прогонов уточняются перед сдачей, а не считаются успешными заранее.
+Локально прошли 78 целевых тестов и 1250 unit-тестов, Ruff для scripts/handoff.py
+и src/tests, Black для изменённых файлов и src/tests, mypy src (164 файла),
+pre-commit и offline validate (102 задачи). Первоначальный общий unit-прогон
+в sandbox имел 11 ошибок: запрет bind localhost в существующих WebApp smoke
+тестах и последующие resource warnings. Повторный запуск с разрешённым
+localhost завершился 1250 passed. Полный PostgreSQL/Redis прогон выполняет
+действующий CI на VDS; ссылки на прогоны последнего head передаются в PR.
 
 ## Границы и решения для ревью
 

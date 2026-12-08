@@ -1,38 +1,37 @@
 # Текущее назначение
 
-**Обновлено: 2026-12-09.** Управляющая сессия — архитектор, исполнитель
-работает отдельно. GitHub — источник правды.
+**Обновлено: 2026-12-09.** Архитектор ведёт постановку/review/merge,
+исполнитель работает отдельно. GitHub — источник правды.
 
 ## Исполнителю
 
-Продолжить **[TASK-0104 — добавление домена в WebApp](tasks/TASK-0104-webapp-add-domain.md)**
-в существующем [PR #66](https://github.com/nmetluk/whois-watcher/pull/66),
-ветка `task/0104-webapp-add-domain`.
-[Назначение и вопросы — Issue #70](https://github.com/nmetluk/whois-watcher/issues/70).
+Назначена **[TASK-0105 — реальные настройки и профиль](tasks/TASK-0105-webapp-settings.md)**,
+[Issue #71](https://github.com/nmetluk/whois-watcher/issues/71).
+Начать с чистого актуального main через новый claim; ожидаемая ветка
+`task/0105-webapp-settings`, один новый PR. Зависимость TASK-0104 — done.
 
-Это возобновление прежней реализации: не выполнять новый claim и не создавать
-новый PR. Сначала интегрировать свежий origin/main, сохранить VDS CI и новый
-handoff, затем проверить исходные backend/frontend критерии, записать новый
-session-отчёт и пройти submit/CI текущего head. Детали — в task-файле.
-Production deploy в назначение не входит. Другие задачи не начинать.
+Задача: согласованные User settings GET/PATCH, реальные профиль/счётчики,
+сохраняемые язык/timezone/час/дни WHOIS/SSL, полный доступ к существующим
+переключателям и overrides UserDomain с ownership и строгой валидацией.
+Точные JSON↔ORM поля, пределы, null/false/partial patch, языковой приоритет
+и тесты описаны в task-файле. Не использовать несуществующий default_language
+как ORM поле; не показывать фиктивный success или профиль при ошибке.
 
-[Принятый план](../PLAN_service_development.md), TASK-0104…0131 и прежний отчёт
-TASK-0104 опубликованы в main как документация. Это не merge кода PR #66:
-фича TASK-0104 пока не принята, TASK-0105…0131 остаются запланированными.
-Статус/owner брать из task metadata; INDEX генерируется CLI.
+Вопросы — Issue/PR, результат — session + submit + CI финального SHA на review.
+Самостоятельного merge/deploy нет. Другие задачи не начинать.
 
 ## Завершено
 
-**TASK-0133** принят после повторного review:
-[PR #69](https://github.com/nmetluk/whois-watcher/pull/69), merge
-`99afc37fc8014e8bdbc937d2f75e5d17472ac2b6`.
-82 целевых теста, четыре независимые mutation-проверки, полный CI принятого
-head — 1278 passed. Новый `done` подтвердил настоящий merge через GitHub.
-Замечания по symlink-отчёту и ложноположительным тестам закрыты.
+- TASK-0104: [PR #66](https://github.com/nmetluk/whois-watcher/pull/66), merge
+  `89807bbca245b6896a646c1da3c33830ccb43203`. Добавление домена принято;
+  1298 backend + 16 frontend в CI, три VDS smoke зелёные.
+- TASK-0133: [PR #69](https://github.com/nmetluk/whois-watcher/pull/69), merge
+  `99afc37fc8014e8bdbc937d2f75e5d17472ac2b6`. Проверяемый handoff принят.
+- Оба done подтверждены новым CLI через GitHub. Production этими merge
+  не обновлялся; настоящий мобильный Telegram smoke не заявляется.
 
 ## Архитектору
 
-- Принять обновлённый PR #66 по task/session/CI финального SHA.
-- Следом по плану — TASK-0105 (настоящие настройки WebApp), после merge TASK-0104.
-- Не терять принятый объём; следующие этапы и отдельные аудиты — в плане.
-- Новое назначение оформлять в git/Issue, не только в приватном чате.
+Принять TASK-0105 по исходным критериям и текущему SHA/CI. Затем по
+[принятому плану](../PLAN_service_development.md) — TASK-0106 и дальнейшие задачи;
+после service-core отдельный аудит TASK-0129. Не терять оставшиеся рекомендации.

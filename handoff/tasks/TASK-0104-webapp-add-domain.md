@@ -1,7 +1,7 @@
 ---
 id: TASK-0104
 title: План развития и рабочее добавление домена в WebApp
-status: in_review
+status: done
 milestone: service-core
 adr: ""
 area: code
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/66
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/70
 validated_head_sha: cc19f29e3813c33983267c3b8e38ce48a756a959
+merge_commit: 89807bbca245b6896a646c1da3c33830ccb43203
 ---
 
 # TASK-0104 — План развития и рабочее добавление домена в WebApp

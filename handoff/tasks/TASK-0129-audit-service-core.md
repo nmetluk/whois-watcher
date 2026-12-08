@@ -39,3 +39,14 @@ Ruff/Black/mypy, frontend build/test если затронут, полный CI,
 Отчёт в docs/sessions; реальная проверка владельцем отдельно от автотестов.
 Перед любым production deploy/migration — свежий проверенный ручной бекап,
 снимок релиза и план отката. Один таск — одна ветка — один PR.
+
+
+## Дополнительный вход аудита от TASK-0104
+
+В отчёте `docs/sessions/2026-12-09_task-0104-webapp-add-domain-resume.md`
+исполнитель зафиксировал 18 advisories в tooling graph при 0 runtime
+advisories на момент его проверки. На аудите перепроверить актуальный
+lockfile через npm audit, классифицировать production/build/CI exposure,
+предложить безопасное обновление и проверить Vitest/jsdom/Node 22 и build.
+Исторические числа не считать текущим результатом аудита; зависимости
+не обновлять молча вне согласованного scope.

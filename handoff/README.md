@@ -14,12 +14,22 @@ git**. GitHub — единственный источник правды.
 
 Две роли:
 
-- **Архитектор** — работает в Cowork (Claude Desktop). Проектирует,
+- **Архитектор** — отдельная управляющая сессия. Проектирует,
   декомпозирует, **формирует файлы задач** в `handoff/tasks/`,
   коммитит и **пушит их сам**, ревьюит результаты и **мержит PR**.
-- **Исполнитель** — Claude Code на машине разработчика (имеет git PAT).
+- **Исполнитель** — отдельная исполнительская сессия с git-доступом.
   **Подхватывает** задачу из `handoff/tasks/`, выполняет в отдельной
   ветке, пишет per-session отчёт, открывает PR, пушит.
+
+Роли определяет владелец, независимо от приложения/модели. С 2026-12-08
+эта управляющая сессия ведётся как архитекторская; исполнение передаётся
+в отдельную сессию. Назначение и готовый стартовый текст — в
+[`ACTIVE.md`](ACTIVE.md) и [`prompts/EXECUTOR.md`](prompts/EXECUTOR.md).
+
+Файл `tasks/TASK-*.md` содержит спецификацию и статус; Issue — обсуждение
+и ссылка на спецификацию; PR — реализацию, review и CI. Итог из чата
+становится договорённостью после публикации в GitHub. Дублировать полный
+текст задачи в нескольких местах не нужно.
 
 ## Жёсткие правила (инварианты процесса)
 
@@ -51,7 +61,9 @@ git**. GitHub — единственный источник правды.
 handoff/
 ├── README.md            # этот файл — контракт протокола
 ├── STATE.md             # живой снимок состояния проекта (context carryover)
+├── ACTIVE.md            # назначение отдельной исполнительской сессии
 ├── INDEX.md             # АВТО-генерируемая доска задач (не править руками)
+├── prompts/             # стартовые тексты архитектора и исполнителя
 ├── tasks/               # файлы задач TASK-NNNN-slug.md (статус во frontmatter)
 ├── audits/              # отчёты аудита AUDIT-YYYY-MM-DD-area.md
 └── templates/           # шаблоны task / session-report / audit
@@ -95,17 +107,22 @@ git add handoff/ && git commit -m "task(NNNN): краткое название" 
 
 **Исполнитель — взять и сдать задачу:**
 ```
-git checkout main && git pull --rebase origin main   # ОБЯЗАТЕЛЬНО: свежий main
+git switch main
+git pull --ff-only origin main                     # ОБЯЗАТЕЛЬНО: свежий main
 python scripts/handoff.py list --status open
 python scripts/handoff.py claim TASK-NNNN     # ставит claimed + создаёт ветку
 # ... работа, тесты, per-session отчёт в docs/sessions/ ...
-python scripts/handoff.py status TASK-NNNN in_review
-git push -u origin task/NNNN-slug             # затем открыть PR
+git push -u origin task/NNNN-slug             # открыть PR, пока задача claimed
+# записать PR и session в claimed, закоммитить и запушить; дождаться CI
+python scripts/handoff.py status TASK-NNNN in_review --pr <URL> --session docs/sessions/SESSION-NNNN-slug.md
+# commit + push статуса; передать архитектору PR после зелёного CI нового SHA
 ```
 
 **Архитектор — принять:**
 ревью PR → merge в `main`. После merge:
-`python scripts/handoff.py done TASK-NNNN` (или авто-проставление в CI).
+`python scripts/handoff.py done TASK-NNNN`, затем commit + push статуса.
+CI пока не закрывает задачи автоматически. Автоматическая проверка переходов
+задана исполнителю в TASK-0133; до её реализации GitHub проверяется вручную.
 
 ## Правила, нарушение которых ломает мерж (read this)
 
@@ -114,7 +131,7 @@ git push -u origin task/NNNN-slug             # затем открыть PR
 код. Соблюдать строго:
 
 1. **Ветку резать ТОЛЬКО от свежего `main`.** Перед `claim` —
-   `git checkout main && git pull --rebase origin main`. Иначе ветка
+   `git switch main`, затем `git pull --ff-only origin main`. Иначе ветка
    тащит устаревшие файлы и при мерже **откатывает уже принятую работу**
    предыдущих тасков (PSL, миграции, бухгалтерию). Это случилось трижды.
 2. **Статусы — только из набора** `open | claimed | in_review | blocked |
@@ -137,4 +154,5 @@ git push -u origin task/NNNN-slug             # затем открыть PR
 
 1. `handoff/STATE.md` — где мы сейчас, что следующее.
 2. `docs/workflow.md` — подробности (ветки, коммиты, проверки, аудиты).
-3. `CLAUDE.md` — конвенции кода (async-only, репозитории, локали, миграции).
+3. `ACTIVE.md` — назначение следующей исполнительской сессии.
+4. `../AGENTS.md`, `../CLAUDE.md` — роли и технические конвенции.

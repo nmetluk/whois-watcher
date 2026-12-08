@@ -20,7 +20,7 @@ created: YYYY-MM-DD
 > `handoff/STATE.md` и репозитория.
 >
 > **Перед стартом (обязательно, см. `handoff/README.md`):**
-> `git checkout main && git pull --rebase origin main` → только потом
+> `git switch main`, затем `git pull --ff-only origin main` → только потом
 > `claim`. Ветка от устаревшего main откатывает чужую работу. Статусы —
 > только через `handoff.py status` (без `completed`). Миграции —
 > `down_revision` сверить с актуальным alembic-head на свежем main.

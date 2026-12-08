@@ -64,9 +64,11 @@ Production приложения, схема и данные БД этой зад
 
 ## PR
 
-[PR #67](https://github.com/nmetluk/whois-watcher/pull/67) — готов к review.
-Runner'ы зарегистрированы, `CI_RUNNER_POOL=vds` включён. Workflow ветки `main`
-переключится после merge PR; до merge старая версия main использует GitHub-hosted CI.
+[PR #67](https://github.com/nmetluk/whois-watcher/pull/67) слит 2026-12-08 по поручению
+владельца: merge `e1ef68799a44f10cff8826ada92517c02e75a7dc`.
+Runner'ы зарегистрированы, `CI_RUNNER_POOL=vds` включён, CI main на VDS зелёный:
+[CI](https://github.com/nmetluk/whois-watcher/actions/runs/48004058231),
+[handoff](https://github.com/nmetluk/whois-watcher/actions/runs/48004058249).
 
 ## Коммиты
 

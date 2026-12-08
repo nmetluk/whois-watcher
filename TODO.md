@@ -3,6 +3,11 @@
 История релизов — в [CHANGELOG.md](CHANGELOG.md). Этот файл описывает
 план следующих версий.
 
+Актуальное назначение между сессиями — [handoff/ACTIVE.md](handoff/ACTIVE.md).
+Сейчас приоритет — TASK-0133 (проверяемый handoff через GitHub).
+Принятый план развития и TASK-0104…0131 находятся в
+[PR #66](https://github.com/nmetluk/whois-watcher/pull/66), который ещё в review.
+
 ## Released
 
 | Версия | Тема | Дата |
@@ -33,8 +38,9 @@ Patch-релизы (`.1`/`.2`) с фиксами — в CHANGELOG.md. Полны
 Дорожная карта **subdomain + domain-intelligence** (ADR 035–039) полностью
 закрыта релизом **v0.12.0**. Работают пять осей наблюдения: WHOIS, SSL,
 DNS (A/AAAA/NS) с ASN-фильтрацией, email-инфраструктура (MX/SPF/DKIM/DMARC)
-и поддомены (enumeration + мониторинг новых/исчезнувших). Доска задач
-(`handoff/INDEX.md`) пуста — это точка выбора следующего крупного этапа.
+и поддомены (enumeration + мониторинг новых/исчезнувших). Текущее состояние
+задач — в `handoff/INDEX.md`; назначение следующей сессии — `handoff/ACTIVE.md`.
+Датированные этапы ниже сохраняются как история плана.
 
 ## v0.13 — Deep email + on-demand views (в работе, ADR 040)
 

@@ -1,7 +1,7 @@
 ---
 id: TASK-0101
 title: DNS: фильтр смены IP при прежних NS и достоверные уведомления
-status: in_review
+status: done
 milestone: operations
 adr: ""
 area: code
@@ -11,6 +11,7 @@ owner: Codex
 session: docs/sessions/2026-12-06_task-0101-dns-stable-ns.md
 pr: https://github.com/nmetluk/whois-watcher/pull/63
 created: 2026-12-06
+merge_commit: 72d12e3eeda8db1d8126a7414ebab536d99b7769
 ---
 
 # TASK-0101 — Уведомления о смене IP при неизменных NS

@@ -1,7 +1,7 @@
 ---
 id: TASK-0132
 title: CI: пул личных VDS runners и безопасное переключение
-status: in_review
+status: done
 milestone: operations
 adr: ""
 area: infra
@@ -11,6 +11,7 @@ owner: Codex
 session: docs/sessions/2026-12-08_task-0132-vds-ci-runners.md
 pr: https://github.com/nmetluk/whois-watcher/pull/67
 created: 2026-12-08
+merge_commit: e1ef68799a44f10cff8826ada92517c02e75a7dc
 ---
 
 # TASK-0132 — CI на личных VDS

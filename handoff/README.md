@@ -110,19 +110,20 @@ git add handoff/ && git commit -m "task(NNNN): краткое название" 
 git switch main
 git pull --ff-only origin main                     # ОБЯЗАТЕЛЬНО: свежий main
 python scripts/handoff.py list --status open
-python scripts/handoff.py claim TASK-NNNN     # ставит claimed + создаёт ветку
+python scripts/handoff.py claim TASK-NNNN --owner codex
+# commit + push claim: он пока только локальный, не глобальная блокировка
 # ... работа, тесты, per-session отчёт в docs/sessions/ ...
 git push -u origin task/NNNN-slug             # открыть PR, пока задача claimed
-# записать PR и session в claimed, закоммитить и запушить; дождаться CI
-python scripts/handoff.py status TASK-NNNN in_review --pr <URL> --session docs/sessions/SESSION-NNNN-slug.md
+# закоммитить и запушить отчёт; дождаться CI
+python scripts/handoff.py submit TASK-NNNN --pr <URL> --session docs/sessions/SESSION-NNNN-slug.md
 # commit + push статуса; передать архитектору PR после зелёного CI нового SHA
 ```
 
 **Архитектор — принять:**
 ревью PR → merge в `main`. После merge:
 `python scripts/handoff.py done TASK-NNNN`, затем commit + push статуса.
-CI пока не закрывает задачи автоматически. Автоматическая проверка переходов
-задана исполнителю в TASK-0133; до её реализации GitHub проверяется вручную.
+CLI проверяет факт merge через GitHub и записывает `merge_commit`; сам PR
+не мержит и Issue не закрывает. Автоматического завершения в CI нет.
 
 ## Правила, нарушение которых ломает мерж (read this)
 
@@ -156,3 +157,50 @@ CI пока не закрывает задачи автоматически. А�
 2. `docs/workflow.md` — подробности (ветки, коммиты, проверки, аудиты).
 3. `ACTIVE.md` — назначение следующей исполнительской сессии.
 4. `../AGENTS.md`, `../CLAUDE.md` — роли и технические конвенции.
+
+## Проверяемые переходы CLI
+
+`claim` требует open без owner/branch, завершённых зависимостей, чистого main
+и успешного fetch origin/main с точным совпадением HEAD. Проверяет отсутствие
+ветки локально и в origin, затем создаёт её и только после успеха пишет task
+и INDEX. `--no-git` отклоняется. При ошибке записи восстанавливаются исходные
+bytes обоих файлов; уже созданная ветка остаётся для проверки, чужие ветки
+не удаляются. Это защита от ошибок локального шага, а не распределённый lock:
+claim опубликован после commit/push; другой checkout может одновременно
+начать работу. Не использовать force push при конфликте публикации.
+
+`submit TASK --pr URL --session docs/sessions/report.md` и
+`status TASK in_review` используют одну проверку. Нужен существующий tracked
+Markdown-отчёт внутри docs/sessions (без traversal и любых symlink-компонентов,
+включая ссылки на цели внутри docs/sessions),
+чистая task-ветка, HEAD в origin и открытый non-draft PR того же repository,
+head-ветки и base=main. CLI читает GitHub через авторизованный `gh api`:
+check-runs и commit statuses запрашиваются для точного head SHA, с пагинацией.
+Обязательны успешные `WebApp build`, `Lint, type-check, tests`,
+`Validate handoff tasks`. Прочие проверки должны завершиться успешно;
+только optional check-runs могут иметь neutral/skipped. Pending, cancelled,
+failure и пустой набор обязательных checks блокируют сдачу. Ошибки git/gh,
+auth, сети или JSON не меняют task/INDEX. После checks повторно проверяется PR.
+
+`validated_head_sha` — свидетельство проверки кода **до коммита статуса**.
+После submit закоммить и запушь task/INDEX и дождись CI нового SHA. Не повторяй
+submit только для записи SHA этого коммита: это создало бы бесконечный цикл.
+Архитектор проверяет CI последнего head перед merge независимо от metadata.
+
+`done TASK` и `status TASK done` принимают in_review (или повторный done),
+проверяют PR из metadata и настоящий merged_at/merge commit через GitHub.
+Новые done требуют безопасный session и правильную task-ветку в metadata;
+локальная текущая ветка может быть main после merge. Повторный вызов не меняет
+свидетельство, если GitHub возвращает тот же merge.
+
+`status` не обходит claim/submit/done. Можно блокировать open/claimed/in_review
+с непустым reason; из blocked вернуться в open без branch или claimed с branch,
+либо пройти submit. Из in_review можно вернуться в claimed для исправлений.
+При выходе из blocked удаляется blocked_reason. Из done возврата нет.
+
+Offline `validate` проверяет ID/дубли, зависимости и циклы, branch, безопасный
+session у in_review/done, формат SHA и свежесть INDEX. Исторические done без
+PR/SHA сохранены; отсутствие evidence не означает новую проверку. Точные
+старые исключения (ADR/audit вместо session, прежние нестандартные ветки)
+зафиксированы в LEGACY_FIELDS скрипта. Это только offline-совместимость
+неизменённых исторических значений, не обход проверок новых переходов.

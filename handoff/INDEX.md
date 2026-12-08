@@ -2,13 +2,40 @@
 
 > АВТО-генерируется `python scripts/handoff.py board`. Не править руками.
 
-Всего задач: 102
+Всего задач: 130
 
 | ID | Статус | Майлстоун | ADR | Область | Тема | Ветка |
 |----|--------|-----------|-----|---------|------|-------|
 | TASK-0056 | open | v0.14.1 | — | code | v0.14 cleanup — подключить no_expiry_tlds + sweep getattr-на-ORM | — |
 | TASK-0065 | open | v0.15.1 | 042 | code | Бекапы — офсайт-копия + шифрование (durability) + мелочи аудита v0.15 | — |
-| TASK-0133 | in_review | workflow | — | infra | Handoff — безопасные статусы и проверка GitHub | task/0133-handoff-verified-transitions |
+| TASK-0105 | open | service-core | — | code | WebApp: реальные настройки и профиль | — |
+| TASK-0106 | open | service-core | — | code | WebApp: управление группами и привязкой доменов | — |
+| TASK-0107 | open | service-core | — | code | WebApp: рабочий независимый Wishlist | — |
+| TASK-0108 | open | service-core | — | code | WebApp: реальный импорт и экспорт портфеля | — |
+| TASK-0109 | open | service-core | — | code | WebApp: пагинация и устойчивый поиск большого портфеля | — |
+| TASK-0110 | open | service-core | — | code | WebApp: реальные счётчики и статистика | — |
+| TASK-0111 | open | notification-clarity | — | code | История домена: было → стало | — |
+| TASK-0112 | open | notification-clarity | — | code | Подтверждение тревожных изменений | — |
+| TASK-0113 | open | service-core | — | code | Свежесть данных отдельно для WHOIS/DNS/SSL/email | — |
+| TASK-0114 | open | service-core | — | code | Единый выпуск backend, миграций и WebApp | — |
+| TASK-0115 | open | notification-clarity | — | code | Профили уведомлений и массовое применение | — |
+| TASK-0116 | open | notification-clarity | — | code | Плановые работы и автоматическое восстановление уведомлений | — |
+| TASK-0117 | open | notification-clarity | — | code | Личный ежедневный и еженедельный дайджест | — |
+| TASK-0118 | open | notification-clarity | — | code | Объединение связанных событий портфеля | — |
+| TASK-0119 | open | notification-clarity | — | code | Инциденты: принял, напомнить позже, ожидаемое изменение | — |
+| TASK-0120 | open | new-monitoring | — | code | Мониторинг HTTP/HTTPS ответа сайта | — |
+| TASK-0121 | open | new-monitoring | — | code | Регулярный контроль DNSSEC и CAA | — |
+| TASK-0122 | open | new-monitoring | — | code | Уведомления о новых сертификатах в CT | — |
+| TASK-0123 | open | portfolio-tools | — | code | Личный ICS календарь доменов и сертификатов | — |
+| TASK-0124 | open | portfolio-tools | — | code | Предпросмотр и отмена массового импорта | — |
+| TASK-0125 | open | collaboration | — | code | Командные портфели и ответственные | — |
+| TASK-0126 | open | collaboration | — | code | API и исходящие подписанные webhooks | — |
+| TASK-0127 | open | service-core | — | code | Автоматическая проверка восстановления бекапов | — |
+| TASK-0128 | open | service-core | — | code | Автотесты пользовательских сценариев WebApp | — |
+| TASK-0129 | open | audit | — | audit | Аудит завершённого WebApp и выпуска | — |
+| TASK-0130 | open | audit | — | audit | Аудит уведомлений и инцидентов | — |
+| TASK-0131 | open | audit | — | audit | Аудит новых мониторингов и интеграций | — |
+| TASK-0104 | in_review | service-core | — | code | План развития и рабочее добавление домена в WebApp | task/0104-webapp-add-domain |
 | TASK-0001 | done | v0.8.1 | 034 | code | Багфикс wishlist ↔ tracked (авто-промоут) | task/0001-wishlist-tracked-fix |
 | TASK-0002 | done | v0.9.0 | 035 | code | PSL — зависимость tldextract + src/utils/domains.py | task/0002-psl-utils-domains |
 | TASK-0003 | done | v0.9.0 | 035 | code | Схема user_domains (registrable_domain, is_subdomain) + WHOIS-джойны | task/0003-subdomain-schema-whois-joins |
@@ -108,3 +135,4 @@
 | TASK-0102 | done | operations | — | code | DNS: временный сбой не означает удаление записи | task/0102-dns-transient-failures |
 | TASK-0103 | done | operations | — | code | WebApp: контроль загрузки и компактные иконки | task/0103-webapp-reliability |
 | TASK-0132 | done | operations | — | infra | CI: пул личных VDS runners и безопасное переключение | task/0132-vds-ci-runners |
+| TASK-0133 | done | workflow | — | infra | Handoff — безопасные статусы и проверка GitHub | task/0133-handoff-verified-transitions |

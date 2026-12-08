@@ -4,9 +4,9 @@
 план следующих версий.
 
 Актуальное назначение между сессиями — [handoff/ACTIVE.md](handoff/ACTIVE.md).
-Сейчас приоритет — TASK-0133 (проверяемый handoff через GitHub).
-Принятый план развития и TASK-0104…0131 находятся в
-[PR #66](https://github.com/nmetluk/whois-watcher/pull/66), который ещё в review.
+TASK-0133 принят; текущее назначение — TASK-0104 в PR #66.
+[Принятый план развития](PLAN_service_development.md) и TASK-0104…0131
+опубликованы в main; код PR #66 ещё проходит review.
 
 ## Released
 

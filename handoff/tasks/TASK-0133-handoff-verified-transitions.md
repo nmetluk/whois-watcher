@@ -1,7 +1,7 @@
 ---
 id: TASK-0133
 title: Handoff — безопасные статусы и проверка GitHub
-status: in_review
+status: done
 milestone: workflow
 adr: ""
 area: infra
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/69
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/68
 validated_head_sha: ffa7ea7a4a6988b3ae8e80d49348ad830064a98c
+merge_commit: 99afc37fc8014e8bdbc937d2f75e5d17472ac2b6
 ---
 
 # TASK-0133 — Handoff: безопасные статусы и проверка GitHub
@@ -145,14 +146,14 @@ Python pathlib/tempfile/subprocess, без Bash-only команд. В CI исп�
 
 ## Definition of Done
 
-- [ ] Исправлен ложный успех claim и защищены переходы submit/done
-- [ ] Поведенческие CLI/GitHub/legacy-тесты проходят без внешней сети
-- [ ] Ruff/Black для изменённых файлов и src/tests, mypy src чистые
-- [ ] Полный CI, PostgreSQL/Redis integration и handoff validation зелёные
-- [ ] Документация описывает фактические команды и границы доказательства SHA
-- [ ] Session-отчёт в docs/sessions с изменениями, тестами и открытыми вопросами
-- [ ] Task и INDEX обновлены через CLI, PR/session доступны в GitHub
-- [ ] PR открыт исполнителем; merge оставлен архитектору
+- [x] Исправлен ложный успех claim и защищены переходы submit/done
+- [x] Поведенческие CLI/GitHub/legacy-тесты проходят без внешней сети
+- [x] Ruff/Black для изменённых файлов и src/tests, mypy src чистые
+- [x] Полный CI, PostgreSQL/Redis integration и handoff validation зелёные
+- [x] Документация описывает фактические команды и границы доказательства SHA
+- [x] Session-отчёт в docs/sessions с изменениями, тестами и открытыми вопросами
+- [x] Task и INDEX обновлены через CLI, PR/session доступны в GitHub
+- [x] PR открыт исполнителем; merge оставлен архитектору
 
 ## Возврат архитектору
 

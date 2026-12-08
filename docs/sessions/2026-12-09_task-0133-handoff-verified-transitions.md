@@ -78,3 +78,45 @@ Ruff/Black/mypy; [handoff validation](https://github.com/nmetluk/whois-watcher/a
 [checks PR](https://github.com/nmetluk/whois-watcher/pull/69/checks) и передаёт
 архитектору конечный SHA и ссылки на прогоны, не обновляя validated_head_sha
 по кругу. Merge и production deploy остаются за отдельным поручением.
+
+## Доработка по архитекторскому ревью — 2026-12-09
+
+[Review 6250848521](https://github.com/nmetluk/whois-watcher/pull/69#pullrequestreview-6250848521)
+выявило два P2 на первоначальном head 3e6a72a: tracked symlink на ignored
+локальную цель принимался как опубликованный отчёт; два отрицательных теста
+маскировали отключение защиты устаревшим PR SHA после fixture commit/push.
+Новая регрессия до исправления воспроизвела успешный submit/in_review для
+`linked-report.md -> local-only.md` при отсутствии цели в HEAD.
+
+Исправление: safe_session отклоняет любой symlink-компонент относительного
+пути, включая сам Markdown-файл и ссылки на цели внутри docs/sessions.
+Проверка tracked-файла сохраняется. Добавлены четыре сценария: symlink-файл
+и symlink-каталог, каждый с ignored либо опубликованной целью. Фикстуры
+проверяют mode 120000 ссылки, наличие/отсутствие цели в Git HEAD и совпадение
+локального/удалённого SHA; отказ должен быть именно `session: symlink`, а
+bytes task/INDEX — остаться прежними.
+
+В прежних unsafe-session и ignored-report тестах SHA теперь берётся после
+всех fixture commit/push, дополнительно проверяется конкретная причина
+отказа. Проверены аналогичные setup-пути: сценарий unpublished HEAD также
+получает свежий SHA в PR/check mocks, чтобы при отключённой проверке origin
+он не проходил из-за другого PR/HEAD mismatch.
+
+После исправления **82 целевых теста проходят**. Mutation-проверка выполнена
+временной заменой каждой защиты с запуском отдельной регрессии; исходник
+после каждого прогона восстановлен. Все четыре мутации обнаружены: submit
+возвращал 0, а соответствующий тест падал на `assert 0 != 0` (не на ошибке
+фикстуры, git или pytest).
+
+| Временно отключённая защита | Тест, который стал красным |
+|---|---|
+| `git ls-files --error-unmatch session` | `test_submit_rejects_ignored_untracked_report` |
+| вызов `safe_session` в submit (заменён передачей пути) | `test_unsafe_sessions[docs/sessions/link.md]` |
+| `candidate.is_symlink()` с отказом в safe_session | `test_submit_rejects_symlink_report_components[False-file]` |
+| сравнение SHA HEAD и origin в submit | `test_submit_failures_preserve_bytes[unpublished]` |
+
+Мутабельные изменения и локальные тестовые Git-репозитории не публиковались.
+Проверки после восстановления: Ruff/Black scripts/handoff.py и src/tests, mypy src,
+offline validate; результаты полного CI и повторного submit передаются в PR.
+Правка остаётся в той же task-ветке и PR #69. Workflow, VDS, production и
+чужие task-файлы не менялись; merge не выполняется.

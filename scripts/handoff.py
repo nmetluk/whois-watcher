@@ -264,6 +264,11 @@ def safe_session(value: object) -> str:
     path = Path(text)
     if path.is_absolute() or ".." in path.parts or path.suffix != ".md":
         raise WorkflowError("session: нужен относительный Markdown-путь внутри docs/sessions/")
+    candidate = ROOT
+    for part in path.parts:
+        candidate = candidate / part
+        if candidate.is_symlink():
+            raise WorkflowError("session: symlink в пути отчёта запрещён")
     resolved = (ROOT / path).resolve()
     if (
         not text.startswith("docs/sessions/")

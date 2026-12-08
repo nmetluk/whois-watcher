@@ -304,7 +304,9 @@ def test_submit_and_status_alias(cli: ModuleType, alias: bool) -> None:
         "changed_head",
     ],
 )
-def test_submit_failures_preserve_bytes(cli: ModuleType, problem: str) -> None:
+def test_submit_failures_preserve_bytes(
+    cli: ModuleType, problem: str, capsys: pytest.CaptureFixture[str]
+) -> None:
     sha = prepare_submit(cli)
     pr = pr_data(sha)
     checks = checks_data(cli, sha)
@@ -343,6 +345,11 @@ def test_submit_failures_preserve_bytes(cli: ModuleType, problem: str) -> None:
         statuses[0]["statuses"] = [{"context": "external", "state": "pending"}]
     elif problem == "unpublished":
         commit(cli)
+        # Keep PR/check mocks current so only origin publication rejects this HEAD.
+        sha = git(cli.ROOT, "rev-parse", "HEAD")
+        pr = pr_data(sha)
+        checks = checks_data(cli, sha)
+        statuses = [{"sha": sha, "statuses": []}]
     elif problem == "dirty":
         (cli.ROOT / "user-file").write_text("dirty")
     elif problem == "wrong_branch":
@@ -364,6 +371,8 @@ def test_submit_failures_preserve_bytes(cli: ModuleType, problem: str) -> None:
                 assert submit(cli) != 0
         else:
             assert submit(cli) != 0
+    if problem == "unpublished":
+        assert "HEAD не опубликован в origin" in capsys.readouterr().err
     assert files(cli) == before
 
 
@@ -389,17 +398,22 @@ def test_optional_checks_can_be_neutral_or_skipped(cli: ModuleType, conclusion: 
         "docs/sessions/link.md",
     ],
 )
-def test_unsafe_sessions(cli: ModuleType, tmp_path: Path, session: str) -> None:
-    sha = prepare_submit(cli)
+def test_unsafe_sessions(
+    cli: ModuleType, tmp_path: Path, session: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    prepare_submit(cli)
     outside = tmp_path / "outside.md"
     outside.write_text("# Outside")
     if session.endswith("link.md"):
         (cli.SESSIONS_DIR / "link.md").symlink_to(outside)
         commit(cli)
         git(cli.ROOT, "push", "origin", BRANCH)
+    sha = git(cli.ROOT, "rev-parse", "HEAD")
+    assert git(cli.ROOT, "ls-remote", "--heads", "origin", BRANCH).split()[0] == sha
     before = files(cli)
     with github(cli, sha):
         assert submit(cli, "--session", session) != 0
+    assert "error: session:" in capsys.readouterr().err
     assert files(cli) == before
 
 
@@ -591,15 +605,20 @@ def test_invalid_github_json(cli: ModuleType) -> None:
     assert sha
 
 
-def test_submit_rejects_ignored_untracked_report(cli: ModuleType) -> None:
-    sha = prepare_submit(cli)
+def test_submit_rejects_ignored_untracked_report(
+    cli: ModuleType, capsys: pytest.CaptureFixture[str]
+) -> None:
+    prepare_submit(cli)
     (cli.ROOT / ".gitignore").write_text("docs/sessions/ignored.md\n")
     commit(cli)
     git(cli.ROOT, "push", "origin", BRANCH)
     (cli.SESSIONS_DIR / "ignored.md").write_text("# Not published")
+    sha = git(cli.ROOT, "rev-parse", "HEAD")
+    assert git(cli.ROOT, "ls-remote", "--heads", "origin", BRANCH).split()[0] == sha
     before = files(cli)
     with github(cli, sha):
         assert submit(cli, "--session", "docs/sessions/ignored.md") != 0
+    assert "git ls-files:" in capsys.readouterr().err
     assert files(cli) == before
 
 
@@ -631,3 +650,48 @@ def test_malformed_filename_fails_validate(cli: ModuleType) -> None:
     path.rename(path.with_name("TASK-0001.md"))
     cli.cmd_board(argparse.Namespace())
     assert cli.main(["validate"]) != 0
+
+
+@pytest.mark.parametrize("component", ["file", "directory"])
+@pytest.mark.parametrize("target_published", [False, True])
+def test_submit_rejects_symlink_report_components(
+    cli: ModuleType,
+    component: str,
+    target_published: bool,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    prepare_submit(cli)
+    if component == "file":
+        target = cli.SESSIONS_DIR / "local-only.md"
+        target.write_text("# Actual report\n")
+        link = cli.SESSIONS_DIR / "linked-report.md"
+        link.symlink_to(target.name)
+        session = "docs/sessions/linked-report.md"
+    else:
+        directory = cli.SESSIONS_DIR / "local-only"
+        directory.mkdir()
+        target = directory / "report.md"
+        target.write_text("# Actual report\n")
+        link = cli.SESSIONS_DIR / "linked"
+        link.symlink_to(directory.name, target_is_directory=True)
+        session = "docs/sessions/linked/report.md"
+    if not target_published:
+        (cli.ROOT / ".gitignore").write_text(target.relative_to(cli.ROOT).as_posix() + "\n")
+    commit(cli)
+    git(cli.ROOT, "push", "origin", BRANCH)
+    sha = git(cli.ROOT, "rev-parse", "HEAD")
+    assert git(cli.ROOT, "ls-remote", "--heads", "origin", BRANCH).split()[0] == sha
+    # The committed link does not publish an ignored target's Markdown bytes.
+    assert git(cli.ROOT, "ls-tree", "HEAD", "--", link.relative_to(cli.ROOT).as_posix()).startswith(
+        "120000 blob "
+    )
+    assert (
+        bool(git(cli.ROOT, "ls-tree", "HEAD", "--", target.relative_to(cli.ROOT).as_posix()))
+        is target_published
+    )
+    assert git(cli.ROOT, "status", "--porcelain", "--untracked-files=all") == ""
+    before = files(cli)
+    with github(cli, sha):
+        assert submit(cli, "--session", session) != 0
+    assert "session: symlink" in capsys.readouterr().err
+    assert files(cli) == before

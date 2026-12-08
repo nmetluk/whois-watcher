@@ -171,7 +171,8 @@ claim опубликован после commit/push; другой checkout мо�
 
 `submit TASK --pr URL --session docs/sessions/report.md` и
 `status TASK in_review` используют одну проверку. Нужен существующий tracked
-Markdown-отчёт внутри docs/sessions (без traversal и выхода через symlink),
+Markdown-отчёт внутри docs/sessions (без traversal и любых symlink-компонентов,
+включая ссылки на цели внутри docs/sessions),
 чистая task-ветка, HEAD в origin и открытый non-draft PR того же repository,
 head-ветки и base=main. CLI читает GitHub через авторизованный `gh api`:
 check-runs и commit statuses запрашиваются для точного head SHA, с пагинацией.

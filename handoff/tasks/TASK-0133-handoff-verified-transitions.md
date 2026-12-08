@@ -1,7 +1,7 @@
 ---
 id: TASK-0133
 title: Handoff — безопасные статусы и проверка GitHub
-status: in_review
+status: claimed
 milestone: workflow
 adr: ""
 area: infra

@@ -63,3 +63,18 @@ localhost завершился 1250 passed. Полный PostgreSQL/Redis про
 не имеет workflow scope. Необязательное изменение path-фильтра существующего
 handoff workflow исключено до публикации; набор CI и пул VDS не менялись.
 Основная реализация и тесты не требуют этого разрешения.
+
+## Сдача на ревью
+
+[PR #69](https://github.com/nmetluk/whois-watcher/pull/69) открыт без merge.
+Новый `submit` успешно проверил настоящий GitHub PR/CI на
+`98cb677d9643639fce2be79325f5607b6be9b7fe`, записал PR/session/validated_head_sha
+и перевёл только TASK-0133 в in_review; INDEX обновлён тем же CLI.
+
+На этом SHA: [полный CI](https://github.com/nmetluk/whois-watcher/actions/runs/48176945821)
+успешен, **1274 теста** с настоящими PostgreSQL/Redis, WebApp build,
+Ruff/Black/mypy; [handoff validation](https://github.com/nmetluk/whois-watcher/actions/runs/48176945702)
+тоже успешен. После коммита статуса исполнитель проверяет новый head через
+[checks PR](https://github.com/nmetluk/whois-watcher/pull/69/checks) и передаёт
+архитектору конечный SHA и ссылки на прогоны, не обновляя validated_head_sha
+по кругу. Merge и production deploy остаются за отдельным поручением.

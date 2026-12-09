@@ -55,7 +55,9 @@ def _date(value: datetime | None) -> str | None:
     return value.isoformat() if value is not None else None
 
 
-def wishlist_dto(row: Wishlist, cache: WhoisCache | None) -> dict[str, Any]:
+def wishlist_dto(
+    row: Wishlist, cache: WhoisCache | None, *, now: datetime | None = None
+) -> dict[str, Any]:
     known = bool(cache and (cache.last_successful_fetch_at or cache.expires_at or cache.registrar))
     registered = None
     # A successful query does not persist is_registered. Registries such as
@@ -63,7 +65,11 @@ def wishlist_dto(row: Wishlist, cache: WhoisCache | None) -> dict[str, Any]:
     if cache is not None and not cache.last_error and (cache.expires_at or cache.registrar):
         registered = True
     expiry = cache.expires_at if cache else None
-    days = (expiry - datetime.now(UTC)).days if expiry else None
+    days = (
+        (expiry.astimezone(UTC).date() - (now or datetime.now(UTC)).astimezone(UTC).date()).days
+        if expiry
+        else None
+    )
     return {
         "id": -row.id,
         "name": row.domain,
@@ -106,10 +112,15 @@ class WebAppWishlistService:
         self.limits = limits
         self.queue = queue
 
-    async def list(self, uid: int, *, limit: int, offset: int) -> dict[str, Any]:
-        rows, total = await self.wishlist.list_with_whois(uid, limit=limit, offset=offset)
+    async def list(
+        self, uid: int, *, limit: int, offset: int, q: str = "", sort: str = "added"
+    ) -> dict[str, Any]:
+        rows, total = await self.wishlist.list_with_whois(
+            uid, limit=limit, offset=offset, q=q, sort=sort
+        )
+        moment = datetime.now(UTC)
         return {
-            "items": [wishlist_dto(w, c) for w, c in rows],
+            "items": [wishlist_dto(w, c, now=moment) for w, c in rows],
             "total": total,
             "limit": limit,
             "offset": offset,

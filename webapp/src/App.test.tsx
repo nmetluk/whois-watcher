@@ -93,7 +93,7 @@ it('opens groups from the menu, filters portfolio and reloads membership in the 
   fireEvent.click(checkbox);
   await waitFor(() => expect(screen.getByRole<HTMLInputElement>('checkbox').checked).toBe(false));
   fireEvent.click(screen.getByRole('button', {name:messages.groupOpen+' Portfolio group'}));
-  await screen.findByText(messages.portfolioEmpty);
+  await screen.findByText(messages.portfolioNoMatches);
   expect(screen.getByRole('button', {name:messages.groupRemoveFilter})).toBeTruthy();
   fireEvent.click(screen.getByRole('button', {name:messages.groupRemoveFilter}));
   await screen.findByText('grouped.example');

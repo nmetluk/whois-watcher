@@ -11,6 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.bot.webapp import api
 from src.db.models import DomainGroup, User, UserDomain
 from src.db.repositories import DomainRepository, GroupRepository
+from src.db.repositories.webapp_portfolio import WebAppPortfolioRepository
+from src.services import webapp_portfolio
 from src.utils.group_fields import MAX_ID
 
 
@@ -69,6 +71,9 @@ def store(monkeypatch):
         yield create_autospec(AsyncSession, instance=True)
 
     monkeypatch.setattr(api, "get_session", session)
+    monkeypatch.setattr(
+        webapp_portfolio, "GroupRepository", create_autospec(GroupRepository, return_value=groups)
+    )
     monkeypatch.setattr(
         api, "GroupRepository", create_autospec(GroupRepository, return_value=groups)
     )
@@ -238,19 +243,22 @@ async def test_membership_idempotent(store):
 
 
 async def test_group_portfolio_passes_filter_before_page_and_preserves_total(store, monkeypatch):
-    domains = store[1]
-    domains.list_with_whois_filtered.return_value = ([], 123)
+    repo = create_autospec(WebAppPortfolioRepository, instance=True)
+    repo.page.return_value = ([], 123)
+    repo.caches.return_value = ({}, {}, {}, {})
     monkeypatch.setattr(
-        api, "_batch_caches", create_autospec(api._batch_caches, return_value=({}, {}, {}, {}))
+        webapp_portfolio,
+        "WebAppPortfolioRepository",
+        create_autospec(WebAppPortfolioRepository, return_value=repo),
     )
     async with client_for() as c:
         response = await c.get("/portfolio?group=10&limit=5&offset=10&filter=crit&q=abc")
         assert response.status == 200
         result = await response.json()
         assert result["total"] == 123 and result["offset"] == 10
-    kwargs = domains.list_with_whois_filtered.call_args.kwargs
-    assert kwargs["group_id"] == 10 and kwargs["webapp_filter"] == "crit"
-    assert kwargs["limit"] == 5 and kwargs["offset"] == 10 and kwargs["search_query"] == "abc"
+    uid, query, now = repo.page.call_args.args
+    assert uid == 17 and query.group == 10 and query.filter == "crit"
+    assert query.limit == 5 and query.offset == 10 and query.q == "abc"
     store[0].list_user_domain_ids_in_group.assert_not_awaited()
 
 

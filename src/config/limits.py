@@ -29,6 +29,8 @@ class Limits(BaseSettings):
         extra="ignore",
     )
 
+    webapp_search_max_chars: int = Field(512, ge=1)
+
     webapp_import_max_bytes: int = Field(5 * 1024 * 1024, ge=1)
 
     webapp_health_timeout_seconds: int = Field(15, ge=1, le=60)

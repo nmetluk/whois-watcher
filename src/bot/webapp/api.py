@@ -25,25 +25,23 @@ from src.bot.webapp.dependencies import WEBAPP_ARQ_REDIS, WEBAPP_LIMITS, WEBAPP_
 from src.bot.webapp.uploads import ImportRequestError, import_transport_limit, read_import_content
 from src.config.limits import Limits, get_limits
 from src.config.settings import Settings
-from src.db.models import User, UserDomain, WhoisCache
+from src.db.models import User, UserDomain
 from src.db.repositories import (
-    DNSCacheRepository,
     DomainRepository,
-    EmailIntelCacheRepository,
     GroupRepository,
-    SSLCacheRepository,
     SubdomainEnumCacheRepository,
     UserRepository,
     WhoisCacheRepository,
     WishlistRepository,
 )
 from src.db.repositories.notifications import NotificationRepository
+from src.db.repositories.webapp_portfolio import WebAppPortfolioRepository
 from src.db.session import get_session
 from src.services.audit import audit
 from src.services.csv_io import generate_user_csv, parse_domain_file
 from src.services.domains import DomainService
-from src.services.health_score import HealthInputs, compute_health_score
 from src.services.webapp_groups import GroupNotFoundError, WebAppGroupsService
+from src.services.webapp_portfolio import _days_left, _fmt_date, _shape_domain, portfolio_page
 from src.services.webapp_settings import (
     ProfileIdentity,
     SettingsNotFoundError,
@@ -56,210 +54,22 @@ from src.services.webapp_wishlist import (
     WishlistLimitError,
     WishlistQueueError,
     WishlistValidationError,
-    wishlist_page,
 )
 from src.services.whois_facade import WhoisFacade
 from src.utils.domains import registrable_domain as get_registrable
 from src.utils.group_fields import valid_id
 from src.utils.idn import from_punycode
+from src.utils.portfolio_query import PortfolioQuery, PortfolioQueryError
 
 logger = logging.getLogger(__name__)
-
-# WebApp filter ids (from design/webapp/v1/app/screen-list.jsx)
-_WEBAPP_FILTERS = {
-    "all",
-    "soon",
-    "crit",
-    "problem",
-    "expired",
-    "nodata",
-    "silent",
-    "wish",
-}
-
-_WEBAPP_SORTS = {"expiry", "name", "added", "health"}
 
 _ADD_SUCCESS_STATUSES = frozenset({"added", "added_pending", "already_tracked"})
 
 
-def _fmt_date(d: datetime | date | None) -> str | None:
-    """Format as DD.MM.YYYY for webapp model."""
-    if d is None:
-        return None
-    if isinstance(d, datetime):
-        d = d.date()
-    return f"{d.day:02d}.{d.month:02d}.{d.year:04d}"
-
-
-def _days_left(expires_at: datetime | None, now: datetime | None = None) -> int | None:
-    if expires_at is None:
-        return None
-    moment = now or datetime.now(UTC)
-    # naive vs aware: assume expires_at is aware or treat as UTC date
-    if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=UTC)
-    delta = (expires_at.date() - moment.date()).days
-    return delta
-
-
-def _shape_domain(
-    ud: UserDomain,
-    whois: WhoisCache | None,
-    ssl: Any | None,  # SSLCache
-    dns: Any | None,  # DNSCache
-    email: Any | None,  # EmailIntelCache
-    sub_count: int,
-    *,
-    now: datetime | None = None,
-    groups: list[int] | None = None,
-) -> dict[str, Any]:
-    """Shape one domain to the exact model from design/webapp/v1/README.md «Структура объекта домена»."""
-    no_data = whois is None or whois.expires_at is None
-    is_wish = False  # Wishlist membership is independent; note is private user text.
-
-    days_left = _days_left(whois.expires_at if whois else None, now)
-    reg = whois.registrar if whois else None
-    # Try to split registrar name/host if possible; for now registrar as both or from raw
-    registrar = reg
-    registrar_host = None
-
-    flags = list(whois.status) if whois and whois.status else []
-
-    # SSL shape
-    ssl_obj: dict[str, Any] | None = None
-    if ssl and ssl.has_certificate and ssl.not_after:
-        ssl_dl = _days_left(ssl.not_after, now)
-        grade = "A+"
-        if ssl_dl is not None and ssl_dl < 0:
-            grade = "expired"
-        elif ssl_dl is not None and ssl_dl < 14:
-            grade = "B"
-        # issuer
-        issuer = ssl.issuer_cn or ssl.issuer_o or "Unknown"
-        tls = "TLS 1.2"  # not tracked precisely; good enough
-        ssl_obj = {
-            "issuer": issuer,
-            "validTo": _fmt_date(ssl.not_after),
-            "daysLeft": ssl_dl,
-            "grade": grade,
-            "tls": tls,
-        }
-
-    # DNS shape
-    dns_obj: dict[str, Any] | None = None
-    if dns:
-        dns_obj = {
-            "a": list(dns.a_records or []),
-            "aaaa": list(dns.aaaa_records or []),
-            "ns": list(dns.ns_records or []),
-            "provider": None,  # not in cache yet (rir later)
-            "asn": (dns.asn_set[0] if dns.asn_set else None),
-            "asnOrg": None,
-            "dnssec": False,  # not tracked in current DNSCache; placeholder
-        }
-
-    # Email (from intel cache; поля модели EmailIntelCache — ADR 036:
-    # mx_records / spf_record+spf_mode / dmarc_policy+dmarc_subpolicy / dkim_selectors.
-    # НЕ использовать getattr с дефолтом — маскирует дрейф схемы (CLAUDE.md anti-drift).
-    email_obj: dict[str, Any] | None = None
-    if email:
-        mx: str | None = None
-        if email.mx_records:
-            first = email.mx_records[0]
-            # defensive: legacy/raw shape → str
-            mx = first.get("host") if isinstance(first, dict) else str(first)[:64]
-        dmarc = email.dmarc_policy or email.dmarc_subpolicy
-        email_obj = {
-            "mx": mx,
-            "hasMX": bool(email.mx_records),
-            "spf": bool(email.spf_record),
-            "dkim": bool(email.dkim_selectors),
-            "dmarc": dmarc,
-        }
-
-    # Health
-    hi = HealthInputs(
-        no_data=no_data,
-        days_left=days_left,
-        has_ssl=ssl_obj is not None,
-        ssl_days_left=ssl_obj["daysLeft"] if ssl_obj else None,
-        spf_ok=bool(email_obj and email_obj.get("spf")),
-        dmarc=email_obj.get("dmarc") if email_obj else None,
-        dnssec=bool(dns_obj and dns_obj.get("dnssec")) if dns_obj else False,
-        flags=flags,
-    )
-    health = compute_health_score(hi)
-
-    # Notify toggles from ud
-    notify = {
-        "expiry": bool(ud.notify_expiry),
-        "ns": bool(ud.notify_ns_change),
-        "registrar": bool(ud.notify_registrar_change),
-        "status": bool(ud.notify_status_change),
-    }
-
-    groups_list: list[int] = groups or []
-
-    return {
-        "id": ud.id,
-        "name": ud.domain,
-        "unicode": from_punycode(ud.domain),
-        "noData": no_data,
-        "isWishlist": is_wish,
-        "registered": _fmt_date(whois.created_at_registrar if whois else None),
-        "expires": _fmt_date(whois.expires_at if whois else None),
-        "updated": _fmt_date(whois.updated_at_registrar if whois else None),
-        "daysLeft": days_left,
-        "registrar": registrar,
-        "registrarHost": registrar_host,
-        "flags": flags,
-        "ssl": ssl_obj,
-        "dns": dns_obj,
-        "email": email_obj,
-        "subCount": sub_count,
-        "groups": groups_list,
-        "health": health,
-        "notify": notify,
-        "cost": 0,  # prices not tracked in DB yet (future billing/wishlist cost est.)
-        "addedAt": _fmt_date(ud.added_at),
-        "lastCheck": _fmt_date(whois.fetched_at if whois else None) or "недавно",
-    }
-
-
-async def _get_sub_count(repo: SubdomainEnumCacheRepository, registrable: str) -> int:
-    row = await repo.get(registrable)
-    if not row or not row.subdomains:
-        return 0
-    return len(row.subdomains)
-
-
 async def _batch_caches(
-    session: AsyncSession,
-    domains: list[str],
+    session: AsyncSession, domains: list[str]
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any]]:
-    """Batch fetch ssl/dns/email/sub for list of (full) domains. Returns maps domain->obj."""
-    ssl_repo = SSLCacheRepository(session)
-    dns_repo = DNSCacheRepository(session)
-    email_repo = EmailIntelCacheRepository(session)
-    sub_repo = SubdomainEnumCacheRepository(session)
-
-    ssl_map: dict[str, Any] = {}
-    dns_map: dict[str, Any] = {}
-    email_map: dict[str, Any] = {}
-    sub_map: dict[str, int] = {}
-
-    # Simple sequential for small pages (N=50); for perf later parallel or IN ()
-    for d in domains:
-        ssl_map[d] = await ssl_repo.get(d)
-        dns_map[d] = await dns_repo.get(d)
-        email_map[d] = await email_repo.get(d)
-        reg = get_registrable(d)
-        # sub count by registrable, cache once
-        if reg not in sub_map:
-            sub_map[reg] = await _get_sub_count(sub_repo, reg)
-        # for subdomain rows, still report subCount of parent? design shows per row
-
-    return ssl_map, dns_map, email_map, sub_map
+    return await WebAppPortfolioRepository(session).caches(domains)
 
 
 async def _batch_groups(session: AsyncSession, ud_ids: list[int]) -> dict[int, list[int]]:
@@ -277,175 +87,23 @@ routes = web.RouteTableDef()
 
 @routes.get("/portfolio")
 async def portfolio(request: web.Request) -> web.Response:
-    """GET /api/webapp/portfolio — server-paginated, filtered, searchable list.
-
-    Query:
-      filter= all|soon|crit|problem|expired|nodata|silent|wish
-      q= search (name or registrar)
-      sort= expiry|name|added|health
-      limit= , offset=
-    """
     user: User = request["user"]
-    f = (request.query.get("filter") or "all").lower()
-    if f not in _WEBAPP_FILTERS:
-        f = "all"
-    q = (request.query.get("q") or "").strip()
-    sort = (request.query.get("sort") or "expiry").lower()
-    if sort not in _WEBAPP_SORTS:
-        sort = "expiry"
     try:
-        limit = min(200, max(1, int(request.query.get("limit", "50"))))
-        offset = max(0, int(request.query.get("offset", "0")))
-    except ValueError:
-        limit, offset = 50, 0
-
-    group_id: int | None = None
-    gparam = request.query.get("group")
-    if gparam is not None:
-        try:
-            group_id = int(gparam)
-        except ValueError:
-            return web.json_response({"error": "not found"}, status=404)
-        if not valid_id(group_id):
-            return web.json_response({"error": "not found"}, status=404)
-
-    if f == "wish" and group_id is None:
-        return await _wishlist_operation(request, "list")
-
-    now = datetime.now(UTC)
-
-    async with get_session() as session:
-        dom_repo = DomainRepository(session)
-        grepo = GroupRepository(session)
-        if group_id is not None and await grepo.get(user.id, group_id) is None:
-            return web.json_response({"error": "not found"}, status=404)
-        # Use existing filtered (maps 'soon'->'expiring' etc internally)
-        # For webapp filters we map + post-filter for some (problem, silent, wish)
-        # To keep thin + reuse: fetch wider page then filter in mem for complex ones.
-        # For correctness with server total, we implement mapping + extra where for simple.
-        filter_map = {
-            "all": "all",
-            "soon": "expiring",
-            "crit": "critical",  # note: crit is <7, existing "critical" is bad statuses; we adjust post
-            "problem": "all",  # post filter
-            "expired": "expired",
-            "nodata": "no_data",
-            "silent": "muted",
-            "wish": "all",  # post + wishlist separate? for now use note or separate query
-        }
-        internal_f = filter_map.get(f, "all")
-
-        if group_id is not None:
-            rows, total = await dom_repo.list_with_whois_filtered(
-                user.id,
-                filter_type={
-                    "soon": "expiring",
-                    "expired": "expired",
-                    "nodata": "no_data",
-                    "silent": "muted",
-                }.get(f, "all"),
-                search_query=q,
-                limit=limit,
-                offset=offset,
-                now=now,
-                group_id=group_id,
-                webapp_filter=f,
-                sort=sort,
-            )
-            page_rows = rows
-        else:
-            rows, total = await dom_repo.list_with_whois_filtered(
-                user.id,
-                filter_type=internal_f,
-                search_query=q,
-                limit=limit * 2,  # overfetch for post-filters
-                offset=offset,
-                now=now,
-            )
-
-            # Post-process filters not covered by repo (crit vs problem, silent already in muted, wish handled)
-            filtered_rows = []
-            for ud, wh in rows:
-                dl = _days_left(wh.expires_at if wh else None, now)
-                is_problem = bool(
-                    (
-                        wh
-                        and wh.status
-                        and any(
-                            s in (wh.status or [])
-                            for s in ("clientHold", "pendingDelete", "redemptionPeriod")
-                        )
-                    )
-                    or False  # ssl expired later
-                )
-                is_crit = dl is not None and 0 <= dl < 7
-                is_silent = (
-                    not ud.notify_expiry
-                    and not ud.notify_ns_change
-                    and not ud.notify_registrar_change
-                    and not ud.notify_status_change
-                )
-                keep = True
-                if keep and f == "crit" and not is_crit:
-                    keep = False
-                if keep and f == "problem" and not is_problem:
-                    keep = False
-                if keep and f == "silent" and not is_silent:
-                    keep = False
-                if keep:
-                    filtered_rows.append((ud, wh))
-
-            # trim to limit after post filter
-            page_rows = filtered_rows[:limit]
-            # but since we overfetched from offset, adjust: better re-query or accept approx total for complex filters.
-            # For v1 accept that total is approximate for post-filters; real total would require count with same logic.
-            # Simpler: use the repo total for 'all' etc, for others recompute or live with it.
-
-        doms = [ud.domain for ud, _ in page_rows]
-        ssl_m, dns_m, email_m, sub_m = await _batch_caches(session, doms)
-
-        g_map: dict[int, list[int]] = {}
-        if page_rows:
-            udids = [ud.id for ud, _ in page_rows]
-            g_map = await _batch_groups(session, udids)
-
-        shaped = []
-        for ud, wh in page_rows:
-            reg = ud.registrable_domain or get_registrable(ud.domain)
-            sub_c = sub_m.get(reg, 0)
-            shaped.append(
-                _shape_domain(
-                    ud,
-                    wh,
-                    ssl_m.get(ud.domain),
-                    dns_m.get(ud.domain),
-                    email_m.get(ud.domain),
-                    sub_c,
-                    now=now,
-                    groups=g_map.get(ud.id),
-                )
-            )
-
-        # client-side sort is in proto; here we can re-sort page for consistency
-        if sort == "name":
-            shaped.sort(key=lambda d: d["name"])
-        elif sort == "added":
-            shaped.sort(key=lambda d: d.get("addedAt") or "", reverse=True)
-        elif sort == "health":
-            shaped.sort(key=lambda d: d.get("health") or 0, reverse=True)
-        # else expiry (default from repo)
-
-        return web.json_response(
-            {
-                "items": shaped,
-                "total": total,  # approx for some filters
-                "limit": limit,
-                "offset": offset,
-                "filter": f,
-                "sort": sort,
-                "q": q,
-            }
+        query = PortfolioQuery.parse(
+            request.query,
+            request.config_dict.get(WEBAPP_LIMITS, get_limits()).webapp_search_max_chars,
         )
+        if query.filter == "wish" and query.group is None:
+            return await _wishlist_operation(request, "list", query=query)
+        async with get_session() as session:
+            result = await portfolio_page(session, user.id, query, datetime.now(UTC))
+        return web.json_response(result)
+    except PortfolioQueryError as exc:
+        return web.json_response(
+            {"error": str(exc)}, status=404 if str(exc) == "not found" else 400
+        )
+    except GroupNotFoundError:
+        return web.json_response({"error": "not found"}, status=404)
 
 
 @routes.get("/domain/{domain_id:\\d+}")
@@ -806,7 +464,9 @@ async def detach_domain_group(request: web.Request) -> web.Response:
     return await _group_operation(request, "detach")
 
 
-async def _wishlist_operation(request: web.Request, operation: str) -> web.Response:
+async def _wishlist_operation(
+    request: web.Request, operation: str, *, query: PortfolioQuery | None = None
+) -> web.Response:
     user: User = request["user"]
     try:
         payload = None
@@ -815,10 +475,14 @@ async def _wishlist_operation(request: web.Request, operation: str) -> web.Respo
                 payload = await request.json()
             except (ValueError, UnicodeError):
                 raise WishlistValidationError("invalid_payload") from None
-        limit, offset = (
-            wishlist_page(request.query.get("limit", "50"), request.query.get("offset", "0"))
+        query = query or (
+            PortfolioQuery.parse(
+                request.query,
+                request.config_dict.get(WEBAPP_LIMITS, get_limits()).webapp_search_max_chars,
+                wishlist=True,
+            )
             if operation == "list"
-            else (50, 0)
+            else PortfolioQuery()
         )
         async with get_session() as session:
             service = WebAppWishlistService(
@@ -827,15 +491,19 @@ async def _wishlist_operation(request: web.Request, operation: str) -> web.Respo
                 get_limits(),
                 request.config_dict.get(WEBAPP_ARQ_REDIS),
             )
-            if operation == "list":
-                result = await service.list(user.id, limit=limit, offset=offset)
+            if operation == "list" and query.group is not None:
+                result = await portfolio_page(session, user.id, query, datetime.now(UTC))
+            elif operation == "list":
+                result = await service.list(
+                    user.id, limit=query.limit, offset=query.offset, q=query.q, sort=query.sort
+                )
             elif operation == "add":
                 result = await service.add(user.id, payload)
             else:
                 result = await service.remove(user.id, request.match_info["domain"])
         # Session committed before reporting success. Queue errors escaped it for rollback.
         return web.json_response(result, status=201 if result.get("status") == "added" else 200)
-    except WishlistValidationError as exc:
+    except (WishlistValidationError, PortfolioQueryError) as exc:
         return web.json_response({"error": str(exc)}, status=400)
     except WishlistLimitError:
         return web.json_response({"error": "limit_reached"}, status=409)

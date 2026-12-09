@@ -1,18 +1,18 @@
 ---
 id: TASK-0108
 title: WebApp: реальный импорт и экспорт портфеля
-status: claimed
+status: in_review
 milestone: service-core
 adr: ""
 area: code
 depends_on: [TASK-0104, TASK-0105, TASK-0106, TASK-0107]
 branch: task/0108-webapp-import-export
 owner: codex
-session: docs/sessions/2026-12-09_task-0108-webapp-import-export.md
+session: docs/sessions/2026-12-10_task-0108-csv-framing-review.md
 pr: https://github.com/nmetluk/whois-watcher/pull/78
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/77
-validated_head_sha: 6267eb09f739ce1110850024ef3aa9081704572d
+validated_head_sha: fdec877938659fe5ea6beedd7ef672882c87c7b7
 ---
 
 # TASK-0108 — WebApp: реальный импорт и экспорт портфеля

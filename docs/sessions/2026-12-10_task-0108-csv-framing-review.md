@@ -47,3 +47,12 @@ Production данные не использованы, deploy/merge не вып�
 
 Полный CI кода, повторный submit и отдельный CI финального коммита статуса
 проверяются перед передачей архитектору; ссылки будут добавлены ниже.
+
+Код `fdec877938659fe5ea6beedd7ef672882c87c7b7` прошёл полный
+[CI 48411928364](https://github.com/nmetluk/whois-watcher/actions/runs/48411928364)
+и [Handoff 48411928531](https://github.com/nmetluk/whois-watcher/actions/runs/48411928531).
+Логи подтверждают **1695 backend tests passed**, **107 frontend tests passed**,
+включая все пять новых PostgreSQL separator cases. Повторный submit успешен:
+TASK-0108 in_review, validated_head_sha — код выше. Статус и это evidence
+публикуются отдельным коммитом; его полный CI проверяется перед передачей.
+Submit ради SHA коммита статуса повторно не вызывается.

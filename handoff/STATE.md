@@ -5,9 +5,25 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-09 · TASK-0107 принята после исправления обоих P2, PR #76 слит (`5d0edf3`), done подтверждён через GitHub. Назначена TASK-0108 / Issue #77: импорт файлов и экспорт CSV.
+**Обновлено:** 2026-12-10 · TASK-0108 / PR #78 возвращена на доработку: один воспроизводимый P2 в CSV framing, merge отложен. Текущее назначение — исправить его в том же PR; TASK-0109 не начинать.
 
-## Актуальное назначение — 2026-12-09
+## Актуальное ревью — 2026-12-10
+
+- Проверен head `f5a6a05b3f6bea4149d2e146a329cd70c7ef83d7` PR #78 / Issue #77.
+  CI 1664 backend + 107 frontend, PostgreSQL transfer/rollback и handoff
+  зелёные; локально 116 parser/HTTP/download/CSV/add и 107 frontend проходят.
+- P2: str.splitlines в CSV iterator превращает U+2028/U+2029/U+0085/VT/FF
+  внутри ячейки note в новые CSV-записи. Воспроизведён root/subapp HTTP
+  export→multipart import с ORM/autospec: из одного домена получается два,
+  added_pending=1/already_tracked=1/total=2, новая запись и enqueue из note.
+- [Review](https://github.com/nmetluk/whois-watcher/pull/78#pullrequestreview-6269546663),
+  отчёт `docs/sessions/2026-12-10_architect-review-task-0108.md`.
+  Тот же PR/ветка, claimed → исправления/регрессии → submit/CI → повторное
+  ревью; нового claim нет, следующие задачи/deploy не поручены.
+- TASK-0104–0107 и TASK-0133 остаются done; production не менялся.
+  Текущая очередь — ACTIVE/INDEX, записи ниже — история.
+
+## Приёмка TASK-0107 и первоначальное назначение TASK-0108 — 2026-12-09
 
 - TASK-0107 / PR #76 принят на `c04368eade40676959a65c46b105eb63c8f30e0f`:
   оба P2 исправлены, review threads resolved. CI 1601 backend + 94 frontend,

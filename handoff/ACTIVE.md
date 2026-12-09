@@ -5,23 +5,27 @@
 
 ## Исполнителю
 
-Назначена **[TASK-0106 — группы и привязка доменов](tasks/TASK-0106-webapp-groups.md)**,
-[Issue #73](https://github.com/nmetluk/whois-watcher/issues/73).
+Назначена **[TASK-0107 — независимый Wishlist](tasks/TASK-0107-webapp-wishlist.md)**,
+[Issue #75](https://github.com/nmetluk/whois-watcher/issues/75).
 Начать с чистого актуального main через новый claim; ожидаемая ветка
-`task/0106-webapp-groups`, один новый PR. TASK-0104 и TASK-0105 — done.
+`task/0107-webapp-wishlist`, один новый PR. TASK-0104–0106 — done.
 
-Задача: настоящий GroupsScreen, создание/переименование/удаление, привязка и
-отвязка доменов, актуальные имена/counts и серверный фильтр группы. В task
-описаны явные DTO/валидация, omit/null для color/icon, владение обоими
-объектами, идемпотентность и запрос группы до LIMIT/OFFSET. Не подменять
-foreign/missing ответом ok и не считать total по текущей странице.
-Сохранить принятые add/settings/auth/handoff, RU/EN язык пользователя и VDS CI.
+Задача: настоящий Wishlist read/add/remove вместо audit-only успеха и stub.
+В task описаны строгая нормализация IDN/PSL, независимость UserDomain,
+duplicate до квоты, ARQ/кэш eTLD+1, честные DTO/total/paging и RU/EN UI.
+Включены узкие интеграционные исправления: cleanup сохраняет wishlist-only
+и tracked-поддоменные кэши, доставка использует точный sub.domain и не
+принимает first-fetch/ошибку за освобождение. Полный контракт — в task.
+Сохранить принятые add/settings/groups/auth/handoff и VDS CI.
 
 Вопросы — Issue/PR, результат — session + submit + CI финального SHA на review.
 Самостоятельного merge/deploy нет. Другие задачи не начинать.
 
 ## Завершено
 
+- TASK-0106: [PR #74](https://github.com/nmetluk/whois-watcher/pull/74), merge
+  `f7a0670d374e537e91a1e09fd3744cf795f4a2cc`. Группы приняты;
+  1512 backend + 78 frontend, PostgreSQL ownership/cascade/filter зелёные.
 - TASK-0105: [PR #72](https://github.com/nmetluk/whois-watcher/pull/72), merge
   `a424d873525f3ef0cb564137204ca6ed03688a5f`. Настройки приняты;
   1443 backend + 64 frontend в CI, PostgreSQL round-trip/ownership зелёные.
@@ -35,6 +39,6 @@ foreign/missing ответом ok и не считать total по текуще
 
 ## Архитектору
 
-Принять TASK-0106 по исходным критериям и текущему SHA/CI. Затем по
-[принятому плану](../PLAN_service_development.md) — TASK-0107 и дальнейшие задачи;
+Принять TASK-0107 по исходным критериям и текущему SHA/CI. Затем по
+[принятому плану](../PLAN_service_development.md) — TASK-0108 и дальнейшие задачи;
 после service-core отдельный аудит TASK-0129. Не терять оставшиеся рекомендации.

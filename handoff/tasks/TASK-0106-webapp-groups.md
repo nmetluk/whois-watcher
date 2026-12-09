@@ -1,7 +1,7 @@
 ---
 id: TASK-0106
 title: WebApp: управление группами и привязкой доменов
-status: in_review
+status: done
 milestone: service-core
 adr: ""
 area: code
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/74
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/73
 validated_head_sha: dbb7a645d3ba8fd84359153463cdc7a43ee9bf25
+merge_commit: f7a0670d374e537e91a1e09fd3744cf795f4a2cc
 ---
 
 # TASK-0106 — WebApp: управление группами и привязкой доменов

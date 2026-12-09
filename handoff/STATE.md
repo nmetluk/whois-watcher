@@ -5,21 +5,21 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-09 · TASK-0105 принят, PR #72 слит (`a424d87`), done подтверждён через GitHub. Следующее назначение — TASK-0106 / Issue #73: реальные группы и привязка доменов.
+**Обновлено:** 2026-12-09 · TASK-0106 принят, PR #74 слит (`f7a0670`), done подтверждён через GitHub. Следующее назначение — TASK-0107 / Issue #75: рабочий независимый Wishlist.
 
 ## Актуальное назначение — 2026-12-09
 
-- TASK-0105 / PR #72 принят на `f1e568229f79d42ffc4ca179f03d2692d6c53a9f`:
-  CI 1443 backend + 64 frontend, PostgreSQL round-trip/ownership, lint/types/build
-  и handoff зелёные. Независимо повторены 149 settings/auth тестов, 64 frontend
-  и сборка. Merge `a424d873525f3ef0cb564137204ca6ed03688a5f`, CLI done подтвердил факт.
-  Отчёт: `docs/sessions/2026-12-09_architect-accept-task-0105.md`.
-- Назначена TASK-0106 / Issue #73: новый claim из main, новая ветка/PR.
-  Спецификация уточнена по GroupRepository/API: CRUD, rename, nullable reset,
-  проверка обоих владельцев для membership, корректный серверный group-filter
-  до LIMIT/OFFSET, настоящие имена/counts и RU/EN UI.
-- TASK-0104 и TASK-0133 остаются done; их add/handoff регрессии, настройки
-  TASK-0105 и VDS CI сохраняются. Следующие фичи и production deploy в новое
+- TASK-0106 / PR #74 принят на `c883979e5957e2e05d1a5a952d5598d07bb8da80`:
+  CI 1512 backend + 78 frontend, оба новых PostgreSQL tests, lint/types/build
+  и handoff зелёные. Независимо повторены 223 groups/settings/auth backend-теста,
+  78 frontend и сборка. Merge `f7a0670d374e537e91a1e09fd3744cf795f4a2cc`, CLI done подтвердил факт.
+  Отчёт: `docs/sessions/2026-12-09_architect-accept-task-0106.md`.
+- Назначена TASK-0107 / Issue #75: новый claim из main, новая ветка/PR.
+  Спецификация уточнена по Wishlist/API/worker: реальные записи и список,
+  независимость tracking, лимиты/duplicate, PSL/ARQ родителя, чтение кэша,
+  cleanup wishlist-only и идентичность подписки поддомена при доставке.
+- TASK-0104, TASK-0105 и TASK-0133 остаются done; их add/settings/handoff,
+  принятые группы и VDS CI сохраняются. Следующие фичи и production deploy в новое
   назначение не входят. Merge этих задач не означает обновления production.
 - Из отчёта TASK-0104 tooling dependency-debt передан в плановый аудит 0129
   для актуальной перепроверки; runtime/mobile-проверки не выдумываются.

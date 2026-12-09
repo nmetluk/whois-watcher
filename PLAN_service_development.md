@@ -12,9 +12,11 @@ GitHub — источник состояния. Статусы задач — в
 
 TASK-0104 принят 2026-12-09: PR #66 / merge `89807bb` — добавление домена.
 TASK-0105 принят 2026-12-09: PR #72 / merge `a424d87` — настоящие профиль,
-настройки и существующие notification toggles/overrides. Код включён в main;
-production deploy этими merge не выполнялся. Следующее назначение —
-TASK-0106 / Issue #73 (группы), точная очередь в handoff/ACTIVE.md.
+настройки и существующие notification toggles/overrides.
+TASK-0106 принят 2026-12-09: PR #74 / merge `f7a0670` — группы, membership и
+серверный групповой фильтр. Код включён в main; production deploy этими merge
+не выполнялся. Следующее назначение — TASK-0107 / Issue #75 (Wishlist),
+точная очередь в handoff/ACTIVE.md.
 
 Предварительный шаг выполнен: PR #62–65 сверены и слиты в main после
 зелёного CI, их изменения уже применялись в production: запуск/безопасная раздача WebApp, IP/NS фильтр, обработка

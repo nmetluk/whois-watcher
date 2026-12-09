@@ -37,7 +37,7 @@ TASK-0109 сохранены. Новые receipt/history/freshness/ICS schemas �
 - Исходные 1716 unit tests прошли после backend refactor.
 - 95 новых read HTTP/ORM/autospec/strict-param/auth/DTO/реальных RU/EN locale
   tests проходят; DB failure не превращается в успешный empty response.
-- 142 frontend tests проходят, production build и прежний icon budget зелёные;
+- 146 frontend tests проходят, production build и прежний icon budget зелёные;
   icon assets/lockfiles не менялись. App RU/EN: More→stats/count reload,
   dashboard→matching list, Calendar >100/day/pages→tracked id, journal
   category/page/domainId/null links/no read, malformed/late/unmount guards.
@@ -54,3 +54,8 @@ TASK-0109 сохранены. Новые receipt/history/freshness/ICS schemas �
 Реальный мобильный Telegram smoke не заявляется. Workflow/VDS routing/auth/
 CORS/TTL, icon assets и lockfiles сохранены. Merge/deploy и следующие задачи
 не выполнялись. Открытых архитектурных вопросов нет.
+
+Дополнительные client regressions отвергают невозможные ISO dates и строки
+чужой категории Alerts вместо их отображения. PostgreSQL fixture специально
+имеет первые 100 healthy rows, а global top5 находится вне этого sample;
+HTTP identity получает реально сохранённый User.language из PostgreSQL.

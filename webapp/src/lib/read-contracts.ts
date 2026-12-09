@@ -19,6 +19,7 @@ function id(x:unknown):number {const n=num(x);if(n===0)bad();return n;}
 function list(x:unknown):unknown[] {if(!Array.isArray(x))bad();return x;}
 function iso(x:unknown,pattern:RegExp):string {const s=str(x);if(!pattern.test(s))bad();return s;}
 const DATE=/^\d{4}-\d{2}-\d{2}$/;
+function dateIso(x:unknown):string {const s=iso(x,DATE),d=new Date(s+'T00:00:00Z');if(Number.isNaN(d.getTime())||d.toISOString().slice(0,10)!==s||Number(s.slice(0,4))<1)bad();return s;}
 function timestamp(x:unknown):string {const s=str(x);if(!/^\d{4}-\d{2}-\d{2}T/.test(s)||Number.isNaN(Date.parse(s)))bad();return s;}
 function page(o:Obj) {const total=num(o.total),limit=num(o.limit),offset=num(o.offset);if(limit<1||limit>200)bad();return {total,limit,offset};}
 export function readStatistics(value:unknown):Statistics {
@@ -33,14 +34,15 @@ export function readStatistics(value:unknown):Statistics {
  return {...counts,avgHealth,renewalBudget:null,distribution,topRisks};
 }
 export function readCalendar(value:unknown):CalendarPage {
- const o=obj(value),p=page(o),month=iso(o.month,/^\d{4}-(0[1-9]|1[0-2])$/),day=o.day===null?null:iso(o.day,DATE);
+ const o=obj(value),p=page(o),month=iso(o.month,/^\d{4}-(0[1-9]|1[0-2])$/),day=o.day===null?null:dateIso(o.day);
+ if(Number(month.slice(0,4))<1||Number(month.slice(0,4))>9998)bad();
  if(day&&!day.startsWith(month+'-'))bad();
- const heat=Object.fromEntries(Object.entries(obj(o.heat)).map(([k,v])=>{if(!DATE.test(k)||!k.startsWith(month+'-'))bad();return[k,num(v)];}));
- const agenda=list(o.agenda).map(value=>{const r=obj(value);const dateIso=iso(r.dateIso,DATE);if(!dateIso.startsWith(month+'-')||(day&&dateIso!==day))bad();return {id:id(r.id),domain:str(r.domain),date:str(r.date),dateIso,daysLeft:signed(r.daysLeft)};});
+ const heat=Object.fromEntries(Object.entries(obj(o.heat)).map(([k,v])=>{if(dateIso(k)!==k||!k.startsWith(month+'-'))bad();return[k,num(v)];}));
+ const agenda=list(o.agenda).map(value=>{const r=obj(value);const itemDate=dateIso(r.dateIso);if(!itemDate.startsWith(month+'-')||(day&&itemDate!==day))bad();return {id:id(r.id),domain:str(r.domain),date:str(r.date),dateIso:itemDate,daysLeft:signed(r.daysLeft)};});
  if(agenda.length>p.limit||agenda.length>p.total)bad();return {month,day,heat,agenda,...p};
 }
 export function readJournal(value:unknown):JournalPage {
  const o=obj(value),p=page(o);if(o.readStateSupported!==false||o.unreadCount!==null||!['all','expiry','ssl','changes'].includes(str(o.filter)))bad();
  const items=list(o.items).map(value=>{const r=obj(value);if(r.unread!==null||!['expiry','ssl','changes','other'].includes(str(r.category)))bad();return{id:id(r.id),domainId:r.domainId===null?null:id(r.domainId),domain:str(r.domain),type:str(r.type),category:r.category as JournalCategory,daysBefore:r.daysBefore===null?null:signed(r.daysBefore),text:str(r.text),at:str(r.at),atIso:timestamp(r.atIso),unread:null};});
- if(items.length>p.limit||items.length>p.total)bad();return{items,...p,filter:o.filter as AlertCategory,readStateSupported:false,unreadCount:null};
+ if(items.length>p.limit||items.length>p.total||(o.filter!=='all'&&items.some(r=>r.category!==o.filter)))bad();return{items,...p,filter:o.filter as AlertCategory,readStateSupported:false,unreadCount:null};
 }

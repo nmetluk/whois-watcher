@@ -52,7 +52,7 @@ it.each(['ru','en'] as const)('journal uses domainId, null rows have no link, ca
  language=lang;const m=lang==='ru'?ru:en;render(<App/>);await screen.findByText(m.portfolioEmpty);fireEvent.click(screen.getByRole('button',{name:m.tabAlerts}));
  await screen.findByText('wish-only.example.com');expect(screen.queryByRole('button',{name:/wish-only/})).toBeNull();expect(screen.getByText(m.journalReadUnavailable)).toBeTruthy();
  fireEvent.click(screen.getByRole('button',{name:m.portfolioNext}));await waitFor(()=>expect(calls.mock.calls.some(([p])=>p.includes('/alerts?')&&p.includes('offset=50'))).toBe(true));await screen.findByText('wish-only.example.com');
- fireEvent.click(screen.getByRole('button',{name:m.journalCategories[2]}));await screen.findByText('wish-only.example.com');
+ fireEvent.click(screen.getByRole('button',{name:m.journalCategories[2]}));await screen.findByText('own.example.com');
  fireEvent.click(screen.getByRole('button',{name:m.tabDomains+': own.example.com'}));await screen.findByText('owned-detail.example.com');
  expect(calls.mock.calls.some(([p])=>p==='/api/webapp/domain/777')).toBe(true);expect(calls.mock.calls.some(([p])=>p.includes('/domain/9999')||p.includes('/alerts/read')||p.includes('/domain/1/'))).toBe(false);
 });
@@ -71,7 +71,7 @@ it('late journal and ownership replies after navigation cannot open a different 
  const base=respond,stale=deferred<Response>(),ownership=deferred<Response>();
  respond=async(url,init)=>{if(url.pathname.endsWith('/alerts')&&url.searchParams.get('filter')==='ssl')return stale.promise;if(url.pathname.endsWith('/777'))return ownership.promise;return base(url,init);};
  render(<App/>);await screen.findByText(ru.portfolioEmpty);fireEvent.click(screen.getByRole('button',{name:ru.tabAlerts}));await screen.findByText('wish-only.example.com');
- fireEvent.click(screen.getByRole('button',{name:ru.journalCategories[2]}));fireEvent.click(screen.getByRole('button',{name:ru.journalCategories[1]}));await screen.findByText('wish-only.example.com');await act(async()=>stale.reject(new Error('late error')));expect(screen.queryByRole('alert')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:ru.journalCategories[2]}));fireEvent.click(screen.getByRole('button',{name:ru.journalCategories[1]}));await screen.findByText('own.example.com');await act(async()=>stale.reject(new Error('late error')));expect(screen.queryByRole('alert')).toBeNull();
  fireEvent.click(screen.getByRole('button',{name:ru.tabDomains+': own.example.com'}));fireEvent.click(screen.getByRole('button',{name:ru.tabMore}));await screen.findByRole('heading',{name:ru.profileTitle});
  await act(async()=>ownership.resolve(json({id:777,name:'wrong-view.example.com',unicode:'wrong-view.example.com'})));expect(screen.queryByText('wrong-view.example.com')).toBeNull();
 });

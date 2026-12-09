@@ -33,7 +33,7 @@ async def owned(real_db_session):
     if os.getenv("CI") != "1":
         pytest.skip("real PostgreSQL services required")
     s = real_db_session
-    owner = await UserRepository(s).create(9_810_001)
+    owner = await UserRepository(s).create(9_810_001, language="en")
     other = await UserRepository(s).create(9_810_002)
     uid, oid = owner.id, other.id
     await s.commit()
@@ -71,9 +71,11 @@ async def test_global_statistics_match_portfolio_python_health_and_mutations(own
             {
                 "domain": d,
                 "expires_at": (
-                    NOW + timedelta(days=days[i % 10]) if days[i % 10] is not None else None
+                    NOW + timedelta(days=400 if i < 100 else days[i % 10])
+                    if i < 100 or days[i % 10] is not None
+                    else None
                 ),
-                "status": ["clientHold"] if i % 7 == 0 else [],
+                "status": ["clientHold"] if i >= 100 and i % 7 == 0 else [],
             }
             for i, d in enumerate(names)
         ],
@@ -83,8 +85,12 @@ async def test_global_statistics_match_portfolio_python_health_and_mutations(own
         [
             {
                 "domain": d,
-                "has_certificate": i % 3 != 0,
-                "not_after": NOW + timedelta(days=89 if i % 2 else 90) if i % 5 else None,
+                "has_certificate": i < 100 or i % 3 != 0,
+                "not_after": (
+                    NOW + timedelta(days=400 if i < 100 else 89 if i % 2 else 90)
+                    if i < 100 or i % 5
+                    else None
+                ),
             }
             for i, d in enumerate(names)
         ],
@@ -94,18 +100,19 @@ async def test_global_statistics_match_portfolio_python_health_and_mutations(own
         [
             {
                 "domain": d,
-                "last_successful_check_at": NOW if i % 3 else None,
-                "last_error": "failed" if i % 7 == 0 else None,
-                "spf_record": "v=spf1" if i % 2 else None,
-                "dmarc_policy": "reject" if i % 5 == 0 else None,
+                "last_successful_check_at": NOW if i < 100 or i % 3 else None,
+                "last_error": "failed" if i >= 100 and i % 7 == 0 else None,
+                "spf_record": "v=spf1" if i < 100 or i % 2 else None,
+                "dmarc_policy": "reject" if i < 100 or i % 5 == 0 else None,
                 "dmarc_subpolicy": None,
             }
             for i, d in enumerate(names)
         ],
     )
-    for sub in ["t0110-a.t0110-005.com", "t0110-b.t0110-005.com"]:
+    for sub in ["t0110-a.t0110-105.com", "t0110-b.t0110-105.com"]:
         await DomainRepository(s).add(uid, sub)
     await DomainRepository(s).add(oid, "t0110-foreign.com")
+    await WishlistRepository(s).add(oid, "t0110-foreign-wish.com")
     await s.execute(
         insert(Wishlist),
         [
@@ -148,6 +155,8 @@ async def test_global_statistics_match_portfolio_python_health_and_mutations(own
             for d, w in all_rows
         ]
         assert stats.avg_health == math.floor(sum(score for score, _ in scores) / 252)
+        first100 = {d.id for d, _ in all_rows if d.domain in names[:100]}
+        assert len(stats.top_risks) == 5 and all(r.id not in first100 for r in stats.top_risks)
         assert [(r.health, r.id) for r in stats.top_risks] == sorted(
             (score, did) for score, did in scores if score < 70
         )[:5]
@@ -405,7 +414,6 @@ async def test_committed_http_all_read_entrypoints_and_profile_counts(owned, mon
     from aiohttp.test_utils import TestClient, TestServer
 
     from src.bot.webapp import api
-    from src.db.models import User
 
     s, uid, oid = owned
     tracked = await DomainRepository(s).add(uid, "t0110-http.com")
@@ -435,7 +443,8 @@ async def test_committed_http_all_read_entrypoints_and_profile_counts(owned, mon
 
     @web.middleware
     async def auth(request, handler):
-        request["user"] = User(id=uid, telegram_id=9_810_001, language="en")
+        async with transaction() as fresh:
+            request["user"] = await UserRepository(fresh).get_by_id(uid)
         return await handler(request)
 
     monkeypatch.setattr(api, "get_session", transaction)

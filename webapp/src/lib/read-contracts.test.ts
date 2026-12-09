@@ -20,3 +20,5 @@ it('propagates unavailable read state and malformed endpoint errors',async()=>{
  vi.stubGlobal('fetch',vi.fn(async path=>String(path).endsWith('/read')?new Response(JSON.stringify({error:'read_state_unavailable'}),{status:501}):new Response('{}')));
  await expect(fetchStatistics()).rejects.toThrow('invalid_response');await expect(markAlertsRead([9999])).rejects.toThrow('read_state_unavailable');
 });
+it.each(['2026-02-30','0000-01-01','2026-12-99'])('rejects impossible ISO calendar date %s',date=>expect(()=>readCalendar({...calendar(date.slice(0,7)),heat:{[date]:1}})).toThrow('invalid_response'));
+it('rejects journal rows outside the requested category',()=>expect(()=>readJournal({...journal(),filter:'ssl'})).toThrow('invalid_response'));

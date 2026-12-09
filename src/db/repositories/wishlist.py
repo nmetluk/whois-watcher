@@ -144,7 +144,7 @@ class WishlistRepository(BaseRepository):
                 Wishlist.registrable_domain == WhoisCache.domain,
             )
             .where(Wishlist.user_id == user_id)
-            .order_by(Wishlist.added_at.desc())
+            .order_by(Wishlist.added_at.desc(), Wishlist.id.desc())
             .limit(limit)
             .offset(offset)
         )

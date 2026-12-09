@@ -395,9 +395,25 @@ _TOGGLE_FIELDS: tuple[tuple[str, str], ...] = (
 )
 
 
+def wishlist_actions_require_text(domain: str) -> bool:
+    """Whether either legacy callback cannot represent the full domain."""
+    try:
+        WishlistAction(action="track", domain=domain).pack()
+        WishlistAction(action="dismiss", domain=domain).pack()
+    except ValueError:
+        return True
+    return False
+
+
 def wishlist_available_actions(domain: str, *, lang: str) -> InlineKeyboardMarkup:
-    """Кнопки под уведомлением «домен освободился»."""
+    """Кнопки под уведомлением; длинный FQDN использует текстовый /add."""
     builder = InlineKeyboardBuilder()
+    if wishlist_actions_require_text(domain):
+        builder.button(
+            text=t("notifications.wishlist.available.button_dismiss", lang),
+            callback_data=WishlistAction(action="dismiss", domain="").pack(),
+        )
+        return builder.as_markup()
     builder.button(
         text=t("notifications.wishlist.available.button_track", lang),
         callback_data=WishlistAction(action="track", domain=domain).pack(),

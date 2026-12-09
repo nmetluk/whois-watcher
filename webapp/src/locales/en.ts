@@ -1,8 +1,10 @@
+import { wishlistEn } from './wishlist';
 import { groupsEn } from './groups';
 import { settingsEn } from './settings';
 import type { messages as russian } from './ru';
 
 export const messages: { [K in keyof typeof russian]: typeof russian[K] } = {
+  ...wishlistEn,
   ...groupsEn,
   ...settingsEn,
   telegramRequired: 'Open the app using the button in the Telegram bot. If it is already open in Telegram, close and reopen it.',

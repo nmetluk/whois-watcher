@@ -1,17 +1,18 @@
 ---
 id: TASK-0107
 title: WebApp: рабочий независимый Wishlist
-status: open
+status: in_review
 milestone: service-core
 adr: ""
 area: code
 depends_on: [TASK-0104, TASK-0105, TASK-0106]
-branch: ""
-owner: ""
-session: ""
-pr: ""
+branch: task/0107-webapp-wishlist
+owner: codex
+session: docs/sessions/2026-12-09_task-0107-review-fixes.md
+pr: https://github.com/nmetluk/whois-watcher/pull/76
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/75
+validated_head_sha: b93654cf836312493e62ff115c5a54e8892d1f7c
 ---
 
 # TASK-0107 — WebApp: рабочий независимый Wishlist

@@ -119,3 +119,11 @@ def test_shape_domain_with_real_ssl_and_dns_caches() -> None:
     assert obj["ssl"]["daysLeft"] == 60
     assert obj["dns"]["a"] == ["93.184.216.34"]
     assert obj["dns"]["asn"] == 15133
+
+
+def test_private_note_does_not_imply_wishlist_membership() -> None:
+    domain = _ud()
+    domain.note = "wishlist"
+    shaped = _shape_domain(domain, _whois(), None, None, None, 0, now=NOW)
+    assert shaped["isWishlist"] is False
+    assert "note" not in shaped

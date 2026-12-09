@@ -1,3 +1,4 @@
+import { WishlistScreen } from './screens/WishlistScreen';
 import { GroupsScreen } from './screens/GroupsScreen';
 import type { Group } from './lib/groups';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -8,7 +9,7 @@ import { DomainScreen } from './screens/DomainScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { CalendarScreen } from './screens/CalendarScreen';
 import { AlertsScreen } from './screens/AlertsScreen';
-import { MoreScreen, WishlistScreen, StatsScreen, ImportScreen } from './screens/MoreScreen';
+import { MoreScreen, StatsScreen, ImportScreen } from './screens/MoreScreen';
 import { AddScreen } from './screens/AddScreen';
 import { getLanguageRevision, setSavedLanguage, useMessages } from './locales';
 import { SettingsScreen } from './screens/SettingsScreen';
@@ -53,19 +54,19 @@ export default function App() {
   const go = (opts: any) => { setStack([]); if (opts.tab) setTab(opts.tab); if (opts.screen) { setTab('more'); push({ type: opts.screen }); } if (opts.filter) { goTab('list'); toast('Фильтр: ' + opts.filter); } };
 
   const openGroup = (group: Group) => { setGroupFilter(group); setGroupNotice(false); goTab('list'); };
-  const openDomain = (d: WebAppDomain) => push({ type: 'domain', id: d.id, d });
+  const openDomain = (d: WebAppDomain) => push(d.isWishlist || d.id < 0 ? { type: 'wishlist' } : { type: 'domain', id: d.id, d });
 
   // MainButton не используем: карточка домена имеет собственные quick-actions (TASK-0087)
   useEffect(() => { getTg()?.MainButton?.hide(); }, [top]);
 
   const showTabbar = !top;
   let headerTitle: string = messages[TABS.find(t => t.id === tab)!.label];
-  if (top) headerTitle = top.type === 'domain' ? (top.d?.unicode || 'Домен') : (top.type === 'add' ? messages.addDomainTitle : top.type === 'groups' ? messages.groupTitle : top.type === 'settings' ? messages.settingsTitle : top.type || 'Экран');
+  if (top) headerTitle = top.type === 'domain' ? (top.d?.unicode || 'Домен') : (top.type === 'add' ? messages.addDomainTitle : top.type === 'wishlist' ? messages.wishTitle : top.type === 'groups' ? messages.groupTitle : top.type === 'settings' ? messages.settingsTitle : top.type || 'Экран');
 
   const renderScreen = () => {
     if (top && top.type === 'domain') return <DomainScreen key={top.id} d={top.d} onBack={back} toast={toast} onOpenGroup={openGroup} />;
     if (top && top.type === 'groups') return <GroupsScreen onOpen={openGroup} />;
-    if (top && top.type === 'wishlist') return <WishlistScreen toast={toast} />;
+    if (top && top.type === 'wishlist') return <WishlistScreen />;
     if (top && top.type === 'stats') return <StatsScreen />;
     if (top && top.type === 'import') return <ImportScreen toast={toast} />;
     if (top && top.type === 'settings') return <SettingsScreen />;

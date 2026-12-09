@@ -8,7 +8,6 @@
 |----|--------|-----------|-----|---------|------|-------|
 | TASK-0056 | open | v0.14.1 | — | code | v0.14 cleanup — подключить no_expiry_tlds + sweep getattr-на-ORM | — |
 | TASK-0065 | open | v0.15.1 | 042 | code | Бекапы — офсайт-копия + шифрование (durability) + мелочи аудита v0.15 | — |
-| TASK-0107 | open | service-core | — | code | WebApp: рабочий независимый Wishlist | — |
 | TASK-0108 | open | service-core | — | code | WebApp: реальный импорт и экспорт портфеля | — |
 | TASK-0109 | open | service-core | — | code | WebApp: пагинация и устойчивый поиск большого портфеля | — |
 | TASK-0110 | open | service-core | — | code | WebApp: реальные счётчики и статистика | — |
@@ -33,6 +32,7 @@
 | TASK-0129 | open | audit | — | audit | Аудит завершённого WebApp и выпуска | — |
 | TASK-0130 | open | audit | — | audit | Аудит уведомлений и инцидентов | — |
 | TASK-0131 | open | audit | — | audit | Аудит новых мониторингов и интеграций | — |
+| TASK-0107 | in_review | service-core | — | code | WebApp: рабочий независимый Wishlist | task/0107-webapp-wishlist |
 | TASK-0001 | done | v0.8.1 | 034 | code | Багфикс wishlist ↔ tracked (авто-промоут) | task/0001-wishlist-tracked-fix |
 | TASK-0002 | done | v0.9.0 | 035 | code | PSL — зависимость tldextract + src/utils/domains.py | task/0002-psl-utils-domains |
 | TASK-0003 | done | v0.9.0 | 035 | code | Схема user_domains (registrable_domain, is_subdomain) + WHOIS-джойны | task/0003-subdomain-schema-whois-joins |

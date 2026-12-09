@@ -220,7 +220,7 @@ async def _enqueue_wishlist_notices(
         wishlist_subscribers = await WishlistRepository(session).get_subscribers_for_domain(domain)
 
     for sub in wishlist_subscribers:
-        await arq_redis.enqueue_job("send_wishlist_available_notice", sub.user_id, domain)
+        await arq_redis.enqueue_job("send_wishlist_available_notice", sub.user_id, sub.domain)
 
 
 async def _enqueue_change_notices(

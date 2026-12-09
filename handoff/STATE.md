@@ -5,9 +5,28 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-09 · TASK-0106 принят, PR #74 слит (`f7a0670`), done подтверждён через GitHub. Следующее назначение — TASK-0107 / Issue #75: рабочий независимый Wishlist.
+**Обновлено:** 2026-12-09 · TASK-0107 / PR #76 возвращена на доработку: два воспроизводимых P2, merge отложен. Текущее назначение — исправить их в том же PR; TASK-0108 не начинать.
 
-## Актуальное назначение — 2026-12-09
+## Актуальное ревью — 2026-12-09
+
+- Проверен head `2e1f39e7d404582c38fe4ce91b9b8ff974c8febf` PR #76 / Issue #75.
+  CI 1579 backend + 92 frontend и handoff зелёные; локально 75 Wishlist/backend
+  lifecycle и 92 frontend проходят. Зелёный CI не покрывает оба дефекта ниже.
+- P2: parser настоящей DENIC fixture даёт registered=True, но новый DTO
+  возвращает False при отсутствии expiry/registrar. Для неоднозначного кэша
+  нужен unknown/null, а не утверждение об отсутствии регистрации.
+- P2: валидный поддомен из 62 ASCII символов роняет sender до send_message:
+  `WishlistAction.pack` превышает 64 байта. Нужна безопасная клавиатура либо
+  локализованный текстовый путь для длинного payload; точный sub.domain
+  в exists/mark_notified сохраняется.
+- [Review](https://github.com/nmetluk/whois-watcher/pull/76#pullrequestreview-6252705722),
+  отчёт `docs/sessions/2026-12-09_architect-review-task-0107.md`.
+  Исполнитель продолжает ту же ветку/PR с claimed → submit → CI → повторное
+  ревью; нового claim нет, следующие задачи/deploy не поручены.
+- TASK-0104–0106 и TASK-0133 остаются done; production не менялся.
+  Текущая очередь — ACTIVE/INDEX, записи ниже — история.
+
+## Приёмка TASK-0106 и первоначальное назначение TASK-0107 — 2026-12-09
 
 - TASK-0106 / PR #74 принят на `c883979e5957e2e05d1a5a952d5598d07bb8da80`:
   CI 1512 backend + 78 frontend, оба новых PostgreSQL tests, lint/types/build

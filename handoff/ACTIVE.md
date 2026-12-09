@@ -7,8 +7,30 @@
 
 Назначена **[TASK-0107 — независимый Wishlist](tasks/TASK-0107-webapp-wishlist.md)**,
 [Issue #75](https://github.com/nmetluk/whois-watcher/issues/75).
-Начать с чистого актуального main через новый claim; ожидаемая ветка
-`task/0107-webapp-wishlist`, один новый PR. TASK-0104–0106 — done.
+Продолжить **существующий [PR #76](https://github.com/nmetluk/whois-watcher/pull/76)**
+в ветке `task/0107-webapp-wishlist`. TASK-0104–0106 — done.
+Новый claim/ветку/PR не создавать. В чистой копии fetch, открыть эту ветку,
+интегрировать актуальные документы main без потери кода, через CLI перевести
+in_review → claimed для доработки; затем снова submit/CI точного head.
+
+## Результат ревью — исправить в том же PR
+
+Проверен `2e1f39e7d404582c38fe4ce91b9b8ff974c8febf`, CI зелёный, но найдены два P2.
+[Review](https://github.com/nmetluk/whois-watcher/pull/76#pullrequestreview-6252705722):
+
+- Настоящая DENIC fixture парсится registered=True, но Wishlist DTO превращает
+  отсутствие expiry/registrar в False. Неоднозначный кэш должен быть unknown;
+  добавить parser→cache→DTO/GET и frontend регрессии.
+- Исходный длинный sub.domain теперь попадает в sender, legacy callback >64
+  байт роняет клавиатуру до отправки. Сохранить точную идентичность подписки,
+  обеспечить доставку и безопасные callbacks/локализованный текстовый fallback;
+  sender-тесты без мока клавиатуры на длинный ASCII/IDN, RU/EN, send/removal/failure.
+
+Решения и точные критерии — в task и inline review. Отчёт:
+`docs/sessions/2026-12-09_architect-review-task-0107.md`.
+Merge отложен; к TASK-0108 не переходить.
+
+## Исходный scope сохраняется
 
 Задача: настоящий Wishlist read/add/remove вместо audit-only успеха и stub.
 В task описаны строгая нормализация IDN/PSL, независимость UserDomain,
@@ -39,6 +61,6 @@ duplicate до квоты, ARQ/кэш eTLD+1, честные DTO/total/paging и
 
 ## Архитектору
 
-Принять TASK-0107 по исходным критериям и текущему SHA/CI. Затем по
+Повторно проверить оба P2 и принять TASK-0107 по текущему SHA/CI. Затем по
 [принятому плану](../PLAN_service_development.md) — TASK-0108 и дальнейшие задачи;
 после service-core отдельный аудит TASK-0129. Не терять оставшиеся рекомендации.

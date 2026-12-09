@@ -13,7 +13,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from contextlib import suppress
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from aiohttp import web
@@ -34,14 +34,14 @@ from src.db.repositories import (
     WhoisCacheRepository,
     WishlistRepository,
 )
-from src.db.repositories.notifications import NotificationRepository
 from src.db.repositories.webapp_portfolio import WebAppPortfolioRepository
 from src.db.session import get_session
+from src.services import webapp_reads
 from src.services.audit import audit
 from src.services.csv_io import generate_user_csv, parse_domain_file
 from src.services.domains import DomainService
 from src.services.webapp_groups import GroupNotFoundError, WebAppGroupsService
-from src.services.webapp_portfolio import _days_left, _fmt_date, _shape_domain, portfolio_page
+from src.services.webapp_portfolio import _shape_domain, portfolio_page
 from src.services.webapp_settings import (
     ProfileIdentity,
     SettingsNotFoundError,
@@ -60,6 +60,7 @@ from src.utils.domains import registrable_domain as get_registrable
 from src.utils.group_fields import valid_id
 from src.utils.idn import from_punycode
 from src.utils.portfolio_query import PortfolioQuery, PortfolioQueryError
+from src.utils.webapp_read_contracts import AlertsQuery, CalendarQuery
 
 logger = logging.getLogger(__name__)
 
@@ -166,156 +167,38 @@ async def domain_detail(request: web.Request) -> web.Response:
         return web.json_response(obj)
 
 
+@routes.get("/statistics")
 @routes.get("/dashboard")
 async def dashboard(request: web.Request) -> web.Response:
-    """GET /api/webapp/dashboard — portfolio summary."""
     user: User = request["user"]
-    now = datetime.now(UTC)
     async with get_session() as session:
-        dom_repo = DomainRepository(session)
-        stats = await dom_repo.get_user_stats(user.id, now=now)
-
-        # Compute avg health + top risks (sample of worst)
-        rows, _ = await dom_repo.list_with_whois(user.id, limit=500, offset=0)
-        doms = [ud.domain for ud, _wh in rows]  # type: ignore[misc]
-        ssl_m, dns_m, email_m, sub_m = await _batch_caches(session, doms[:100])  # limit compute
-
-        healths = []
-        risks = []
-        ssl_near = 0
-        no_dmarc = 0
-        sample_uds = [ud for ud, _ in rows[:100]]  # type: ignore[misc]
-        g_map = await _batch_groups(session, [ud.id for ud in sample_uds])
-        for ud, wh in rows[:100]:  # type: ignore[misc]
-            reg = ud.registrable_domain or get_registrable(ud.domain)
-            shaped = _shape_domain(
-                ud,
-                wh,
-                ssl_m.get(ud.domain),
-                dns_m.get(ud.domain),
-                email_m.get(ud.domain),
-                sub_m.get(reg, 0),
-                now=now,
-                groups=g_map.get(ud.id),
-            )
-            healths.append(shaped["health"])
-            if shaped["health"] < 70:
-                risks.append(
-                    {
-                        "id": shaped["id"],
-                        "name": shaped["name"],
-                        "unicode": shaped["unicode"],
-                        "registrar": shaped["registrar"],
-                        "noData": shaped["noData"],
-                        "isWishlist": shaped["isWishlist"],
-                        "health": shaped["health"],
-                        "daysLeft": shaped["daysLeft"],
-                    }
-                )
-            # TASK-0087: KPI считаем по тому же сэмплу (раньше хардкод 0)
-            ssl_obj = shaped.get("ssl")
-            if ssl_obj and ssl_obj["daysLeft"] is not None and ssl_obj["daysLeft"] < 90:
-                ssl_near += 1
-            email_obj = shaped.get("email")
-            if email_obj is not None and not email_obj.get("dmarc"):
-                no_dmarc += 1
-        avg_health = int(sum(healths) / len(healths)) if healths else 0
-        risks.sort(key=lambda r: r["health"])
-        top_risks = risks[:5]
-
-        # Budget: not tracked, return 0
-        return web.json_response(
-            {
-                "totalDomains": stats.total,
-                "expiring30": stats.expiring_30,
-                "sslNear": ssl_near,
-                "noDmarc": no_dmarc,
-                "avgHealth": avg_health,
-                "topRisks": top_risks,
-                "renewalBudget": 0,
-                "distribution": {
-                    "0-30": stats.expiring_30,
-                    "30-90": stats.expiring_90 - stats.expiring_30,
-                    "90+": stats.with_data - stats.expiring_90,
-                },
-            }
-        )
+        result = await webapp_reads.statistics(session, user.id, datetime.now(UTC))
+    return web.json_response(result.model_dump(mode="json", by_alias=True))
 
 
 @routes.get("/calendar")
 async def calendar(request: web.Request) -> web.Response:
-    """GET /api/webapp/calendar?month=2026-06 — heat map + agenda."""
     user: User = request["user"]
-    month_str = request.query.get("month")
+    now = datetime.now(UTC)
     try:
-        if month_str:
-            y, m = map(int, month_str.split("-")[:2])
-            month_start = date(y, m, 1)
-        else:
-            today = date.today()
-            month_start = date(today.year, today.month, 1)
-    except Exception:
-        today = date.today()
-        month_start = date(today.year, today.month, 1)
-
-    # next month
-    if month_start.month == 12:
-        next_month = date(month_start.year + 1, 1, 1)
-    else:
-        next_month = date(month_start.year, month_start.month + 1, 1)
-
+        query = CalendarQuery.parse(request.query, now)
+    except PortfolioQueryError as exc:
+        return web.json_response({"error": str(exc)}, status=400)
     async with get_session() as session:
-        dom_repo = DomainRepository(session)
-        # Get all for user (up to 50k ok for calendar? use iter)
-        pairs = await dom_repo.iter_all_with_whois(user.id)
-        heat: dict[str, int] = {}
-        agenda: list[dict[str, Any]] = []
-        for ud, wh in pairs:
-            if not wh or not wh.expires_at:
-                continue
-            exp_d = wh.expires_at.date()
-            if month_start <= exp_d < next_month:
-                key = exp_d.isoformat()
-                heat[key] = heat.get(key, 0) + 1
-                agenda.append(
-                    {
-                        "date": _fmt_date(exp_d),
-                        "domain": ud.domain,
-                        "daysLeft": _days_left(wh.expires_at),
-                        "id": ud.id,
-                    }
-                )
-        # sort agenda by date
-        agenda.sort(key=lambda a: a["date"])
-        return web.json_response(
-            {
-                "month": month_start.strftime("%Y-%m"),
-                "heat": heat,
-                "agenda": agenda[:100],  # cap
-            }
-        )
+        result = await webapp_reads.calendar(session, user.id, query, now)
+    return web.json_response(result.model_dump(mode="json", by_alias=True))
 
 
 @routes.get("/alerts")
 async def alerts(request: web.Request) -> web.Response:
-    """GET /api/webapp/alerts — recent notifications (from sent_notifications)."""
     user: User = request["user"]
+    try:
+        query = AlertsQuery.parse(request.query)
+    except PortfolioQueryError as exc:
+        return web.json_response({"error": str(exc)}, status=400)
     async with get_session() as session:
-        notif_repo = NotificationRepository(session)
-        recent = await notif_repo.get_recent(user.id, limit=50)
-        items = []
-        for n in recent:
-            items.append(
-                {
-                    "id": n.id,
-                    "domain": n.domain,
-                    "type": n.notification_type,
-                    "text": f"{n.notification_type} {n.days_before or ''}",
-                    "at": _fmt_date(n.sent_at) or "",
-                    "unread": False,  # no read flag yet
-                }
-            )
-        return web.json_response({"items": items, "unreadCount": 0})
+        result = await webapp_reads.alerts(session, user.id, query, user.language)
+    return web.json_response(result.model_dump(mode="json", by_alias=True))
 
 
 async def _settings_operation(request: web.Request, operation: str) -> web.Response:
@@ -665,20 +548,7 @@ async def update_settings(request: web.Request) -> web.Response:
 
 @routes.post("/alerts/read")
 async def mark_alerts_read(request: web.Request) -> web.Response:
-    """POST /api/webapp/alerts/read — acknowledge alerts (scoped; no read-flag in model yet)."""
-    user: User = request["user"]
-    data = await request.json()
-    ids = data.get("ids", [])
-    # No persistent read flag on SentNotification yet (F2 follow-up); we audit + return ok
-    # so UI can clear badges. Ownership implicit (alerts come from get_recent for user).
-    await audit(
-        level="info",
-        category="webapp",
-        message="alerts marked read",
-        actor=str(user.id),
-        context={"count": len(ids)},
-    )
-    return web.json_response({"ok": True, "marked": len(ids)})
+    return web.json_response({"error": "read_state_unavailable"}, status=501)
 
 
 @routes.post("/wishlist")

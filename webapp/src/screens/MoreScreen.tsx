@@ -16,17 +16,17 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ go, theme, setTheme }) =
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const active = useRef(true);
+  const active = useRef(true), generation = useRef(0);
   const load = useCallback(async () => {
-    setLoading(true); setError(false);
+    const id = ++generation.current; setLoading(true); setError(false);
     try {
       const value = await fetchSettings();
-      if (!active.current) return;
+      if (!active.current || id !== generation.current) return;
       setProfile(value.profile); setSavedLanguage(value.language);
-    } catch { if (active.current) { setError(true); setProfile(null); } }
-    finally { if (active.current) setLoading(false); }
+    } catch { if (active.current && id === generation.current) { setError(true); setProfile(null); } }
+    finally { if (active.current && id === generation.current) setLoading(false); }
   }, []);
-  useEffect(() => { active.current = true; void load(); return () => { active.current = false; }; }, [load]);
+  useEffect(() => { active.current = true; void load(); return () => { active.current = false; generation.current++; }; }, [load]);
   const name = profile && [profile.firstName, profile.lastName].filter(Boolean).join(' ');
   const row = (label: string, icon: string, target: string, count?: number) => <button className="tg-settings-menu" onClick={() => go({ screen: target })}>
     <Icon name={icon} /><span>{label}</span>{count !== undefined && <span>{count}</span>}<Icon name="chevron_right" />
@@ -54,4 +54,4 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ go, theme, setTheme }) =
     <p className="tg-hint">Whois Watcher · {messages.serviceFree}</p>
   </div>;
 };
-export const StatsScreen: React.FC<any> = () => <div className="tg-pad"><div className="tg-card">Статистика (stub)</div></div>;
+export { StatsScreen } from './StatsScreen';

@@ -1,32 +1,36 @@
 # Текущее назначение
 
 **Обновлено: 2026-12-10.** Архитектор ведёт постановку/review/merge,
-исполнитель работает отдельно. GitHub — источник правды.
+исполнитель и аудитор работают отдельно. GitHub — источник правды.
 
-## Исполнителю
+## Аудитору отдельной свежей сессии
 
-Назначена **[TASK-0110 — реальные счётчики и статистика](tasks/TASK-0110-webapp-statistics.md)**,
-[Issue #81](https://github.com/nmetluk/whois-watcher/issues/81).
-Начать с чистого актуального main через новый claim; ожидаемая ветка
-`task/0110-webapp-statistics`, один новый PR. TASK-0104–0109 — done.
+Назначена **[TASK-0134 — аудит WebApp 0104–0110](tasks/TASK-0134-audit-webapp-0104-0110.md)**,
+[Issue #83](https://github.com/nmetluk/whois-watcher/issues/83).
+Основание — обязательный отдельный аудит после крупного раздела в AGENTS.md.
+TASK-0104–0110 приняты в main; новая сессия отличается от автора реализации.
+Начать с чистого актуального main через новый claim --owner codex; ветка
+`task/0134-audit-webapp-0104-0110`, один новый audit-only PR.
 
-Задача: общие SQL агрегаты всего своего портфеля вместо sample100,
-StatsScreen и согласованные dashboard KPI/distribution/top risks/health.
-Сохранить predicate/UTC parity с PortfolioQuery и отдельные Wishlist counts.
-Calendar получает полный month heat и настоящую paginated agenda/day;
-Alerts — scoped paginated журнал с category filter и отдельным domainId.
-Read state отсутствует: честный unavailable вместо ложного успеха.
-Typed contracts, RU/EN, loading/error/empty/retry/late guards и App/PostgreSQL
-regressions обязательны. Полный контракт — в task, не только этот абзац.
+Проверить security/ownership/auth/privacy, architecture/async/anti-drift,
+SQL/large portfolio, реальные contracts/UX/tests, dependencies/supply chain,
+cross-platform/docs/CI. Synthetic evidence и точный audited SHA обязательны.
+Отчёт — handoff/audits, каждый подтверждённый finding — open task или связь
+с существующим. Реализацию fixes не начинать. Полный scope/DoD — в task.
+Следующие фичи (включая TASK-0111) и общий аудит TASK-0129 пока не назначены;
+весь принятый план сохранён. История old/new, freshness и ICS не объявляются
+реализованными. Не читать production данные, не менять код продукта,
+workflows/lockfiles/schema/auth/CORS/TTL и секреты, не выполнять deploy.
 
-История old/new, свежесть подсистем и ICS остаются TASK-0111/0113/0123.
-Сохранить add/settings/groups/Wishlist/import-export/portfolio/auth/handoff,
-Unicode CSV, DENIC/51-52 callbacks и VDS/frontend CI. Не читать production
-данные. Вопросы по схеме/scope — Issue/PR до реализации.
-Результат — session + submit + CI финального SHA на review.
-Самостоятельного merge/deploy нет. Другие задачи не начинать.
+Результат — audit + session + submit + CI финального SHA на review.
+Самостоятельного merge/deploy нет. Архитектор определит очередь по аудиту.
+Сессии автора TASK-0110 новое исполнение сейчас не поручено.
 
 ## Завершено
+
+- TASK-0110: [PR #82](https://github.com/nmetluk/whois-watcher/pull/82), merge
+  `582f824f95bb5a290d76e678baf94961e8cbe259`. Агрегаты/статистика и read
+  сценарии приняты; 1857 backend + 146 frontend, пять PostgreSQL tests зелёные.
 
 - TASK-0109: [PR #80](https://github.com/nmetluk/whois-watcher/pull/80), merge
   `221023be6f0bed7d1b8908afcf0a6da2f3e4ccf6`. Пагинация/поиск приняты;
@@ -54,6 +58,7 @@ Unicode CSV, DENIC/51-52 callbacks и VDS/frontend CI. Не читать product
 
 ## Архитектору
 
-Принять TASK-0110 по исходным критериям и текущему SHA/CI. Затем по
-[принятому плану](../PLAN_service_development.md) — дальнейшие задачи;
-после service-core отдельный аудит TASK-0129. Не терять оставшиеся рекомендации.
+Принять audit PR TASK-0134 по evidence и текущему SHA/CI. Затем назначить
+исправления подтверждённых блокеров или продолжение принятого плана.
+После полного service-core/release остаётся отдельный TASK-0129 с его
+собственными зависимостями. Не терять оставшиеся рекомендации.

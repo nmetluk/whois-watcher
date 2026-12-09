@@ -5,9 +5,30 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-10 · TASK-0109 принята, PR #80 слит (`221023b`), done подтверждён через GitHub. Назначена TASK-0110 / Issue #81: реальные агрегаты и статистика.
+**Обновлено:** 2026-12-10 · TASK-0110 принята, PR #82 слит (`582f824`), done подтверждён через GitHub. Следующая — TASK-0134 / Issue #83: отдельный комплексный аудит WebApp 0104–0110.
 
 ## Актуальное назначение — 2026-12-10
+
+- TASK-0110 / PR #82 принят на `36d5e883ba18d621500e40c0a91980f9414a836d`:
+  full-portfolio aggregates/health/distribution/top5, StatsScreen, UTC Calendar
+  heat/day/pages и scoped journal/category/nullable domainId. Read state
+  честно unavailable/501, ложный marked audit убран. CI 1857 backend +146
+  frontend, пять новых PostgreSQL tests, lint/types/build/handoff зелёные.
+  Локально 219 целевых backend и все 146 frontend проходят.
+  Merge `582f824f95bb5a290d76e678baf94961e8cbe259`, CLI done подтвердил факт.
+  Отчёт: `docs/sessions/2026-12-10_architect-accept-task-0110.md`.
+- TASK-0104–0110 и TASK-0133 — done, их регрессии/VDS CI сохраняются.
+  Реального mobile Telegram smoke, миграций и production deploy не было.
+- Назначена TASK-0134 / Issue #83: обязательный после крупного раздела
+  комплексный WebApp audit в отдельной свежей сессии, отличной от автора.
+  Новый claim/main/ветка/PR, audit-only: security/architecture/performance/
+  tests/dependencies/cross-platform/docs с synthetic evidence и audited SHA.
+  Findings → open tasks, fixes/production/следующие фичи не поручены.
+- Все 19 принятых рекомендаций и TASK-0111…0131 сохранены. TASK-0129 остаётся
+  более поздним аудитом service-core/release со своими зависимостями.
+  Текущая очередь — ACTIVE/INDEX; старые назначения ниже — история.
+
+## Приёмка TASK-0109 и первоначальное назначение TASK-0110 — 2026-12-10 (история)
 
 - TASK-0109 / PR #80 принят на `f6646dbc53ea227ab32e8dde3ae00d71069bbfff`:
   rows/count/order до LIMIT/OFFSET, global health parity, UTC/literal/IDN,

@@ -21,9 +21,13 @@ TASK-0108 принят 2026-12-10 после исправления CSV framing:
 file import и authenticated CSV export.
 TASK-0109 принят 2026-12-10: PR #80 / merge `221023b` — серверная пагинация,
 поиск и стабильная глобальная сортировка, UTC/health parity, App state/scroll.
+TASK-0110 принят 2026-12-10: PR #82 / merge `582f824` — глобальные агрегаты,
+StatsScreen, согласованные Calendar/Alerts read-сценарии без fake read-state.
 Код включён в main; production deploy этими merge не выполнялся.
-Следующее назначение — TASK-0110 / Issue #81 (реальные агрегаты/статистика
-и согласованные Calendar/Alerts read-сценарии), очередь в handoff/ACTIVE.md.
+Следующее назначение — TASK-0134 / Issue #83, отдельный комплексный аудит
+завершённого WebApp 0104–0110 по AGENTS.md. Это промежуточный audit gate;
+он не заменяет TASK-0129 для полного service-core/release и не закрывает
+остальные рекомендации. Очередь в handoff/ACTIVE.md.
 
 Предварительный шаг выполнен: PR #62–65 сверены и слиты в main после
 зелёного CI, их изменения уже применялись в production: запуск/безопасная раздача WebApp, IP/NS фильтр, обработка

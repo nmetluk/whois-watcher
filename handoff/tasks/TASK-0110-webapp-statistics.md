@@ -1,7 +1,7 @@
 ---
 id: TASK-0110
 title: WebApp: реальные счётчики и статистика
-status: in_review
+status: done
 milestone: service-core
 adr: ""
 area: code
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/82
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/81
 validated_head_sha: 32a1783d6b2c4e008f71f8253287baa58f2f1462
+merge_commit: 582f824f95bb5a290d76e678baf94961e8cbe259
 ---
 
 # TASK-0110 — WebApp: реальные счётчики и статистика

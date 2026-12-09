@@ -5,46 +5,29 @@
 
 ## Исполнителю
 
-Назначена **[TASK-0107 — независимый Wishlist](tasks/TASK-0107-webapp-wishlist.md)**,
-[Issue #75](https://github.com/nmetluk/whois-watcher/issues/75).
-Продолжить **существующий [PR #76](https://github.com/nmetluk/whois-watcher/pull/76)**
-в ветке `task/0107-webapp-wishlist`. TASK-0104–0106 — done.
-Новый claim/ветку/PR не создавать. В чистой копии fetch, открыть эту ветку,
-интегрировать актуальные документы main без потери кода, через CLI перевести
-in_review → claimed для доработки; затем снова submit/CI точного head.
+Назначена **[TASK-0108 — импорт файлов и экспорт CSV](tasks/TASK-0108-webapp-import-export.md)**,
+[Issue #77](https://github.com/nmetluk/whois-watcher/issues/77).
+Начать с чистого актуального main через новый claim; ожидаемая ветка
+`task/0108-webapp-import-export`, один новый PR. TASK-0104–0107 — done.
 
-## Результат ревью — исправить в том же PR
-
-Проверен `2e1f39e7d404582c38fe4ce91b9b8ff974c8febf`, CI зелёный, но найдены два P2.
-[Review](https://github.com/nmetluk/whois-watcher/pull/76#pullrequestreview-6252705722):
-
-- Настоящая DENIC fixture парсится registered=True, но Wishlist DTO превращает
-  отсутствие expiry/registrar в False. Неоднозначный кэш должен быть unknown;
-  добавить parser→cache→DTO/GET и frontend регрессии.
-- Исходный длинный sub.domain теперь попадает в sender, legacy callback >64
-  байт роняет клавиатуру до отправки. Сохранить точную идентичность подписки,
-  обеспечить доставку и безопасные callbacks/локализованный текстовый fallback;
-  sender-тесты без мока клавиатуры на длинный ASCII/IDN, RU/EN, send/removal/failure.
-
-Решения и точные критерии — в task и inline review. Отчёт:
-`docs/sessions/2026-12-09_architect-review-task-0107.md`.
-Merge отложен; к TASK-0108 не переходить.
-
-## Исходный scope сохраняется
-
-Задача: настоящий Wishlist read/add/remove вместо audit-only успеха и stub.
-В task описаны строгая нормализация IDN/PSL, независимость UserDomain,
-duplicate до квоты, ARQ/кэш eTLD+1, честные DTO/total/paging и RU/EN UI.
-Включены узкие интеграционные исправления: cleanup сохраняет wishlist-only
-и tracked-поддоменные кэши, доставка использует точный sub.domain и не
-принимает first-fetch/ошибку за освобождение. Полный контракт — в task.
-Сохранить принятые add/settings/groups/auth/handoff и VDS CI.
+Задача: настоящий TXT/CSV upload и summary всех AddStatus/ошибок/дубликатов,
+сохранение legacy JSON/imported, byte/record caps и rollback при сбое;
+реальный authenticated CSV attachment и download собственного портфеля.
+В task описаны parser/header/quoted multiline/IDN/BOM, формулы в текстовых
+ячейках, root/subapp body cap и import/export round-trip. Переиспользовать
+csv_io/DomainService; расширенный preview/undo/group assignment — TASK-0124.
+Сохранить add/settings/groups/Wishlist/auth/handoff, DENIC unknown,
+51/52-byte callbacks, общий /csv/download и VDS CI.
 
 Вопросы — Issue/PR, результат — session + submit + CI финального SHA на review.
 Самостоятельного merge/deploy нет. Другие задачи не начинать.
+Прежний запрет перехода к TASK-0108 отменён приёмкой TASK-0107.
 
 ## Завершено
 
+- TASK-0107: [PR #76](https://github.com/nmetluk/whois-watcher/pull/76), merge
+  `5d0edf3394829ea38702716f8612cfe9ab92918f`. Оба P2 исправлены и приняты;
+  1601 backend + 94 frontend, PostgreSQL DENIC/rollback/cleanup зелёные.
 - TASK-0106: [PR #74](https://github.com/nmetluk/whois-watcher/pull/74), merge
   `f7a0670d374e537e91a1e09fd3744cf795f4a2cc`. Группы приняты;
   1512 backend + 78 frontend, PostgreSQL ownership/cascade/filter зелёные.
@@ -61,6 +44,6 @@ duplicate до квоты, ARQ/кэш eTLD+1, честные DTO/total/paging и
 
 ## Архитектору
 
-Повторно проверить оба P2 и принять TASK-0107 по текущему SHA/CI. Затем по
-[принятому плану](../PLAN_service_development.md) — TASK-0108 и дальнейшие задачи;
+Принять TASK-0108 по исходным критериям и текущему SHA/CI. Затем по
+[принятому плану](../PLAN_service_development.md) — TASK-0109 и дальнейшие задачи;
 после service-core отдельный аудит TASK-0129. Не терять оставшиеся рекомендации.

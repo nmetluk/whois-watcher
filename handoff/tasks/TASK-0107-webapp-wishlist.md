@@ -1,7 +1,7 @@
 ---
 id: TASK-0107
 title: WebApp: рабочий независимый Wishlist
-status: in_review
+status: done
 milestone: service-core
 adr: ""
 area: code
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/76
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/75
 validated_head_sha: b93654cf836312493e62ff115c5a54e8892d1f7c
+merge_commit: 5d0edf3394829ea38702716f8612cfe9ab92918f
 ---
 
 # TASK-0107 — WebApp: рабочий независимый Wishlist
@@ -209,3 +210,11 @@ production данные для тестов не читать.
 После интеграции документов main — status in_review → claimed через CLI,
 исправления и новый session результат, полный CI, submit, отдельный коммит
 статуса и CI его SHA. Вернуть PR на повторное ревью без merge/deploy.
+
+## Приёмка после исправлений — 2026-12-09
+
+Оба P2 из раздела выше закрыты на `c04368eade40676959a65c46b105eb63c8f30e0f`;
+PR #76 слит, merge `5d0edf3394829ea38702716f8612cfe9ab92918f`.
+Done подтверждён CLI через GitHub. Итоговое review/CI и новое назначение:
+`docs/sessions/2026-12-09_architect-accept-task-0107.md`, `handoff/ACTIVE.md`.
+Предыдущие указания о возврате PR/запрете TASK-0108 — история первого ревью.

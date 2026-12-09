@@ -1,13 +1,13 @@
 ---
 id: TASK-0110
 title: WebApp: реальные счётчики и статистика
-status: open
+status: claimed
 milestone: service-core
 adr: ""
 area: code
 depends_on: [TASK-0109]
-branch: ""
-owner: ""
+branch: task/0110-webapp-statistics
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-08

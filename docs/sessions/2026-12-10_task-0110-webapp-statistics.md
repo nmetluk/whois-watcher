@@ -59,3 +59,20 @@ CORS/TTL, icon assets и lockfiles сохранены. Merge/deploy и след�
 чужой категории Alerts вместо их отображения. PostgreSQL fixture специально
 имеет первые 100 healthy rows, а global top5 находится вне этого sample;
 HTTP identity получает реально сохранённый User.language из PostgreSQL.
+
+## Полный зелёный CI и submit
+
+Код `32a1783d6b2c4e008f71f8253287baa58f2f1462` прошёл полный
+[CI 48427124646](https://github.com/nmetluk/whois-watcher/actions/runs/48427124646)
+и [Handoff 48427124591](https://github.com/nmetluk/whois-watcher/actions/runs/48427124591).
+Логи подтверждают **1857 backend tests passed**, **146 frontend tests passed**,
+все пять PostgreSQL read tests PASSED, включая top5 вне sample100,
+50k SQL/limited rows/query count/identity map, month/day и journal ownership,
+committed HTTP endpoints/profile/persisted language. Build/Ruff/Black/mypy
+зелёные. Ограничения реального mobile smoke выше остаются в силе.
+
+[PR #82](https://github.com/nmetluk/whois-watcher/pull/82), submit успешен:
+TASK-0110 in_review, validated_head_sha — код выше. Статус и это evidence
+публикуются отдельным коммитом; полный CI его SHA проверяется перед передачей
+архитектору. Submit ради SHA коммита статуса повторно не вызывается.
+Открытых вопросов нет, merge/deploy не выполнялись.

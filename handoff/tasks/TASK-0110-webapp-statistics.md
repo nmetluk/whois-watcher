@@ -1,17 +1,18 @@
 ---
 id: TASK-0110
 title: WebApp: реальные счётчики и статистика
-status: claimed
+status: in_review
 milestone: service-core
 adr: ""
 area: code
 depends_on: [TASK-0109]
 branch: task/0110-webapp-statistics
 owner: codex
-session: ""
-pr: ""
+session: docs/sessions/2026-12-10_task-0110-webapp-statistics.md
+pr: https://github.com/nmetluk/whois-watcher/pull/82
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/81
+validated_head_sha: 32a1783d6b2c4e008f71f8253287baa58f2f1462
 ---
 
 # TASK-0110 — WebApp: реальные счётчики и статистика

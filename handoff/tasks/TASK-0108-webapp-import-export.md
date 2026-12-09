@@ -1,7 +1,7 @@
 ---
 id: TASK-0108
 title: WebApp: реальный импорт и экспорт портфеля
-status: in_review
+status: claimed
 milestone: service-core
 adr: ""
 area: code

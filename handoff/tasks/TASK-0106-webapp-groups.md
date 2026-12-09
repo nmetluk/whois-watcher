@@ -1,17 +1,18 @@
 ---
 id: TASK-0106
 title: WebApp: управление группами и привязкой доменов
-status: claimed
+status: in_review
 milestone: service-core
 adr: ""
 area: code
 depends_on: [TASK-0104, TASK-0105]
 branch: task/0106-webapp-groups
 owner: codex
-session: ""
-pr: ""
+session: docs/sessions/2026-12-09_task-0106-webapp-groups.md
+pr: https://github.com/nmetluk/whois-watcher/pull/74
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/73
+validated_head_sha: dbb7a645d3ba8fd84359153463cdc7a43ee9bf25
 ---
 
 # TASK-0106 — WebApp: управление группами и привязкой доменов

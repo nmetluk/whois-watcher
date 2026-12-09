@@ -90,3 +90,19 @@ CI `48198920443`: 1509 passed, один PostgreSQL HTTP filter-test упал н�
 и существующем critical branch того же repository query. Добавлена локальная
 регрессия построения обоих SQL-запросов с реальной ORM-колонкой. Тесты не
 ослаблялись; полный CI повторяется после исправления.
+
+## Проверенный код и submit
+
+Полный CI кода `dbb7a645d3ba8fd84359153463cdc7a43ee9bf25` зелёный:
+[CI 48199673338](https://github.com/nmetluk/whois-watcher/actions/runs/48199673338),
+[Handoff 48199673287](https://github.com/nmetluk/whois-watcher/actions/runs/48199673287).
+Фактические логи: **1512 backend tests passed**, **78 frontend tests passed**,
+оба новых PostgreSQL integration tests выполнены и прошли. Build/icon check,
+Ruff/Black/mypy и существующие add/settings/auth/handoff regressions зелёные.
+
+`submit TASK-0106 --pr https://github.com/nmetluk/whois-watcher/pull/74
+--session docs/sessions/2026-12-09_task-0106-webapp-groups.md` выполнен успешно:
+статус in_review, validated_head_sha указывает проверенный код выше.
+Статус и этот результат публикуются отдельным коммитом; полный CI его SHA
+проверяется отдельно, затем ссылки передаются архитектору через PR/чат.
+Submit ради SHA коммита статуса повторно не вызывается.

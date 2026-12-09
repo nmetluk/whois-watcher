@@ -81,3 +81,12 @@ IAB, как и в отчёте 0105, показывает часть icon ligatu
 Workflows, VDS routing, PostgreSQL/Redis random localhost ports + tmpfs,
 frontend CI, lockfiles, auth/initData/TTL/CORS, задачи других исполнителей
 не менялись. Новых вопросов по схеме/семантике нет.
+
+## Первый полный CI и исправление
+
+CI `48198920443`: 1509 passed, один PostgreSQL HTTP filter-test упал на
+реальном `WhoisCache.status`: generic SQLAlchemy ARRAY не имеет comparator
+`.overlap`. Исправлено явным PostgreSQL boolean operator `&&` в group problem
+и существующем critical branch того же repository query. Добавлена локальная
+регрессия построения обоих SQL-запросов с реальной ORM-колонкой. Тесты не
+ослаблялись; полный CI повторяется после исправления.

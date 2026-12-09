@@ -284,3 +284,27 @@ async def test_attach_payload_whitelist(store, payload):
     async with client_for() as c:
         assert (await c.post("/domain/23/groups", json=payload)).status == 400
     store[0].attach.assert_not_awaited()
+
+
+@pytest.mark.parametrize("filter_type,webapp_filter", [("all", "problem"), ("critical", None)])
+async def test_real_array_comparator_constructs_postgres_filter(filter_type, webapp_filter):
+    from unittest.mock import MagicMock
+
+    from sqlalchemy.dialects import postgresql
+
+    session = create_autospec(AsyncSession, instance=True)
+    count = MagicMock(spec=["scalar_one"])
+    count.scalar_one.return_value = 0
+    rows = MagicMock(spec=["all"])
+    rows.all.return_value = []
+    session.execute.side_effect = [count, rows]
+    result = await DomainRepository(session).list_with_whois_filtered(
+        17,
+        group_id=10,
+        filter_type=filter_type,
+        webapp_filter=webapp_filter,
+    )
+    assert result == ([], 0)
+    for call in session.execute.call_args_list:
+        sql = str(call.args[0].compile(dialect=postgresql.dialect()))
+        assert " && " in sql

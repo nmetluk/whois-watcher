@@ -323,7 +323,7 @@ class DomainRepository(BaseRepository):
             )
         elif webapp_filter == "problem":
             base = base.where(
-                WhoisCache.status.overlap(["clientHold", "pendingDelete", "redemptionPeriod"])
+                WhoisCache.status.bool_op("&&")(["clientHold", "pendingDelete", "redemptionPeriod"])
             )
         elif webapp_filter == "wish":
             base = base.where(false())
@@ -345,10 +345,10 @@ class DomainRepository(BaseRepository):
             )
         elif filter_type == "critical":
             # Postgres array overlap: status && ARRAY['clientHold', ...].
-            # ``overlap`` — SQLAlchemy-метод ARRAY-колонки.
+            # Generic ARRAY has no overlap comparator; PostgreSQL && is explicit.
             base = base.where(
                 WhoisCache.status.is_not(None),
-                WhoisCache.status.overlap(list(_CRITICAL_STATUS_CODES)),
+                WhoisCache.status.bool_op("&&")(list(_CRITICAL_STATUS_CODES)),
             )
         elif filter_type == "expired":
             base = base.where(

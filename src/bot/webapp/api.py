@@ -10,6 +10,7 @@ No raw SQL in handlers.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from contextlib import suppress
 from datetime import UTC, date, datetime
@@ -20,7 +21,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.webapp.auth import WebAppAuthResult, create_webapp_auth_middleware
-from src.bot.webapp.dependencies import WEBAPP_ARQ_REDIS, WEBAPP_SETTINGS
+from src.bot.webapp.dependencies import WEBAPP_ARQ_REDIS, WEBAPP_LIMITS, WEBAPP_SETTINGS
+from src.bot.webapp.uploads import ImportRequestError, import_transport_limit, read_import_content
 from src.config.limits import Limits, get_limits
 from src.config.settings import Settings
 from src.db.models import User, UserDomain, WhoisCache
@@ -38,7 +40,7 @@ from src.db.repositories import (
 from src.db.repositories.notifications import NotificationRepository
 from src.db.session import get_session
 from src.services.audit import audit
-from src.services.csv_io import parse_domain_file
+from src.services.csv_io import generate_user_csv, parse_domain_file
 from src.services.domains import DomainService
 from src.services.health_score import HealthInputs, compute_health_score
 from src.services.webapp_groups import GroupNotFoundError, WebAppGroupsService
@@ -48,6 +50,7 @@ from src.services.webapp_settings import (
     SettingsValidationError,
     WebAppSettingsService,
 )
+from src.services.webapp_transfer import import_portfolio
 from src.services.webapp_wishlist import (
     WebAppWishlistService,
     WishlistLimitError,
@@ -1017,67 +1020,58 @@ async def remove_wishlist(request: web.Request) -> web.Response:
 
 @routes.post("/import")
 async def import_domains(request: web.Request) -> web.Response:
-    """POST /api/webapp/import — CSV/TXT import (real via csv_io + DomainService, TASK-0081)."""
     user: User = request["user"]
-    arq_redis = request.config_dict.get(WEBAPP_ARQ_REDIS)
-    if arq_redis is None:
-        return web.json_response({"error": "queue_unavailable"}, status=503)
-    data = await request.json()
-    if not isinstance(data, dict):
-        return web.json_response({"error": "invalid_request"}, status=400)
-    text = data.get("text") or data.get("content") or ""
-    if isinstance(text, bytes | bytearray):
-        text = text.decode("utf-8", errors="ignore")
-    elif not isinstance(text, str):
-        text = str(text)
+    limits = request.config_dict.get(WEBAPP_LIMITS) or get_limits()
+    try:
+        content = await read_import_content(request, limits)
+        parsed = await asyncio.to_thread(
+            parse_domain_file, content, limits.max_domains_per_download
+        )
+        if parsed.error:
+            raise ImportRequestError(parsed.error)
+        if parsed.truncated:
+            raise ImportRequestError("too_many_records", 413)
+        if not parsed.total_records:
+            raise ImportRequestError("empty_file")
+        queue = request.config_dict.get(WEBAPP_ARQ_REDIS)
+        if queue is None:
+            raise ImportRequestError("queue_unavailable", 503)
+        async with get_session() as session:
+            domains = DomainRepository(session)
+            cache = WhoisCacheRepository(session)
+            service = DomainService(
+                domain_repo=domains,
+                cache_repo=cache,
+                facade=WhoisFacade(cache, queue, limits),
+                limits=limits,
+            )
+            summary = await import_portfolio(service, user, parsed)
+        return web.json_response(summary)
+    except ImportRequestError as exc:
+        return web.json_response({"error": exc.code}, status=exc.status)
+    except Exception:
+        logger.error("webapp import failed")
+        return web.json_response({"error": "import_failed"}, status=503)
 
-    limits = get_limits()
-    async with get_session() as session:
-        dom_repo = DomainRepository(session)
-        cache_repo = WhoisCacheRepository(session)
-        facade = WhoisFacade(cache_repo, arq_redis, limits)
-        service = DomainService(
-            domain_repo=dom_repo, cache_repo=cache_repo, facade=facade, limits=limits
-        )
-        parsed = parse_domain_file(
-            text.encode("utf-8") if text else b"", limits.max_domains_per_user
-        )
-        imported = 0
-        errs: list[dict[str, Any]] = []
-        for dom in parsed.valid_domains[: limits.max_domains_per_user]:
-            try:
-                res = await service.add_for_user(
-                    user_id=user.id,
-                    notify_days=user.notify_days or [30, 7, 1],
-                    domain_input=dom,
-                )
-                st = res.status
-                if st in _ADD_SUCCESS_STATUSES:
-                    imported += 1
-                else:
-                    errs.append({"domain": dom, "status": st})
-            except Exception as e:
-                errs.append({"domain": dom, "error": str(e)[:100]})
-        await audit(
-            level="info",
-            category="webapp",
-            message="import via webapp",
-            actor=str(user.id),
-            context={
-                "imported": imported,
-                "valid": len(parsed.valid_domains),
-                "invalid": len(parsed.invalid_lines),
-            },
-        )
-        return web.json_response(
-            {
-                "ok": True,
-                "imported": imported,
-                "invalid": len(parsed.invalid_lines),
-                "truncated": bool(parsed.truncated),
-                "errors": errs[:5],
-            }
-        )
+
+@routes.get("/export")
+async def export_domains(request: web.Request) -> web.Response:
+    user: User = request["user"]
+    try:
+        content, _ = await generate_user_csv(user.id)
+    except Exception:
+        logger.error("webapp export failed")
+        return web.json_response({"error": "export_failed"}, status=503)
+    filename = "domains_" + datetime.now(UTC).strftime("%Y-%m-%d") + ".csv"
+    return web.Response(
+        body=content,
+        content_type="text/csv",
+        charset="utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 # --- Setup ---
@@ -1085,10 +1079,12 @@ async def import_domains(request: web.Request) -> web.Response:
 
 def create_webapp_app(*, settings: Settings, limits: Limits | None = None) -> web.Application:
     """Create the sub-application for /api/webapp with its own middleware stack."""
+    active_limits = limits or get_limits()
     sub = web.Application(
+        client_max_size=import_transport_limit(active_limits),
         middlewares=[
             create_webapp_auth_middleware(settings),
-        ]
+        ],
     )
 
     # CORS (strict to configured origin)
@@ -1109,6 +1105,7 @@ def create_webapp_app(*, settings: Settings, limits: Limits | None = None) -> we
                 )
                 resp.headers["Access-Control-Allow-Methods"] = "GET,POST,PATCH,PUT,DELETE,OPTIONS"
                 resp.headers["Access-Control-Allow-Credentials"] = "true"
+                resp.headers["Access-Control-Expose-Headers"] = "Content-Disposition"
             return resp
 
         sub.middlewares.insert(0, cors_mw)  # type: ignore[arg-type]
@@ -1118,6 +1115,7 @@ def create_webapp_app(*, settings: Settings, limits: Limits | None = None) -> we
 
     sub.add_routes(routes)
     sub[WEBAPP_SETTINGS] = settings
+    sub[WEBAPP_LIMITS] = active_limits
     return sub
 
 

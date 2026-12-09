@@ -29,6 +29,7 @@ from redis.asyncio import Redis
 from src.bot.commands import COMMANDS_EN, COMMANDS_RU
 from src.bot.webapp.api import setup_webapp_on_main
 from src.bot.webapp.dependencies import WEBAPP_ARQ_REDIS
+from src.bot.webapp.uploads import import_transport_limit
 from src.config.limits import get_limits
 from src.config.settings import Settings
 from src.db.session import dispose_engine
@@ -53,7 +54,7 @@ def create_app(
     redis: Redis[str],
 ) -> web.Application:
     """Создаёт aiohttp-приложение со всеми эндпойнтами и lifecycle-хуками."""
-    app = web.Application()
+    app = web.Application(client_max_size=import_transport_limit(get_limits()))
     app.router.add_get("/health", _health)
 
     # WebApp JSON API (ADR 043 / TASK-0066). Mounted at /api/webapp/*

@@ -47,7 +47,7 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ go, theme, setTheme }) =
     {row(messages.statsLabel, 'insights', 'stats')}
     {row(messages.addDomainTitle, 'add', 'add')}
     <h3>{messages.dataLabel}</h3>
-    {row(messages.importLabel, 'upload_file', 'import')}
+    {row(messages.transferTitle, 'upload_file', 'import')}
     <h3>{messages.appLabel}</h3>
     {row(messages.settingsTitle, 'settings', 'settings')}
     <label className="tg-settings-toggle"><input type="checkbox" checked={theme === 'dark'} onChange={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />{messages.darkThemeLabel}</label>
@@ -55,4 +55,3 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ go, theme, setTheme }) =
   </div>;
 };
 export const StatsScreen: React.FC<any> = () => <div className="tg-pad"><div className="tg-card">Статистика (stub)</div></div>;
-export const ImportScreen: React.FC<any> = () => <div className="tg-pad"><div className="tg-card">Импорт (stub)<button className="pv-btn" onClick={()=>console.log('Импорт (stub)')}>Выбрать файл</button></div></div>;

@@ -65,3 +65,19 @@ renderer tests с настоящими локалями, Telegram отправк
 реальными клавиатурами. Предыдущий synthetic localhost smoke остаётся в
 первом session-отчёте. Production-данные не читались, merge/deploy не было.
 Workflow/VDS, auth/CORS, lockfiles, шрифт, schema и остальные задачи не менялись.
+
+## Проверенный код и повторный submit
+
+Полный локальный unit run: **1571 passed**.
+Исправленный код `b93654cf836312493e62ff115c5a54e8892d1f7c` прошёл полный CI:
+[CI 48207977166](https://github.com/nmetluk/whois-watcher/actions/runs/48207977166),
+[Handoff 48207973208](https://github.com/nmetluk/whois-watcher/actions/runs/48207973208).
+В фактических логах **1601 backend tests passed**, **94 frontend tests passed**.
+Новая PostgreSQL DENIC fixture→parser→committed cache→оба GET regression
+выполнена и прошла; прежние PostgreSQL Wishlist/cleanup и остальные regressions
+сохранены. Ruff/Black/mypy/build/icon budget/handoff зелёные.
+
+Повторный submit с этим session-отчётом успешно перевёл TASK-0107 в in_review
+и записал validated_head_sha кода выше. Статус и evidence публикуются отдельным
+коммитом; полный CI его SHA проверяется перед повторной передачей архитектору.
+Submit ради SHA коммита статуса повторно не вызывается. Merge/deploy не было.

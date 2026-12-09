@@ -99,3 +99,21 @@ Telegram/production DB smoke. Шрифт иконок в IAB preview отобр�
 уведомлений не реализовывались. Production deploy, миграций и merge нет.
 Архитектурных вопросов по текущей схеме/семантике не возникло. Передача —
 новый PR, submit после полного зелёного CI, затем CI финального коммита статуса.
+
+## Сдача на ревью
+
+[PR #72](https://github.com/nmetluk/whois-watcher/pull/72) открыт без merge.
+На `0923f974a3d3ac47b8114f3e8b3994dca93a6a8c`
+[полный CI](https://github.com/nmetluk/whois-watcher/actions/runs/48193768354)
+зелёный: **1443 backend-теста** на PostgreSQL/Redis, в том числе новый
+`test_user_domain_settings_postgres_roundtrip_and_ownership`, и **64 frontend-теста**,
+build, Ruff/Black/mypy. [Handoff validation](https://github.com/nmetluk/whois-watcher/actions/runs/48193768123)
+также успешен. Проверка очень длинных и NUL timezone отдельно даёт
+SettingsValidationError, без исключения файловой системы.
+
+Submit проверил этот настоящий PR/head и все checks, записал PR/session,
+validated_head_sha и in_review, пересобрал INDEX. После отдельного коммита
+статуса исполнитель проверяет полный CI конечного SHA и возвращает PR
+архитектору, без цикла обновления SHA-свидетельств и без самостоятельного merge.
+Временные localhost preview-процессы остановлены; синтетический API в git
+и production bundle не входит.

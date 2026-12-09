@@ -1,13 +1,13 @@
 ---
 id: TASK-0109
 title: WebApp: пагинация и устойчивый поиск большого портфеля
-status: open
+status: claimed
 milestone: service-core
 adr: ""
 area: code
 depends_on: [TASK-0104, TASK-0105, TASK-0106, TASK-0107, TASK-0108]
-branch: ""
-owner: ""
+branch: task/0109-webapp-portfolio
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-08

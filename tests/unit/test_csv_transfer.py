@@ -169,3 +169,46 @@ async def test_download_rejects_malformed_csv_after_valid_first_record(monkeypat
     message.answer.assert_awaited_once_with(t("download.parse_failed", "ru"))
     state.clear.assert_awaited_once()
     get_session.assert_not_called()
+
+
+CSV_CELL_SEPARATORS = ["\u2028", "\u2029", "\u0085", "\v", "\f"]
+
+
+@pytest.mark.parametrize("separator", CSV_CELL_SEPARATORS)
+def test_unicode_cell_separators_renderer_standard_reader_parser_roundtrip(separator):
+    domain = UserDomain(
+        domain="original.example.com",
+        note="memo" + separator + "unexpected.example.com",
+        added_at=datetime.now(UTC),
+        notify_expiry=True,
+    )
+    data, count = render_user_csv([(domain, None)])
+    standard = list(csv.reader(io.StringIO(data.decode("utf-8-sig"), newline="")))
+    assert count == 1 and len(standard) == 2 and len(standard[1]) == 8
+    assert standard[1][7] == domain.note
+    parsed = parse_domain_file(data, 10)
+    assert parsed.error is None
+    assert parsed.valid_domains == [domain.domain]
+    assert parsed.total_records == 1 and parsed.total_lines == 2
+    assert parsed.valid_positions == {domain.domain: 2}
+    bounded = parse_domain_file(data, 1)
+    assert bounded.total_records == 1 and not bounded.truncated
+
+
+@pytest.mark.parametrize("separator", CSV_CELL_SEPARATORS)
+@pytest.mark.parametrize("delimiter", [",", ";", "\t"])
+def test_literal_external_csv_preserves_unicode_cell_text(separator, delimiter):
+    # Deliberately literal, unquoted CSV from outside our renderer.
+    raw = f"domain{delimiter}note\r\noriginal.example.com{delimiter}memo{separator}unexpected.example.com\r\n"
+    standard = list(csv.reader(io.StringIO(raw, newline=""), delimiter=delimiter))
+    assert len(standard) == 2 and standard[1][1] == "memo" + separator + "unexpected.example.com"
+    parsed = parse_domain_file(raw.encode("utf-8"), 10)
+    assert parsed.error is None and not parsed.truncated
+    assert parsed.valid_domains == ["original.example.com"]
+    assert parsed.total_records == 1 and parsed.total_lines == 2
+    assert parsed.valid_positions == {"original.example.com": 2}
+
+
+def test_txt_unicode_separator_policy_unchanged():
+    parsed = parse_domain_file("example.com\u2028example.org".encode(), 10)
+    assert parsed.valid_domains == ["example.com", "example.org"]

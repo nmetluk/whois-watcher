@@ -374,3 +374,37 @@ async def test_chunked_upload_counts_bytes_without_content_length(store, size, s
         )
         assert response.status == status
     assert len(store[4]) == (1 if status == 200 else 0)
+
+
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029", "\u0085", "\v", "\f"])
+async def test_production_root_export_import_does_not_create_domain_from_note(store, separator):
+    domains, _, _, queue, rows, _, _ = store
+    original = await domains.add(17, "original.example.com")
+    original.note = "memo" + separator + "unexpected.example.com"
+    queue.enqueue_job.reset_mock()
+    domains.add.reset_mock()
+    async with client_for(queue) as c:
+        response = await c.get("/api/webapp/export")
+        assert response.status == 200
+        data = await response.read()
+        import csv
+
+        standard = list(csv.reader(io.StringIO(data.decode("utf-8-sig"), newline="")))
+        assert len(standard) == 2 and len(standard[1]) == 8
+        assert standard[1][7] == original.note
+        response = await c.post("/api/webapp/import", data=upload(data))
+        assert response.status == 200
+        result = await response.json()
+        assert result["total"] == result["already_tracked"] == result["imported"] == 1
+        assert (
+            result["added"]
+            == result["added_pending"]
+            == result["invalid"]
+            == result["duplicates_in_file"]
+            == 0
+        )
+        assert result["errors"] == []
+    assert set(rows) == {"original.example.com"}
+    assert original.note == "memo" + separator + "unexpected.example.com"
+    domains.add.assert_not_awaited()
+    queue.enqueue_job.assert_not_awaited()

@@ -178,3 +178,74 @@ async def test_import_export_committed_owner_rollback_and_roundtrip(real_db_sess
             )
         )
         await s.commit()
+
+
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029", "\u0085", "\v", "\f"])
+async def test_committed_csv_cell_separators_never_create_wishlist_or_tracked_domains(
+    real_db_session, monkeypatch, separator
+):
+    if os.getenv("CI") != "1":
+        pytest.skip("real PostgreSQL services required")
+    s = real_db_session
+    user = await UserRepository(s).create(9_808_011)
+    uid = user.id
+    domain = await DomainRepository(s).add(uid, "original.example.com")
+    note = "memo" + separator + "unexpected.example.com"
+    domain.note = note
+    await s.commit()
+    queue = create_autospec(ArqRedis, instance=True)
+    queue.enqueue_job.return_value = None
+
+    @asynccontextmanager
+    async def transaction():
+        async with AsyncSession(s.bind, expire_on_commit=False) as fresh:
+            try:
+                yield fresh
+                await fresh.commit()
+            except Exception:
+                await fresh.rollback()
+                raise
+
+    @web.middleware
+    async def identity(request, handler):
+        request["user"] = user
+        return await handler(request)
+
+    monkeypatch.setattr(api, "get_session", transaction)
+    monkeypatch.setattr(csv_io, "get_session", transaction)
+    app = web.Application(middlewares=[identity])
+    app[WEBAPP_ARQ_REDIS] = queue
+    app[WEBAPP_LIMITS] = Limits(max_domains_per_download=10)
+    app.add_routes(api.routes)
+    try:
+        async with TestClient(TestServer(app)) as c:
+            response = await c.get("/export")
+            assert response.status == 200
+            data = await response.read()
+            standard = list(csv.reader(io.StringIO(data.decode("utf-8-sig"), newline="")))
+            assert len(standard) == 2 and len(standard[1]) == 8
+            assert standard[1][7] == note
+            form = FormData()
+            form.add_field("file", io.BytesIO(data), filename="roundtrip.csv")
+            response = await c.post("/import", data=form)
+            assert response.status == 200
+            result = await response.json()
+            assert result["total"] == result["already_tracked"] == result["imported"] == 1
+            assert (
+                result["added"]
+                == result["added_pending"]
+                == result["invalid"]
+                == result["duplicates_in_file"]
+                == 0
+            )
+            assert result["errors"] == []
+        async with AsyncSession(s.bind, expire_on_commit=False) as fresh:
+            saved = await DomainRepository(fresh).iter_all_with_whois(uid)
+            assert [row.domain for row, _ in saved] == ["original.example.com"]
+            assert saved[0][0].note == note
+            assert await DomainRepository(fresh).get_for_user(uid, "unexpected.example.com") is None
+            assert await WishlistRepository(fresh).count_by_user(uid) == 0
+        queue.enqueue_job.assert_not_awaited()
+    finally:
+        await UserRepository(s).delete(uid)
+        await s.commit()

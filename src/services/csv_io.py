@@ -182,13 +182,12 @@ def parse_domain_file(content: bytes, max_domains: int) -> ParsedFileResult:
     ):
         result.error = "binary_file"
         return result
-    result.total_lines = len(text.splitlines())
     with _FIELD_LIMIT_LOCK:
         csv.field_size_limit(max(csv.field_size_limit(), len(text)))
     first = next(
         (
             line.strip()
-            for line in text.splitlines()
+            for line in io.StringIO(text, newline="")
             if line.strip() and not line.lstrip().startswith("#")
         ),
         "",
@@ -202,6 +201,9 @@ def parse_domain_file(content: bytes, max_domains: int) -> ParsedFileResult:
             delimiter = char
             break
     csv_like = delimiter is not None or first.startswith('"')
+    result.total_lines = (
+        sum(1 for _ in io.StringIO(text, newline="")) if csv_like else len(text.splitlines())
+    )
     if not csv_like and any((ord(c) < 32 and c not in "\t\r\n") or ord(c) == 127 for c in text):
         result.error = "binary_file"
         return result
@@ -258,7 +260,8 @@ def parse_domain_file(content: bytes, max_domains: int) -> ParsedFileResult:
 def _csv_lines(text: str) -> Iterator[str]:
     """Skip comment lines outside quoted records, keeping physical positions."""
     quoted = False
-    for line in text.splitlines(keepends=True):
+    # CSV recognizes CR/LF boundaries, not Unicode separators inside cells.
+    for line in io.StringIO(text, newline=""):
         if not quoted and line.lstrip().startswith("#"):
             yield "\n"
             continue

@@ -49,18 +49,25 @@ async def read_import_content(request: web.Request, limits: Limits) -> bytes:
         return content
     if request.content_type != "multipart/form-data":
         raise ImportRequestError("unsupported_content_type", 415)
+    transport_cap = cap + _OVERHEAD_BYTES
+    if request.content_length is not None and request.content_length > transport_cap:
+        raise ImportRequestError("file_too_large", 413)
     try:
         reader = await request.multipart()
         part = await reader.next()
+        if request.content.total_bytes > transport_cap:
+            raise ImportRequestError("file_too_large", 413)
         if not isinstance(part, BodyPartReader) or part.name != "file" or part.filename is None:
             raise ImportRequestError("invalid_upload")
         output = bytearray()
         while chunk := await part.read_chunk(_CHUNK_BYTES):
             output.extend(chunk)
-            if len(output) > cap:
+            if len(output) > cap or request.content.total_bytes > transport_cap:
                 raise ImportRequestError("file_too_large", 413)
         if await reader.next() is not None:
             raise ImportRequestError("invalid_upload")
+        if request.content.total_bytes > transport_cap:
+            raise ImportRequestError("file_too_large", 413)
         return bytes(output)
     except ImportRequestError:
         raise

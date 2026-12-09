@@ -354,3 +354,23 @@ def test_limit_default_and_env(monkeypatch):
     assert Limits().webapp_import_max_bytes == 5 * 1024 * 1024
     monkeypatch.setenv("WEBAPP_IMPORT_MAX_BYTES", "12345")
     assert Limits().webapp_import_max_bytes == 12345
+
+
+@pytest.mark.parametrize("size,status", [(11, 200), (12, 413)])
+async def test_chunked_upload_counts_bytes_without_content_length(store, size, status):
+    store[6][0] = Limits(webapp_import_max_bytes=11)
+    content = b"example.com" + (b"x" if size == 12 else b"")
+
+    async def stream():
+        yield b'--boundary\r\nContent-Disposition: form-data; name="file"; filename="fake.txt"\r\nContent-Type: text/plain\r\n\r\n'
+        yield content
+        yield b"\r\n--boundary--\r\n"
+
+    async with client_for(store[3]) as c:
+        response = await c.post(
+            "/api/webapp/import",
+            data=stream(),
+            headers={"Content-Type": "multipart/form-data; boundary=boundary"},
+        )
+        assert response.status == status
+    assert len(store[4]) == (1 if status == 200 else 0)

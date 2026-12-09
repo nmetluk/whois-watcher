@@ -183,3 +183,29 @@ Duplicate имеет понятный идемпотентный результ�
 release/history/delivery и остальные фичи плана — вне этой задачи. Если
 нужна новая схема/семантика — вопрос архитектору в GitHub до реализации;
 production данные для тестов не читать.
+
+## Повторная доработка по ревью PR #76 — 2026-12-09
+
+[Архитекторское review](https://github.com/nmetluk/whois-watcher/pull/76#pullrequestreview-6252705722)
+на `2e1f39e7d404582c38fe4ce91b9b8ff974c8febf`: два P2, merge отложен.
+Продолжить ту же ветку/PR, не выполнять новый claim и не начинать TASK-0108.
+
+1. `tests/fixtures/whois/example_de.txt` → настоящий parse_whois_text возвращает
+   registered=True без expiry/registrar, а новый Wishlist DTO — False.
+   Timestamp успешного fetch не доказывает отсутствие регистрации. В текущем
+   кэше без достоверного отдельного подтверждения false возвращать unknown/null.
+   Нужны parser→cache→DTO/оба GET и UI regressions; synthetic state=free не
+   должен закреплять предположение «нет expiry/registrar → свободен».
+2. При передаче sub.domain валидный `'a'*50 + '.example.com'` роняет sender:
+   legacy WishlistAction.pack >64 байт до Bot.send_message. Полный domain для
+   exists/mark_notified сохранить. Callback_data каждой кнопки ≤64 байт;
+   для длинного payload допускается локализованный текстовый путь к /add
+   и короткая клавиатура вместо непомещающегося legacy callback. Короткие
+   действующие callbacks сохранить; не урезать валидные домены и не терять
+   уведомление. Sender-level regression без мока _build_keyboard на длинный
+   ASCII/IDN, RU/EN, callback byte lengths, send и точное удаление после
+   успешной отправки; failed send сохраняет подписку.
+
+После интеграции документов main — status in_review → claimed через CLI,
+исправления и новый session результат, полный CI, submit, отдельный коммит
+статуса и CI его SHA. Вернуть PR на повторное ревью без merge/deploy.

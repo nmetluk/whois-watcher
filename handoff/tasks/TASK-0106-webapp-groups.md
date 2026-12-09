@@ -1,13 +1,13 @@
 ---
 id: TASK-0106
 title: WebApp: управление группами и привязкой доменов
-status: open
+status: claimed
 milestone: service-core
 adr: ""
 area: code
 depends_on: [TASK-0104, TASK-0105]
-branch: ""
-owner: ""
+branch: task/0106-webapp-groups
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-08

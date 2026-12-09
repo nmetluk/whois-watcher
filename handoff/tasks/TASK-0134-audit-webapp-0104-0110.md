@@ -1,13 +1,13 @@
 ---
 id: TASK-0134
 title: Аудит: WebApp 0104–0110
-status: open
+status: claimed
 milestone: webapp-core-audit
 adr: ""
 area: audit
 depends_on: [TASK-0104, TASK-0105, TASK-0106, TASK-0107, TASK-0108, TASK-0109, TASK-0110]
-branch: ""
-owner: ""
+branch: task/0134-audit-webapp-0104-0110
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-10

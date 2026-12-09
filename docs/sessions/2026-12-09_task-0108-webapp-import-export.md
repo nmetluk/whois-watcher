@@ -78,3 +78,40 @@ generation guard от старого ответа после смены файл
 renderer smoke не равен сохранению файла на устройстве. Production данные не
 читались, deploy/merge не выполнялись. Workflow/VDS routing/tmpfs/random ports,
 lockfiles, icon assets, auth/TTL/origins и другие задачи не менялись.
+
+## Проверенный результат и передача — продолжение 2026-12-10
+
+После дополнительной проверки chunked multipart добавлен контроль фактического
+transport byte count и envelope, а не только Content-Length. Целевые HTTP
+тесты: 25 passed, включая upload без Content-Length и точные границы; общий
+parser/download/HTTP regression набор до этих двух cases: 74 passed.
+Первый локальный полный unit run выявил ошибку spec тестового Message.answer
+(неверно учтён self); bound spec исправлен, этот test и целевой набор прошли.
+Production-код для исправления мока не менялся.
+
+Код `6267eb09f739ce1110850024ef3aa9081704572d` прошёл полный CI:
+[CI 48213165939](https://github.com/nmetluk/whois-watcher/actions/runs/48213165939),
+[Handoff 48213166061](https://github.com/nmetluk/whois-watcher/actions/runs/48213166061).
+Фактические логи: **1664 backend tests passed**, **107 frontend tests passed**.
+PostgreSQL import/export committed owner/rollback/round-trip test выполнен и
+прошёл. Старые add/settings/groups/Wishlist/auth/handoff, DENIC unknown,
+51/52 callbacks и /csv/download regressions сохранены. Ruff/Black/mypy/build
+и icon budget зелёные; workflow не менялся.
+
+В IAB на ширине 390 px подтверждены переход More→Import/export, layout,
+file control, ограничения и export action. Вызов file chooser прервался;
+восстановленная UI по-прежнему не показывала выбранного файла. Поэтому
+browser upload/import/download success не заявляется. File→multipart→summary
+и authenticated response bytes→Blob/download, а также platform-refusal,
+проверены HTTP/renderer/App-level tests выше. Это не реальная мобильная
+проверка Telegram и не гарантия записи файла на устройство. Существующий
+IAB icon ligature fallback в header остаётся прежним; font assets не менялись.
+Снимок — только экран локального synthetic fixture, не результат импорта:
+
+![Экран импорта и экспорта, layout-only smoke](assets/task0108-ui-layout.jpg)
+
+Актуальный main повторно fetch-проверен: `d269bdc`, назначение не изменилось.
+Submit TASK-0108 с PR #78 и этим session выполнен успешно; статус in_review,
+validated_head_sha — проверенный код выше. Статус и evidence публикуются
+отдельным коммитом; полный CI его SHA проверяется перед передачей архитектору.
+Submit ради SHA коммита статуса повторно не вызывается. Merge/deploy не было.

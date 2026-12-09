@@ -788,3 +788,9 @@ code, .pv-code {
   margin-bottom: 12px;
 }
 .pv-section-title .pv-grow { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--pv-fg-muted); font-size: var(--pv-fs-12); }
+
+.group-card, .group-form { padding: 16px; margin: 12px 0; overflow-wrap: anywhere; }
+.group-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.group-form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.group-form label { display: grid; gap: 6px; margin-bottom: 14px; }
+.group-form input, .group-form select { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid var(--pv-border); border-radius: 8px; background: var(--pv-panel); color: var(--pv-fg); font: inherit; }

@@ -8,7 +8,7 @@ import { Icon } from '../components/Icon';
 import { Ring } from '../components/Ring';
 import { IRow } from '../components/IRow';
 import { Check } from '../components/Check';
-import { GroupTag } from '../components/GroupTag';
+import { DomainGroupsPanel } from '../components/DomainGroupsPanel';
 import { statusOf, daysText } from '../lib/domain';
 import { DomainSettingsPanel } from '../components/DomainSettingsPanel';
 import { fetchDomain, addDomain } from '../lib/api';
@@ -48,17 +48,19 @@ const Mono: React.FC<{children:React.ReactNode; size?:number}> = ({ children, si
   <span className="pv-mono" style={{ fontWeight: 400, fontSize: size }}>{children}</span>
 );
 
-export const DomainScreen: React.FC<any> = ({ d: initial, onBack: _onBack, toast }) => {
+export const DomainScreen: React.FC<any> = ({ d: initial, onBack: _onBack, toast, onOpenGroup }) => {
   const [tab, setTab] = useState('overview');
   const [d, setD] = useState<any>(initial);
   const [showRaw, setShowRaw] = useState(false);
 
+  const generation = React.useRef(0);
+  const active = React.useRef(true);
   const reload = React.useCallback(() => {
-    if (!initial?.id) return;
-    fetchDomain(initial.id).then(setD).catch(() => toast('Не удалось обновить', 'error'));
-  }, [initial?.id, toast]);
-
-  useEffect(() => { reload(); }, [reload]);
+    if (!initial?.id || initial.id < 0 || initial.isWishlist) return;
+    const request = ++generation.current;
+    fetchDomain(initial.id).then(value => { if (active.current && generation.current === request) setD(value); }).catch(() => { if (active.current && generation.current === request) toast('Не удалось обновить', 'error'); });
+  }, [initial?.id, initial?.isWishlist, toast]);
+  useEffect(() => { active.current = true; setD(initial); reload(); return () => { active.current = false; generation.current++; }; }, [reload]);
 
   if (!d) return <NoData label="Домен не найден" icon="error" />;
   const s = statusOf(d);
@@ -93,6 +95,7 @@ export const DomainScreen: React.FC<any> = ({ d: initial, onBack: _onBack, toast
 
     <div className="tg-pad tg-pad-b">
       {tab === 'overview' && <>
+        {d.id > 0 && !d.isWishlist && <DomainGroupsPanel key={d.id} id={d.id} onOpen={onOpenGroup} />}
         <div className="tg-card" style={{ padding: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <Ring value={d.health ?? 0} size={72} stroke={7} label="health" />
@@ -106,11 +109,7 @@ export const DomainScreen: React.FC<any> = ({ d: initial, onBack: _onBack, toast
               <div style={{ fontSize: 13, color: 'var(--pv-fg-muted)', marginTop: 2 }}>до {d.expires || 'нет данных'}</div>
             </div>
           </div>
-          {(d.groups?.length ?? 0) > 0 && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 14 }}>
-              {d.groups.map((g: any) => <GroupTag key={g} id={String(g)} />)}
-            </div>
-          )}
+
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginTop: 12 }}>

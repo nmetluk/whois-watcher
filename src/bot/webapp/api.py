@@ -41,6 +41,7 @@ from src.services.audit import audit
 from src.services.csv_io import parse_domain_file
 from src.services.domains import DomainService
 from src.services.health_score import HealthInputs, compute_health_score
+from src.services.webapp_groups import GroupNotFoundError, WebAppGroupsService
 from src.services.webapp_settings import (
     ProfileIdentity,
     SettingsNotFoundError,
@@ -50,6 +51,7 @@ from src.services.webapp_settings import (
 from src.services.whois_facade import WhoisFacade
 from src.utils.domains import normalize_domain  # type: ignore[attr-defined]
 from src.utils.domains import registrable_domain as get_registrable
+from src.utils.group_fields import valid_id
 from src.utils.idn import from_punycode
 
 logger = logging.getLogger(__name__)
@@ -290,17 +292,21 @@ async def portfolio(request: web.Request) -> web.Response:
 
     group_id: int | None = None
     gparam = request.query.get("group")
-    if gparam:
+    if gparam is not None:
         try:
             group_id = int(gparam)
         except ValueError:
-            group_id = None
+            return web.json_response({"error": "not found"}, status=404)
+        if not valid_id(group_id):
+            return web.json_response({"error": "not found"}, status=404)
 
     now = datetime.now(UTC)
 
     async with get_session() as session:
         dom_repo = DomainRepository(session)
         grepo = GroupRepository(session)
+        if group_id is not None and await grepo.get(user.id, group_id) is None:
+            return web.json_response({"error": "not found"}, status=404)
         # Use existing filtered (maps 'soon'->'expiring' etc internally)
         # For webapp filters we map + post-filter for some (problem, silent, wish)
         # To keep thin + reuse: fetch wider page then filter in mem for complex ones.
@@ -318,7 +324,7 @@ async def portfolio(request: web.Request) -> web.Response:
         internal_f = filter_map.get(f, "all")
 
         # For wishlist we need special handling (separate table for now)
-        if f == "wish":
+        if f == "wish" and group_id is None:
             wish_repo = WishlistRepository(session)
             # list_with_whois returns tuples (Wishlist, Whois|None), total in tuple[1] wait no: see source
             pairs, total = await wish_repo.list_with_whois(user.id, limit=limit, offset=offset)
@@ -359,76 +365,71 @@ async def portfolio(request: web.Request) -> web.Response:
                 {"items": shaped, "total": total, "filter": f, "sort": sort, "q": q}
             )
 
-        # group membership filter (TASK-0073): restrict to domains in group
-        member_ids: set[int] | None = None
         if group_id is not None:
-            member_ids = set(await grepo.list_user_domain_ids_in_group(user.id, group_id))
-            if not member_ids:
-                return web.json_response(
-                    {
-                        "items": [],
-                        "total": 0,
-                        "limit": limit,
-                        "offset": offset,
-                        "filter": f,
-                        "sort": sort,
-                        "q": q,
-                        "group": group_id,
-                    }
-                )
+            rows, total = await dom_repo.list_with_whois_filtered(
+                user.id,
+                filter_type={
+                    "soon": "expiring",
+                    "expired": "expired",
+                    "nodata": "no_data",
+                    "silent": "muted",
+                }.get(f, "all"),
+                search_query=q,
+                limit=limit,
+                offset=offset,
+                now=now,
+                group_id=group_id,
+                webapp_filter=f,
+                sort=sort,
+            )
+            page_rows = rows
+        else:
+            rows, total = await dom_repo.list_with_whois_filtered(
+                user.id,
+                filter_type=internal_f,
+                search_query=q,
+                limit=limit * 2,  # overfetch for post-filters
+                offset=offset,
+                now=now,
+            )
 
-        rows, total = await dom_repo.list_with_whois_filtered(
-            user.id,
-            filter_type=internal_f,
-            search_query=q,
-            limit=limit * 2,  # overfetch for post-filters
-            offset=offset,
-            now=now,
-        )
-
-        # Post-process filters not covered by repo (crit vs problem, silent already in muted, wish handled)
-        filtered_rows = []
-        for ud, wh in rows:
-            dl = _days_left(wh.expires_at if wh else None, now)
-            is_problem = bool(
-                (
-                    wh
-                    and wh.status
-                    and any(
-                        s in (wh.status or [])
-                        for s in ("clientHold", "pendingDelete", "redemptionPeriod")
+            # Post-process filters not covered by repo (crit vs problem, silent already in muted, wish handled)
+            filtered_rows = []
+            for ud, wh in rows:
+                dl = _days_left(wh.expires_at if wh else None, now)
+                is_problem = bool(
+                    (
+                        wh
+                        and wh.status
+                        and any(
+                            s in (wh.status or [])
+                            for s in ("clientHold", "pendingDelete", "redemptionPeriod")
+                        )
                     )
+                    or False  # ssl expired later
                 )
-                or False  # ssl expired later
-            )
-            is_crit = dl is not None and 0 <= dl < 7
-            is_silent = (
-                not ud.notify_expiry
-                and not ud.notify_ns_change
-                and not ud.notify_registrar_change
-                and not ud.notify_status_change
-            )
-            keep = True
-            if member_ids is not None and ud.id not in member_ids:
-                keep = False
-            if keep and f == "crit" and not is_crit:
-                keep = False
-            if keep and f == "problem" and not is_problem:
-                keep = False
-            if keep and f == "silent" and not is_silent:
-                keep = False
-            if keep:
-                filtered_rows.append((ud, wh))
+                is_crit = dl is not None and 0 <= dl < 7
+                is_silent = (
+                    not ud.notify_expiry
+                    and not ud.notify_ns_change
+                    and not ud.notify_registrar_change
+                    and not ud.notify_status_change
+                )
+                keep = True
+                if keep and f == "crit" and not is_crit:
+                    keep = False
+                if keep and f == "problem" and not is_problem:
+                    keep = False
+                if keep and f == "silent" and not is_silent:
+                    keep = False
+                if keep:
+                    filtered_rows.append((ud, wh))
 
-        if member_ids is not None:
-            # exact count for group+filters combo (portfolios small)
-            total = len(filtered_rows)
-
-        # trim to limit after post filter
-        page_rows = filtered_rows[offset : offset + limit] if offset else filtered_rows[:limit]
-        # but since we overfetched from offset, adjust: better re-query or accept approx total for complex filters.
-        # For v1 accept that total is approximate for post-filters; real total would require count with same logic.
-        # Simpler: use the repo total for 'all' etc, for others recompute or live with it.
+            # trim to limit after post filter
+            page_rows = filtered_rows[:limit]
+            # but since we overfetched from offset, adjust: better re-query or accept approx total for complex filters.
+            # For v1 accept that total is approximate for post-filters; real total would require count with same logic.
+            # Simpler: use the repo total for 'all' etc, for others recompute or live with it.
 
         doms = [ud.domain for ud, _ in page_rows]
         ssl_m, dns_m, email_m, sub_m = await _batch_caches(session, doms)
@@ -750,150 +751,89 @@ async def patch_domain_settings(request: web.Request) -> web.Response:
     return await _settings_operation(request, "patch_domain")
 
 
+async def _group_operation(request: web.Request, operation: str) -> web.Response:
+    user: User = request["user"]
+    try:
+        try:
+            gid = int(request.match_info["group_id"]) if "group_id" in request.match_info else None
+            did = (
+                int(request.match_info["domain_id"]) if "domain_id" in request.match_info else None
+            )
+        except ValueError:
+            raise GroupNotFoundError("not found") from None
+        if (gid is not None and not valid_id(gid)) or (did is not None and not valid_id(did)):
+            raise GroupNotFoundError("not found")
+        payload = None
+        if operation in ("create", "patch", "attach"):
+            try:
+                payload = await request.json()
+            except (ValueError, UnicodeError):
+                raise ValueError("invalid JSON") from None
+        if operation == "attach":
+            if (
+                not isinstance(payload, dict)
+                or set(payload) != {"group_id"}
+                or not valid_id(payload["group_id"])
+            ):
+                raise ValueError("group_id must be a positive bigint integer")
+            gid = payload["group_id"]
+        async with get_session() as session:
+            service = WebAppGroupsService(GroupRepository(session), DomainRepository(session))
+            if operation == "list":
+                return web.json_response({"groups": await service.list(user.id)})
+            if operation in ("create", "patch"):
+                result = {"ok": True, "group": await service.write(user.id, payload, gid)}
+            elif operation == "delete":
+                assert gid is not None
+                await service.delete(user.id, gid)
+                result = {"ok": True, "deleted": gid}
+            else:
+                assert gid is not None and did is not None
+                changed = await service.membership(user.id, gid, did, attach=operation == "attach")
+                key = "attached" if operation == "attach" else "detached"
+                result = {"ok": True, "domain_id": did, "group_id": gid, key: changed}
+            await audit(
+                level="info",
+                category="webapp",
+                message="group " + operation,
+                actor=str(user.id),
+                context={"group_id": gid, "domain_id": did},
+            )
+            return web.json_response(result)
+    except GroupNotFoundError:
+        return web.json_response({"error": "not found"}, status=404)
+    except ValueError as exc:
+        return web.json_response({"error": str(exc)}, status=400)
+
+
 @routes.get("/groups")
 async def groups(request: web.Request) -> web.Response:
-    """GET /api/webapp/groups — list groups with counts (for WebApp GroupsScreen + filters)."""
-    user: User = request["user"]
-    async with get_session() as session:
-        grepo = GroupRepository(session)
-        pairs = await grepo.list_with_counts(user.id)
-        items = []
-        for g, cnt in pairs:
-            items.append(
-                {
-                    "id": g.id,
-                    "kind": g.kind,
-                    "name": g.name,
-                    "color": g.color,
-                    "icon": g.icon,
-                    "count": cnt,
-                }
-            )
-        return web.json_response({"groups": items})
+    return await _group_operation(request, "list")
 
 
-# --- Groups write (TASK-0073) ---
 @routes.post("/groups")
 async def create_group(request: web.Request) -> web.Response:
-    """POST /api/webapp/groups — create group (client/personal)."""
-    user: User = request["user"]
-    data = await request.json()
-    name = (data.get("name") or "").strip()
-    kind = (data.get("kind") or "client").lower()
-    if kind not in ("client", "personal"):
-        kind = "client"
-    color = data.get("color")
-    icon = data.get("icon")
-    if not name:
-        return web.json_response({"error": "name required"}, status=400)
-    if len(name) > 100:
-        return web.json_response({"error": "name too long (max 100 chars)"}, status=400)
-    if color is not None and (
-        not isinstance(color, str) or len(color) > 2 or color not in {f"a{i}" for i in range(8)}
-    ):
-        return web.json_response({"error": "invalid color (use a0..a7 or omit)"}, status=400)
-    if icon is not None and (not isinstance(icon, str) or len(icon) > 32):
-        return web.json_response({"error": "icon too long (max 32 chars)"}, status=400)
-    async with get_session() as session:
-        grepo = GroupRepository(session)
-        try:
-            g = await grepo.create(user.id, name=name, kind=kind, color=color, icon=icon)
-        except ValueError as e:
-            return web.json_response({"error": str(e)}, status=400)
-        await audit(
-            level="info",
-            category="webapp",
-            message="group created",
-            actor=str(user.id),
-            context={"group_id": g.id, "name": name, "kind": kind},
-        )
-        return web.json_response(
-            {
-                "ok": True,
-                "group": {
-                    "id": g.id,
-                    "kind": g.kind,
-                    "name": g.name,
-                    "color": g.color,
-                    "icon": g.icon,
-                },
-            }
-        )
+    return await _group_operation(request, "create")
+
+
+@routes.patch("/groups/{group_id:\\d+}")
+async def patch_group(request: web.Request) -> web.Response:
+    return await _group_operation(request, "patch")
 
 
 @routes.delete("/groups/{group_id:\\d+}")
 async def delete_group(request: web.Request) -> web.Response:
-    """DELETE /api/webapp/groups/{id} — delete group (cascades membership)."""
-    user: User = request["user"]
-    try:
-        gid = int(request.match_info["group_id"])
-    except ValueError:
-        return web.json_response({"error": "bad id"}, status=400)
-    async with get_session() as session:
-        grepo = GroupRepository(session)
-        existed = await grepo.delete(user.id, gid)
-        if not existed:
-            return web.json_response({"error": "not found or no permission"}, status=404)
-        await audit(
-            level="info",
-            category="webapp",
-            message="group deleted",
-            actor=str(user.id),
-            context={"group_id": gid},
-        )
-        return web.json_response({"ok": True, "deleted": gid})
+    return await _group_operation(request, "delete")
 
 
 @routes.post("/domain/{domain_id:\\d+}/groups")
 async def attach_domain_group(request: web.Request) -> web.Response:
-    """POST /api/webapp/domain/{id}/groups — attach domain to group (idempotent)."""
-    user: User = request["user"]
-    try:
-        did = int(request.match_info["domain_id"])
-    except ValueError:
-        return web.json_response({"error": "bad id"}, status=400)
-    data = await request.json()
-    try:
-        gid = int(data.get("group_id"))
-    except Exception:
-        return web.json_response({"error": "bad group_id"}, status=400)
-    async with get_session() as session:
-        grepo = GroupRepository(session)
-        attached = await grepo.attach(user.id, gid, did)
-        await audit(
-            level="info",
-            category="webapp",
-            message="domain attached to group",
-            actor=str(user.id),
-            context={"domain_id": did, "group_id": gid, "attached": attached},
-        )
-        return web.json_response(
-            {"ok": True, "domain_id": did, "group_id": gid, "attached": attached}
-        )
+    return await _group_operation(request, "attach")
 
 
 @routes.delete("/domain/{domain_id:\\d+}/groups/{group_id:\\d+}")
 async def detach_domain_group(request: web.Request) -> web.Response:
-    """DELETE /api/webapp/domain/{id}/groups/{gid} — detach domain from group."""
-    user: User = request["user"]
-    try:
-        did = int(request.match_info["domain_id"])
-        gid = int(request.match_info["group_id"])
-    except ValueError:
-        return web.json_response({"error": "bad id"}, status=400)
-    async with get_session() as session:
-        grepo = GroupRepository(session)
-        detached = await grepo.detach(user.id, gid, did)
-        await audit(
-            level="info",
-            category="webapp",
-            message="domain detached from group",
-            actor=str(user.id),
-            context={"domain_id": did, "group_id": gid, "detached": detached},
-        )
-        return web.json_response(
-            {"ok": True, "domain_id": did, "group_id": gid, "detached": detached}
-        )
+    return await _group_operation(request, "detach")
 
 
 @routes.get("/wishlist")

@@ -1,6 +1,8 @@
+import { groupsRu } from './groups';
 import { settingsRu } from './settings';
 
 export const messages = {
+  ...groupsRu,
   ...settingsRu,
   telegramRequired: 'Откройте приложение кнопкой в Telegram-боте. Если оно уже открыто в Telegram, закройте его и запустите заново.',
   startupErrorTitle: 'Не удалось открыть приложение',

@@ -1,3 +1,5 @@
+import { GroupsScreen } from './screens/GroupsScreen';
+import type { Group } from './lib/groups';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from './components/Icon';
 import { initTelegram, syncTheme, setupBackButton, getTg } from './lib/telegram';
@@ -6,7 +8,7 @@ import { DomainScreen } from './screens/DomainScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { CalendarScreen } from './screens/CalendarScreen';
 import { AlertsScreen } from './screens/AlertsScreen';
-import { MoreScreen, GroupsScreen, WishlistScreen, StatsScreen, ImportScreen } from './screens/MoreScreen';
+import { MoreScreen, WishlistScreen, StatsScreen, ImportScreen } from './screens/MoreScreen';
 import { AddScreen } from './screens/AddScreen';
 import { getLanguageRevision, setSavedLanguage, useMessages } from './locales';
 import { SettingsScreen } from './screens/SettingsScreen';
@@ -25,6 +27,8 @@ export default function App() {
     return () => { active = false; };
   }, []);
   const [, setTheme] = useState<'light' | 'dark'>('light');
+  const [groupFilter, setGroupFilter] = useState<Group | null>(null);
+  const [groupNotice, setGroupNotice] = useState(false);
   const [tab, setTab] = useState<TabId>('list');
   const [stack, setStack] = useState<any[]>([]);
   const [toastMsg, setToastMsg] = useState<{ msg: string; icon?: string } | null>(null);
@@ -48,6 +52,7 @@ export default function App() {
   const goTab = (t: TabId) => { setStack([]); setTab(t); };
   const go = (opts: any) => { setStack([]); if (opts.tab) setTab(opts.tab); if (opts.screen) { setTab('more'); push({ type: opts.screen }); } if (opts.filter) { goTab('list'); toast('Фильтр: ' + opts.filter); } };
 
+  const openGroup = (group: Group) => { setGroupFilter(group); setGroupNotice(false); goTab('list'); };
   const openDomain = (d: WebAppDomain) => push({ type: 'domain', id: d.id, d });
 
   // MainButton не используем: карточка домена имеет собственные quick-actions (TASK-0087)
@@ -55,17 +60,17 @@ export default function App() {
 
   const showTabbar = !top;
   let headerTitle: string = messages[TABS.find(t => t.id === tab)!.label];
-  if (top) headerTitle = top.type === 'domain' ? (top.d?.unicode || 'Домен') : (top.type === 'add' ? messages.addDomainTitle : top.type === 'settings' ? messages.settingsTitle : top.type || 'Экран');
+  if (top) headerTitle = top.type === 'domain' ? (top.d?.unicode || 'Домен') : (top.type === 'add' ? messages.addDomainTitle : top.type === 'groups' ? messages.groupTitle : top.type === 'settings' ? messages.settingsTitle : top.type || 'Экран');
 
   const renderScreen = () => {
-    if (top && top.type === 'domain') return <DomainScreen d={top.d} onBack={back} toast={toast} />;
-    if (top && top.type === 'groups') return <GroupsScreen go={go} />;
+    if (top && top.type === 'domain') return <DomainScreen key={top.id} d={top.d} onBack={back} toast={toast} onOpenGroup={openGroup} />;
+    if (top && top.type === 'groups') return <GroupsScreen onOpen={openGroup} />;
     if (top && top.type === 'wishlist') return <WishlistScreen toast={toast} />;
     if (top && top.type === 'stats') return <StatsScreen />;
     if (top && top.type === 'import') return <ImportScreen toast={toast} />;
     if (top && top.type === 'settings') return <SettingsScreen />;
     if (top && top.type === 'add') return <AddScreen toast={toast} onAdded={() => goTab('list')} />;
-    if (tab === 'list') return <ListScreen onOpenDomain={openDomain} onAdd={() => push({ type: 'add' })} />;
+    if (tab === 'list') return <ListScreen group={groupFilter} notice={groupNotice} onClearGroup={(missing = false) => { setGroupFilter(null); setGroupNotice(missing); }} onOpenDomain={openDomain} onAdd={() => push({ type: 'add' })} />;
     if (tab === 'dashboard') return <DashboardScreen onOpenDomain={openDomain} goToListWithFilter={(f:string)=>{goTab('list'); toast('Фильтр '+f);}} toast={toast} />;
     if (tab === 'calendar') return <CalendarScreen onOpenDomain={openDomain} toast={toast} />;
     if (tab === 'alerts') return <AlertsScreen onOpenDomain={openDomain} toast={toast} />;

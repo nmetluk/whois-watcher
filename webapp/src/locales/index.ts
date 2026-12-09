@@ -26,3 +26,5 @@ export function useMessages() {
   useSyncExternalStore(listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, currentLanguage);
   return getMessages();
 }
+
+export function getLanguage() { return currentLanguage(); }

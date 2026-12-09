@@ -73,17 +73,57 @@ def search_predicate(domain: Any, query: str) -> ColumnElement[bool]:
     )
 
 
+def tracked_base(uid: int) -> Any:
+    return (
+        select(UserDomain, WhoisCache)
+        .outerjoin(WhoisCache, WhoisCache.domain == UserDomain.registrable_domain)
+        .outerjoin(SSLCache, SSLCache.domain == UserDomain.domain)
+        .outerjoin(EmailIntelCache, EmailIntelCache.domain == UserDomain.domain)
+        .where(UserDomain.user_id == uid)
+    )
+
+
+def portfolio_predicates(now: datetime) -> dict[str, ColumnElement[bool]]:
+    dl = utc_days(WhoisCache.expires_at, now)
+    predicates: dict[str, ColumnElement[bool]] = {
+        "all": ~false(),
+        "wish": false(),
+        "soon": and_(dl >= 0, dl < 30),
+        "crit": and_(dl >= 0, dl < 7),
+        "expired": dl < 0,
+        "nodata": WhoisCache.expires_at.is_(None),
+        "problem": WhoisCache.status.bool_op("&&")(
+            ["clientHold", "pendingDelete", "redemptionPeriod"]
+        ),
+        "silent": or_(
+            UserDomain.is_muted.is_(True),
+            and_(
+                UserDomain.notify_expiry.is_(False),
+                UserDomain.notify_ns_change.is_(False),
+                UserDomain.notify_registrar_change.is_(False),
+                UserDomain.notify_status_change.is_(False),
+            ),
+        ),
+        "ssl_near": and_(
+            SSLCache.has_certificate.is_(True),
+            SSLCache.not_after.is_not(None),
+            utc_days(SSLCache.not_after, now) < 90,
+        ),
+        "no_dmarc": and_(
+            EmailIntelCache.last_successful_check_at.is_not(None),
+            or_(EmailIntelCache.last_error.is_(None), EmailIntelCache.last_error == ""),
+            or_(EmailIntelCache.dmarc_policy.is_(None), EmailIntelCache.dmarc_policy == ""),
+            or_(EmailIntelCache.dmarc_subpolicy.is_(None), EmailIntelCache.dmarc_subpolicy == ""),
+        ),
+    }
+    return predicates
+
+
 class WebAppPortfolioRepository(BaseRepository):
     async def page(
         self, uid: int, query: PortfolioQuery, now: datetime
     ) -> tuple[list[tuple[UserDomain, WhoisCache | None]], int]:
-        base = (
-            select(UserDomain, WhoisCache)
-            .outerjoin(WhoisCache, WhoisCache.domain == UserDomain.registrable_domain)
-            .outerjoin(SSLCache, SSLCache.domain == UserDomain.domain)
-            .outerjoin(EmailIntelCache, EmailIntelCache.domain == UserDomain.domain)
-            .where(UserDomain.user_id == uid)
-        )
+        base = tracked_base(uid)
         if query.group is not None:
             base = base.where(
                 select(UserDomainGroup.user_domain_id)
@@ -95,40 +135,7 @@ class WebAppPortfolioRepository(BaseRepository):
             )
         if query.q:
             base = base.where(search_predicate(UserDomain.domain, query.q))
-        dl = utc_days(WhoisCache.expires_at, now)
-        predicates: dict[str, ColumnElement[bool]] = {
-            "all": ~false(),
-            "wish": false(),
-            "soon": and_(dl >= 0, dl < 30),
-            "crit": and_(dl >= 0, dl < 7),
-            "expired": dl < 0,
-            "nodata": WhoisCache.expires_at.is_(None),
-            "problem": WhoisCache.status.bool_op("&&")(
-                ["clientHold", "pendingDelete", "redemptionPeriod"]
-            ),
-            "silent": or_(
-                UserDomain.is_muted.is_(True),
-                and_(
-                    UserDomain.notify_expiry.is_(False),
-                    UserDomain.notify_ns_change.is_(False),
-                    UserDomain.notify_registrar_change.is_(False),
-                    UserDomain.notify_status_change.is_(False),
-                ),
-            ),
-            "ssl_near": and_(
-                SSLCache.has_certificate.is_(True),
-                SSLCache.not_after.is_not(None),
-                utc_days(SSLCache.not_after, now) < 90,
-            ),
-            "no_dmarc": and_(
-                EmailIntelCache.last_successful_check_at.is_not(None),
-                or_(EmailIntelCache.last_error.is_(None), EmailIntelCache.last_error == ""),
-                or_(EmailIntelCache.dmarc_policy.is_(None), EmailIntelCache.dmarc_policy == ""),
-                or_(
-                    EmailIntelCache.dmarc_subpolicy.is_(None), EmailIntelCache.dmarc_subpolicy == ""
-                ),
-            ),
-        }
+        predicates = portfolio_predicates(now)
         base = base.where(predicates[query.filter])
         total = int(
             (

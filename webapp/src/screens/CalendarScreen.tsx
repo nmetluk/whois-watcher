@@ -1,23 +1,20 @@
-import React, { useState } from 'react';
-import { Icon } from '../components/Icon';
-import { fetchCalendar } from '../lib/api';
-const MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
-const DOW = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
-export const CalendarScreen: React.FC<any> = ({ onOpenDomain, toast }) => {
-  const [view, setView] = useState({ y: new Date().getFullYear(), m: new Date().getMonth() });
-  const [data, setData] = useState<any>(null);
-  const [selDay, setSelDay] = useState<number | null>(null);
-  const [err, setErr] = useState<string|null>(null);
-  const [loading, setLoading] = useState(true);
-  const load = React.useCallback((y:number, m:number) => { setLoading(true); setErr(null); const ms = `${y}-${String(m+1).padStart(2,'0')}`; fetchCalendar(ms).then(d=>{setData(d);}).catch(()=> {setErr('Не удалось загрузить календарь'); setData(null); }).finally(()=>setLoading(false)); }, []);
-  React.useEffect(() => { load(view.y, view.m); }, [view, load]);
-  const first = new Date(view.y, view.m, 1); const startDow = (first.getDay() + 6) % 7; const daysInMonth = new Date(view.y, view.m + 1, 0).getDate(); const cells: (number|null)[] = []; for (let i=0;i<startDow;i++) cells.push(null); for (let dd=1;dd<=daysInMonth;dd++) cells.push(dd);
-  const move = (delta:number) => { let m=view.m+delta, y=view.y; if(m<0){m=11;y--;} if(m>11){m=0;y++;} setView({y,m}); setSelDay(null); };
-  // Ключ heat — ISO YYYY-MM-DD (бэкенд: exp_d.isoformat()); месяц 1-based, с паддингом
-  const isoKey = (dd:number) => `${view.y}-${String(view.m+1).padStart(2,'0')}-${String(dd).padStart(2,'0')}`;
-  const heat = (dd:number) => { if(!data?.heat) return ''; const n = data.heat[isoKey(dd)]||0; return n===0?'':n<=1?'heat-1':n<=3?'heat-2':'heat-3'; };
-  const selList = selDay && data?.agenda ? data.agenda.filter((a:any)=>parseInt(a.date.split('.')[0])===selDay) : [];
-  if (loading) return <div className="tg-pad">Загрузка...</div>;
-  if (err) return <div className="tg-pad"><div className="tg-card">⚠️ {err}<button className="pv-btn" style={{marginTop:8}} onClick={()=>load(view.y,view.m)}>Повторить</button></div></div>;
-  return <div className="tg-pad tg-pad-b"><div className="tg-cal"><div style={{display:'flex',alignItems:'center',marginBottom:12}}><button className="tg-hbtn" style={{width:32,height:32}} onClick={()=>move(-1)}><Icon name="chevron_left" /></button><div style={{flex:1,textAlign:'center',fontSize:16,fontWeight:700}}>{MONTHS[view.m]} {view.y}</div><button className="tg-hbtn" style={{width:32,height:32}} onClick={()=>move(1)}><Icon name="chevron_right" /></button></div><div className="tg-cal-grid">{DOW.map(d=><div key={d} className="tg-cal-dow">{d}</div>)}{cells.map((dd,i)=>{ if(!dd) return <div key={i} />; const n = data?.heat?.[isoKey(dd)]||0; return <div key={i} className={"tg-cal-cell " + heat(dd) + (n?' has':'')} onClick={()=> n && setSelDay(selDay===dd?null:dd)}>{dd}{n>0 && <div className="tg-cal-dots"><i /></div>}</div>; })}</div></div><button className="pv-btn" style={{width:'100%',justifyContent:'center',marginTop:12}} onClick={()=>toast('iCal (stub)','event_available')}><Icon name="calendar_add_on" />Экспортировать в календарь (iCal)</button>{selDay && selList.length>0 && <div className="tg-section-label">{selDay} {MONTHS[view.m]} · {selList.length} доменов</div>}{selList.map((a:any,i:number)=><div key={i} className="tg-irow tap" onClick={()=>onOpenDomain({id:a.id})}>{a.domain} — {a.daysLeft} дн.</div>) }<div className="tg-section-label">Истекают в {MONTHS[view.m]}</div>{(data?.agenda||[]).slice(0,5).map((a:any,i:number)=><div key={i} className="tg-irow tap" onClick={()=>onOpenDomain({id:a.id})}>{a.domain}</div>)}</div>;
-};
+import {useCallback,useEffect,useState} from 'react';
+import {useMessages} from '../locales';
+import {fetchCalendar} from '../lib/api';
+import {useRead} from '../lib/useRead';
+import {ReadPages,ReadState} from '../components/ReadState';
+import type {WebAppDomain} from '../lib/api';
+export function CalendarScreen({onOpenDomain}:{onOpenDomain:(d:WebAppDomain)=>void;toast?:(message:string)=>void}) {
+ const m=useMessages(),now=new Date();
+ const [month,setMonth]=useState(()=>`${now.getUTCFullYear()}-${String(now.getUTCMonth()+1).padStart(2,'0')}`),[day,setDay]=useState<string|null>(null),[offset,setOffset]=useState(0);
+ const fetcher=useCallback(()=>fetchCalendar(month,day,offset),[month,day,offset]);
+ const {data,loading,error,retry}=useRead(fetcher);
+ useEffect(()=>{if(!loading&&!error&&data&&data.offset===offset&&offset>0&&offset>=data.total)setOffset(Math.max(0,Math.ceil(data.total/50)-1)*50);},[data,offset,loading,error]);
+ const [year,mon]=month.split('-').map(Number);
+ const first=new Date(month+'-01T00:00:00Z'),start=(first.getUTCDay()+6)%7;
+ const count=new Date(Date.UTC(year,mon,0)).getUTCDate();
+ const change=(value:string)=>{if(/^\d{4}-(0[1-9]|1[0-2])$/.test(value)&&Number(value.slice(0,4))>=1&&Number(value.slice(0,4))<=9998){setMonth(value);setDay(null);setOffset(0);}};
+ const move=(delta:number)=>{let y=year,n=mon+delta;if(n===0){n=12;y--;}if(n===13){n=1;y++;}change(`${String(y).padStart(4,'0')}-${String(n).padStart(2,'0')}`);};
+ const matching=data?.month===month&&data.day===day&&data.offset===offset;
+ return <div className="tg-pad tg-pad-b"><h2>{m.calendarTitle}</h2><div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}><button className="pv-btn" aria-label={m.calendarPrevious} disabled={month==='0001-01'} onClick={()=>move(-1)}>‹</button><label>{m.calendarMonth} <input aria-label={m.calendarMonth} type="month" min="0001-01" max="9998-12" value={month} onChange={e=>change(e.target.value)}/></label><button className="pv-btn" aria-label={m.calendarNext} disabled={month==='9998-12'} onClick={()=>move(1)}>›</button></div>{loading||(!matching&&!error)?<ReadState retry={retry}/>:error||!data?<ReadState error retry={retry}/>:<><div className="tg-cal-grid">{m.calendarDays.map(d=><span key={d}>{d}</span>)}{Array.from({length:start},(_,i)=><span key={'blank'+i}/>)}{Array.from({length:count},(_,i)=>{const dd=i+1,iso=month+'-'+String(dd).padStart(2,'0'),n=data.heat[iso]??0;return <button key={dd} type="button" aria-label={`${iso}: ${n}`} aria-pressed={day===iso} className={'tg-cal-cell'+(n?' has heat-2':'')} onClick={()=>{setDay(day===iso?null:iso);setOffset(0);}}>{dd}{n>0&&<small> · {n}</small>}</button>;})}</div><button className="pv-btn" aria-pressed={day===null} onClick={()=>{setDay(null);setOffset(0);}}>{m.calendarAll}</button>{!data.agenda.length&&<p>{m.calendarEmpty}</p>}<ReadPages offset={offset} limit={data.limit} total={data.total} count={data.agenda.length} change={setOffset}/>{data.agenda.map(a=><button className="tg-irow tap" key={a.id} onClick={()=>onOpenDomain({id:a.id,name:a.domain,unicode:a.domain})}>{a.dateIso} · {a.domain}</button>)}</>}<p>{m.calendarPlanned}</p></div>;
+}

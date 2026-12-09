@@ -1,16 +1,15 @@
-import { useMessages } from '../locales';
-import React, { useState } from 'react';
-import { Icon } from '../components/Icon';
-import { Ring } from '../components/Ring';
-import { fetchDashboard } from '../lib/api';
-import { DomainRow } from '../components/DomainRow';
-export const DashboardScreen: React.FC<any> = ({ onOpenDomain, goToListWithFilter, toast: _toast }) => {
-  const m = useMessages();
-  const [data, setData] = useState<any>(null); const [loading, setLoading] = useState(true); const [err, setErr] = useState<string|null>(null);
-  const load = React.useCallback(() => { setLoading(true); setErr(null); fetchDashboard().then(d=>{setData(d); setErr(null);}).catch(()=>{setErr('Не удалось загрузить дашборд'); setData(null);}).finally(()=>setLoading(false)); }, []);
-  React.useEffect(() => { load(); }, [load]);
-  if (loading) return <div className="tg-pad">Загрузка...</div>;
-  if (err) return <div className="tg-pad"><div className="tg-card">⚠️ {err}<button className="pv-btn" style={{marginTop:8}} onClick={load}>Повторить</button></div></div>;
-  if (!data) return <div className="tg-pad">Нет данных</div>;
-  return <div className="tg-pad tg-pad-b"><div className="tg-card" style={{padding:18,display:'flex',alignItems:'center',gap:18}}><Ring value={data.avgHealth} size={92} stroke={9} label="из 100" /><div style={{flex:1}}><div className="tg-kpi-lbl" style={{marginBottom:4}}>Здоровье портфеля</div><div style={{fontSize:15,color:'var(--pv-fg-body)'}}>{data.avgHealth>=75?'Портфель в хорошем состоянии.':'Есть домены, требующие внимания.'}</div>{(data.expiring30||0)>0 && <button className="pv-btn pv-btn-sm" style={{marginTop:10}} onClick={() => goToListWithFilter && goToListWithFilter('soon')}>{data.expiring30} требуют действий</button>}</div></div><div className="tg-kpis" style={{marginTop:12}}><button type="button" className="tg-kpi" onClick={() => goToListWithFilter && goToListWithFilter('all')}><div className="tg-kpi-lbl"><Icon name="language" />{m.dashboardAll}</div><div className="tg-kpi-val">{data.totalDomains}</div></button><button type="button" className="tg-kpi" onClick={() => goToListWithFilter && goToListWithFilter('soon')}><div className="tg-kpi-lbl"><Icon name="hourglass_bottom" />{m.dashboardSoon}</div><div className="tg-kpi-val">{data.expiring30}</div></button><button type="button" className="tg-kpi" onClick={() => goToListWithFilter && goToListWithFilter('ssl_near')}><div className="tg-kpi-lbl"><Icon name="lock_clock" />{m.dashboardSSL}</div><div className="tg-kpi-val">{data.sslNear}</div></button><button type="button" className="tg-kpi" onClick={() => goToListWithFilter && goToListWithFilter('no_dmarc')}><div className="tg-kpi-lbl"><Icon name="mark_email_unread" />{m.dashboardDmarc}</div><div className="tg-kpi-val">{data.noDmarc}</div></button></div><div className="tg-card" style={{marginTop:12}}><div className="tg-card-title"><Icon name="donut_small" />Распределение по сроку</div><div style={{padding:'4px 14px 6px'}}><div className="tg-distbar">{['0-30','30-90','90+'].map((k,i)=>{ const n = data.distribution?.[k]||0; const total = Math.max(1, Object.values(data.distribution||{}).reduce((a:number,b:any)=>a+(b||0),0)); return <i key={k} style={{width:(n/total*100)+'%', background:i===0?'var(--pv-red)':i===1?'var(--pv-gold)':'var(--pv-green)'}} />; })}</div><div className="tg-legend">{[['0-30','до 30 дней','var(--pv-red)'],['30-90','30–90 дней','var(--pv-gold)'],['90+','более 90 дней','var(--pv-green)']].map(([k,label,col])=><div key={k} className="tg-legend-row"><span className="tg-lg-dot" style={{background:col as string}} />{label}<span className="tg-lg-n">{data.distribution?.[k as string]||0}</span></div>)}</div></div></div>{(data.renewalBudget||0)>0 && <div className="tg-card" style={{marginTop:12}}><div className="tg-card-title">Бюджет продления</div><div style={{fontSize:28,fontWeight:700,padding:'0 14px 14px'}}>{data.renewalBudget.toLocaleString('ru-RU')} ₽/год</div></div>}{(data.topRisks||[]).length>0 && <div className="tg-card" style={{marginTop:12}}><div className="tg-card-title"><Icon name="warning" />Топ-риски</div>{(data.topRisks||[]).map((d:any) => <DomainRow key={d.id} d={d} onOpen={onOpenDomain} />)}</div>}</div>;
-};
+import {useMessages} from '../locales';
+import {fetchDashboard} from '../lib/api';
+import {useRead} from '../lib/useRead';
+import {BUCKETS} from '../lib/read-contracts';
+import {ReadState} from '../components/ReadState';
+import {DomainRow} from '../components/DomainRow';
+import {Ring} from '../components/Ring';
+import type {WebAppDomain} from '../lib/api';
+import type {PortfolioFilter} from '../lib/portfolio';
+export function DashboardScreen({onOpenDomain,goToListWithFilter}:{onOpenDomain:(d:WebAppDomain)=>void;goToListWithFilter:(filter:PortfolioFilter)=>void;toast?:(message:string)=>void}) {
+ const m=useMessages(),{data,loading,error,retry}=useRead(fetchDashboard);
+ if(loading||error||!data)return <ReadState error={error} retry={retry}/>;
+ const kpis=[['all',m.dashboardAll,data.totalDomains],['soon',m.dashboardSoon,data.expiring30],['ssl_near',m.dashboardSSL,data.sslNear],['no_dmarc',m.dashboardDmarc,data.noDmarc]] as const;
+ return <div className="tg-pad tg-pad-b"><section className="tg-card" style={{padding:16}}><h2>{m.statsHealth}</h2>{data.avgHealth===null?<p>{m.statsEmpty}</p>:<Ring value={data.avgHealth} size={92} stroke={9} label="/ 100"/>}</section><div className="tg-kpis">{kpis.map(([filter,label,count])=><button type="button" className="tg-kpi" key={filter} onClick={()=>goToListWithFilter(filter)}><span className="tg-kpi-lbl">{label}</span> <b className="tg-kpi-val">{count}</b></button>)}</div><section className="tg-card" style={{padding:16}}><h3>{m.statsDistribution}</h3>{BUCKETS.map((k,i)=><p key={k}>{m.statsBuckets[i]}: {data.distribution[k]}</p>)}<p>{m.statsBudget}</p></section>{data.topRisks.length>0&&<section className="tg-card"><h3>{m.statsRisks}</h3>{data.topRisks.map(d=><DomainRow key={d.id} d={d} onOpen={onOpenDomain}/>)}</section>}</div>;
+}

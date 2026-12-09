@@ -17,7 +17,7 @@ beforeEach(()=>{
  vi.mocked(fetchDomain).mockReset().mockImplementation(async id=>domain(Number(id)));
  vi.mocked(fetchDomainSettings).mockReset().mockRejectedValue(new Error('not loaded'));
  vi.mocked(fetchPortfolio).mockReset().mockImplementation(async p=>({items:[domain((p?.offset??0)+1)],total:251}));
- vi.mocked(fetchDashboard).mockReset().mockResolvedValue({avgHealth:50,totalDomains:251,expiring30:3,sslNear:4,noDmarc:5});
+ vi.mocked(fetchDashboard).mockReset().mockResolvedValue({avgHealth:50,totalDomains:251,withExpiry:251,withoutExpiry:0,expired:0,expiring7:1,expiring30:3,sslNear:4,noDmarc:5,silentWhois:0,wishlistCount:0,renewalBudget:null,distribution:{'0-30':3,'30-90':0,'90+':248,expired:0,nodata:0},topRisks:[]});
 });
 it.each(['ru','en'] as const)('pages beyond 200, search/filter/sort/reset and card/back retain view/scroll in %s',async lang=>{
  const m=lang==='ru'?ru:en;vi.mocked(fetchSettings).mockResolvedValue({...userSettings(),language:lang});

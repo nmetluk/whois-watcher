@@ -1,3 +1,5 @@
+import { readStatistics, readCalendar, readJournal } from './read-contracts';
+import type { AlertCategory } from './read-contracts';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getMessages } from '../locales';
 import { readUserSettings, readDomainSettings } from './settings-contract';
@@ -119,7 +121,7 @@ export type WebAppDomain = {
   notify?: Record<string, boolean>;
   flags?: string[];
   cost?: number;
-  registrar?: string;
+  registrar?: string | null;
   [k: string]: any;
 };
 
@@ -132,9 +134,10 @@ export type PortfolioResponse = {
 export type WebAppAlert = any;
 
 // Additional fetchers used by screens (map to backend read endpoints from 0066)
-export async function fetchDashboard() { return request('/dashboard'); }
-export async function fetchCalendar(month?: string) { return request(`/calendar${month ? '?month=' + encodeURIComponent(month) : ''}`); }
-export async function fetchAlerts() { return request('/alerts'); }
+export async function fetchDashboard() { return readStatistics(await request('/dashboard')); }
+export async function fetchStatistics() { return readStatistics(await request('/statistics')); }
+export async function fetchCalendar(month?: string, day?: string|null, offset=0) { const qs=new URLSearchParams({limit:'50',offset:String(offset)});if(month)qs.set('month',month);if(day)qs.set('day',day);const data=readCalendar(await request('/calendar?'+qs));if((month&&data.month!==month)||data.day!==(day??null)||data.offset!==offset)throw new Error('invalid_response');return data; }
+export async function fetchAlerts(filter:AlertCategory='all',offset=0) {const data=readJournal(await request('/alerts?'+new URLSearchParams({filter,limit:'50',offset:String(offset)})));if(data.filter!==filter||data.offset!==offset)throw new Error('invalid_response');return data;}
 export async function fetchSettings() { return readUserSettings(await request('/settings')); }
 export async function fetchDomainSettings(id: number | string) { return readDomainSettings(await api.get(`/domain/${id}/settings`)); }
 export async function updateDomainSettings(id: number | string, patch: DomainSettingsPatch) { return readDomainSettings(await api.patch(`/domain/${id}/settings`, patch)); }

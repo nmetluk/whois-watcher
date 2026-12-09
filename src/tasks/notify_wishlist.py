@@ -75,6 +75,12 @@ async def send_wishlist_available_notice(
             parent=html.escape(from_punycode(parent)),
         )
     body = t("notifications.wishlist.available.body", lang)
+    from src.bot.keyboards import wishlist_actions_require_text
+
+    if wishlist_actions_require_text(domain):
+        body += "\n\n" + t(
+            "notifications.wishlist.available.add_command", lang, domain=html.escape(domain)
+        )
     text = f"{title}\n\n{body}"
     keyboard = _build_keyboard(domain, lang=lang)
 

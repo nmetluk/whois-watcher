@@ -58,8 +58,10 @@ def _date(value: datetime | None) -> str | None:
 def wishlist_dto(row: Wishlist, cache: WhoisCache | None) -> dict[str, Any]:
     known = bool(cache and (cache.last_successful_fetch_at or cache.expires_at or cache.registrar))
     registered = None
-    if known and cache is not None and not cache.last_error:
-        registered = bool(cache.expires_at or cache.registrar)
+    # A successful query does not persist is_registered. Registries such as
+    # DENIC can omit both expiry and registrar for a registered domain.
+    if cache is not None and not cache.last_error and (cache.expires_at or cache.registrar):
+        registered = True
     expiry = cache.expires_at if cache else None
     days = (expiry - datetime.now(UTC)).days if expiry else None
     return {

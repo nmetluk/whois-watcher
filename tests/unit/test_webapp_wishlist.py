@@ -261,7 +261,9 @@ async def test_owner_scoped_remove_no_queue_needed(store):
     assert (18, "example.com") in store[4]
 
 
-@pytest.mark.parametrize("state", ["missing", "placeholder", "registered", "free", "failed"])
+@pytest.mark.parametrize(
+    "state", ["missing", "placeholder", "registered", "ambiguous_success", "failed"]
+)
 def test_real_orm_dto_honest_registration(state):
     now = datetime.now(UTC)
     row = Wishlist(
@@ -277,14 +279,16 @@ def test_real_orm_dto_honest_registration(state):
         if state == "missing"
         else WhoisCache(
             domain="example.com",
-            last_successful_fetch_at=now if state in ["registered", "free", "failed"] else None,
+            last_successful_fetch_at=(
+                now if state in ["registered", "ambiguous_success", "failed"] else None
+            ),
             expires_at=now + timedelta(days=9) if state == "registered" else None,
             registrar="Actual Registrar" if state == "registered" else None,
             last_error="failure" if state == "failed" else None,
         )
     )
     dto = wishlist_dto(row, cache)
-    assert dto["isRegistered"] is ({"registered": True, "free": False}.get(state))
+    assert dto["isRegistered"] is ({"registered": True}.get(state))
     assert dto["registrar"] == ("Actual Registrar" if state == "registered" else None)
     assert "user_id" not in dto and "notes" not in dto and "contacts" not in dto
 
@@ -303,3 +307,33 @@ async def test_auth_required_without_repository(store):
         ]:
             assert (await getattr(c, method)(path)).status == 401
     store[0].add.assert_not_awaited()
+
+
+async def test_denic_parser_cache_dto_and_both_gets_remain_unknown(store):
+    from pathlib import Path
+
+    from src.whois.parser import parse_whois_text
+
+    raw = (Path(__file__).parents[1] / "fixtures/whois/example_de.txt").read_text(encoding="utf-8")
+    parsed = parse_whois_text(raw, "example.de")
+    assert parsed.is_registered is True
+    assert parsed.expires_at is None and parsed.registrar is None and parsed.status == ["connect"]
+    await store[0].add(17, "example.de")
+    cache = WhoisCache(
+        domain=parsed.domain,
+        expires_at=parsed.expires_at,
+        registrar=parsed.registrar,
+        status=parsed.status,
+        name_servers=parsed.name_servers,
+        last_successful_fetch_at=datetime.now(UTC),
+        fetched_at=datetime.now(UTC),
+    )
+    store[5]["example.de"] = cache
+    assert wishlist_dto(store[4][17, "example.de"], cache)["isRegistered"] is None
+    async with client_for(None) as c:
+        for path in ["/wishlist", "/portfolio?filter=wish"]:
+            response = await c.get(path)
+            assert response.status == 200
+            item = (await response.json())["items"][0]
+            assert item["isRegistered"] is None and item["flags"] == ["connect"]
+            assert item["expires"] is None and item["registrar"] is None

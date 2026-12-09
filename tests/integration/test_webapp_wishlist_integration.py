@@ -221,3 +221,60 @@ async def test_cleanup_keeps_wishlist_and_tracked_parents_due(real_db_session):
         await users.delete(oid)
         await s.execute(delete(WhoisCache).where(WhoisCache.domain.in_([*parents, orphan])))
         await s.commit()
+
+
+async def test_denic_committed_cache_unknown_for_wishlist_and_portfolio(
+    real_db_session, monkeypatch
+):
+    from pathlib import Path
+
+    from src.whois.parser import parse_whois_text
+
+    if os.getenv("CI") != "1":
+        pytest.skip("real PostgreSQL services required")
+    s = real_db_session
+    user = await UserRepository(s).create(9_807_021)
+    uid = user.id
+    parsed = parse_whois_text(
+        (Path(__file__).parents[1] / "fixtures/whois/example_de.txt").read_text(encoding="utf-8"),
+        "example.de",
+    )
+    assert parsed.is_registered and parsed.expires_at is None and parsed.registrar is None
+    await WishlistRepository(s).add(uid, parsed.domain)
+    await WhoisCacheRepository(s).upsert(
+        parsed.domain,
+        expires_at=parsed.expires_at,
+        registrar=parsed.registrar,
+        status=parsed.status,
+        name_servers=parsed.name_servers,
+        last_successful_fetch_at=datetime.now(UTC),
+        fetched_at=datetime.now(UTC),
+    )
+    await s.commit()
+
+    @asynccontextmanager
+    async def committed_session():
+        async with AsyncSession(s.bind, expire_on_commit=False) as fresh:
+            yield fresh
+
+    @web.middleware
+    async def identity(request, handler):
+        request["user"] = user
+        return await handler(request)
+
+    monkeypatch.setattr(api, "get_session", committed_session)
+    app = web.Application(middlewares=[identity])
+    app.add_routes(api.routes)
+    try:
+        async with TestClient(TestServer(app)) as c:
+            for path in ["/wishlist", "/portfolio?filter=wish"]:
+                response = await c.get(path)
+                assert response.status == 200
+                item = (await response.json())["items"][0]
+                assert item["isRegistered"] is None
+                assert item["flags"] == ["connect"] and item["lastCheck"] is not None
+                assert item["registrar"] is None and item["expires"] is None
+    finally:
+        await UserRepository(s).delete(uid)
+        await s.execute(delete(WhoisCache).where(WhoisCache.domain == parsed.domain))
+        await s.commit()

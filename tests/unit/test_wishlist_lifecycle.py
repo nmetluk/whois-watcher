@@ -161,3 +161,113 @@ async def test_failed_lookup_cannot_enqueue_available_notice(monkeypatch):
         {"sync_redis": redis, "bot": create_autospec(Bot, instance=True)}, "example.com"
     )
     enqueue.assert_not_awaited()
+
+
+@pytest.mark.parametrize("raw_domain", ["a" * 50 + ".example.com", "я" * 40 + ".example.com"])
+@pytest.mark.parametrize("lang", ["ru", "en"])
+@pytest.mark.parametrize("outcome", ["success", "failed", "forbidden", "blocked"])
+async def test_long_fqdn_sender_real_keyboard_delivery_and_exact_removal(
+    monkeypatch, raw_domain, lang, outcome
+):
+    from aiogram.exceptions import TelegramForbiddenError
+    from aiogram.methods import SendMessage
+
+    from src.bot.keyboards import WishlistAction
+    from src.services.webapp_wishlist import wishlist_domain
+
+    domain = wishlist_domain(raw_domain)
+    assert len(domain.encode()) > 51
+    wishes = create_autospec(WishlistRepository, instance=True)
+    users = create_autospec(UserRepository, instance=True)
+    notices = create_autospec(NotificationRepository, instance=True)
+    bot = create_autospec(Bot, instance=True)
+    remaining = {domain, "example.com"}
+    wishes.exists.side_effect = lambda uid, name: uid == 17 and name in remaining
+
+    async def remove(uid, name, **kwargs):
+        assert uid == 17
+        remaining.remove(name)
+
+    wishes.mark_notified.side_effect = remove
+    users.get_by_ids.return_value = [
+        User(id=17, telegram_id=1700, language=lang, is_blocked=outcome == "blocked")
+    ]
+    if outcome == "failed":
+        bot.send_message.side_effect = RuntimeError("test send failed")
+    elif outcome == "forbidden":
+        bot.send_message.side_effect = TelegramForbiddenError(
+            method=SendMessage(chat_id=1700, text="test"), message="test blocked"
+        )
+    monkeypatch.setattr(nw, "get_session", session)
+    for name, cls, value in [
+        ("WishlistRepository", WishlistRepository, wishes),
+        ("UserRepository", UserRepository, users),
+        ("NotificationRepository", NotificationRepository, notices),
+    ]:
+        monkeypatch.setattr(nw, name, create_autospec(cls, return_value=value))
+    # Deliberately use the real _build_keyboard, factory, CallbackData and locales.
+    await nw.send_wishlist_available_notice({"bot": bot}, 17, domain)
+    wishes.exists.assert_awaited_once_with(17, domain)
+    if outcome == "blocked":
+        bot.send_message.assert_not_awaited()
+    else:
+        bot.send_message.assert_awaited_once()
+        message = bot.send_message.call_args.kwargs
+        assert f"<code>/add {domain}</code>" in message["text"]
+        assert ("отправьте боту" if lang == "ru" else "send the bot") in message["text"]
+        buttons = [button for row in message["reply_markup"].inline_keyboard for button in row]
+        assert buttons
+        for button in buttons:
+            assert button.callback_data is not None
+            assert 0 < len(button.callback_data.encode("utf-8")) <= 64
+            action = WishlistAction.unpack(button.callback_data)
+            assert action.action == "dismiss" and action.domain == ""
+    if outcome == "success":
+        assert remaining == {"example.com"}
+        wishes.mark_notified.assert_awaited_once_with(17, domain)
+        notices.record_sent.assert_awaited_once_with(
+            user_id=17, domain=domain, notification_type=nw.NOTIFICATION_TYPE
+        )
+    else:
+        assert remaining == {domain, "example.com"}
+        wishes.mark_notified.assert_not_awaited()
+        notices.record_sent.assert_not_awaited()
+    if outcome == "forbidden":
+        users.update_settings.assert_awaited_once_with(17, is_blocked=True)
+
+
+@pytest.mark.parametrize("domain_length", [51, 52])
+@pytest.mark.parametrize("lang", ["ru", "en"])
+async def test_sender_callback_boundary_preserves_short_legacy_actions(
+    monkeypatch, domain_length, lang
+):
+    from src.bot.keyboards import WishlistAction
+
+    domain = "a" * (domain_length - len(".example.com")) + ".example.com"
+    wishes = create_autospec(WishlistRepository, instance=True)
+    wishes.exists.return_value = True
+    users = create_autospec(UserRepository, instance=True)
+    users.get_by_ids.return_value = [User(id=17, telegram_id=1700, language=lang, is_blocked=False)]
+    notices = create_autospec(NotificationRepository, instance=True)
+    bot = create_autospec(Bot, instance=True)
+    monkeypatch.setattr(nw, "get_session", session)
+    for name, cls, value in [
+        ("WishlistRepository", WishlistRepository, wishes),
+        ("UserRepository", UserRepository, users),
+        ("NotificationRepository", NotificationRepository, notices),
+    ]:
+        monkeypatch.setattr(nw, name, create_autospec(cls, return_value=value))
+    await nw.send_wishlist_available_notice({"bot": bot}, 17, domain)
+    message = bot.send_message.call_args.kwargs
+    callbacks = [b.callback_data for row in message["reply_markup"].inline_keyboard for b in row]
+    assert all(0 < len(c.encode()) <= 64 for c in callbacks)
+    if domain_length == 51:
+        assert callbacks == [
+            WishlistAction(action="track", domain=domain).pack(),
+            WishlistAction(action="dismiss", domain=domain).pack(),
+        ]
+        assert f"/add {domain}" not in message["text"]
+    else:
+        assert callbacks == [WishlistAction(action="dismiss", domain="").pack()]
+        assert f"/add {domain}" in message["text"]
+    wishes.mark_notified.assert_awaited_once_with(17, domain)

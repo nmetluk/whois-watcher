@@ -65,3 +65,18 @@ it('does not let an old request update a remounted screen',async()=>{
   const view=render(<WishlistScreen/>);view.unmount();render(<WishlistScreen/>);await screen.findByText(ru.wishEmpty);
   await act(async()=>finish({items:[wish('stale.example')],total:1,limit:50,offset:0}));expect(screen.queryByText('stale.example')).toBeNull();
 });
+
+it.each(['ru', 'en'] as const)('keeps DENIC and successful-but-ambiguous cache unknown in %s', async lang => {
+  setSavedLanguage(lang); const m = lang === 'ru' ? ru : en;
+  // DTO contract from the parser→cache→both GET regression: a successful
+  // response can describe a registered domain without expiry or registrar.
+  stored = [
+    {...wish('example.de', -1), registrableDomain:'example.de', isSubdomain:false, noData:false, isRegistered:null, lastCheck:'2026-12-09T01:00:00+00:00'},
+    {...wish('ambiguous.example.com', -2), noData:false, isRegistered:null, lastCheck:'2026-12-09T01:00:00+00:00'},
+  ];
+  render(<WishlistScreen/>);
+  await screen.findByRole('heading', {name:'example.de'});
+  expect(screen.getAllByText(m.wishUnknown)).toHaveLength(2);
+  expect(screen.queryByText(m.wishFree)).toBeNull();
+  expect(screen.queryByText(m.wishRegistered)).toBeNull();
+});

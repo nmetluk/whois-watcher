@@ -1,7 +1,7 @@
 ---
 id: TASK-0105
 title: WebApp: реальные настройки и профиль
-status: in_review
+status: done
 milestone: service-core
 adr: ""
 area: code
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/72
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/71
 validated_head_sha: 0923f974a3d3ac47b8114f3e8b3994dca93a6a8c
+merge_commit: a424d873525f3ef0cb564137204ca6ed03688a5f
 ---
 
 # TASK-0105 — WebApp: реальные настройки и профиль

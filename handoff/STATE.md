@@ -5,19 +5,22 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-09 · TASK-0104 принят, PR #66 слит (`89807bb`), done подтверждён через GitHub. Следующее назначение — TASK-0105 / Issue #71: настоящие настройки/профиль и доменные уведомления.
+**Обновлено:** 2026-12-09 · TASK-0105 принят, PR #72 слит (`a424d87`), done подтверждён через GitHub. Следующее назначение — TASK-0106 / Issue #73: реальные группы и привязка доменов.
 
 ## Актуальное назначение — 2026-12-09
 
-- TASK-0104 / PR #66 принят на `a542b3f527557e5341d20ea2cd72696473053968`;
-  CI: 1298 backend + 16 frontend, handoff и три VDS smoke зелёные.
-  Merge `89807bbca245b6896a646c1da3c33830ccb43203`, новый CLI done подтвердил факт.
-  Отчёт: `docs/sessions/2026-12-09_architect-accept-task-0104.md`.
-- Назначена TASK-0105 / Issue #71 в новой task-ветке. Task уточнён по реальным
-  User/UserDomain полям: строгий partial patch, 400 до записи при неверных
-  данных, scoped ownership, overrides с null/inherit и язык User > устройство.
-- Принятый add-flow/новый handoff и VDS CI сохраняются. Следующие экраны и
-  production deploy не входят в текущее назначение исполнителю.
+- TASK-0105 / PR #72 принят на `f1e568229f79d42ffc4ca179f03d2692d6c53a9f`:
+  CI 1443 backend + 64 frontend, PostgreSQL round-trip/ownership, lint/types/build
+  и handoff зелёные. Независимо повторены 149 settings/auth тестов, 64 frontend
+  и сборка. Merge `a424d873525f3ef0cb564137204ca6ed03688a5f`, CLI done подтвердил факт.
+  Отчёт: `docs/sessions/2026-12-09_architect-accept-task-0105.md`.
+- Назначена TASK-0106 / Issue #73: новый claim из main, новая ветка/PR.
+  Спецификация уточнена по GroupRepository/API: CRUD, rename, nullable reset,
+  проверка обоих владельцев для membership, корректный серверный group-filter
+  до LIMIT/OFFSET, настоящие имена/counts и RU/EN UI.
+- TASK-0104 и TASK-0133 остаются done; их add/handoff регрессии, настройки
+  TASK-0105 и VDS CI сохраняются. Следующие фичи и production deploy в новое
+  назначение не входят. Merge этих задач не означает обновления production.
 - Из отчёта TASK-0104 tooling dependency-debt передан в плановый аудит 0129
   для актуальной перепроверки; runtime/mobile-проверки не выдумываются.
 - Очередь — ACTIVE/INDEX, остальные датированные записи ниже — история.

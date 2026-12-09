@@ -1,17 +1,18 @@
 ---
 id: TASK-0109
 title: WebApp: пагинация и устойчивый поиск большого портфеля
-status: claimed
+status: in_review
 milestone: service-core
 adr: ""
 area: code
 depends_on: [TASK-0104, TASK-0105, TASK-0106, TASK-0107, TASK-0108]
 branch: task/0109-webapp-portfolio
 owner: codex
-session: ""
-pr: ""
+session: docs/sessions/2026-12-10_task-0109-webapp-portfolio.md
+pr: https://github.com/nmetluk/whois-watcher/pull/80
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/79
+validated_head_sha: fea781ae5d8f656e7de18944785e76776a358cc5
 ---
 
 # TASK-0109 — WebApp: пагинация и устойчивый поиск большого портфеля

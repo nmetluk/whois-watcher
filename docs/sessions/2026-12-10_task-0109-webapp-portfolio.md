@@ -56,3 +56,19 @@ unit regression расширена на foreign/invalid group в canonical Wishl
 прошли; повторный полный CI окончательного кода проверяется отдельно.
 Также сохранены legacy portfolio response metadata filter/sort/q; добавлена
 PostgreSQL проверка WHOIS-parent vs original SSL/email и missing-cache parity.
+
+## Полный зелёный CI и submit
+
+Код `fea781ae5d8f656e7de18944785e76776a358cc5` прошёл полный
+[CI 48419207775](https://github.com/nmetluk/whois-watcher/actions/runs/48419207775)
+и [Handoff 48419208126](https://github.com/nmetluk/whois-watcher/actions/runs/48419208126).
+Логи подтверждают **1757 backend tests passed**, **114 frontend tests passed**,
+все пять PostgreSQL portfolio tests PASSED (включая 504 health cases,
+50k/7 SELECT smoke и parent/original cache routing), а также прежние регрессии.
+Build/Ruff/Black/mypy/handoff зелёные. Целевой query/groups/Wishlist run:
+**177 passed**. Открытых вопросов нет.
+
+[PR #80](https://github.com/nmetluk/whois-watcher/pull/80), submit успешен:
+TASK-0109 in_review, validated_head_sha — код выше. Статус и evidence
+публикуются отдельным коммитом; полный CI его SHA проверяется перед передачей
+архитектору. Submit ради SHA коммита статуса повторно не вызывается.

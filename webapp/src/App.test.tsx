@@ -120,3 +120,20 @@ it('runs Wishlist from the menu, refreshes profile and never opens tracked APIs 
   fireEvent.click(screen.getByRole('button',{name:messages.wishDelete+' wish.example.com'}));
   const {within}=await import('@testing-library/react');fireEvent.click(within(screen.getByRole('dialog')).getByRole('button',{name:messages.wishDelete}));await screen.findByText(messages.wishEmpty);
 });
+
+it('imports a real File from the menu and downloads actual authenticated CSV bytes',async()=>{
+ const {messages:m}=await import('./locales/ru');
+ vi.stubGlobal('Telegram',{WebApp:{initData:'test-init-data'}});
+ vi.mocked(fetchPortfolio).mockResolvedValue({items:[],total:0});vi.mocked(fetchSettings).mockResolvedValue(userSettings());
+ const create=vi.fn((_blob:Blob)=> 'blob:export');vi.stubGlobal('URL',Object.assign(URL,{createObjectURL:create,revokeObjectURL:vi.fn()}));
+ const click=vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>{});
+ vi.stubGlobal('fetch',vi.fn(async(path,init)=>{
+  expect(init.headers['X-Telegram-Init-Data']).toBe('test-init-data');
+  if(path==='/api/webapp/import'){expect(init.body).toBeInstanceOf(FormData);expect(init.body.get('file').name).toBe('actual.csv');return new Response(JSON.stringify({ok:true,added:0,added_pending:1,already_tracked:0,limit_reached:0,invalid:0,duplicates_in_file:0,imported:1,total:1,errors:[]}));}
+  if(path==='/api/webapp/export')return new Response('\ufeffdomain,note\nexample.com,note\n',{headers:{'Content-Type':'text/csv','Content-Disposition':'attachment; filename="domains_2026-12-09.csv"'}});
+  throw new Error('unexpected path');
+ }));
+ render(<App/>);await screen.findByText(m.portfolioEmpty);fireEvent.click(screen.getByRole('button',{name:m.tabMore}));fireEvent.click(screen.getByRole('button',{name:new RegExp(m.transferTitle)}));
+ fireEvent.change(screen.getByLabelText(m.transferFile),{target:{files:[new File(['example.com'],'actual.csv',{type:'text/csv'})]}});fireEvent.click(screen.getByRole('button',{name:m.transferImport}));await screen.findByRole('heading',{name:m.transferResult});
+ fireEvent.click(screen.getByRole('button',{name:m.transferExport}));await screen.findByText(m.transferDownloadStarted);const blob=create.mock.calls[0][0] as unknown as Blob;expect(await blob.text()).toContain('example.com');expect(click).toHaveBeenCalledTimes(1);click.mockRestore();
+});

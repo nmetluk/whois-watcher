@@ -175,8 +175,10 @@ async def on_document(
         await message.answer(t("download.parse_failed", lang))
         return
 
-    parsed = parse_domain_file(content, max_domains=limits.max_domains_per_download)
-    if not parsed.valid_domains and not parsed.invalid_lines:
+    parsed = await asyncio.to_thread(
+        parse_domain_file, content, max_domains=limits.max_domains_per_download
+    )
+    if parsed.error or (not parsed.valid_domains and not parsed.invalid_lines):
         await message.answer(t("download.parse_failed", lang))
         await state.clear()
         return

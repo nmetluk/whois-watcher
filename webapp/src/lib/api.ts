@@ -10,10 +10,10 @@ function getInitData(): string {
   return tg?.initData || '';
 }
 
-async function request(path: string, init: RequestInit = {}): Promise<any> {
+export async function requestResponse(path: string, init: RequestInit = {}): Promise<Response> {
   const initData = getInitData();
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     ...(init.headers as any || {}),
   };
   if (initData) {
@@ -34,6 +34,11 @@ async function request(path: string, init: RequestInit = {}): Promise<any> {
     e.status = res.status;
     throw e;
   }
+  return res;
+}
+
+async function request(path: string, init: RequestInit = {}): Promise<any> {
+  const res = await requestResponse(path, init);
   if (res.status === 204) return null;
   return res.json();
 }

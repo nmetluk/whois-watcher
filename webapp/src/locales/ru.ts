@@ -1,8 +1,10 @@
+import { transferRu } from './transfer';
 import { wishlistRu } from './wishlist';
 import { groupsRu } from './groups';
 import { settingsRu } from './settings';
 
 export const messages = {
+  ...transferRu,
   ...wishlistRu,
   ...groupsRu,
   ...settingsRu,

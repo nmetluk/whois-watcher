@@ -1,13 +1,13 @@
 ---
 id: TASK-0107
 title: WebApp: рабочий независимый Wishlist
-status: open
+status: claimed
 milestone: service-core
 adr: ""
 area: code
 depends_on: [TASK-0104, TASK-0105, TASK-0106]
-branch: ""
-owner: ""
+branch: task/0107-webapp-wishlist
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-08

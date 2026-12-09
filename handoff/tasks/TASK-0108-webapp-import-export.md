@@ -1,7 +1,7 @@
 ---
 id: TASK-0108
 title: WebApp: реальный импорт и экспорт портфеля
-status: in_review
+status: done
 milestone: service-core
 adr: ""
 area: code
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/78
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/77
 validated_head_sha: fdec877938659fe5ea6beedd7ef672882c87c7b7
+merge_commit: e91241e1c0da1ba0a5d7a5ffcfc6700e59365328
 ---
 
 # TASK-0108 — WebApp: реальный импорт и экспорт портфеля
@@ -206,3 +207,11 @@ quoted multiline, позиции/лимиты, formula protection и сущес�
 Интегрировать документы main, status in_review → claimed через CLI,
 исправление/новый session результат, полный CI → submit → отдельный коммит
 статуса и CI его SHA. Вернуть PR на повторное ревью без merge/deploy.
+
+## Приёмка после исправления — 2026-12-10
+
+P2 CSV framing закрыт на `d20b1a983761f2e2e1f6ddd2767e37d378e8647a`;
+PR #78 слит, merge `e91241e1c0da1ba0a5d7a5ffcfc6700e59365328`.
+Done подтверждён CLI через GitHub. Итоговое review/CI и новое назначение:
+`docs/sessions/2026-12-10_architect-accept-task-0108.md`, `handoff/ACTIVE.md`.
+Предыдущие указания о возврате PR/запрете TASK-0109 — история первого ревью.

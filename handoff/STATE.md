@@ -5,9 +5,29 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-10 · TASK-0108 / PR #78 возвращена на доработку: один воспроизводимый P2 в CSV framing, merge отложен. Текущее назначение — исправить его в том же PR; TASK-0109 не начинать.
+**Обновлено:** 2026-12-10 · TASK-0108 принята после исправления P2, PR #78 слит (`e91241e`), done подтверждён через GitHub. Назначена TASK-0109 / Issue #79: пагинация и поиск большого портфеля.
 
-## Актуальное ревью — 2026-12-10
+## Актуальное назначение — 2026-12-10
+
+- TASK-0108 / PR #78 принят на `d20b1a983761f2e2e1f6ddd2767e37d378e8647a`:
+  CSV framing P2 закрыт, review thread resolved. CI 1695 backend + 107 frontend,
+  все пять новых PostgreSQL separator cases, build/lint/types/handoff зелёные.
+  Локально 142 parser/HTTP/download/CSV/add и 107 frontend проходят.
+  Merge `e91241e1c0da1ba0a5d7a5ffcfc6700e59365328`, CLI done подтвердил факт.
+  Отчёт: `docs/sessions/2026-12-10_architect-accept-task-0108.md`.
+- Назначена TASK-0109 / Issue #79: новый claim из main, новая ветка/PR.
+  Контракт уточнён по ListScreen/App/portfolio query: rows/count/order до
+  LIMIT/OFFSET, одинаковые UTC фильтры для групп/общего списка, health parity,
+  scoped Wishlist, реальные dashboard links, state/page/scroll и guards.
+  Сами глобальные агрегаты/StatsScreen остаются следующей TASK-0110.
+- TASK-0104–0108 и TASK-0133 — done, их регрессии/VDS CI сохраняются.
+  Следующие фичи и production deploy в новое назначение не входят;
+  merge этих задач не означает обновления production.
+- Принятый план и аудит 0129 сохранены. Текущая очередь — ACTIVE/INDEX;
+  прежний запрет перехода к 0109 отменён этой приёмкой и новым назначением.
+  Датированные записи ниже — история.
+
+## Первое ревью TASK-0108 до исправлений — 2026-12-10 (история)
 
 - Проверен head `f5a6a05b3f6bea4149d2e146a329cd70c7ef83d7` PR #78 / Issue #77.
   CI 1664 backend + 107 frontend, PostgreSQL transfer/rollback и handoff

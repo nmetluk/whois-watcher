@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AddScreen } from './AddScreen';
+import { setSavedLanguage } from '../locales';
 import { addDomain } from '../lib/api';
 import { messages } from '../locales/ru';
 import type { AddDomainResponse } from '../lib/api';
@@ -98,4 +99,11 @@ describe('Add domain form', () => {
     expect(view.onAdded).not.toHaveBeenCalled();
     expect(view.toast).not.toHaveBeenCalled();
   });
+});
+
+it('uses the confirmed saved language when it differs from the device', () => {
+  vi.stubGlobal('Telegram', { WebApp: { initDataUnsafe: { user: { language_code: 'en' } } } });
+  setSavedLanguage('ru');
+  render(<AddScreen onAdded={vi.fn()} toast={vi.fn()} />);
+  expect(screen.getByLabelText(messages.domainLabel)).toBeTruthy();
 });

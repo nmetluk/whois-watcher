@@ -1,6 +1,8 @@
+import { settingsEn } from './settings';
 import type { messages as russian } from './ru';
 
 export const messages: { [K in keyof typeof russian]: string } = {
+  ...settingsEn,
   telegramRequired: 'Open the app using the button in the Telegram bot. If it is already open in Telegram, close and reopen it.',
   startupErrorTitle: 'Could not open the app',
   startupErrorBody: 'Reload the page. If the error persists, close the app and reopen it from the bot menu.',

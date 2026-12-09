@@ -10,7 +10,8 @@ import { IRow } from '../components/IRow';
 import { Check } from '../components/Check';
 import { GroupTag } from '../components/GroupTag';
 import { statusOf, daysText } from '../lib/domain';
-import { api, fetchDomain, addDomain } from '../lib/api';
+import { DomainSettingsPanel } from '../components/DomainSettingsPanel';
+import { fetchDomain, addDomain } from '../lib/api';
 
 const BAD_FLAGS = ['clientHold', 'pendingDelete', 'redemptionPeriod'];
 
@@ -43,16 +44,6 @@ const HealthFactor: React.FC<any> = ({ ok, warn, label, val }) => (
   </div>
 );
 
-const NotifyRow: React.FC<any> = ({ label, sub, on, onToggle }) => (
-  <div className="tg-irow">
-    <div style={{ flex: 1 }}>
-      <div style={{ fontSize: 14, color: 'var(--pv-fg)', fontWeight: 700 }}>{label}</div>
-      {sub && <div style={{ fontSize: 12, color: 'var(--pv-fg-muted)', marginTop: 1 }}>{sub}</div>}
-    </div>
-    <div className={'pv-toggle' + (on ? ' on' : '')} onClick={onToggle} />
-  </div>
-);
-
 const Mono: React.FC<{children:React.ReactNode; size?:number}> = ({ children, size = 13 }) => (
   <span className="pv-mono" style={{ fontWeight: 400, fontSize: size }}>{children}</span>
 );
@@ -80,14 +71,6 @@ export const DomainScreen: React.FC<any> = ({ d: initial, onBack: _onBack, toast
     { id: 'email', label: 'Email', icon: 'mail', dot: d.email && !d.email.dmarc ? 'var(--pv-gold)' : null },
     { id: 'subs', label: 'Поддомены', icon: 'lan', dot: null },
   ];
-
-  const toggle = (key: string) => {
-    const next = !d.notify?.[key];
-    setD({ ...d, notify: { ...d.notify, [key]: next } }); // оптимистично
-    api.post(`/domain/${d.id}/toggle`, { key, enabled: next })
-      .then(() => toast(next ? 'Уведомление включено' : 'Уведомление выключено', 'notifications'))
-      .catch(() => { setD((p: any) => ({ ...p, notify: { ...p.notify, [key]: !next } })); toast('Не удалось сохранить', 'error'); });
-  };
 
   const share = async () => {
     const text = `${d.unicode || d.name} — ${daysText(d)}${d.expires ? ` (до ${d.expires})` : ''}`;
@@ -145,13 +128,9 @@ export const DomainScreen: React.FC<any> = ({ d: initial, onBack: _onBack, toast
           <HealthFactor ok={!(d.flags || []).some((f: string) => BAD_FLAGS.includes(f))} label="Статусы домена" val={(d.flags || []).some((f: string) => BAD_FLAGS.includes(f)) ? 'проблема' : 'чисто'} />
         </div>
 
-        <div className="tg-card" style={{ marginTop: 12 }}>
-          <div className="tg-card-title"><Icon name="notifications" />Уведомления</div>
-          <NotifyRow label="Истечение регистрации" sub="за 30, 7 и 1 день" on={d.notify?.expiry} onToggle={() => toggle('expiry')} />
-          <NotifyRow label="Смена NS-серверов" on={d.notify?.ns} onToggle={() => toggle('ns')} />
-          <NotifyRow label="Смена регистратора" on={d.notify?.registrar} onToggle={() => toggle('registrar')} />
-          <NotifyRow label="Изменение статусов" on={d.notify?.status} onToggle={() => toggle('status')} />
-        </div>
+        {Number(d.id) > 0 && <div className="tg-card" style={{ marginTop: 12, padding: 14 }}>
+          <DomainSettingsPanel domainId={d.id} />
+        </div>}
       </>}
 
       {tab === 'whois' && (d.noData ? <NoData label="WHOIS-данные ещё подгружаются" /> : <>

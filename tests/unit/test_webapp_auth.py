@@ -99,3 +99,66 @@ def test_validate_bad_user_json():
     init = _build_init_data(pairs, BOT_TOKEN)
     with pytest.raises(ValueError, match="bad user"):
         validate_init_data(init, BOT_TOKEN, 3600)
+
+
+@pytest.mark.parametrize(
+    "device,initial", [("en", "en"), ("en-US", "en"), ("xx", "ru"), (None, "ru")]
+)
+@pytest.mark.parametrize("existing", [True, False])
+async def test_signed_device_language_only_initializes_new_users(
+    monkeypatch, device, initial, existing
+):
+    import json
+    from contextlib import asynccontextmanager
+    from unittest.mock import create_autospec
+
+    from aiohttp import web
+    from aiohttp.test_utils import TestClient, TestServer
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from src.bot.webapp import auth
+    from src.config.settings import Settings
+    from src.db.models import User
+    from src.db.repositories.users import UserRepository
+
+    user = User(id=17, telegram_id=1700, language="ru")
+    repo = create_autospec(UserRepository, instance=True)
+    repo.get_by_telegram_id.return_value = user if existing else None
+
+    async def create(telegram_id, **fields):
+        assert telegram_id == 1700
+        user.language = fields["language"]
+        return user
+
+    repo.create.side_effect = create
+
+    @asynccontextmanager
+    async def session():
+        yield create_autospec(AsyncSession, instance=True)
+
+    monkeypatch.setattr(auth, "get_session", session)
+    monkeypatch.setattr(auth, "UserRepository", create_autospec(UserRepository, return_value=repo))
+    settings = Settings(bot_token=BOT_TOKEN, default_language="ru")
+    app = web.Application(middlewares=[auth.create_webapp_auth_middleware(settings)])
+
+    async def protected(request):
+        return web.json_response({"language": request["user"].language})
+
+    app.router.add_get("/", protected)
+    init_data = _build_init_data(
+        {
+            "auth_date": str(int(time.time())),
+            "user": json.dumps({"id": 1700, "language_code": device}),
+        },
+        BOT_TOKEN,
+    )
+    async with TestClient(TestServer(app)) as client:
+        response = await client.get("/", headers={"X-Telegram-Init-Data": init_data})
+        assert response.status == 200
+        assert (await response.json())["language"] == ("ru" if existing else initial)
+    repo.update_settings.assert_not_awaited()
+    if existing:
+        repo.create.assert_not_awaited()
+        repo.touch_last_active.assert_awaited_once_with(17)
+    else:
+        repo.create.assert_awaited_once_with(telegram_id=1700, username=None, language=initial)

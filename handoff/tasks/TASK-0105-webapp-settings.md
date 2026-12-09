@@ -1,17 +1,18 @@
 ---
 id: TASK-0105
 title: WebApp: реальные настройки и профиль
-status: open
+status: in_review
 milestone: service-core
 adr: ""
 area: code
 depends_on: [TASK-0104]
-branch: ""
-owner: ""
-session: ""
-pr: ""
+branch: task/0105-webapp-settings
+owner: codex
+session: docs/sessions/2026-12-09_task-0105-webapp-settings.md
+pr: https://github.com/nmetluk/whois-watcher/pull/72
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/71
+validated_head_sha: 0923f974a3d3ac47b8114f3e8b3994dca93a6a8c
 ---
 
 # TASK-0105 — WebApp: реальные настройки и профиль

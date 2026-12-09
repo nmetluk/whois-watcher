@@ -1,5 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { messages } from '../locales/ru';
+import { getMessages } from '../locales';
+import { readUserSettings, readDomainSettings } from './settings-contract';
+import type { UserSettingsPatch, DomainSettingsPatch } from './settings-contract';
+export type { UserSettings, UserSettingsPatch, DomainSettings, DomainPreferences, DomainSettingsPatch } from './settings-contract';
 const BASE = '/api/webapp';
 
 function getInitData(): string {
@@ -26,7 +29,7 @@ async function request(path: string, init: RequestInit = {}): Promise<any> {
   if (!res.ok) {
     let errBody: any = {};
     try { errBody = await res.json(); } catch {}
-    const msg = res.status === 401 ? messages.telegramRequired : errBody?.error || `HTTP ${res.status}`;
+    const msg = res.status === 401 ? getMessages().telegramRequired : errBody?.error || `HTTP ${res.status}`;
     const e: any = new Error(msg);
     e.status = res.status;
     throw e;
@@ -38,6 +41,7 @@ async function request(path: string, init: RequestInit = {}): Promise<any> {
 export const api = {
   get: (p: string) => request(p),
   post: (p: string, body?: any) => request(p, { method: 'POST', body: body ? JSON.stringify(body) : undefined }),
+  patch: (p: string, body: unknown) => request(p, { method: 'PATCH', body: JSON.stringify(body) }),
   put: (p: string, body?: any) => request(p, { method: 'PUT', body: body ? JSON.stringify(body) : undefined }),
   del: (p: string) => request(p, { method: 'DELETE' }),
 };
@@ -76,8 +80,8 @@ export async function bulkAction(action: string, ids: Array<number | string>, ex
   return api.post('/bulk', { action, ids, ...extra });
 }
 
-export async function updateSettings(patch: Record<string, any>) {
-  return api.post('/settings', patch);
+export async function updateSettings(patch: UserSettingsPatch) {
+  return readUserSettings(await api.post('/settings', patch));
 }
 
 export async function addWishlist(domain: string) {
@@ -126,5 +130,7 @@ export type WebAppAlert = any;
 export async function fetchDashboard() { return request('/dashboard'); }
 export async function fetchCalendar(month?: string) { return request(`/calendar${month ? '?month=' + encodeURIComponent(month) : ''}`); }
 export async function fetchAlerts() { return request('/alerts'); }
-export async function fetchSettings() { return request('/settings'); }
+export async function fetchSettings() { return readUserSettings(await request('/settings')); }
+export async function fetchDomainSettings(id: number | string) { return readDomainSettings(await api.get(`/domain/${id}/settings`)); }
+export async function updateDomainSettings(id: number | string, patch: DomainSettingsPatch) { return readDomainSettings(await api.patch(`/domain/${id}/settings`, patch)); }
 export async function fetchDomain(id: number | string) { return request(`/domain/${id}`); }

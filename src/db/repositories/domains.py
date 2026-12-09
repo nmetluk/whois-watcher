@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -19,6 +19,8 @@ from src.utils.domains import (
     registrable_domain as get_registrable_domain,
 )
 from src.utils.idn import from_punycode, to_punycode
+
+_MAX_DATABASE_ID = (1 << 63) - 1
 
 # Дефолтные значения флагов уведомлений (ADR 012).
 DEFAULT_NOTIFICATION_FLAGS: dict[str, bool] = {
@@ -59,6 +61,29 @@ class UserDomainStats:
 
 class DomainRepository(BaseRepository):
     """Связь пользователь ↔ домен."""
+
+    async def get_by_id(self, user_id: int, domain_id: int) -> UserDomain | None:
+        if not 1 <= domain_id <= _MAX_DATABASE_ID:
+            return None
+        result = await self.session.execute(
+            select(UserDomain)
+            .where(UserDomain.user_id == user_id, UserDomain.id == domain_id)
+            .execution_options(populate_existing=True)
+        )
+        return result.scalar_one_or_none()
+
+    async def update_owned_settings(
+        self, user_id: int, domain_id: int, fields: Mapping[str, object]
+    ) -> bool:
+        if not fields or not 1 <= domain_id <= _MAX_DATABASE_ID:
+            return False
+        result = await self.session.execute(
+            update(UserDomain)
+            .where(UserDomain.user_id == user_id, UserDomain.id == domain_id)
+            .values(**fields)
+            .returning(UserDomain.id)
+        )
+        return result.scalar_one_or_none() is not None
 
     async def add(
         self,

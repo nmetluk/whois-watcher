@@ -6,15 +6,24 @@ import { DomainScreen } from './screens/DomainScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { CalendarScreen } from './screens/CalendarScreen';
 import { AlertsScreen } from './screens/AlertsScreen';
-import { MoreScreen, GroupsScreen, WishlistScreen, StatsScreen, ImportScreen, SettingsScreen } from './screens/MoreScreen';
+import { MoreScreen, GroupsScreen, WishlistScreen, StatsScreen, ImportScreen } from './screens/MoreScreen';
 import { AddScreen } from './screens/AddScreen';
-import { getMessages } from './locales';
+import { getLanguageRevision, setSavedLanguage, useMessages } from './locales';
+import { SettingsScreen } from './screens/SettingsScreen';
+import { fetchSettings } from './lib/api';
 import type { WebAppDomain } from './lib/api';
 
-const TABS = [ { id: 'list', icon: 'language', label: 'Домены' }, { id: 'dashboard', icon: 'monitoring', label: 'Дашборд' }, { id: 'calendar', icon: 'calendar_month', label: 'Календарь' }, { id: 'alerts', icon: 'notifications', label: 'Алерты' }, { id: 'more', icon: 'menu', label: 'Ещё' } ] as const;
+const TABS = [ { id: 'list', icon: 'language', label: 'tabDomains' }, { id: 'dashboard', icon: 'monitoring', label: 'tabDashboard' }, { id: 'calendar', icon: 'calendar_month', label: 'tabCalendar' }, { id: 'alerts', icon: 'notifications', label: 'tabAlerts' }, { id: 'more', icon: 'menu', label: 'tabMore' } ] as const;
 type TabId = typeof TABS[number]['id'];
 
 export default function App() {
+  const messages = useMessages();
+  useEffect(() => {
+    let active = true;
+    const revision = getLanguageRevision();
+    fetchSettings().then(value => { if (active && revision === getLanguageRevision()) setSavedLanguage(value.language); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
   const [, setTheme] = useState<'light' | 'dark'>('light');
   const [tab, setTab] = useState<TabId>('list');
   const [stack, setStack] = useState<any[]>([]);
@@ -45,8 +54,8 @@ export default function App() {
   useEffect(() => { getTg()?.MainButton?.hide(); }, [top]);
 
   const showTabbar = !top;
-  let headerTitle: string = TABS.find(t => t.id === tab)!.label;
-  if (top) headerTitle = top.type === 'domain' ? (top.d?.unicode || 'Домен') : (top.type === 'add' ? getMessages().addDomainTitle : top.type || 'Экран');
+  let headerTitle: string = messages[TABS.find(t => t.id === tab)!.label];
+  if (top) headerTitle = top.type === 'domain' ? (top.d?.unicode || 'Домен') : (top.type === 'add' ? messages.addDomainTitle : top.type === 'settings' ? messages.settingsTitle : top.type || 'Экран');
 
   const renderScreen = () => {
     if (top && top.type === 'domain') return <DomainScreen d={top.d} onBack={back} toast={toast} />;
@@ -54,24 +63,24 @@ export default function App() {
     if (top && top.type === 'wishlist') return <WishlistScreen toast={toast} />;
     if (top && top.type === 'stats') return <StatsScreen />;
     if (top && top.type === 'import') return <ImportScreen toast={toast} />;
-    if (top && top.type === 'settings') return <SettingsScreen toast={toast} />;
+    if (top && top.type === 'settings') return <SettingsScreen />;
     if (top && top.type === 'add') return <AddScreen toast={toast} onAdded={() => goTab('list')} />;
     if (tab === 'list') return <ListScreen onOpenDomain={openDomain} onAdd={() => push({ type: 'add' })} />;
     if (tab === 'dashboard') return <DashboardScreen onOpenDomain={openDomain} goToListWithFilter={(f:string)=>{goTab('list'); toast('Фильтр '+f);}} toast={toast} />;
     if (tab === 'calendar') return <CalendarScreen onOpenDomain={openDomain} toast={toast} />;
     if (tab === 'alerts') return <AlertsScreen onOpenDomain={openDomain} toast={toast} />;
-    if (tab === 'more') return <MoreScreen domains={[]} go={go} toast={toast} theme={currentTheme} setTheme={setCurrentTheme} />;
+    if (tab === 'more') return <MoreScreen go={go} toast={toast} theme={currentTheme} setTheme={setCurrentTheme} />;
     return <div className="tg-pad">Экран {tab} (stub)</div>;
   };
 
   return (
     <div className="tg-screen">
       <div className="tg-header">
-        {showBack ? <button className="tg-hbtn" onClick={back}><Icon name="arrow_back" /></button> : <button className="tg-hbtn" onClick={() => toast('Меню')}><Icon name="menu" /></button>}
+        {showBack ? <button className="tg-hbtn" aria-label={messages.back} onClick={back}><Icon name="arrow_back" /></button> : <button className="tg-hbtn" onClick={() => toast('Меню')}><Icon name="menu" /></button>}
         <div className="tg-htitle"><b>{headerTitle}</b></div>
       </div>
       <div ref={bodyRef} className="tg-body">{renderScreen()}</div>
-      {showTabbar && <div className="tg-tabbar">{TABS.map(t => <button key={t.id} className={`tg-tab ${tab === t.id ? 'active' : ''}`} onClick={() => goTab(t.id)}><Icon name={t.icon} /><span>{t.label}</span></button>)}</div>}
+      {showTabbar && <div className="tg-tabbar">{TABS.map(t => <button key={t.id} className={`tg-tab ${tab === t.id ? 'active' : ''}`} onClick={() => goTab(t.id)}><Icon name={t.icon} /><span>{messages[t.label]}</span></button>)}</div>}
       {toastMsg && <div className="tg-toast"><Icon name={toastMsg.icon || 'info'} />{toastMsg.msg}</div>}
     </div>
   );

@@ -34,6 +34,7 @@ class WebAppAuthResult:
     username: str | None = None
     first_name: str | None = None
     last_name: str | None = None
+    language_code: str | None = None
     auth_date: int = 0
     query_id: str | None = None
 
@@ -99,11 +100,16 @@ def validate_init_data(init_data: str | None, bot_token: str, ttl_seconds: int) 
     except Exception as exc:
         raise ValueError(f"bad user payload: {exc}") from exc
 
+    def optional_string(key: str) -> str | None:
+        value = user_obj.get(key)
+        return value if isinstance(value, str) else None
+
     return WebAppAuthResult(
         telegram_id=tg_id,
-        username=user_obj.get("username"),
-        first_name=user_obj.get("first_name"),
-        last_name=user_obj.get("last_name"),
+        username=optional_string("username"),
+        first_name=optional_string("first_name"),
+        last_name=optional_string("last_name"),
+        language_code=optional_string("language_code"),
         auth_date=auth_date,
         query_id=pairs.get("query_id"),
     )
@@ -172,7 +178,12 @@ def create_webapp_auth_middleware(settings: Settings) -> Any:
                     user = await repo.create(
                         telegram_id=auth_res.telegram_id,
                         username=auth_res.username,
-                        # defaults from settings (language etc) are applied in create
+                        language=(
+                            auth_res.language_code.lower().split("-")[0]
+                            if auth_res.language_code
+                            and auth_res.language_code.lower().split("-")[0] in {"ru", "en"}
+                            else settings.default_language
+                        ),
                     )
                 else:
                     await repo.touch_last_active(user.id)

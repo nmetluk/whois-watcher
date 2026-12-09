@@ -74,3 +74,29 @@ Workflow/VDS routing/tmpfs/random service ports, lockfiles, шрифт и наб
 иконок, auth/initData/TTL/CORS не менялись. Production данные не читались;
 merge/deploy не выполнялись. Реальный mobile Telegram smoke остаётся владельцу.
 Вопросов по схеме нет, следующие фичи не начинались.
+
+## Проверенный результат и передача
+
+Полный локальный unit run завершился: **1550 passed**.
+CI кода `29ef405e845b9c19c7727881c9035ab5f779db35` зелёный:
+[CI 48204962895](https://github.com/nmetluk/whois-watcher/actions/runs/48204962895),
+[Handoff 48204963003](https://github.com/nmetluk/whois-watcher/actions/runs/48204963003).
+Фактические логи: **1579 backend tests passed**, **92 frontend tests passed**,
+оба новых PostgreSQL integration tests выполнены и прошли. Build/icon check,
+Ruff/Black/mypy и handoff зелёные; workflow не менялся.
+
+В IAB на 390×844 проверены menu→Wishlist, отказ queue с сохранённым вводом,
+added поддомена с объяснением родителя, count=1, cancel delete и подтверждённое
+удаление с count=0. Временный localhost fixture — только синтетические ORM
+данные, без внешнего WHOIS/production/Telegram; SQL/auth проверены отдельными
+тестами. Шрифт в IAB по-прежнему отображает часть старых header icon ligatures
+текстом (как в 0105/0106); assets не менялись, budget/build проходят.
+
+![Wishlist после добавления](assets/task0107-wishlist.jpg)
+
+`submit TASK-0107 --pr https://github.com/nmetluk/whois-watcher/pull/76
+--session docs/sessions/2026-12-09_task-0107-webapp-wishlist.md` успешно перевёл
+задачу в in_review и записал validated_head_sha проверенного кода выше.
+Статус и результат публикуются отдельным коммитом; полный CI его SHA
+проверяется отдельно перед передачей архитектору. Submit ради коммита статуса
+не повторяется. Самостоятельного merge/deploy нет.

@@ -1,7 +1,7 @@
 ---
 id: TASK-0107
 title: WebApp: рабочий независимый Wishlist
-status: in_review
+status: claimed
 milestone: service-core
 adr: ""
 area: code

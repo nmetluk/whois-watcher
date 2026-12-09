@@ -1,13 +1,13 @@
 ---
 id: TASK-0108
 title: WebApp: реальный импорт и экспорт портфеля
-status: open
+status: claimed
 milestone: service-core
 adr: ""
 area: code
 depends_on: [TASK-0104, TASK-0105, TASK-0106, TASK-0107]
-branch: ""
-owner: ""
+branch: task/0108-webapp-import-export
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-08

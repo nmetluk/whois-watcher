@@ -209,7 +209,20 @@ async def test_health_parity_utc_boundaries_ssl_email_and_nulls(owned):
             {
                 "domain": name,
                 "expires_at": NOW + timedelta(days=days) if days is not None else None,
-                "status": ["serverHold"] if bad else [],
+                "status": (
+                    [
+                        [
+                            "clientHold",
+                            "serverHold",
+                            "pendingDelete",
+                            "redemptionPeriod",
+                            "BLOCKED",
+                            "failed",
+                        ][(i // 2) % 6]
+                    ]
+                    if bad
+                    else []
+                ),
             }
         )
         ssl_rows.append(
@@ -433,3 +446,72 @@ async def test_exact_unknown_failed_silent_problem_predicates_and_http(owned, mo
         ]:
             assert (await c.get(url)).status == 404
         assert (await (await c.get(f"/portfolio?group={own.id}&filter=wish")).json())["total"] == 0
+
+
+async def test_parent_whois_original_ssl_email_and_missing_cache_health_parity(owned):
+    s, uid, _ = owned
+    parent = "t0109-parent.com"
+    name = "t0109-sub.t0109-parent.com"
+    await s.execute(
+        insert(UserDomain),
+        [
+            {"user_id": uid, "domain": name, "registrable_domain": parent, "is_subdomain": True},
+            {
+                "user_id": uid,
+                "domain": "t0109-missing.com",
+                "registrable_domain": "t0109-missing.com",
+                "is_subdomain": False,
+            },
+        ],
+    )
+    await s.execute(
+        insert(WhoisCache),
+        [
+            {"domain": parent, "expires_at": NOW + timedelta(days=6), "registrar": "Parent needle"},
+            {"domain": name, "expires_at": NOW + timedelta(days=400), "registrar": "Wrong source"},
+        ],
+    )
+    await s.execute(
+        insert(SSLCache),
+        [
+            {"domain": parent, "has_certificate": True, "not_after": NOW + timedelta(days=400)},
+            {"domain": name, "has_certificate": True, "not_after": NOW + timedelta(days=1)},
+        ],
+    )
+    await s.execute(
+        insert(EmailIntelCache),
+        [
+            {
+                "domain": parent,
+                "last_successful_check_at": NOW,
+                "last_error": None,
+                "dmarc_policy": "reject",
+            },
+            {
+                "domain": name,
+                "last_successful_check_at": NOW,
+                "last_error": None,
+                "dmarc_policy": None,
+            },
+        ],
+    )
+    await s.commit()
+    async with AsyncSession(s.bind, expire_on_commit=False) as fresh:
+        stmt = (
+            select(UserDomain, WhoisCache, SSLCache, EmailIntelCache, health_expression(NOW))
+            .select_from(UserDomain)
+            .outerjoin(WhoisCache, WhoisCache.domain == UserDomain.registrable_domain)
+            .outerjoin(SSLCache, SSLCache.domain == UserDomain.domain)
+            .outerjoin(EmailIntelCache, EmailIntelCache.domain == UserDomain.domain)
+            .where(UserDomain.user_id == uid)
+        )
+        for ud, wh, ssl, email, score in (await fresh.execute(stmt)).all():
+            assert score == _shape_domain(ud, wh, ssl, None, email, 0, now=NOW)["health"]
+        for f in ("crit", "ssl_near", "no_dmarc"):
+            result = await portfolio_page(
+                fresh, uid, PortfolioQuery(filter=f, q="parent needle"), NOW
+            )
+            assert result["total"] == 1 and result["items"][0]["name"] == name
+            assert result["items"][0]["daysLeft"] == 6
+            assert result["items"][0]["ssl"]["daysLeft"] == 1
+            assert result["items"][0]["email"]["dmarc"] is None

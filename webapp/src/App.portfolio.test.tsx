@@ -65,3 +65,18 @@ it('recounts an emptied last page after a card mutation and moves to the valid p
  fireEvent.click(screen.getByRole('button',{name:ru.back}));await screen.findByText('page-1.com');
  expect(fetchPortfolio).toHaveBeenLastCalledWith(expect.objectContaining({offset:0}));expect(screen.getByRole('button',{name:ru.portfolioNext}).hasAttribute('disabled')).toBe(true);
 });
+it('clears group/page on dashboard navigation and ignores a late group 404',async()=>{
+ const group={id:10,name:'Scoped portfolio',kind:'client' as const,count:251,color:null,icon:null};
+ vi.mocked(fetchGroups).mockResolvedValue([group]);
+ render(<App/>);await screen.findByText('page-1.com');
+ fireEvent.click(screen.getByRole('button',{name:ru.tabMore}));fireEvent.click(screen.getByRole('button',{name:new RegExp(ru.groupsLabel)}));
+ fireEvent.click(await screen.findByRole('button',{name:ru.groupOpen}));await screen.findByText('page-1.com');
+ fireEvent.click(screen.getByRole('button',{name:ru.portfolioNext}));await screen.findByText('page-51.com');
+ const stale=deferred<any>();vi.mocked(fetchPortfolio).mockImplementation(async p=>p?.group?stale.promise:{items:[domain(1)],total:251});
+ fireEvent.change(screen.getByLabelText(ru.portfolioSearch),{target:{value:'old'}});
+ fireEvent.click(screen.getByRole('button',{name:ru.groupRemoveFilter}));await screen.findByText('page-1.com');
+ await act(async()=>stale.reject(Object.assign(new Error('old missing'),{status:404})));
+ expect(screen.queryByText(ru.groupMissing)).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:ru.tabDashboard}));fireEvent.click(await screen.findByRole('button',{name:ru.dashboardSSL+' 4'}));await screen.findByText('page-1.com');
+ expect(fetchPortfolio).toHaveBeenLastCalledWith(expect.objectContaining({filter:'ssl_near',group:undefined,q:'',offset:0}));
+});

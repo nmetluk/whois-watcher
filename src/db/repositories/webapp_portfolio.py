@@ -176,7 +176,9 @@ class WebAppPortfolioRepository(BaseRepository):
 
     async def caches(
         self, domains: list[str]
-    ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[str, int]]:
+    ) -> tuple[
+        dict[str, SSLCache], dict[str, DNSCache], dict[str, EmailIntelCache], dict[str, int]
+    ]:
         if not domains:
             return {}, {}, {}, {}
         ssl = (

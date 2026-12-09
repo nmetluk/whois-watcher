@@ -121,7 +121,15 @@ async def test_http_passes_one_complete_query_to_scoped_repository(boundaries, f
             },
         )
         assert r.status == 200
-        assert await r.json() == {"items": [], "total": 207, "limit": 3, "offset": 201}
+        assert await r.json() == {
+            "items": [],
+            "total": 207,
+            "limit": 3,
+            "offset": 201,
+            "filter": filter_name,
+            "sort": sort,
+            "q": "Registrar",
+        }
     uid, query, now = repo.page.call_args.args
     assert uid == 17 and query == PortfolioQuery("Registrar", filter_name, sort, 3, 201, 11)
     assert now.tzinfo == UTC
@@ -136,8 +144,9 @@ async def test_group_wishlist_empty_and_foreign_missing_404(boundaries):
         assert r.status == 200 and (await r.json())["total"] == 0
         repo.wishlist_page.assert_awaited_once()
         groups.get.return_value = None
-        r = await c.get("/portfolio?group=99")
-        assert r.status == 404
+        for url in ("/portfolio?group=99", "/wishlist?group=99", "/wishlist?group=0"):
+            r = await c.get(url)
+            assert r.status == 404
     repo.page.assert_not_awaited()
 
 

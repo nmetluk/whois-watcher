@@ -97,6 +97,7 @@ async def portfolio(request: web.Request) -> web.Response:
             return await _wishlist_operation(request, "list", query=query)
         async with get_session() as session:
             result = await portfolio_page(session, user.id, query, datetime.now(UTC))
+        result.update(filter=query.filter, sort=query.sort, q=query.q)
         return web.json_response(result)
     except PortfolioQueryError as exc:
         return web.json_response(
@@ -503,8 +504,12 @@ async def _wishlist_operation(
                 result = await service.remove(user.id, request.match_info["domain"])
         # Session committed before reporting success. Queue errors escaped it for rollback.
         return web.json_response(result, status=201 if result.get("status") == "added" else 200)
+    except GroupNotFoundError:
+        return web.json_response({"error": "not found"}, status=404)
     except (WishlistValidationError, PortfolioQueryError) as exc:
-        return web.json_response({"error": str(exc)}, status=400)
+        return web.json_response(
+            {"error": str(exc)}, status=404 if str(exc) == "not found" else 400
+        )
     except WishlistLimitError:
         return web.json_response({"error": "limit_reached"}, status=409)
     except WishlistQueueError:

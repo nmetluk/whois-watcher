@@ -31,15 +31,15 @@ all/soon/ssl_near/no_dmarc и сбрасывает старый scope; сами 
 
 ## Проверки и evidence
 
-Локально исходный полный unit run: 1714 passed; затем добавлены ещё две
-Wishlist forwarding регрессии. Frontend/App-level: 113 passed, build успешен.
+Локально полный unit run: **1716 passed**. Frontend/App-level: **114 passed**,
+build успешен. Query/HTTP/Wishlist forwarding: **57 passed**.
 App tests с реальными RU/EN покрывают offset 200, search/filter/sort,
 card→back со scroll, dashboard links, late success/error и пустую страницу.
 Старые add/settings/groups/Wishlist/import-export/auth/handoff сохранены.
 
 PostgreSQL CI включает committed новые AsyncSession, >200 rows/pages,
 global sorts, owner/group/Wishlist, IDN/literal %, _ и backslash,
-504 health/cache combinations с SQL/Python parity, UTC timezone boundaries,
+504 health/cache combinations (все шесть плохих EPP flags) с SQL/Python parity, UTC timezone boundaries,
 missing/failed SSL/email predicates и HTTP endpoints. 50k bulk smoke использует
 один INSERT SELECT и одну страницу 50 строк с 7 SELECT (count/page/4 caches/
 membership), без хрупкого time threshold. Результат полного CI фиксируется ниже
@@ -48,3 +48,11 @@ membership), без хрупкого time threshold. Результат полн
 Production данные не читались. Merge/deploy не выполнялись. Workflow/VDS
 routing/tmpfs/random ports/frontend CI не менялись. Реальная мобильная
 Telegram проверка не заявляется. Следующие задачи не начаты.
+
+Первый полный CI выявил неперехваченный GroupNotFoundError только в новом
+`/wishlist?group=foreign` entry path (500 вместо 404). HTTP mapping исправлен,
+unit regression расширена на foreign/invalid group в canonical Wishlist.
+В этом CI страницы/global sorts, 504 health parity и 50k bounded batch smoke
+прошли; повторный полный CI окончательного кода проверяется отдельно.
+Также сохранены legacy portfolio response metadata filter/sort/q; добавлена
+PostgreSQL проверка WHOIS-parent vs original SSL/email и missing-cache parity.

@@ -18,9 +18,12 @@ TASK-0106 принят 2026-12-09: PR #74 / merge `f7a0670` — группы, me
 TASK-0107 принят 2026-12-09 после исправления обоих P2: PR #76 / merge `5d0edf3` —
 независимый Wishlist, сохранение его кэша и доставка по исходной подписке.
 TASK-0108 принят 2026-12-10 после исправления CSV framing: PR #78 / merge `e91241e` —
-file import и authenticated CSV export. Код включён в main; production deploy
-этими merge не выполнялся. Следующее назначение — TASK-0109 / Issue #79
-(пагинация/поиск), очередь в handoff/ACTIVE.md.
+file import и authenticated CSV export.
+TASK-0109 принят 2026-12-10: PR #80 / merge `221023b` — серверная пагинация,
+поиск и стабильная глобальная сортировка, UTC/health parity, App state/scroll.
+Код включён в main; production deploy этими merge не выполнялся.
+Следующее назначение — TASK-0110 / Issue #81 (реальные агрегаты/статистика
+и согласованные Calendar/Alerts read-сценарии), очередь в handoff/ACTIVE.md.
 
 Предварительный шаг выполнен: PR #62–65 сверены и слиты в main после
 зелёного CI, их изменения уже применялись в production: запуск/безопасная раздача WebApp, IP/NS фильтр, обработка

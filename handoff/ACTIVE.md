@@ -5,25 +5,32 @@
 
 ## Исполнителю
 
-Назначена **[TASK-0109 — пагинация и поиск портфеля](tasks/TASK-0109-webapp-portfolio.md)**,
-[Issue #79](https://github.com/nmetluk/whois-watcher/issues/79).
+Назначена **[TASK-0110 — реальные счётчики и статистика](tasks/TASK-0110-webapp-statistics.md)**,
+[Issue #81](https://github.com/nmetluk/whois-watcher/issues/81).
 Начать с чистого актуального main через новый claim; ожидаемая ветка
-`task/0109-webapp-portfolio`, один новый PR. TASK-0104–0108 — done.
+`task/0110-webapp-statistics`, один новый PR. TASK-0104–0109 — done.
 
-Задача: серверные rows/count/order до LIMIT/OFFSET, глобальная стабильная
-сортировка/health parity, одинаковые UTC фильтры, поиск/страницы всего
-портфеля, group/Wishlist ownership и batch caches. Typed state переживает
-карточку и сохраняет page/query/group/scroll; guards не дают старому ответу
-переписать новый. Dashboard links реально устанавливают правильный filter,
-глобальные агрегаты/StatsScreen остаются TASK-0110. Полный контракт — в task.
-Сохранить add/settings/groups/Wishlist/import-export/auth/handoff, Unicode CSV,
-DENIC/51-52 callbacks и VDS/frontend CI. Не читать production данные.
+Задача: общие SQL агрегаты всего своего портфеля вместо sample100,
+StatsScreen и согласованные dashboard KPI/distribution/top risks/health.
+Сохранить predicate/UTC parity с PortfolioQuery и отдельные Wishlist counts.
+Calendar получает полный month heat и настоящую paginated agenda/day;
+Alerts — scoped paginated журнал с category filter и отдельным domainId.
+Read state отсутствует: честный unavailable вместо ложного успеха.
+Typed contracts, RU/EN, loading/error/empty/retry/late guards и App/PostgreSQL
+regressions обязательны. Полный контракт — в task, не только этот абзац.
 
-Вопросы — Issue/PR, результат — session + submit + CI финального SHA на review.
+История old/new, свежесть подсистем и ICS остаются TASK-0111/0113/0123.
+Сохранить add/settings/groups/Wishlist/import-export/portfolio/auth/handoff,
+Unicode CSV, DENIC/51-52 callbacks и VDS/frontend CI. Не читать production
+данные. Вопросы по схеме/scope — Issue/PR до реализации.
+Результат — session + submit + CI финального SHA на review.
 Самостоятельного merge/deploy нет. Другие задачи не начинать.
-Прежний запрет перехода к TASK-0109 отменён приёмкой TASK-0108.
 
 ## Завершено
+
+- TASK-0109: [PR #80](https://github.com/nmetluk/whois-watcher/pull/80), merge
+  `221023be6f0bed7d1b8908afcf0a6da2f3e4ccf6`. Пагинация/поиск приняты;
+  1757 backend + 114 frontend, PostgreSQL health/50k/parent routing зелёные.
 
 - TASK-0108: [PR #78](https://github.com/nmetluk/whois-watcher/pull/78), merge
   `e91241e1c0da1ba0a5d7a5ffcfc6700e59365328`. CSV P2 исправлен и принят;
@@ -47,6 +54,6 @@ DENIC/51-52 callbacks и VDS/frontend CI. Не читать production данн�
 
 ## Архитектору
 
-Принять TASK-0109 по исходным критериям и текущему SHA/CI. Затем по
-[принятому плану](../PLAN_service_development.md) — TASK-0110 и дальнейшие задачи;
+Принять TASK-0110 по исходным критериям и текущему SHA/CI. Затем по
+[принятому плану](../PLAN_service_development.md) — дальнейшие задачи;
 после service-core отдельный аудит TASK-0129. Не терять оставшиеся рекомендации.

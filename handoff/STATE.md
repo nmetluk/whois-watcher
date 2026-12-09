@@ -5,9 +5,29 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-10 · TASK-0108 принята после исправления P2, PR #78 слит (`e91241e`), done подтверждён через GitHub. Назначена TASK-0109 / Issue #79: пагинация и поиск большого портфеля.
+**Обновлено:** 2026-12-10 · TASK-0109 принята, PR #80 слит (`221023b`), done подтверждён через GitHub. Назначена TASK-0110 / Issue #81: реальные агрегаты и статистика.
 
 ## Актуальное назначение — 2026-12-10
+
+- TASK-0109 / PR #80 принят на `f6646dbc53ea227ab32e8dde3ae00d71069bbfff`:
+  rows/count/order до LIMIT/OFFSET, global health parity, UTC/literal/IDN,
+  page/query/group/scroll и guards. CI 1757 backend + 114 frontend,
+  пять новых PostgreSQL tests, health504/50k7SELECT/parent routing зелёные.
+  Локально 209 целевых backend и все 114 frontend проходят.
+  Merge `221023be6f0bed7d1b8908afcf0a6da2f3e4ccf6`, CLI done подтвердил факт.
+  Отчёт: `docs/sessions/2026-12-10_architect-accept-task-0109.md`.
+- Назначена TASK-0110 / Issue #81: новый claim из main, новая ветка/PR.
+  Контракт уточнён по Dashboard/Stats/More/Calendar/Alerts и реальным моделям:
+  общие full-portfolio aggregates с PortfolioQuery parity, bounded SQL,
+  Calendar month/day pages, scoped journal/category/domainId и честное
+  отсутствие read state. История old/new/ICS/свежесть остаются 0111/0123/0113.
+- TASK-0104–0109 и TASK-0133 — done, их регрессии/VDS CI сохраняются.
+  Production deploy/новая схема и следующие фичи в назначение не входят;
+  merge этих задач не означает обновления production.
+- Принятый план всех 19 рекомендаций и аудит 0129 сохранены.
+  Текущая очередь — ACTIVE/INDEX; датированные записи ниже — история.
+
+## Приёмка TASK-0108 и первоначальное назначение TASK-0109 — 2026-12-10 (история)
 
 - TASK-0108 / PR #78 принят на `d20b1a983761f2e2e1f6ddd2767e37d378e8647a`:
   CSV framing P2 закрыт, review thread resolved. CI 1695 backend + 107 frontend,

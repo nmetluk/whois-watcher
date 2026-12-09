@@ -1,7 +1,7 @@
 ---
 id: TASK-0109
 title: WebApp: пагинация и устойчивый поиск большого портфеля
-status: in_review
+status: done
 milestone: service-core
 adr: ""
 area: code
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/80
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/79
 validated_head_sha: fea781ae5d8f656e7de18944785e76776a358cc5
+merge_commit: 221023be6f0bed7d1b8908afcf0a6da2f3e4ccf6
 ---
 
 # TASK-0109 — WebApp: пагинация и устойчивый поиск большого портфеля

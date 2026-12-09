@@ -19,7 +19,7 @@ from aiohttp import web
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.bot.webapp.auth import create_webapp_auth_middleware
+from src.bot.webapp.auth import WebAppAuthResult, create_webapp_auth_middleware
 from src.bot.webapp.dependencies import WEBAPP_ARQ_REDIS, WEBAPP_SETTINGS
 from src.config.limits import Limits, get_limits
 from src.config.settings import Settings
@@ -41,6 +41,12 @@ from src.services.audit import audit
 from src.services.csv_io import parse_domain_file
 from src.services.domains import DomainService
 from src.services.health_score import HealthInputs, compute_health_score
+from src.services.webapp_settings import (
+    ProfileIdentity,
+    SettingsNotFoundError,
+    SettingsValidationError,
+    WebAppSettingsService,
+)
 from src.services.whois_facade import WhoisFacade
 from src.utils.domains import normalize_domain  # type: ignore[attr-defined]
 from src.utils.domains import registrable_domain as get_registrable
@@ -682,20 +688,66 @@ async def alerts(request: web.Request) -> web.Response:
         return web.json_response({"items": items, "unreadCount": 0})
 
 
+async def _settings_operation(request: web.Request, operation: str) -> web.Response:
+    user: User = request["user"]
+    auth = request.get("webapp_auth")
+    identity = (
+        ProfileIdentity(auth.first_name, auth.last_name, auth.username)
+        if isinstance(auth, WebAppAuthResult)
+        else ProfileIdentity()
+    )
+    try:
+        data = (
+            await request.json() if operation in {"patch_user", "patch_domain", "toggle"} else None
+        )
+        async with get_session() as session:
+            service = WebAppSettingsService(
+                UserRepository(session),
+                DomainRepository(session),
+                WishlistRepository(session),
+                get_limits(),
+            )
+            if operation == "get_user":
+                result = await service.get_user(user.id, identity)
+            elif operation == "patch_user":
+                result = await service.patch_user(user.id, data, identity)
+            elif operation == "get_domain":
+                result = await service.get_domain(user.id, int(request.match_info["domain_id"]))
+            elif operation == "patch_domain":
+                result = await service.patch_domain(
+                    user.id, int(request.match_info["domain_id"]), data
+                )
+            else:
+                result = await service.legacy_toggle(
+                    user.id, int(request.match_info["domain_id"]), data
+                )
+            if operation in {"patch_user", "patch_domain", "toggle"}:
+                await audit(
+                    level="info",
+                    category="webapp",
+                    message="settings updated via webapp",
+                    actor=str(user.id),
+                )
+        return web.json_response(result)
+    except (ValueError, SettingsValidationError):
+        return web.json_response({"error": "invalid_settings"}, status=400)
+    except SettingsNotFoundError:
+        return web.json_response({"error": "not_found"}, status=404)
+
+
 @routes.get("/settings")
 async def settings(request: web.Request) -> web.Response:
-    """GET /api/webapp/settings — user prefs."""
-    user: User = request["user"]
-    return web.json_response(
-        {
-            "timezone": user.timezone,
-            "language": user.language,
-            "notifyHour": user.notify_at_hour,
-            "notifyDays": user.notify_days,
-            "notifySslDays": user.notify_ssl_days_before,
-            "subdomainIntervalDays": user.subdomain_check_interval_days,
-        }
-    )
+    return await _settings_operation(request, "get_user")
+
+
+@routes.get("/domain/{domain_id:\\d+}/settings")
+async def domain_settings(request: web.Request) -> web.Response:
+    return await _settings_operation(request, "get_domain")
+
+
+@routes.patch("/domain/{domain_id:\\d+}/settings")
+async def patch_domain_settings(request: web.Request) -> web.Response:
+    return await _settings_operation(request, "patch_domain")
 
 
 @routes.get("/groups")
@@ -874,50 +926,7 @@ async def wishlist(request: web.Request) -> web.Response:
 
 @routes.post("/domain/{domain_id:\\d+}/toggle")
 async def toggle_notifications(request: web.Request) -> web.Response:
-    """POST /api/webapp/domain/{id}/toggle — toggle expiry notify etc."""
-    user: User = request["user"]
-    try:
-        did = int(request.match_info["domain_id"])
-    except ValueError:
-        return web.json_response({"error": "bad id"}, status=400)
-
-    data = await request.json()
-    enabled = bool(data.get("enabled", True))
-    # TASK-0087: опциональный точечный toggle одного типа уведомлений
-    # (карточка домена в WebApp). Без key — прежнее поведение (всё сразу).
-    key = data.get("key")
-    key_to_field = {
-        "expiry": "notify_expiry",
-        "ns": "notify_ns_change",
-        "registrar": "notify_registrar_change",
-        "status": "notify_status_change",
-    }
-    if key is not None and key not in key_to_field:
-        return web.json_response({"error": "bad key"}, status=400)
-
-    async with get_session() as session:
-        dom_repo = DomainRepository(session)
-        stmt = select(UserDomain).where(UserDomain.id == did, UserDomain.user_id == user.id)
-        res = await session.execute(stmt)
-        ud = res.scalar_one_or_none()
-        if not ud:
-            return web.json_response({"error": "not found or no permission"}, status=404)
-        domain = ud.domain
-        if key is not None:
-            setattr(ud, key_to_field[key], enabled)
-            await session.commit()
-        else:
-            await dom_repo.toggle_notifications(user.id, domain, enabled=enabled)
-        await audit(
-            level="info",
-            category="webapp",
-            message="notify toggled",
-            actor=str(user.id),
-            context={"domain": domain, "enabled": enabled, "key": key},
-        )
-        return web.json_response(
-            {"ok": True, "domain_id": did, "enabled": enabled, "domain": domain, "key": key}
-        )
+    return await _settings_operation(request, "toggle")
 
 
 @routes.post("/add")
@@ -1049,27 +1058,9 @@ async def bulk_actions(request: web.Request) -> web.Response:
 
 
 @routes.post("/settings")
+@routes.patch("/settings")
 async def update_settings(request: web.Request) -> web.Response:
-    """POST /api/webapp/settings — update notify_days, tz, etc."""
-    user: User = request["user"]
-    data = await request.json()
-    async with get_session() as session:
-        repo = UserRepository(session)
-        await repo.update_settings(
-            user.id,
-            **{
-                k: v
-                for k, v in data.items()
-                if k in ("notify_days", "notify_at_hour", "timezone", "default_language")
-            },
-        )
-        await audit(
-            level="info",
-            category="webapp",
-            message="settings updated via webapp",
-            actor=str(user.id),
-        )
-        return web.json_response({"ok": True})
+    return await _settings_operation(request, "patch_user")
 
 
 @routes.post("/alerts/read")
@@ -1219,11 +1210,11 @@ def create_webapp_app(*, settings: Settings, limits: Limits | None = None) -> we
                 resp.headers["Access-Control-Allow-Headers"] = (
                     "X-Telegram-Init-Data, Authorization, Content-Type"
                 )
-                resp.headers["Access-Control-Allow-Methods"] = "GET,POST,PUT,DELETE,OPTIONS"
+                resp.headers["Access-Control-Allow-Methods"] = "GET,POST,PATCH,PUT,DELETE,OPTIONS"
                 resp.headers["Access-Control-Allow-Credentials"] = "true"
             return resp
 
-        sub.middlewares.append(cors_mw)  # type: ignore[arg-type]
+        sub.middlewares.insert(0, cors_mw)  # type: ignore[arg-type]
 
     # Optional rate limit hook (reusing Limits idea; simple impl, extend in 0070+)
     # For now rely on global nginx / later redis rate in middleware if needed.

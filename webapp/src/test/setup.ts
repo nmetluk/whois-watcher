@@ -1,4 +1,5 @@
 import { afterEach } from 'vitest';
 import { cleanup } from '@testing-library/react';
+import { setSavedLanguage } from '../locales';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); setSavedLanguage(null); });

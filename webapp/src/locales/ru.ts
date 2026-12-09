@@ -1,4 +1,7 @@
+import { settingsRu } from './settings';
+
 export const messages = {
+  ...settingsRu,
   telegramRequired: 'Откройте приложение кнопкой в Telegram-боте. Если оно уже открыто в Telegram, закройте его и запустите заново.',
   startupErrorTitle: 'Не удалось открыть приложение',
   startupErrorBody: 'Перезагрузите страницу. Если ошибка повторится, закройте приложение и снова откройте его из меню бота.',

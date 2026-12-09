@@ -14,6 +14,12 @@ from src.db.repositories.base import BaseRepository
 class UserRepository(BaseRepository):
     """CRUD и спецзапросы по таблице ``users``."""
 
+    async def get_by_id(self, user_id: int) -> User | None:
+        result = await self.session.execute(
+            select(User).where(User.id == user_id).execution_options(populate_existing=True)
+        )
+        return result.scalar_one_or_none()
+
     async def get_by_telegram_id(self, telegram_id: int) -> User | None:
         """Возвращает пользователя по Telegram ID или ``None``."""
         stmt = select(User).where(User.telegram_id == telegram_id)

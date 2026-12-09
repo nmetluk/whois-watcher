@@ -176,3 +176,32 @@ window.open без initData или toast без файла. Loading/error/retry;
   вернуть PR архитектору, следующие задачи не начинать. Миграций не ожидается,
   production deploy не поручен; схема/семантика сверх этого — вопрос в GitHub
   до реализации, production данные для тестов не читать.
+
+## Доработка по ревью PR #78 — 2026-12-10
+
+[Архитекторское review](https://github.com/nmetluk/whois-watcher/pull/78#pullrequestreview-6269546663)
+на `f5a6a05b3f6bea4149d2e146a329cd70c7ef83d7`: один P2, merge отложен.
+Продолжить ту же ветку/PR, не выполнять новый claim и не начинать TASK-0109.
+
+`_csv_lines` использует str.splitlines(keepends=True), который делит по
+U+2028/U+2029/U+0085/VT/FF внутри обычной CSV-ячейки. Собственный export одного
+original.example.com с note=`memo\u2028unexpected.example.com` корректен:
+стандартный csv.reader на newline-aware StringIO видит одну запись/8 колонок.
+Но повторный HTTP import добавляет unexpected.example.com, total=2 и новую
+queue job; разделитель ошибочно превратил note в домен.
+
+Исправить CSV framing с сохранением Unicode-текста ячеек (например, поток
+с CSV-совместимой обработкой CR/LF). Не ограничиваться quoting собственного
+export: внешний корректный CSV с таким текстом также должен разбираться
+правильно. TXT-политику не требуется перепроектировать. Сохранить comments,
+quoted multiline, позиции/лимиты, formula protection и существующие delimiters.
+
+Регрессии: реальные ORM renderer→csv.reader→parser для перечисленных
+разделителей, literal external CSV, HTTP и PostgreSQL export→import.
+Ровно исходный набор, total=1/already_tracked=1, added/added_pending=0;
+без новых записей/queue jobs из note. Сохранить LF/CRLF и /download cases.
+Тест должен падать именно при возврате старого splitlines iterator.
+
+Интегрировать документы main, status in_review → claimed через CLI,
+исправление/новый session результат, полный CI → submit → отдельный коммит
+статуса и CI его SHA. Вернуть PR на повторное ревью без merge/deploy.

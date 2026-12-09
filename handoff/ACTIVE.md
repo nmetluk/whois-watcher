@@ -1,14 +1,35 @@
 # Текущее назначение
 
-**Обновлено: 2026-12-09.** Архитектор ведёт постановку/review/merge,
+**Обновлено: 2026-12-10.** Архитектор ведёт постановку/review/merge,
 исполнитель работает отдельно. GitHub — источник правды.
 
 ## Исполнителю
 
 Назначена **[TASK-0108 — импорт файлов и экспорт CSV](tasks/TASK-0108-webapp-import-export.md)**,
 [Issue #77](https://github.com/nmetluk/whois-watcher/issues/77).
-Начать с чистого актуального main через новый claim; ожидаемая ветка
-`task/0108-webapp-import-export`, один новый PR. TASK-0104–0107 — done.
+Продолжить **существующий [PR #78](https://github.com/nmetluk/whois-watcher/pull/78)**
+в ветке `task/0108-webapp-import-export`. TASK-0104–0107 — done.
+Новый claim/ветку/PR не создавать. Из чистой копии fetch, открыть эту ветку,
+интегрировать документы актуального main и через CLI перевести in_review →
+claimed для исправления, затем снова submit/CI точного head.
+
+## Результат ревью — исправить в том же PR
+
+Проверен `f5a6a05b3f6bea4149d2e146a329cd70c7ef83d7`, CI зелёный, но найден P2:
+CSV parser делит обычный Unicode-текст ячейки через str.splitlines.
+Собственный export с note=`memo\u2028unexpected.example.com` содержит одну
+CSV-запись; повторный HTTP import добавляет unexpected.example.com как домен.
+[Review](https://github.com/nmetluk/whois-watcher/pull/78#pullrequestreview-6269546663).
+
+Сохранить текст ячеек, разбирать CSV по его CR/LF framing, не только менять
+quoting собственного export. Нужны regressions U+2028/U+2029/U+0085/VT/FF,
+внешний корректный CSV, настоящий renderer/parser и HTTP/PostgreSQL round-trip
+без новых записей/queue jobs из note. Сохранить comments, multiline, позиции,
+лимиты, formula protection и /download. Отчёт:
+`docs/sessions/2026-12-10_architect-review-task-0108.md`.
+Merge отложен; TASK-0109 пока не начинать.
+
+## Исходный scope сохраняется
 
 Задача: настоящий TXT/CSV upload и summary всех AddStatus/ошибок/дубликатов,
 сохранение legacy JSON/imported, byte/record caps и rollback при сбое;
@@ -44,6 +65,6 @@ csv_io/DomainService; расширенный preview/undo/group assignment — T
 
 ## Архитектору
 
-Принять TASK-0108 по исходным критериям и текущему SHA/CI. Затем по
+Повторно проверить P2 и принять TASK-0108 по текущему SHA/CI. Затем по
 [принятому плану](../PLAN_service_development.md) — TASK-0109 и дальнейшие задачи;
 после service-core отдельный аудит TASK-0129. Не терять оставшиеся рекомендации.

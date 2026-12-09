@@ -745,6 +745,7 @@ LOCALE: dict[str, str] = {
     "notifications.ack.no_access": "❌ This domain isn't in your list",
     "notifications.value.unknown": "—",
     "notifications.value.never": "never",
+    "notifications.wishlist.available.subdomain": "Your subscription for <b>{domain}</b> watches the registration of its parent <b>{parent}</b>, not a separate subdomain registration.",
     "notifications.wishlist.available.title": "🎉 <b>{domain}</b> is now available!",
     "notifications.wishlist.available.body": (
         "You can register it through any registrar.\n\n"

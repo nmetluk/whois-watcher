@@ -6,11 +6,11 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Any, cast
 
-from sqlalchemy import delete, select, text, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import CursorResult
 
-from src.db.models import UserDomain, WhoisCache
+from src.db.models import UserDomain, WhoisCache, Wishlist
 from src.db.repositories.base import BaseRepository
 
 
@@ -93,8 +93,17 @@ class WhoisCacheRepository(BaseRepository):
 
         Возвращает количество удалённых строк.
         """
-        subq = select(UserDomain.domain).distinct().scalar_subquery()
-        stmt = delete(WhoisCache).where(WhoisCache.domain.not_in(subq))
+        tracked = (
+            select(UserDomain.id)
+            .where(
+                func.coalesce(UserDomain.registrable_domain, UserDomain.domain) == WhoisCache.domain
+            )
+            .exists()
+        )
+        wished = (
+            select(Wishlist.id).where(Wishlist.registrable_domain == WhoisCache.domain).exists()
+        )
+        stmt = delete(WhoisCache).where(~tracked, ~wished)
         result = cast(CursorResult[Any], await self.session.execute(stmt))
         return result.rowcount or 0
 

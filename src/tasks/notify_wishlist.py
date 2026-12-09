@@ -25,6 +25,7 @@ from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from src.db.repositories import NotificationRepository, UserRepository, WishlistRepository
 from src.db.session import get_session
 from src.locales import t
+from src.utils.domains import registrable_domain
 from src.utils.idn import from_punycode
 
 logger = logging.getLogger(__name__)
@@ -61,7 +62,18 @@ async def send_wishlist_available_notice(
 
     display = from_punycode(domain)
     safe_display = html.escape(display)
-    title = t("notifications.wishlist.available.title", lang, domain=safe_display)
+    parent = registrable_domain(domain)
+    is_subdomain = parent != domain
+    title = t(
+        "notifications.wishlist.available.title", lang, domain=html.escape(from_punycode(parent))
+    )
+    if is_subdomain:
+        title += "\n" + t(
+            "notifications.wishlist.available.subdomain",
+            lang,
+            domain=safe_display,
+            parent=html.escape(from_punycode(parent)),
+        )
     body = t("notifications.wishlist.available.body", lang)
     text = f"{title}\n\n{body}"
     keyboard = _build_keyboard(domain, lang=lang)

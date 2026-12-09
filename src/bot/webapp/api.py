@@ -48,8 +48,14 @@ from src.services.webapp_settings import (
     SettingsValidationError,
     WebAppSettingsService,
 )
+from src.services.webapp_wishlist import (
+    WebAppWishlistService,
+    WishlistLimitError,
+    WishlistQueueError,
+    WishlistValidationError,
+    wishlist_page,
+)
 from src.services.whois_facade import WhoisFacade
-from src.utils.domains import normalize_domain  # type: ignore[attr-defined]
 from src.utils.domains import registrable_domain as get_registrable
 from src.utils.group_fields import valid_id
 from src.utils.idn import from_punycode
@@ -106,7 +112,7 @@ def _shape_domain(
 ) -> dict[str, Any]:
     """Shape one domain to the exact model from design/webapp/v1/README.md «Структура объекта домена»."""
     no_data = whois is None or whois.expires_at is None
-    is_wish = ud.note == "wishlist" or False  # wishlist is separate table; flag via query
+    is_wish = False  # Wishlist membership is independent; note is private user text.
 
     days_left = _days_left(whois.expires_at if whois else None, now)
     reg = whois.registrar if whois else None
@@ -300,6 +306,9 @@ async def portfolio(request: web.Request) -> web.Response:
         if not valid_id(group_id):
             return web.json_response({"error": "not found"}, status=404)
 
+    if f == "wish" and group_id is None:
+        return await _wishlist_operation(request, "list")
+
     now = datetime.now(UTC)
 
     async with get_session() as session:
@@ -322,48 +331,6 @@ async def portfolio(request: web.Request) -> web.Response:
             "wish": "all",  # post + wishlist separate? for now use note or separate query
         }
         internal_f = filter_map.get(f, "all")
-
-        # For wishlist we need special handling (separate table for now)
-        if f == "wish" and group_id is None:
-            wish_repo = WishlistRepository(session)
-            # list_with_whois returns tuples (Wishlist, Whois|None), total in tuple[1] wait no: see source
-            pairs, total = await wish_repo.list_with_whois(user.id, limit=limit, offset=offset)
-            shaped = []
-            for w, _wh in pairs:
-                shaped.append(
-                    {
-                        "id": -abs(getattr(w, "id", 0)),
-                        "name": w.domain,
-                        "unicode": from_punycode(w.domain),
-                        "noData": True,
-                        "isWishlist": True,
-                        "registered": None,
-                        "expires": None,
-                        "updated": None,
-                        "daysLeft": None,
-                        "registrar": None,
-                        "registrarHost": None,
-                        "flags": [],
-                        "ssl": None,
-                        "dns": None,
-                        "email": None,
-                        "subCount": 0,
-                        "groups": [],
-                        "health": 0,
-                        "notify": {
-                            "expiry": False,
-                            "ns": False,
-                            "registrar": False,
-                            "status": False,
-                        },
-                        "cost": 0,
-                        "addedAt": _fmt_date(getattr(w, "added_at", None)),
-                        "lastCheck": None,
-                    }
-                )
-            return web.json_response(
-                {"items": shaped, "total": total, "filter": f, "sort": sort, "q": q}
-            )
 
         if group_id is not None:
             rows, total = await dom_repo.list_with_whois_filtered(
@@ -836,29 +803,46 @@ async def detach_domain_group(request: web.Request) -> web.Response:
     return await _group_operation(request, "detach")
 
 
+async def _wishlist_operation(request: web.Request, operation: str) -> web.Response:
+    user: User = request["user"]
+    try:
+        payload = None
+        if operation == "add":
+            try:
+                payload = await request.json()
+            except (ValueError, UnicodeError):
+                raise WishlistValidationError("invalid_payload") from None
+        limit, offset = (
+            wishlist_page(request.query.get("limit", "50"), request.query.get("offset", "0"))
+            if operation == "list"
+            else (50, 0)
+        )
+        async with get_session() as session:
+            service = WebAppWishlistService(
+                WishlistRepository(session),
+                WhoisCacheRepository(session),
+                get_limits(),
+                request.config_dict.get(WEBAPP_ARQ_REDIS),
+            )
+            if operation == "list":
+                result = await service.list(user.id, limit=limit, offset=offset)
+            elif operation == "add":
+                result = await service.add(user.id, payload)
+            else:
+                result = await service.remove(user.id, request.match_info["domain"])
+        # Session committed before reporting success. Queue errors escaped it for rollback.
+        return web.json_response(result, status=201 if result.get("status") == "added" else 200)
+    except WishlistValidationError as exc:
+        return web.json_response({"error": str(exc)}, status=400)
+    except WishlistLimitError:
+        return web.json_response({"error": "limit_reached"}, status=409)
+    except WishlistQueueError:
+        return web.json_response({"error": "queue_unavailable"}, status=503)
+
+
 @routes.get("/wishlist")
 async def wishlist(request: web.Request) -> web.Response:
-    """GET /api/webapp/wishlist — items user is watching for release."""
-    user: User = request["user"]
-    async with get_session() as session:
-        wish_repo = WishlistRepository(session)
-        pairs, _ = await wish_repo.list_with_whois(user.id, limit=200, offset=0)
-        shaped = []
-        for w, _wh in pairs:
-            shaped.append(
-                {
-                    "id": -abs(getattr(w, "id", 0)),
-                    "name": w.domain,
-                    "unicode": from_punycode(w.domain),
-                    "isWishlist": True,
-                    "noData": True,
-                    "daysLeft": None,
-                    "health": 0,
-                    "groups": [],
-                    "addedAt": _fmt_date(getattr(w, "added_at", None)),
-                }
-            )
-        return web.json_response({"items": shaped, "total": len(shaped)})
+    return await _wishlist_operation(request, "list")
 
 
 # --- Write actions (from TASK-0070, consolidated) ---
@@ -1023,39 +1007,12 @@ async def mark_alerts_read(request: web.Request) -> web.Response:
 
 @routes.post("/wishlist")
 async def add_wishlist(request: web.Request) -> web.Response:
-    """POST /api/webapp/wishlist — add to wishlist (graceful, see TASK-0073 for groups)."""
-    user: User = request["user"]
-    data = await request.json()
-    domain = normalize_domain(data.get("domain", ""))
-    async with get_session() as session:
-        _wish_repo = WishlistRepository(session)
-        # wish_repo.add may exist or use direct
-        await audit(
-            level="info",
-            category="webapp",
-            message="wishlist add via webapp",
-            actor=str(user.id),
-            context={"domain": domain},
-        )
-        return web.json_response({"ok": True, "domain": domain})
+    return await _wishlist_operation(request, "add")
 
 
 @routes.delete("/wishlist/{domain}")
 async def remove_wishlist(request: web.Request) -> web.Response:
-    """DELETE /api/webapp/wishlist/{domain}."""
-    user: User = request["user"]
-    domain = normalize_domain(request.match_info.get("domain", ""))
-    async with get_session() as session:
-        wish_repo = WishlistRepository(session)
-        removed = await wish_repo.remove(user.id, domain)
-        await audit(
-            level="info",
-            category="webapp",
-            message="wishlist remove via webapp",
-            actor=str(user.id),
-            context={"domain": domain, "removed": removed},
-        )
-        return web.json_response({"ok": True, "domain": domain, "removed": removed})
+    return await _wishlist_operation(request, "remove")
 
 
 @routes.post("/import")

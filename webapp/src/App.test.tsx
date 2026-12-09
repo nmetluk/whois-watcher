@@ -1,3 +1,4 @@
+vi.mock('./lib/wishlist', async original => ({...await original<typeof import('./lib/wishlist')>(),fetchWishlist:vi.fn(),addWish:vi.fn(),removeWish:vi.fn()}));
 import { fetchGroups } from './lib/groups';
 vi.mock('./lib/groups', async importOriginal => ({ ...await importOriginal<typeof import('./lib/groups')>(), fetchGroups: vi.fn(), setMembership: vi.fn() }));
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -97,4 +98,25 @@ it('opens groups from the menu, filters portfolio and reloads membership in the 
   fireEvent.click(screen.getByRole('button', {name:messages.groupRemoveFilter}));
   await screen.findByText('grouped.example');
   expect(fetchPortfolio).toHaveBeenLastCalledWith(expect.objectContaining({group:undefined}));
+});
+
+it('runs Wishlist from the menu, refreshes profile and never opens tracked APIs for a wish id', async () => {
+  const {fetchWishlist,addWish,removeWish}=await import('./lib/wishlist');
+  const {fetchDomain,fetchDomainSettings}=await import('./lib/api');
+  vi.mocked(fetchDomain).mockReset();vi.mocked(fetchDomainSettings).mockReset();
+  const stored: import('./lib/wishlist').Wish[]=[];
+  vi.mocked(fetchWishlist).mockImplementation(async()=>({items:[...stored],total:stored.length,limit:50,offset:0}));
+  vi.mocked(addWish).mockImplementation(async name=>{stored.push({id:-7,name,unicode:name,registrableDomain:name,isSubdomain:false,isWishlist:true,noData:true,isRegistered:null,registrar:null,expires:null,addedAt:'2026-12-09',lastCheck:null,lookupError:false});return{ok:true,domain:name,status:'added'};});
+  vi.mocked(removeWish).mockImplementation(async name=>{stored.splice(0);return {ok:true,domain:name,removed:true};});
+  vi.mocked(fetchSettings).mockImplementation(async()=>{const settings=userSettings();settings.profile.wishlistCount=stored.length;return settings;});
+  vi.mocked(fetchPortfolio).mockImplementation(async params=>({items:params?.filter==='wish'?[...stored]:[],total:stored.length}));
+  render(<App/>);await screen.findByText(messages.portfolioEmpty);
+  fireEvent.click(screen.getByRole('button',{name:messages.tabMore}));fireEvent.click(await screen.findByRole('button',{name:/Wishlist/}));
+  await screen.findByText(messages.wishEmpty);fireEvent.change(screen.getByLabelText(messages.wishName),{target:{value:'wish.example.com'}});fireEvent.click(screen.getByRole('button',{name:messages.wishAdd}));
+  await screen.findByRole('heading',{name:'wish.example.com'});fireEvent.click(screen.getByRole('button',{name:messages.back}));await screen.findByRole('button',{name:/Wishlist.*1/});
+  fireEvent.click(screen.getByRole('button',{name:messages.tabDomains}));fireEvent.click(screen.getByRole('button',{name:'Wishlist'}));
+  fireEvent.click(await screen.findByText('wish.example.com'));await screen.findByRole('heading',{name:'wish.example.com'});
+  expect(fetchDomain).not.toHaveBeenCalled();expect(fetchDomainSettings).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button',{name:messages.wishDelete+' wish.example.com'}));
+  const {within}=await import('@testing-library/react');fireEvent.click(within(screen.getByRole('dialog')).getByRole('button',{name:messages.wishDelete}));await screen.findByText(messages.wishEmpty);
 });

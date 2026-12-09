@@ -766,6 +766,7 @@ LOCALE: dict[str, str] = {
     "notifications.ack.no_access": "❌ Этот домен не в вашем списке",
     "notifications.value.unknown": "—",
     "notifications.value.never": "никогда",
+    "notifications.wishlist.available.subdomain": "Подписка на <b>{domain}</b> наблюдает регистрацию родительского домена <b>{parent}</b>, а не отдельную регистрацию поддомена.",
     "notifications.wishlist.available.title": "🎉 Домен <b>{domain}</b> освободился!",
     "notifications.wishlist.available.body": (
         "Можете зарегистрировать через любого регистратора.\n\n"

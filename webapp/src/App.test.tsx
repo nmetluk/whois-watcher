@@ -1,3 +1,5 @@
+import { fetchGroups } from './lib/groups';
+vi.mock('./lib/groups', async importOriginal => ({ ...await importOriginal<typeof import('./lib/groups')>(), fetchGroups: vi.fn(), setMembership: vi.fn() }));
 import { beforeEach, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
@@ -9,12 +11,15 @@ import { userSettings } from './test/settings';
 vi.mock('./lib/api', async importOriginal => ({
   ...await importOriginal<typeof import('./lib/api')>(),
   addDomain: vi.fn(),
+  fetchDomain: vi.fn(),
+  fetchDomainSettings: vi.fn(),
   fetchPortfolio: vi.fn(),
   fetchSettings: vi.fn(),
   updateSettings: vi.fn(),
 }));
 
 beforeEach(() => {
+  vi.mocked(fetchGroups).mockReset().mockResolvedValue([]);
   vi.stubGlobal('Telegram', undefined);
   vi.mocked(addDomain).mockReset();
   vi.mocked(fetchPortfolio).mockReset();
@@ -63,4 +68,33 @@ it('does not replace a confirmed language with a late startup settings response'
   await act(async () => { finishBootstrap(userSettings()); });
   expect(screen.getByLabelText<HTMLSelectElement>(en.languageLabel).value).toBe('en');
   expect(screen.getByRole('button', { name: en.back })).toBeTruthy();
+});
+
+it('opens groups from the menu, filters portfolio and reloads membership in the card', async () => {
+  const { fetchDomain, fetchDomainSettings } = await import('./lib/api');
+  const { setMembership } = await import('./lib/groups');
+  let member = true;
+  const group = { id: 10, name: 'Portfolio group', kind: 'client' as const, color: 'a1', icon: 'label', count: 1 };
+  vi.mocked(fetchGroups).mockImplementation(async () => [{...group, count:member ? 1 : 0}]);
+  const domain = () => ({ id:23, name:'grouped.example', unicode:'grouped.example', noData:true, groups:member ? [10] : [] });
+  vi.mocked(fetchPortfolio).mockImplementation(async params => ({items: params?.group && !member ? [] : [domain()], total:member ? 1 : 0}));
+  vi.mocked(fetchDomain).mockImplementation(async () => domain());
+  vi.mocked(fetchDomainSettings).mockRejectedValue(new Error());
+  vi.mocked(setMembership).mockImplementation(async (_did, _gid, enabled) => { member = enabled; });
+  render(<App />); await screen.findByText('grouped.example');
+  fireEvent.click(screen.getByRole('button', {name:messages.tabMore}));
+  fireEvent.click(screen.getByRole('button', {name:new RegExp(messages.groupsLabel)}));
+  await screen.findByText('Portfolio group');
+  fireEvent.click(screen.getByRole('button', {name:messages.groupOpen}));
+  await waitFor(() => expect(fetchPortfolio).toHaveBeenLastCalledWith(expect.objectContaining({group:10})));
+  fireEvent.click(await screen.findByText('grouped.example'));
+  const checkbox = await screen.findByRole<HTMLInputElement>('checkbox'); expect(checkbox.checked).toBe(true);
+  fireEvent.click(checkbox);
+  await waitFor(() => expect(screen.getByRole<HTMLInputElement>('checkbox').checked).toBe(false));
+  fireEvent.click(screen.getByRole('button', {name:messages.groupOpen+' Portfolio group'}));
+  await screen.findByText(messages.portfolioEmpty);
+  expect(screen.getByRole('button', {name:messages.groupRemoveFilter})).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', {name:messages.groupRemoveFilter}));
+  await screen.findByText('grouped.example');
+  expect(fetchPortfolio).toHaveBeenLastCalledWith(expect.objectContaining({group:undefined}));
 });

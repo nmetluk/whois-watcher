@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from enum import Enum
 from typing import Any, cast
 
 from sqlalchemy import delete, func, select
@@ -11,6 +12,11 @@ from sqlalchemy.engine import CursorResult
 
 from src.db.models import DomainGroup, UserDomain, UserDomainGroup
 from src.db.repositories.base import BaseRepository
+from src.utils.group_fields import group_fields, valid_id
+
+
+class Omitted(Enum):
+    VALUE = 0
 
 
 class GroupRepository(BaseRepository):
@@ -26,17 +32,10 @@ class GroupRepository(BaseRepository):
         icon: str | None = None,
     ) -> DomainGroup:
         """Создаёт новую группу для пользователя."""
-        if kind not in ("client", "personal"):
-            raise ValueError("kind must be 'client' or 'personal'")
-        name = name.strip()
-        if not name or len(name) > 100:
-            raise ValueError("name must be 1-100 chars")
-        if color is not None and (
-            not isinstance(color, str) or len(color) > 2 or color not in {f"a{i}" for i in range(8)}
-        ):
-            raise ValueError("color must be a0..a7 or None")
-        if icon is not None and (not isinstance(icon, str) or len(icon) > 32):
-            raise ValueError("icon must be <=32 chars or None")
+        fields = group_fields(
+            {"name": name, "kind": kind, "color": color, "icon": icon}, create=True
+        )
+        name = fields["name"]
         row = DomainGroup(
             user_id=user_id,
             name=name,
@@ -51,6 +50,8 @@ class GroupRepository(BaseRepository):
 
     async def get(self, user_id: int, group_id: int) -> DomainGroup | None:
         """Возвращает группу, если принадлежит пользователю."""
+        if not valid_id(group_id):
+            return None
         stmt = select(DomainGroup).where(DomainGroup.id == group_id, DomainGroup.user_id == user_id)
         res = await self.session.execute(stmt)
         return res.scalar_one_or_none()
@@ -82,36 +83,29 @@ class GroupRepository(BaseRepository):
         user_id: int,
         group_id: int,
         *,
-        name: str | None = None,
-        color: str | None = None,
-        icon: str | None = None,
+        name: str | Omitted = Omitted.VALUE,
+        color: str | None | Omitted = Omitted.VALUE,
+        icon: str | None | Omitted = Omitted.VALUE,
     ) -> DomainGroup | None:
-        """Обновляет поля группы (scoped)."""
+        """Validate the entire patch; omitted fields differ from explicit null."""
+        fields = {
+            k: v
+            for k, v in {"name": name, "color": color, "icon": icon}.items()
+            if v is not Omitted.VALUE
+        }
+        validated = group_fields(fields) if fields else {}
         grp = await self.get(user_id, group_id)
-        if not grp:
+        if grp is None:
             return None
-        if name is not None:
-            name = name.strip()
-            if not name or len(name) > 100:
-                raise ValueError("name must be 1-100 chars")
-            grp.name = name
-        if color is not None:
-            if (
-                not isinstance(color, str)
-                or len(color) > 2
-                or color not in {f"a{i}" for i in range(8)}
-            ):
-                raise ValueError("color must be a0..a7 or None")
-            grp.color = color
-        if icon is not None:
-            if not isinstance(icon, str) or len(icon) > 32:
-                raise ValueError("icon must be <=32 chars or None")
-            grp.icon = icon
+        for key, value in validated.items():
+            setattr(grp, key, value)
         await self.session.flush()
         return grp
 
     async def delete(self, user_id: int, group_id: int) -> bool:
         """Удаляет группу (и membership каскадом). Возвращает True если была."""
+        if not valid_id(group_id):
+            return False
         stmt = delete(DomainGroup).where(DomainGroup.id == group_id, DomainGroup.user_id == user_id)
         result = cast(CursorResult[Any], await self.session.execute(stmt))
         return (result.rowcount or 0) > 0
@@ -121,6 +115,8 @@ class GroupRepository(BaseRepository):
         Проверяет, что group и user_domain принадлежат user_id.
         Возвращает True если добавлена новая связь, False если уже была.
         """
+        if not valid_id(user_domain_id):
+            return False
         # ownership checks (prevent cross-user attach)
         grp = await self.get(user_id, group_id)
         if not grp:
@@ -148,7 +144,15 @@ class GroupRepository(BaseRepository):
         grp = await self.get(user_id, group_id)
         if not grp:
             return False
-        # optional: also verify ud ownership, but since group owned, membership will be deleted only if exists
+        if not valid_id(user_domain_id):
+            return False
+        owned = await self.session.scalar(
+            select(UserDomain.id).where(
+                UserDomain.id == user_domain_id, UserDomain.user_id == user_id
+            )
+        )
+        if owned is None:
+            return False
         stmt = delete(UserDomainGroup).where(
             UserDomainGroup.group_id == group_id,
             UserDomainGroup.user_domain_id == user_domain_id,

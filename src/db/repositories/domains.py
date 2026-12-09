@@ -7,10 +7,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import and_, delete, func, or_, select, update
+from sqlalchemy import and_, delete, false, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from src.db.models import UserDomain, WhoisCache
+from src.db.models import UserDomain, UserDomainGroup, WhoisCache
 from src.db.repositories.base import BaseRepository
 from src.utils.domains import (
     is_subdomain as is_domain_subdomain,
@@ -281,6 +281,9 @@ class DomainRepository(BaseRepository):
         limit: int = 50,
         offset: int = 0,
         now: datetime | None = None,
+        group_id: int | None = None,
+        webapp_filter: str | None = None,
+        sort: str = "expiry",
     ) -> tuple[list[tuple[UserDomain, WhoisCache | None]], int]:
         """Версия ``list_with_whois`` с фильтрами + поиском (для ``/list``).
 
@@ -310,6 +313,21 @@ class DomainRepository(BaseRepository):
             .where(UserDomain.user_id == user_id)
         )
 
+        if group_id is not None:
+            base = base.join(
+                UserDomainGroup, UserDomainGroup.user_domain_id == UserDomain.id
+            ).where(UserDomainGroup.group_id == group_id)
+        if webapp_filter == "crit":
+            base = base.where(
+                WhoisCache.expires_at >= moment, WhoisCache.expires_at < moment + timedelta(days=7)
+            )
+        elif webapp_filter == "problem":
+            base = base.where(
+                WhoisCache.status.bool_op("&&")(["clientHold", "pendingDelete", "redemptionPeriod"])
+            )
+        elif webapp_filter == "wish":
+            base = base.where(false())
+
         if filter_type == "expiring":
             base = base.where(
                 WhoisCache.expires_at.is_not(None),
@@ -327,10 +345,10 @@ class DomainRepository(BaseRepository):
             )
         elif filter_type == "critical":
             # Postgres array overlap: status && ARRAY['clientHold', ...].
-            # ``overlap`` — SQLAlchemy-метод ARRAY-колонки.
+            # Generic ARRAY has no overlap comparator; PostgreSQL && is explicit.
             base = base.where(
                 WhoisCache.status.is_not(None),
-                WhoisCache.status.overlap(list(_CRITICAL_STATUS_CODES)),
+                WhoisCache.status.bool_op("&&")(list(_CRITICAL_STATUS_CODES)),
             )
         elif filter_type == "expired":
             base = base.where(
@@ -340,17 +358,29 @@ class DomainRepository(BaseRepository):
         # else: filter_type=="all" — никаких доп. WHERE.
 
         if search_query:
-            base = base.where(_search_clause(search_query))
+            base = base.where(
+                or_(_search_clause(search_query), WhoisCache.registrar.ilike(f"%{search_query}%"))
+                if group_id is not None
+                else _search_clause(search_query)
+            )
 
         # Считаем total отдельным запросом — пагинированный COUNT.
         count_stmt = select(func.count()).select_from(base.subquery())
         total_result = await self.session.execute(count_stmt)
         total = int(total_result.scalar_one())
 
+        ordering: list[Any] = [
+            WhoisCache.expires_at.asc().nulls_last(),
+            UserDomain.added_at.desc(),
+            UserDomain.id,
+        ]
+        if sort == "name":
+            ordering = [UserDomain.domain.asc(), UserDomain.id]
+        elif sort == "added":
+            ordering = [UserDomain.added_at.desc(), UserDomain.id]
         page_stmt = (
             base.order_by(
-                WhoisCache.expires_at.asc().nulls_last(),
-                UserDomain.added_at.desc(),
+                *ordering,
             )
             .limit(limit)
             .offset(offset)

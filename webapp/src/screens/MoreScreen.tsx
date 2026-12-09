@@ -54,7 +54,6 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ go, theme, setTheme }) =
     <p className="tg-hint">Whois Watcher · {messages.serviceFree}</p>
   </div>;
 };
-export const GroupsScreen: React.FC<any> = ({go}) => <div className="tg-pad"><div className="tg-card">Группы (stub — TASK-0073)<button onClick={()=>go({tab:'list'})}>Назад</button></div></div>;
 export const WishlistScreen: React.FC<any> = () => <div className="tg-pad"><div className="tg-card">Wishlist (stub)<button className="pv-btn" onClick={()=>console.log('Add (stub)')}>Добавить</button></div></div>;
 export const StatsScreen: React.FC<any> = () => <div className="tg-pad"><div className="tg-card">Статистика (stub)</div></div>;
 export const ImportScreen: React.FC<any> = () => <div className="tg-pad"><div className="tg-card">Импорт (stub)<button className="pv-btn" onClick={()=>console.log('Импорт (stub)')}>Выбрать файл</button></div></div>;

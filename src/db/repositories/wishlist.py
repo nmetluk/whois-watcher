@@ -120,6 +120,8 @@ class WishlistRepository(BaseRepository):
         *,
         limit: int = 50,
         offset: int = 0,
+        q: str = "",
+        sort: str = "added",
     ) -> tuple[list[tuple[Wishlist, WhoisCache | None]], int]:
         """Возвращает wishlist пользователя с WHOIS-данными (джойн).
 
@@ -131,28 +133,12 @@ class WishlistRepository(BaseRepository):
         Returns:
             (rows, total) где rows — список кортежей (Wishlist, WhoisCache|None)
         """
-        # Сначала считаем total
-        count_stmt = select(func.count()).where(Wishlist.user_id == user_id)
-        total_result = await self.session.execute(count_stmt)
-        total = total_result.scalar_one() or 0
+        from src.db.repositories.webapp_portfolio import WebAppPortfolioRepository
+        from src.utils.portfolio_query import PortfolioQuery
 
-        # Основной запрос с LEFT JOIN на whois_cache
-        stmt = (
-            select(Wishlist, WhoisCache)
-            .outerjoin(
-                WhoisCache,
-                Wishlist.registrable_domain == WhoisCache.domain,
-            )
-            .where(Wishlist.user_id == user_id)
-            .order_by(Wishlist.added_at.desc(), Wishlist.id.desc())
-            .limit(limit)
-            .offset(offset)
+        return await WebAppPortfolioRepository(self.session).wishlist_page(
+            user_id, PortfolioQuery(q=q, filter="wish", sort=sort, limit=limit, offset=offset)
         )
-        result = await self.session.execute(stmt)
-        # outerjoin делает WhoisCache опциональным на рантайме
-        rows = [(row[0], row[1]) for row in result.all()]
-
-        return rows, total
 
     async def mark_notified(
         self,

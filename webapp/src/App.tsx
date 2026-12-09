@@ -1,3 +1,5 @@
+import { initialListState } from './lib/portfolio';
+import type { ListState, PortfolioFilter } from './lib/portfolio';
 import { ImportScreen } from './screens/ImportScreen';
 import { WishlistScreen } from './screens/WishlistScreen';
 import { GroupsScreen } from './screens/GroupsScreen';
@@ -29,6 +31,10 @@ export default function App() {
     return () => { active = false; };
   }, []);
   const [, setTheme] = useState<'light' | 'dark'>('light');
+  const [listState, setListState] = useState<ListState>(initialListState);
+  const listScroll = useRef(0);
+  const changeList = useCallback((state: ListState) => { listScroll.current = 0; setListState(state); }, []);
+  const restoreListScroll = useCallback(() => { requestAnimationFrame(() => { if (bodyRef.current) bodyRef.current.scrollTop = listScroll.current; }); }, []);
   const [groupFilter, setGroupFilter] = useState<Group | null>(null);
   const [groupNotice, setGroupNotice] = useState(false);
   const [tab, setTab] = useState<TabId>('list');
@@ -50,11 +56,12 @@ export default function App() {
 
   const toast = useCallback((msg: string, icon = 'check_circle') => { setToastMsg({ msg, icon }); const w = window as any; clearTimeout(w.__t); w.__t = setTimeout(() => setToastMsg(null), 2200); }, []);
 
-  const push = (s: any) => { setStack(p => [...p, s]); if (bodyRef.current) bodyRef.current.scrollTop = 0; };
+  const push = (s: any) => { if (tab === 'list' && !top) listScroll.current = bodyRef.current?.scrollTop ?? 0; setStack(p => [...p, s]); if (bodyRef.current) bodyRef.current.scrollTop = 0; };
   const goTab = (t: TabId) => { setStack([]); setTab(t); };
-  const go = (opts: any) => { setStack([]); if (opts.tab) setTab(opts.tab); if (opts.screen) { setTab('more'); push({ type: opts.screen }); } if (opts.filter) { goTab('list'); toast('Фильтр: ' + opts.filter); } };
+  const go = (opts: any) => { setStack([]); if (opts.tab) setTab(opts.tab); if (opts.screen) { setTab('more'); push({ type: opts.screen }); } if (opts.filter) { openList(opts.filter); } };
 
-  const openGroup = (group: Group) => { setGroupFilter(group); setGroupNotice(false); goTab('list'); };
+  const openList = (filter: PortfolioFilter) => { setGroupFilter(null); setGroupNotice(false); changeList({ ...initialListState, filter }); goTab('list'); };
+  const openGroup = (group: Group) => { changeList(initialListState); setGroupFilter(group); setGroupNotice(false); goTab('list'); };
   const openDomain = (d: WebAppDomain) => push(d.isWishlist || d.id < 0 ? { type: 'wishlist' } : { type: 'domain', id: d.id, d });
 
   // MainButton не используем: карточка домена имеет собственные quick-actions (TASK-0087)
@@ -72,8 +79,8 @@ export default function App() {
     if (top && top.type === 'import') return <ImportScreen />;
     if (top && top.type === 'settings') return <SettingsScreen />;
     if (top && top.type === 'add') return <AddScreen toast={toast} onAdded={() => goTab('list')} />;
-    if (tab === 'list') return <ListScreen group={groupFilter} notice={groupNotice} onClearGroup={(missing = false) => { setGroupFilter(null); setGroupNotice(missing); }} onOpenDomain={openDomain} onAdd={() => push({ type: 'add' })} />;
-    if (tab === 'dashboard') return <DashboardScreen onOpenDomain={openDomain} goToListWithFilter={(f:string)=>{goTab('list'); toast('Фильтр '+f);}} toast={toast} />;
+    if (tab === 'list') return <ListScreen state={listState} onStateChange={changeList} onLoaded={restoreListScroll} group={groupFilter} notice={groupNotice} onClearGroup={(missing = false) => { changeList({ ...listState, offset: 0 }); setGroupFilter(null); setGroupNotice(missing); }} onOpenDomain={openDomain} onAdd={() => push({ type: 'add' })} />;
+    if (tab === 'dashboard') return <DashboardScreen onOpenDomain={openDomain} goToListWithFilter={openList} toast={toast} />;
     if (tab === 'calendar') return <CalendarScreen onOpenDomain={openDomain} toast={toast} />;
     if (tab === 'alerts') return <AlertsScreen onOpenDomain={openDomain} toast={toast} />;
     if (tab === 'more') return <MoreScreen go={go} toast={toast} theme={currentTheme} setTheme={setCurrentTheme} />;

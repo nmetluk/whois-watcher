@@ -54,7 +54,7 @@ def store(monkeypatch):
         caches.setdefault(name, WhoisCache(domain=name))
         return caches[name]
 
-    async def listing(uid, *, limit=50, offset=0):
+    async def listing(uid, *, limit=50, offset=0, q="", sort="added"):
         own = [r for (owner, _), r in rows.items() if owner == uid]
         return [(r, caches.get(r.registrable_domain)) for r in own[offset : offset + limit]], len(
             own

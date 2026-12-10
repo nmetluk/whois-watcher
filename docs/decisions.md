@@ -2122,3 +2122,61 @@ Baseline migration head прочитан командой alembic heads:
 cancellation propagation/future matrix; основные пять групп согласованы в
 принципе. До письменного решения в Issue/PR task claimed,
 PR draft, product/schema/tests/config/scripts/locks/workflows не меняются.
+
+## 048. Per-subsystem freshness (TASK-0113)
+
+**Status: proposed, 2026-12-11.** Phase1 architecture gate only;
+not accepted-design and not permission to implement/migrate/deploy.
+[Task](../handoff/tasks/TASK-0113-per-subsystem-freshness.md),
+[Issue111](https://github.com/nmetluk/whois-watcher/issues/111),
+[concrete design](freshness-design.md). Inspected main
+`106344eeec3d3e5e8ffd62d68f1364f4b2933cee`;047 is the previous numbered ADR.
+
+### Problem and recommended decision
+
+WHOIS/DNS/SSL/email already have separate nullable last-success fields.
+Their attempt/error semantics differ: email failure does not timestamp its
+attempt, and WHOIS/SSL/email store error text without typed result identity.
+A bootstrap/queue acceptance/cache read must never become successful freshness.
+Shared parent WHOIS and original-FQDN basic caches are different observations;
+DENIC no expiry is not a free domain, and no_https is not a network-down alert.
+
+Recommend reusing existing success/attempt/next/snapshot columns and adding
+five nullable metadata columns in one future additive revision: per-cache
+last_result_code with table-specific CHECK vocabulary, and email last_attempt_at.
+No backfill, default-now, new table/index/FK or serialized magic protocol in
+last_error. The design specifies exact columns/codes, all writer/read/caller
+paths, legacy-null rules, examples, compatibility, bounded queries and tests.
+No DDL or migration is created/executed in phase1.
+
+LastSuccessAt denotes the last accepted persisted snapshot; lastAttemptAt is
+the last retained committed result, not a journal of interrupted starts. SSL
+no_https is a negative latest attempt with prior certificate snapshot retained.
+Complete DNS/email absence is success; partial failures retain last-good records,
+not empty replacements. Add typed incomplete provenance to their existing
+result types and persist first SSL/email failure even without bootstrap, without
+changing scheduler/notice/ADR047 protocol semantics. Cancellation propagates;
+rollback/unknown commit/postcommit publication are distinct, no automatic replay.
+
+Tracked detail/portfolio gain a typed additive four-subsystem block, UTC/null,
+safe error category, validated saved display timezone and explicit RU/EN labels.
+Wishlist DTO/negative IDs remain independent. Cache open/GET/reload is read-only;
+existing explicit bot lookup/report actions remain actions, while freshness
+formatting adds no checks. Own durable WHOIS intent may supply a pending hint,
+never successful dates; other work is unknown. Reuse bounded cache batches plus
+one own-intent indexed batch lookup, no global/per-row scan or Redis probes.
+
+### Consequences and gate
+
+Legacy rows stay honestly unknown where outcome/failed-attempt time cannot be
+recovered. Coordinated writer cutover is required before trusting result codes;
+old writers cannot coexist with freshness-aware readers. Roll back readers and
+writers together, retain unused additive columns; dev downgrade loses metadata
+only. Production rollout is separate under0114/0127/0129 plus verified backup.
+
+Architect must approve the six exact decision groups in design section7:
+metadata schema/no-backfill, timestamp/negative/partial semantics, narrow writer
+adapters, typed scoped DTO/pending/bounded reads, read-only RUEN/TZ UX and bot
+action boundary, and rollout/rollback/test matrix. Until written approval:
+TASK-0113 claimed, PR draft, ADR proposed; no product/schema/tests changes,
+submit/in_review/done/validated_head_sha or next task. Phase2 stays in same PR.

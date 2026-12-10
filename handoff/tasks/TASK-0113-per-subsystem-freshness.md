@@ -8,8 +8,8 @@ area: code
 depends_on: [TASK-0104, TASK-0149]
 branch: task/0113-per-subsystem-freshness
 owner: codex
-session: ""
-pr: ""
+session: docs/sessions/2026-12-11_task-0113-freshness-design-phase1.md
+pr: https://github.com/nmetluk/whois-watcher/pull/112
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/111
 ---

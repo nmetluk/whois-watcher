@@ -89,3 +89,13 @@ load/Telegram-network/mobile/schema execution/deploy/self-merge не выпол�
 не выполнять submit ... и не начинать migration/product changes». После явного
 решения архитектора продолжение в том же task/branch/PR; второго claim/PR нет.
 Это не завершение TASK-0138 и не разрешение на миграцию.
+
+## Публикация design gate
+
+Единственный [draft PR #96](https://github.com/nmetluk/whois-watcher/pull/96).
+CLI status claimed записал PR/session без submit/in_review/done. Все артефакты
+опубликованы, product paths не менялись (diff к inspected main содержит
+только docs/decisions.md, docs/outbox-design.md, этот session и handoff
+TASK0138/INDEX/STATE). Последний metadata/docs commit проверяется полным CI;
+точный SHA/CI evidence даётся в PR/Issue #95 и архитекторскую сессию, без
+дополнительных commit ради самоссылки на свой SHA. На gate остаёмся claimed.

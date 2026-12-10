@@ -8,7 +8,7 @@ area: code
 depends_on: [TASK-0134, TASK-0142]
 branch: task/0138-webapp-queue-commit-boundary
 owner: codex
-session: docs/sessions/2026-12-10_task-0138-outbox-design-phase1.md
+session: docs/sessions/2026-12-10_task-0138-pacing-design-revision.md
 pr: https://github.com/nmetluk/whois-watcher/pull/96
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/95

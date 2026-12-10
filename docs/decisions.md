@@ -2062,7 +2062,7 @@ DomainService/WebApp Wishlist/bot Wishlist enqueue до get_session commit,
 bot download enqueue через create_task после commit без durable recovery.
 ARQ None означает dedup/существующий job **или result**, не доказанную работу.
 
-Предлагается одна минимальная whois_check_intents таблица, FK к конкретной
+Предлагается whois_check_intents таблица, FK к конкретной
 tracked/Wishlist subscription и parent cache, stage в той же AsyncSession,
 никакого Redis до commit. Без cross-intent coalescing: разные подписки/новые
 создания имеют разные UUID, duplicate existing subscription не создаёт intent.
@@ -2075,6 +2075,30 @@ receipt в одной SQL transaction, не только accepted queue job. Wor
 crash/timeout до receipt и Redis data loss/expiry восстанавливаются; late
 publisher/consumer fencing не затирает новый claim. После receipt Telegram
 fanout остаётся best-effort, exactly-once lookup/notification не обещается.
+
+### Revision после gate review ebb4cf6 — 2026-12-10
+
+Пять направлений согласованы в принципе в
+[решении](https://github.com/nmetluk/whois-watcher/issues/95#issuecomment-7590232616),
+но конкретная schema/protocol gate ещё не пройдена. P2: creator due time
+`next_attempt_at=t+index*1s` + tick5s не сохраняет initial ARQ defer.
+
+Обновлённый единый вариант добавляет download pacing header (не request history):
+immutable batch UUID/count и intent ordinal, confirmed anchor/last slot/cursor,
+per-epoch eligibility reservation отдельно от mutable lease/retry fields.
+Initial publication одной batch последовательная, `_defer_until` явно из SQL
+slot; кандидат max(now+1s,last slot+ordinal gap). После restart новый tail не
+выпускается пачкой по просроченному discovery timestamp. Actual Job/валидный
+None или consumer claim фиксируют initial slot/cursor атомарно; late publisher
+fenced по epoch/token. Confirmed slots не переносятся при processing recovery:
+общий overdue backlog/actual lookup SLA не входит в обещание. DDL/transitions/
+healthy5s и long-commit diagrams/future test matrix — design5.1.
+
+Cancellation до/во время/после commit после cleanup пробрасывается исходным
+CancelledError. In-commit outcome может быть unknown в диагностике, но caller
+cancellation не оборачивается в CommitUnknownError/обычный503. Confirmed DB
+rollback, ordinary ambiguous commit и known commit+publisher failure различны;
+автоматического replay нет. Общий get_session остальных callers не меняется.
 
 ### Конкретика для gate
 
@@ -2095,8 +2119,7 @@ Baseline migration head прочитан командой alembic heads:
 должен отказать при nonterminal backlog; rollback binary с потерей intent не
 предлагается. Production rollout требует отдельного поручения и backup gate.
 
-**На review:** completion/coverage, schema/cancellation/no-backfill,
-epoch/receipt protocol и minimal worker hooks, warm Wishlist/move semantics,
-UX/migration/test boundaries и явный proposed commit_unknown contract
-(не fake rollback при потере ответа COMMIT). До письменного решения в Issue/PR task claimed,
+**На повторном review:** concrete download pacing schema/transitions и
+cancellation propagation/future matrix; основные пять групп согласованы в
+принципе. До письменного решения в Issue/PR task claimed,
 PR draft, product/schema/tests/config/scripts/locks/workflows не меняются.

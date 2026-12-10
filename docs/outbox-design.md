@@ -63,7 +63,7 @@ WHOIS target всегда normalized registrable parent, original остаётс
 | [bot/handlers/wishlist.py](../src/bot/handlers/wishlist.py) cmd_wishlist→_add_to_wishlist; whois._add_to_wishlist_shortcut | S; сейчас quota **до duplicate**, cache lookup/ensure/enqueue по normalized original; warm expiry cache не enqueue | Shared Wishlist mutation policy с WebApp: validate/PSL→duplicate→quota→W+C+I(parent), **всегда** для новой W, включая warm; это явная совместимая коррекция duplicate/parent и выбранное согласование warm policy |
 | там же on_wishlist_action(track), из notice keyboard | S→DomainService.add→remove W **без проверки success status**→commit→message | T/C/I и removal W в одном S; W удалять только added/added_pending/already_tracked; при invalid/limit/DB failure W сохранить. Cascade старого W intent — осознанный opt-out, не отмена нового T intent |
 | там же dismiss / whois unwishlist | dismiss только markup, unwishlist удаляет W | dismiss не меняет I; явное удаление W отменяет только собственный I, другие subscribers не затрагиваются |
-| [bot/handlers/download.py](../src/bot/handlers/download.py) on_confirm_add→_enqueue_checks_with_delay | S: bulk_add(T) возвращает count, bulk_ensure(to_add) по originals; commit→daily Redis counter→create_task(deferred enqueue). Task живёт только в процессе | Обязательно включить: actual inserted T rows/IDs, parent cache policy и I в том же S; убрать fire-and-forget. Сохранить pacing1s на cold intent через persisted next_attempt_at=DB time+index*1s; daily counter/FSM/message после commit best-effort, без fake rollback |
+| [bot/handlers/download.py](../src/bot/handlers/download.py) on_confirm_add→_enqueue_checks_with_delay | S: bulk_add(T) возвращает count, bulk_ensure(to_add) по originals; commit→daily Redis counter→create_task(deferred enqueue). Task живёт только в процессе | Обязательно включить: actual inserted T rows/IDs, parent cache policy и I в том же S; убрать fire-and-forget. Сохранить initial pacing1s через durable batch/ordinal/eligibility reservations и ARQ defer из5.1, отдельно от next_attempt_at; daily counter/FSM/message после commit best-effort, без fake rollback |
 
 Bot download не должен считать cache-created list доказательством newly inserted
 subscription: current bulk_add возвращает только число, а to_add может содержать
@@ -88,18 +88,61 @@ Facade, WebApp Wishlist, bot Wishlist, bot download, WHOIS scheduler и notifica
 refresh. Отдельных transactional list-add enqueue не найдено. rg повторить
 перед реализацией/после любого изменения signature.
 
-## 3. Одна конкретная схема (DDL ТОЛЬКО ДЛЯ REVIEW)
+## 3. Конкретная схема: intent и download pacing header (DDL ТОЛЬКО ДЛЯ REVIEW)
 
 UUID создаёт приложение, extension/DB uuid generator не нужен. SQL ниже не
 исполнялся, новой Alembic revision/ORM model нет. Owner не копируется: JOIN
 через ровно один FK подписки даёт user_id и original domain. Нет arbitrary JSON.
 
 ```sql
+CREATE TABLE whois_check_download_batches (
+    id uuid PRIMARY KEY,
+    initial_count integer NOT NULL CHECK (initial_count > 0),
+    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    next_ordinal integer NOT NULL DEFAULT 0,
+    accepted_count integer NOT NULL DEFAULT 0,
+    anchor_at timestamptz,
+    anchor_ordinal integer,
+    last_eligible_at timestamptz,
+    last_ordinal integer,
+    next_attempt_at timestamptz DEFAULT CURRENT_TIMESTAMP,
+    lease_token uuid,
+    lease_until timestamptz,
+    initial_done_at timestamptz,
+    UNIQUE (id,initial_count),
+    CHECK (0 <= accepted_count AND accepted_count <= next_ordinal AND next_ordinal <= initial_count),
+    CHECK (
+        (accepted_count=0 AND num_nonnulls(anchor_at,anchor_ordinal,last_eligible_at,last_ordinal)=0)
+        OR (accepted_count>0 AND num_nonnulls(anchor_at,anchor_ordinal,last_eligible_at,last_ordinal)=4
+            AND 0 <= anchor_ordinal AND anchor_ordinal <= last_ordinal
+            AND last_ordinal < next_ordinal
+            AND last_eligible_at >= anchor_at + (last_ordinal-anchor_ordinal)*interval '1 second'
+            AND accepted_count <= last_ordinal-anchor_ordinal+1)),
+    CHECK ((lease_token IS NULL AND lease_until IS NULL)
+        OR (lease_token IS NOT NULL AND lease_until IS NOT NULL AND next_ordinal < initial_count)),
+    CHECK ((next_ordinal < initial_count AND next_attempt_at IS NOT NULL AND initial_done_at IS NULL)
+        OR (next_ordinal=initial_count AND next_attempt_at IS NULL AND initial_done_at IS NOT NULL))
+);
+CREATE INDEX ix_whois_download_batches_due
+    ON whois_check_download_batches(next_attempt_at,id)
+    WHERE next_ordinal < initial_count;
+CREATE INDEX ix_whois_download_batches_retention
+    ON whois_check_download_batches(initial_done_at,id)
+    WHERE initial_done_at IS NOT NULL;
+
 CREATE TABLE whois_check_intents (
     id uuid PRIMARY KEY,
     tracked_id bigint UNIQUE REFERENCES user_domains(id) ON DELETE CASCADE,
     wishlist_id bigint UNIQUE REFERENCES wishlist(id) ON DELETE CASCADE,
     target_domain text NOT NULL REFERENCES whois_cache(domain) ON DELETE RESTRICT,
+    download_batch_id uuid,
+    download_batch_size integer,
+    download_ordinal integer,
+    dispatch_eligible_at timestamptz,
+    initial_eligible_at timestamptz,
+    FOREIGN KEY (download_batch_id,download_batch_size)
+        REFERENCES whois_check_download_batches(id,initial_count) ON DELETE RESTRICT,
+    UNIQUE (download_batch_id,download_ordinal),
     source text NOT NULL CHECK (source IN (
         'webapp_add','webapp_import','webapp_wishlist','bot_add','bot_whois_add',
         'bot_subdomain','bot_subdomain_all','bot_download','bot_wishlist_add',
@@ -118,6 +161,15 @@ CREATE TABLE whois_check_intents (
         'redis_unavailable','publication_unknown','job_missing',
         'job_terminal_without_receipt','invalid_job','parent_busy',
         'worker_lease_expired','invalid_identity')),
+    CONSTRAINT ck_download_pacing CHECK (
+        (source='bot_download' AND download_batch_id IS NOT NULL
+            AND download_batch_size IS NOT NULL AND download_batch_size > 0
+            AND download_ordinal IS NOT NULL AND 0 <= download_ordinal
+            AND download_ordinal < download_batch_size
+            AND (initial_eligible_at IS NULL OR (dispatch_eligible_at IS NOT NULL AND dispatch_eligible_at=initial_eligible_at))
+            AND (state NOT IN ('awaiting_ack','running','completed') OR initial_eligible_at IS NOT NULL))
+        OR (source<>'bot_download' AND num_nonnulls(download_batch_id,download_batch_size,
+            download_ordinal,dispatch_eligible_at,initial_eligible_at)=0)),
     CONSTRAINT ck_intent_owner CHECK (num_nonnulls(tracked_id,wishlist_id)=1),
     CONSTRAINT ck_intent_source CHECK (
         (wishlist_id IS NOT NULL AND source IN ('webapp_wishlist','bot_wishlist_add'))
@@ -136,11 +188,22 @@ CREATE TABLE whois_check_intents (
         OR (state IN ('ready','publishing','awaiting_ack','running') AND finished_at IS NULL AND outcome IS NULL))
 );
 CREATE INDEX ix_whois_intents_due ON whois_check_intents(next_attempt_at,id)
-    WHERE state IN ('ready','publishing','awaiting_ack','running');
+    WHERE state IN ('ready','publishing','awaiting_ack','running')
+      AND (source<>'bot_download' OR initial_eligible_at IS NOT NULL);
 CREATE INDEX ix_whois_intents_retention ON whois_check_intents(finished_at,id)
     WHERE state IN ('completed','canceled');
 CREATE INDEX ix_whois_intents_target ON whois_check_intents(target_domain);
 ```
+
+Header содержит только scheduling identity/counters/timestamps, не HTTP
+request history/body/user/notes. UUID/count/ordinals, confirmed anchor и initial
+slots изменяются только по transitions5.1 (repository CAS, никакого arbitrary
+update API). Composite FK+CHECK обеспечивают ordinal<count своего batch;
+initial_count нельзя менять под существующими references. Unique batch/ordinal
+позволяет indexed cursor/holes/FK-ref lookup. Partial due index исключает
+unconfirmed download I и не заставляет ordinary discovery просматривать весь
+initial tail. Writer проверяет stage RETURNING count=N до commit; header
+count/ordinals не создаются частично. Полный алгоритм initial/epoch slots —5.1.
 
 DB regex не заменяет IDN/PSL validation. Writer получает normalized original
 из созданной T/W и registrable_domain(original) из bundled offline PSL;
@@ -204,7 +267,9 @@ WebApp import unexpected DB/flush/commit error откатывает весь bat
 normal invalid/limit statuses формируют прежний partial summary. Bot track_all
 и confirmed download также сохраняют единый writer S. Нет before_commit hook,
 post-commit create_task или компенсационного delete Redis jobs. Cancellation
-закрывает S/rollback; неоднозначный DB commit reply клиенту не доказывает
+выполняет необходимый cleanup и пробрасывается исходным CancelledError; до
+начала commit — rollback, во время commit — diagnostic outcome unknown без
+503 wrapper. Неоднозначный DB commit reply клиенту не доказывает
 rollback: explicit retry дедуплицируется по persistent subscription, не создаёт
 новый I. Не обещать отличить commit-unknown от failed без отдельной проверки DB.
 
@@ -230,9 +295,27 @@ unique subscriptions/actual-created flag, поэтому не создаёт в�
 исходные batch counters по текущему содержимому портфеля: это не доказательство
 исхода именно того batch. Confirmed DB failure по-прежнему rollback/import_failed;
 known durable commit + publisher failure — обычный stored pending, не этот code.
-Cancellation в commit-фазе также считается неизвестным исходом для вызывающего,
-если подтверждение не получено; при оборванном HTTP соединении ответ доставить
-нельзя, но server logs/последующий retry не должны объявлять «ничего не сохранено».
+**CancelledError не является CommitUnknownError.** Opt-in helper ловит его
+отдельно от обычных disconnect/controlled timeout exceptions, выполняет bounded
+best-effort rollback/close cleanup (при необходимости shield только cleanup),
+затем bare raise исходной cancellation. Cleanup failure/повторная cancellation
+не подменяют её обычным503. Диагностировать можно sanitized phase/outcome,
+без HTTP response/automatic replay и без утверждения rollback после COMMIT.
+Общий get_session остальных callers не переписывается.
+
+| Исход | DB / control flow / ответ |
+|---|---|
+| Cancellation до commit | Cleanup rollback/close, re-raise CancelledError; I не публикуется без commit |
+| Cancellation во время await commit | Исход commit может быть неизвестен; cleanup и re-raise CancelledError, **не** CommitUnknownError/503; если DB committed, I recovered |
+| Cancellation после подтверждённого commit | I durable; cleanup и re-raise CancelledError, не сообщать ложный rollback/не повторять mutation |
+| Confirmed DB rollback/failure | Обычная controlled DB failure/import_failed, без successful counters |
+| Disconnect/controlled timeout commit без caller cancellation | Обычный typed CommitUnknownError→503commit_unknown с неопределённым исходом, не fake rollback |
+| Known commit + publisher failure | Stored pending success; не commit_unknown/rollback503 |
+
+Будущие tests обязаны проверять propagation самого CancelledError и вызовы
+cleanup отдельно для pre-commit/in-commit/post-commit, отсутствие ordinary503/
+CommitUnknownError conversion и отсутствие автоматического replay. Оборванному
+HTTP соединению ответ не обещается.
 
 ## 5. Publisher protocol / leases / реальные Job и None
 
@@ -244,7 +327,9 @@ reconcile30s, worker lease120s (worker timeout остаётся60s), retention7d
 cleanup batch1000. При отсутствии живого worker/publisher guarantee ждёт его
 восстановления, не маскирует это вечным HTTP pending success без диагностики.
 
-Discovery: partial-index query state active AND next_attempt_at<=DB clock,
+Обычный discovery исключает unconfirmed initial download heads (см.5.1);
+они выбираются отдельно по batch header index. Для прочих I: partial-index
+query state active AND next_attempt_at<=DB clock,
 ORDER BY next_attempt_at,id LIMIT20 FOR UPDATE SKIP LOCKED. В короткой S:
 ready/awaiting_ack/expired publishing→publishing с новым lease_token;
 expired running→новая dispatch_epoch и publishing. next_attempt_at=lease_until
@@ -254,9 +339,9 @@ expired running→новая dispatch_epoch и publishing. next_attempt_at=lease
 
 Job ID `ww-whois-intent:<uuid hex>:<dispatch_epoch>`. Payload только
 `check_domain_intent(intent_id, dispatch_epoch)`; domain читается из committed DB.
-Function/queue — константы приложения, protocol не из клиента. `_expires=600s`;
-future bot-download pacing реализован DB next_attempt_at, а не растущим
-недолговечным enqueue loop. Job ID стабилен внутри epoch, новая epoch только
+Function/queue — константы приложения, protocol не из клиента. Для обычных
+I `_expires=600s`; download использует persisted eligibility и expiry после
+него, как в5.1, не discovery timestamp и не недолговечный enqueue loop. Job ID стабилен внутри epoch, новая epoch только
 после доказанного отсутствия жизнеспособной текущей работы/expired worker lease.
 
 | Наблюдение | Действие (никогда не completed по Redis) |
@@ -284,12 +369,180 @@ terminal drop. После10 последовательных ошибок агр
 Metrics: active count/oldest age по индексу, attempts/error classes, publisher
 last successful tick. Operational repair остаётся видимым, не unlimited admission.
 
+### 5.1. Durable initial download eligibility — исправление P2
+
+Замена `next_attempt_at=t+ordinal*1s` отвергнута: это discovery/backoff timestamp,
+не ARQ eligibility. При tick5s она схлопывает уже due rows. Рекомендуется один
+вариант: **durable batch cursor и последовательная initial publication внутри
+batch**, с persisted reservation до RPC и явным `_defer_until`. Concurrency4
+остаётся между разными batches/обычными intents, не между initial jobs одного
+скачивания. Это не parent coalescing и не глобальный limiter lookup.
+
+В writer S после actual INSERT RETURNING выбрать cold intent rows в порядке
+исходного parsed list (не порядке RETURNING/parent set). При N>0 создать один
+batch UUID с initial_count=N и ordinals0…N-1; при N=0 batch не создаётся.
+Batch+T/C/I commit атомарны. Все initial I сразу discoverable, но обычный intent
+publisher **исключает** source=bot_download AND initial_eligible_at IS NULL:
+их выпускает только batch protocol. Ни Tx-created_at, ни commit timestamp,
+ни mutable next_attempt_at не являются eligibility anchor.
+
+**Отдельные поля:** immutable batch UUID/count и I batch/size/ordinal; одна
+current-epoch `dispatch_eligible_at` reservation; после подтверждения initial
+publication — immutable I.initial_eligible_at. В header anchor_at/anchor_ordinal
+фиксируют первый подтверждённый слот, last_eligible_at/last_ordinal — последний;
+next_ordinal — durable cursor, accepted_count — число подтверждённых initial
+publications. Anchor не обновляется при lease/retry/restart; gaps хранятся в
+последующих slot timestamps, не путём переноса старых accepted slots.
+
+**Одна unconfirmed initial позиция на batch до подтверждения.** Короткая S берёт
+batch row FOR UPDATE SKIP LOCKED, затем её current-ordinal I; фиксирует
+batch/intent lease tokens и commit. SQL locks не удерживаются в Redis RPC.
+Batch owner может последовательно обработать несколько ordinals в пределах
+lease и общего budget20/tick. Lease30s, RPC timeout2s прежние. Другой publisher
+не запускает parallel initial RPC той же batch; после expiry действует fencing
+и reconciliation ниже. На каждый write CAS нужны batch token, intent token,
+current ordinal, epoch и unexpired leases. CAS0 не изменяет slot/cursor.
+
+Для ещё не имеющей reservation головы ordinal k выделить слот в короткой S:
+
+```text
+now = ceil(clock_timestamp() in milliseconds)   # SQL clock, не часы процесса
+candidate = now + 1000ms
+if batch.last_eligible_at exists:
+    candidate = max(candidate,
+        batch.last_eligible_at + (k - batch.last_ordinal) * 1000ms)
+persist I.dispatch_eligible_at=candidate for current dispatch_epoch; COMMIT
+then enqueue_job(..., _job_id=UUID/epoch,
+                 _defer_until=candidate,
+                 _expires=max(0, ceil(candidate - reservation_now in seconds)) + 600s)
+```
+
+Lead1s — future positive Limits constant для этого batch protocol, spacing1s
+сохраняет нынешний download contract. Header anchor остаётся NULL до первого
+подтверждения, но candidate уже durable в I до RPC; crash не теряет reservation.
+В пределах **одной epoch слот никогда не меняется**. Expiry отсчитывается с
+запасом от eligibility, а не только enqueue: дальний слот в большом файле не
+истекает до своего `_defer_until`. Reconcile для deferred job назначается не
+раньше eligibility+30s; valid deferred payload/score не является основанием
+retire из-за ожидания. Redis score должен соответствовать persisted candidate
+в целых milliseconds, включая при enqueue после реконнекта.
+
+После настоящего Job либо валидированного None с live job того же ID/function/
+args/epoch/**score** SQL CAS в одной S:
+
+1. I.initial_eligible_at := dispatch_eligible_at, только если ещё NULL;
+   state→awaiting_ack, clear intent lease; next_attempt_at>=eligibility+30s.
+2. Если k=current cursor, accepted_count++, last_ordinal=k,
+   last_eligible_at=initial_eligible_at; first accepted slot устанавливает
+   anchor_at/anchor_ordinal один раз. next_ordinal продвигается за k и
+   committed missing/canceled ordinals до следующего существующего I.
+3. Если cursor достиг count — initial_done_at=DB clock, clear batch lease,
+   next_attempt_at=NULL; иначе owner продолжает следующий serial RPC либо
+   освобождает lease с batch next_attempt_at=DB clock для следующего tick.
+
+Consumer может опередить publisher mark. Его начальный running claim для
+unconfirmed head также **атомарно** фиксирует эти initial fields/cursor до
+lookup: сначала lock batch, затем I, проверить UUID/epoch/current ordinal и
+SQL clock>=dispatch_eligible_at. Ранний запуск не ack/lookup; оставляет recovery
+на persisted eligibility. Повторный mark того же k не увеличивает count второй
+раз. Подтверждение transport publication здесь не SQL processing receipt:
+cache completion остаётся отдельной transaction из раздела6.
+
+Для всех операций download с двумя rows (claim/mark/consumer/cleanup) lock order
+batch→intent; не переходить от уже locked I к batch. Ordinary recovery применим
+к download I только **после** initial_eligible_at!=NULL и использует этот же
+порядок. Никаких network I/O под SQL locks и cache lock до подтверждённой epoch.
+
+При unsubscribe cascade I может исчезнуть до mark. Это explicit opt-out:
+header cursor пропускает отсутствующий ordinal по indexed lookup следующего
+ordinal, не требует fetch всех5000 rows; не считает cancellation публикацией,
+не увеличивает accepted_count, не меняет anchor/last slot. Сохранённая разница
+ordinals оставляет промежутки отменённых позиций между accepted slots.
+Пустой остаток →cursor=count/initial_done_at. Поздняя job удалённого I — noop.
+
+#### Restart/reconcile и поздний publisher
+
+| Состояние unconfirmed head | Единственное действие |
+|---|---|
+| Reservation есть, current lease ещё live | Другой publisher пропускает batch; никаких новых initial RPC той же batch |
+| Lease истёк, valid current Job queued/deferred/in_progress существует | Новый owner сначала SQL-recheck и bounded public info/status. Подтвердить прежний slot/cursor, не переставлять живую job и не enqueue следующий ordinal до этого |
+| Consumer уже зафиксировал running/initial fields/receipt | Re-read выигравшего state; cursor/count не дублировать, completed не reopen |
+| None/not_found/terminal result без SQL receipt, нет live running lease | **До новой RPC** CAS retire epoch и commit нового future slot по формуле; initial cursor ещё не продвинут. В старой epoch slot не переписывать |
+| Redis outage/timeout/unknown publication | Не advance cursor/anchor по exception. Backoff только mutable next_attempt_at, держать ту же reservation/epoch до reconciliation; нет immediate replay/refund/delete jobs |
+
+Late old publisher может закончить сетевую RPC после утраты SQL lease: запретить
+сам RPC задним числом невозможно. Но после retire его Job ID несёт **старую
+epoch**, consumer SQL gate делает noop до lookup/cursor/cache write. Старый
+publisher CAS не меняет новую reservation/anchor/lease/cursor. Если старый
+consumer успел claim/freeze раньше retire CAS, он выигрывает SQL ordering:
+retire CAS0 и новый publisher перечитывает accepted prefix. Так нет двух
+действующих initial slots одной логической позиции, даже при неоднозначной RPC.
+Не заявлять отсутствие harmless stale/noop transport jobs.
+
+После первого подтверждения I initial slot **не переназначается**, даже при
+retire processing epoch/Redis loss. Recovery публикация использует исходный
+initial_eligible_at (он может быть overdue). Это уже повтор/восстановление ранее
+опубликованной работы, а не новый первоначальный tail. Устранение всех overdue
+jobs после остановки worker и интервал реальных lookup starts не обещаются.
+У ещё ни разу не подтверждённого tail формула берёт max(now+1s,last slot+gap):
+restart не выпускает сразу все его старые due timestamps.
+
+Общий budget20 RPC/tick разделяется поровну между initial batch work и ordinary
+publication/reconcile (10/10; свободная часть передаётся другому классу).
+Выбор batches по next_attempt_at,id, SKIP LOCKED, round-robin по их heads;
+не более4 leased batches/обычных операций параллельно, один serial initial RPC
+на каждую batch. Это bounded publisher scheduling, не новый lookup rate/SLA.
+Разные пользовательские файлы могут иметь одинаковые eligibility scores.
+
+#### Временная диаграмма: eligibility, не обещание времени lookup
+
+Для обычного tick/speed, когда RPC/SQL шаги успевают до следующего слота:
+
+```text
+writer: t=0 BEGIN ── commit=0.2 ── visible batch
+publisher ticks:            5                   10
+                            reserve/publish0..19  next20..
+ARQ initial scores:         6,7,8,9,10,...,25      26,27,...
+DB next_attempt_at:         leases/backoff/reconcile, НЕ источник score
+```
+
+| Сценарий | Начальные scores разных ordinals | Почему не burst |
+|---|---|---|
+| Commit0.2, first healthy tick5 | k0=6, k1=7, …, k5=11 (а не все5) | Serialized slot reservation + `_defer_until`, даже если все I due в DB |
+| Long writer: Tx time0, commit32, tick35 |36,37,38,…| Anchor reservation только после наблюдения committed batch; Tx timestamp0 не используется |
+| Restart50 после accepted prefix0…19 со scores6…25 | Новый tail20=51,21=52,…; anchor остаётся6 | Mutable discovery overdue не становится eligibility; tail использует now+1s |
+| Crash до первой RPC, unconfirmed reservation6; restart50, job отсутствует | Новая epoch:51,52,… | Старый слот retired до RPC; late old epoch noop |
+| Crash после Job0 принятой на6, до SQL mark; restart50 | Reconcile подтверждает0=6; новый1=51,2=52 | Старая accepted job может overdue, но новый initial tail не схлопывается |
+
+При медленном Redis round-trip добавятся промежутки, а не уплотнение: для
+следующей позиции max берётся **после** подтверждения предыдущей RPC. Workers
+могут позднее начать несколько уже overdue jobs одновременно; это явно вне
+первичного defer contract и не исправляется новым глобальным limiter.
+
+#### Future deterministic pacing/cancellation test matrix (без запуска в фазе1)
+
+| Case / управляемые barriers и SQL clock | Обязательное доказательство |
+|---|---|
+| Healthy5s tick / batch20 / concurrency4 / разные parents | Actual ARQ info/queue scores0…19 с разностью1s; никаких нескольких initial scores=5; payload и DB reservations совпадают |
+| Writer commit32 вместо0.2 | До commit batch/I не discoverable; tick35 даёт36,37,…, не overdue0…N |
+| Два publisher instances на одной batch | SKIP LOCKED/lease, один unconfirmed head/RPC; каждый ordinal подтверждён один раз, accepted_count/cursor не удваиваются |
+| Две независимые batches | Их serial streams могут overlap; тест не вводит global1lookup/s |
+| Crash reservation→RPC / RPC→mark / consumer→publisher mark | Candidate и epoch durable; restart reconcile actual Job отдельно от None; cursor/anchor/count корректны при обоих порядках |
+| Истёк lease, новый future slot/epoch, поздний старый enqueue | Старый consumer не делает lookup/cache/cursor write; старый CAS0; новый slot не затёрт |
+| Unknown publication + next_attempt_at backoff/lease changes | Score не выводится из этих полей; внутри epoch immutable reservation, нет automatic immediate replay |
+| Redis loss/kept result/expired job после confirmed initial slot | SQL intent сохранён; recovery не теряет работу и не выдаётся за новый global pacing guarantee |
+| Дальний deferred slot (большой bounded fixture без5000 одиночных insert) | Payload TTL живёт хотя бы до eligibility+600s, reconciliation не retire valid deferred job раньше срока |
+| Cancellation/delete ordinal / terminal retention | Holes пропускаются через index, FK refs/anchor/last ordinal согласованы; header не purge при live refs/unhandled initial cursor |
+| До commit cancel / during commit cancel / confirmed rollback / ambiguous commit / known commit+publisher outage | Разные исходы из раздела4; CancelledError остаётся cancellation после cleanup, ни503 wrapper, ни auto replay |
+
+
 ## 6. Consumer receipt и fencing
 
 Новая task check_domain_intent читает UUID+epoch из SQL. Нет строки/completed/
 canceled/не тот epoch — noop без lookup и fanout. В короткой S claim
 ready/publishing/awaiting_ack (или expired running)→running с **новым** token,
-lease120s, next_attempt_at=lease_until; commit. Fresh running token другого
+lease120s, next_attempt_at=lease_until; для download head сначала initial
+publication/slot/cursor transitions5.1 в той же S; commit. Fresh running token другого
 consumer→noop, не ack. Consumer может стартовать раньше publisher mark; его
 running/completed state делает старый publisher CAS недействительным.
 
@@ -300,7 +553,8 @@ check_domain core заменить lock value на UUID и release на compare-
 callers. Не объявлять Redis mutex глобальной exactly-once/cache-order гарантией.
 
 Network lookup вне SQL locks. После результата открыть короткую S:
-SELECT intent FOR UPDATE; проверить epoch/token/running/unexpired lease и
+Для download сначала SELECT batch FOR UPDATE, затем intent; для прочих
+SELECT intent FOR UPDATE. Проверить epoch/token/running/unexpired lease и
 существующую subscription/target identity. При stale claim rollback/noop,
 никакого cache write/receipt/fanout. В **том же** S выполнить существующий
 WhoisCacheRepository.upsert либо update_fail и intent→completed/outcome/finished_at;
@@ -387,7 +641,7 @@ publisher/ожидания job: actual outcomes формируются толь�
 down_revision именно актуальный head, не выдуманный идентификатор. Сейчас
 новая revision не создавалась, DDL не выполнялся.
 
-Одна additive migration: новая таблица/constraints/indexes выше, без изменения
+Одна additive migration: intent и download pacing header tables/constraints/indexes выше, без изменения
 существующих subscription данных/WHOIS caches. UUID app-generated; SQL literal
 defaults корректно quoted, server CURRENT_TIMESTAMP для дат. Проверить на
 PostgreSQL16 upgrade→inspect catalog→insert/commit/new AsyncSession→downgrade→
@@ -409,21 +663,26 @@ transactional paths пишут I. Старые direct jobs можно дрени
 fallback на enqueue-before-commit. Production rollout/backup не выполняется
 этой фазой; production потребует отдельного поручения и свежего verified pg_dump.
 
-Cleanup отдельным bounded DB tick: только completed/canceled finished_at<now-7d,
+Batch header purge — только initial_done_at<now-7d и отсутствие **любых**
+referencing I, LIMIT1000 по индексу; FK RESTRICT защищает live/retained refs.
+All-canceled tail обрабатывает cursor skip из5.1 до initial_done_at. Header
+без domain/user payload не держится навечно после каскадной отмены I.
+
+Cleanup I отдельным bounded DB tick: только completed/canceled finished_at<now-7d,
 LIMIT1000 по retention index; active rows никогда не удаляются по возрасту/
 attempts. Explicit unsubscribe/user erasure CASCADE отдельно разрешён как
 withdrawal. Parent cache cleanup не удаляет retained I targets.
 
 Downgrade блокируется, если есть хоть один nonterminal I. Сначала остановить
 новые writers, оставить совместимый worker/publisher, drain до receipts либо
-явно согласованных cancellations, проверить SQL active=0, только затем drop
-новой таблицы/terminal metadata. Не переключать binary на старый writer путь
+явно согласованных cancellations, проверить SQL active I=0 и отсутствие unhandled initial batch heads, только
+затем purge terminal I и drop I→batch header в FK порядке. Не переключать binary на старый writer путь
 при живом backlog и не превращать downgrade в drop accepted work. При outage
 DB/Redis drain ждёт восстановления; force-drop fallback не предлагается.
 
 ## 10. Минимальный будущий touch list и test gate
 
-После отдельного одобрения: одна migration/model/repository для I; typed
+После отдельного одобрения: одна additive migration, I и download header models/repositories; typed
 writer DI/factories в DomainService/shared Wishlist mutation и их callers из
 таблицы; bot download actual-returning IDs/parent intent staging; WebApp/bot
 post-commit result/error/locales; один publisher и один ARQ consumer, registration/
@@ -456,21 +715,29 @@ limiter budgets, VDS/workflows/locks/icon assets и production orchestration.
 Все будущие tests — ordinary bounded synthetic PostgreSQL/Redis, actual ORM и
 spec/autospec, barriers/короткие timeout, без timing races/нагрузочных/external
 probes. В фазе1 новых tests/experiments нет; baseline CI1991/337 сохраняется.
+Дополнительная pacing/cancellation future matrix приведена в5.1.
 
-## 11. Конкретное решение, которое требуется на gate
+## 11. Повторный gate после review ebb4cf6
 
-Просим review именно единого варианта выше:
+[Каноническое решение](https://github.com/nmetluk/whois-watcher/issues/95#issuecomment-7590232616)
+согласовало пять основных групп в принципе. Они не предлагаются к повторному
+согласованию: per-subscription/no-coalescing, actual attempt+SQL receipt,
+FK opt-out/retention/no-backfill, writer coverage/Wishlist alignment, honest
+pending/opt-in commit_unknown и прежний API admission сохранены.
 
-1. Per-subscription I без parent coalescing, completion=durable lookup attempt
-   (success **или** persisted WhoisError), не Redis acceptance/Telegram guarantee.
-2. FK cancellation/privacy и parent RESTRICT/retention7d; no historical backfill,
-   cutover-only guarantee с явным ограничением старых NULL next_check_at.
-3. Epoch/SQL receipt+lease protocol и минимальные check_domain hooks/compare-delete;
-   Job/None/result reconciliation без уничтожения jobs/автоматического replay.
-4. Включение всех bot/download paths; согласование bot Wishlist на parent+
-   duplicate-before-limit+warm recheck и сохранение W при failed move.
-5. Reuse wire statuses/счётчиков и новый honest pending UX; до-transaction API
-   admission503 не меняется; proposed migration/rollout/downgrade/test boundaries.
+Сейчас на review только конкретная correction:
 
-До письменного решения в Issue/PR: task **claimed**, PR **draft**, ADR **proposed**.
-Не выполнять submit/in_review/done, migration/product implementation или deploy.
+1. Download header table и I identity/ordinal/size/epoch slot fields с CHECK/
+   composite FK/unique/indexes; writer row staging и cleanup/downgrade refs.
+2. Serial unconfirmed head внутри batch, future slots/_defer_until/expiry,
+   first-publication freeze/cursor и Job/None/consumer races, lease/epoch fencing,
+   restart rebasing только неопубликованного tail. Никакого global lookup SLA
+   или устранения всего previously-published overdue worker backlog.
+3. Раздельные cancellation/confirmed rollback/ambiguous commit/known commit+
+   publisher failure outcomes: cleanup и re-raise CancelledError, не503 wrapper.
+4. Exact future deterministic pacing/cancellation matrix5.1; сейчас без новых
+   runnable tests/experiments/DDL execution.
+
+До письменного решения в Issue/PR: task **claimed**, PR **draft**, ADR **proposed**,
+F04 **open**. Не выполнять submit/in_review/done, migration/product implementation
+или deploy; остальные задачи не брать.

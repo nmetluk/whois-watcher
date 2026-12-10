@@ -119,3 +119,23 @@ transport/FSM/ARQ/DENIC/64-byte/Unicode CSV guards сохраняются. Из�
 aiogram→aiohttp metadata mismatch не скрывается, не назван supported graph.
 Production данные/сервисы, deploy/merge и следующие задачи не затрагивались.
 Новых архитектурных вопросов по контракту нет.
+
+## Опубликованный CI и submit
+
+[PR #90](https://github.com/nmetluk/whois-watcher/pull/90), code head
+`b332e3dbee4b4e723e85a347fe46d1cbd3f7ab8c`.
+[Полный CI](https://github.com/nmetluk/whois-watcher/actions/runs/48526919217) — success:
+1919 backend tests (241.79s),153 frontend tests/build, Ruff/Black/mypy и
+настоящие PostgreSQL/Redis contracts.
+[Handoff](https://github.com/nmetluk/whois-watcher/actions/runs/48526919171) — success.
+CLI submit проверил опубликованный head, PR/report и все checks, установил
+in_review/validated_head_sha code head. Следующий отдельный status commit
+должен пройти весь CI заново; exact final SHA/checks передаются в PR/сессию
+архитектора. Повторный submit ради SHA коммита статуса не выполняется.
+
+Hooks файлов коммита зелёные. Lock SHA256
+`ba4ea27172b8e3680327a89c823dcba809ee36a241d2471eedd95642103fb71d`
+совпадает с принятой baseline. Source grep подтвердил отсутствие bulk SQL
+в API и per-domain SQL loop; одиночные attach/detach остались прежними.
+Собственные временные PostgreSQL/Redis остановлены после проверок;
+чужие checkout/сервисы, production и предыдущие task-ветки сохранены.

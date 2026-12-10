@@ -5,9 +5,30 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-10 · TASK-0136 / PR #90 принят и слит (`604ce32`), CLI done подтвердил merge. F02 закрыт в коде main; назначена TASK-0139 / Issue #91. Production не обновлялся.
+**Обновлено:** 2026-12-10 · TASK-0139 / PR #92 возвращена на точечную доработку: P2 valid SSL issuer и P3 negative Wishlist fixture. PR открыт, merge не выполнялся. TASK-0136 принят; production не обновлялся.
 
-## Текущее назначение после bulk — 2026-12-10
+## Текущее ревью TASK-0139 — 2026-12-10
+
+- Проверен head `2254756077cc5e7b629a900b8668c4d0da8993ca` PR #92.
+  Exact-head CI/Handoff зелёные:1926 backend и266 frontend. Независимо
+  локально2 canonical HTTP producer tests, все266 frontend tests/build прошли.
+- P2: offline synthetic DER→настоящий _parse_x509→SSLCache→_shape_domain
+  сохраняет issuer_cn=" "/ssl.issuer=" ". Reader отклоняет весь valid DTO
+  через trim-nonempty; замена только issuer на Test CA принимает страницу.
+  Нужно соответствие строковому wire contract, не новая SSL normalization.
+  HTTP fixture/frontend regression этого случая требуется; live/PG с ним
+  архитектор не запускал.
+- P3: четыре missing Wishlist field tests используют envelope filter=all
+  при query wish, поэтому бросают ошибку до item guards. Даже intact item
+  с тем же envelope отклоняется. Нужны valid wish control и точные negatives;
+  source missing-field guards сейчас присутствуют.
+- [Review](https://github.com/nmetluk/whois-watcher/pull/92#pullrequestreview-6279825642)
+  и [отчёт](../docs/sessions/2026-12-10_architect-review-task-0139.md).
+  Продолжить тот же task/branch/PR, CLI in_review → claimed, обычный merge
+  main, новый session/code CI/submit/status commit/final checks. Нового
+  claim/PR и TASK-0142 нет. F05 open; остальная очередь и границы сохранены.
+
+## Назначение после bulk — 2026-12-10 (история)
 
 - Принят head `df7fb2b062c71ed3ae10b51ab92a8f26dd444144`, merge
   `604ce32f3fe3cea81da92781c1c510c7bbe61a23`. P2 active app cap закрыт;

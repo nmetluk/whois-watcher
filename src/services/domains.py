@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 
 import idna
 
@@ -23,6 +24,8 @@ from src.db.repositories import DomainRepository, WhoisCacheRepository
 from src.db.repositories.whois_intents import IntentSource, WhoisIntentRepository
 from src.services.results import (
     AddDomainResult,
+    AddStatus,
+    BatchAddResult,
     FacadeResult,
     ListFilter,
     ListPage,
@@ -76,11 +79,8 @@ class DomainService:
         Сам по себе сервис их не использует, кроме как для возврата label'а
         в результате.
         """
-        try:
-            normalized = normalize_domain(domain_input)
-        except (idna.IDNAError, ValueError, UnicodeError):
-            return AddDomainResult(status="invalid_domain")
-        if not is_valid_domain(normalized):
+        normalized, valid = _validated_add_domain(domain_input)
+        if not valid:
             return AddDomainResult(status="invalid_domain", normalized_domain=normalized)
 
         # WHOIS-операции работаем по registrable-домену (eTLD+1)
@@ -149,6 +149,65 @@ class DomainService:
             normalized_domain=normalized,
             notify_days_label=_format_days(notify_days),
         )
+
+    async def add_many_for_user(
+        self, *, user_id: int, domain_inputs: Sequence[str]
+    ) -> list[BatchAddResult]:
+        """Bounded import path, same validation/quota/cache policy, one owner lock/count.
+
+        No commit or Redis RPC: every chunk shares the caller's mutation session.
+        Results retain input order; PostgreSQL RETURNING order is never relied on.
+        """
+        prepared = [_validated_add_domain(value) for value in domain_inputs]
+        results = [BatchAddResult(name, "invalid_domain") for name, _ in prepared]
+        valid_inputs = [(i, name) for i, (name, valid) in enumerate(prepared) if valid]
+        if not valid_inputs:
+            return results
+        if self._intents is None or not self._facade.queue_configured:
+            raise WhoisIntentConfigurationError("queue_unavailable")
+        await self._domains.lock_owner(user_id)
+        occupied = await self._domains.count_by_user(user_id)
+        chunk_size = self._limits.webapp_import_chunk_size
+        for offset in range(0, len(valid_inputs), chunk_size):
+            chunk = valid_inputs[offset : offset + chunk_size]
+            names = list(dict.fromkeys(name for _, name in chunk))
+            existing = await self._domains.bulk_existing_for_user(user_id, names)
+            candidates = [name for name in names if name not in existing]
+            selected = candidates[: max(0, self._limits.max_domains_per_user - occupied)]
+            selected_set = set(selected)
+            created = await self._domains.bulk_add_created(user_id, selected) if selected else []
+            by_name = {row.domain: row for row in created}
+            if any(row.user_id != user_id or row.domain not in selected_set for row in created):
+                raise ValueError("invalid_created_rows")
+            # Missing RETURNING rows are concurrent same-owner conflicts, not creations.
+            occupied += len(selected)
+            parents = list(dict.fromkeys(row.registrable_domain for row in created))
+            warm = await self._cache.warm_targets(parents) if parents else set()
+            cold = [
+                by_name[name]
+                for name in selected
+                if name in by_name and by_name[name].registrable_domain not in warm
+            ]
+            if cold:
+                await self._cache.bulk_ensure(
+                    list(dict.fromkeys(row.registrable_domain for row in cold))
+                )
+                await self._intents.stage_tracked_many(cold, self._source)
+            handled: set[str] = set()
+            for index, name in chunk:
+                if name in existing or (name in handled and name in selected_set):
+                    status: AddStatus = "already_tracked"
+                elif name not in selected_set:
+                    status = "limit_reached"
+                elif name not in by_name:
+                    status = "already_tracked"
+                else:
+                    status = (
+                        "added" if by_name[name].registrable_domain in warm else "added_pending"
+                    )
+                results[index] = BatchAddResult(name, status)
+                handled.add(name)
+        return results
 
     # ------------------------------------------------------------------
     # /rmv
@@ -254,3 +313,12 @@ def _cache_to_data(cache: object | None, domain: str) -> WhoisData | None:
     from src.services.whois_facade import _cache_to_data as _impl
 
     return _impl(cache, domain)
+
+
+def _validated_add_domain(value: str) -> tuple[str, bool]:
+    """Shared single/batch validation; offline IDN/PSL rules stay in one place."""
+    try:
+        normalized = normalize_domain(value)
+    except (idna.IDNAError, ValueError, UnicodeError):
+        return "", False
+    return normalized, is_valid_domain(normalized)

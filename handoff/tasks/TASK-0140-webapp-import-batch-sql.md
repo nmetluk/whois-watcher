@@ -8,8 +8,8 @@ area: code
 depends_on: [TASK-0134, TASK-0138]
 branch: task/0140-webapp-import-batch-sql
 owner: codex
-session: ""
-pr: ""
+session: docs/sessions/2026-12-10_task-0140-import-batch-sql.md
+pr: https://github.com/nmetluk/whois-watcher/pull/98
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/97
 ---

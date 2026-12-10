@@ -1,4 +1,4 @@
-"""Batch summary over the existing DomainService; transaction owned by caller."""
+"""Batch summary over the typed DomainService batch entrypoint; transaction owned by caller."""
 
 from typing import Any
 
@@ -27,10 +27,8 @@ async def import_portfolio(
         }
         for pos, value in zip(parsed.invalid_positions[:5], parsed.invalid_lines[:5], strict=True)
     ]
-    for domain in parsed.valid_domains:
-        result = await service.add_for_user(
-            user_id=user.id, notify_days=user.notify_days or [30, 7, 1], domain_input=domain
-        )
+    results = await service.add_many_for_user(user_id=user.id, domain_inputs=parsed.valid_domains)
+    for domain, result in zip(parsed.valid_domains, results, strict=True):
         match result.status:
             case "added" | "added_pending" | "already_tracked" | "limit_reached":
                 counts[result.status] += 1

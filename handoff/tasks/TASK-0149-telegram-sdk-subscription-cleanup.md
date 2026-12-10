@@ -1,13 +1,13 @@
 ---
 id: TASK-0149
 title: Telegram SDK: cleanup theme и BackButton subscriptions
-status: open
+status: claimed
 milestone: webapp-audit-followup
 adr: ""
 area: code
 depends_on: [TASK-0141, TASK-0146, TASK-0148]
-branch: ""
-owner: ""
+branch: task/0149-telegram-sdk-subscription-cleanup
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-11

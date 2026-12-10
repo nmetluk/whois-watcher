@@ -10,6 +10,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.webapp import api
+from src.bot.webapp.dependencies import WEBAPP_USER
 from src.config.settings import Settings
 from src.db.models import SentNotification, User, UserDomain, WhoisCache
 from src.db.repositories.webapp_portfolio import WebAppPortfolioRepository
@@ -118,7 +119,7 @@ def repos(monkeypatch):
 async def client(lang="ru"):
     @web.middleware
     async def auth(request, handler):
-        request["user"] = User(id=17, telegram_id=17, language=lang)
+        request[WEBAPP_USER] = User(id=17, telegram_id=17, language=lang)
         return await handler(request)
 
     app = web.Application(middlewares=[auth])

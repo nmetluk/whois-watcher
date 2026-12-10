@@ -21,7 +21,13 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.webapp.auth import WebAppAuthResult, create_webapp_auth_middleware
-from src.bot.webapp.dependencies import WEBAPP_ARQ_REDIS, WEBAPP_LIMITS, WEBAPP_SETTINGS
+from src.bot.webapp.dependencies import (
+    WEBAPP_ARQ_REDIS,
+    WEBAPP_AUTH,
+    WEBAPP_LIMITS,
+    WEBAPP_SETTINGS,
+    WEBAPP_USER,
+)
 from src.bot.webapp.uploads import ImportRequestError, import_transport_limit, read_import_content
 from src.config.limits import Limits, get_limits
 from src.config.settings import Settings
@@ -88,7 +94,7 @@ routes = web.RouteTableDef()
 
 @routes.get("/portfolio")
 async def portfolio(request: web.Request) -> web.Response:
-    user: User = request["user"]
+    user: User = request[WEBAPP_USER]
     try:
         query = PortfolioQuery.parse(
             request.query,
@@ -111,7 +117,7 @@ async def portfolio(request: web.Request) -> web.Response:
 @routes.get("/domain/{domain_id:\\d+}")
 async def domain_detail(request: web.Request) -> web.Response:
     """GET /api/webapp/domain/{id} — full domain object (all tabs data in one)."""
-    user: User = request["user"]
+    user: User = request[WEBAPP_USER]
     try:
         did = int(request.match_info["domain_id"])
     except ValueError:
@@ -170,7 +176,7 @@ async def domain_detail(request: web.Request) -> web.Response:
 @routes.get("/statistics")
 @routes.get("/dashboard")
 async def dashboard(request: web.Request) -> web.Response:
-    user: User = request["user"]
+    user: User = request[WEBAPP_USER]
     async with get_session() as session:
         result = await webapp_reads.statistics(session, user.id, datetime.now(UTC))
     return web.json_response(result.model_dump(mode="json", by_alias=True))
@@ -178,7 +184,7 @@ async def dashboard(request: web.Request) -> web.Response:
 
 @routes.get("/calendar")
 async def calendar(request: web.Request) -> web.Response:
-    user: User = request["user"]
+    user: User = request[WEBAPP_USER]
     now = datetime.now(UTC)
     try:
         query = CalendarQuery.parse(request.query, now)
@@ -191,7 +197,7 @@ async def calendar(request: web.Request) -> web.Response:
 
 @routes.get("/alerts")
 async def alerts(request: web.Request) -> web.Response:
-    user: User = request["user"]
+    user: User = request[WEBAPP_USER]
     try:
         query = AlertsQuery.parse(request.query)
     except PortfolioQueryError as exc:
@@ -202,8 +208,8 @@ async def alerts(request: web.Request) -> web.Response:
 
 
 async def _settings_operation(request: web.Request, operation: str) -> web.Response:
-    user: User = request["user"]
-    auth = request.get("webapp_auth")
+    user: User = request[WEBAPP_USER]
+    auth = request.get(WEBAPP_AUTH)
     identity = (
         ProfileIdentity(auth.first_name, auth.last_name, auth.username)
         if isinstance(auth, WebAppAuthResult)
@@ -264,7 +270,7 @@ async def patch_domain_settings(request: web.Request) -> web.Response:
 
 
 async def _group_operation(request: web.Request, operation: str) -> web.Response:
-    user: User = request["user"]
+    user: User = request[WEBAPP_USER]
     try:
         try:
             gid = int(request.match_info["group_id"]) if "group_id" in request.match_info else None
@@ -351,7 +357,7 @@ async def detach_domain_group(request: web.Request) -> web.Response:
 async def _wishlist_operation(
     request: web.Request, operation: str, *, query: PortfolioQuery | None = None
 ) -> web.Response:
-    user: User = request["user"]
+    user: User = request[WEBAPP_USER]
     try:
         payload = None
         if operation == "add":
@@ -415,7 +421,7 @@ async def toggle_notifications(request: web.Request) -> web.Response:
 @routes.post("/add")
 async def add_domain(request: web.Request) -> web.Response:
     """POST /api/webapp/add — add domain (uses DomainService for limits/ownership)."""
-    user: User = request["user"]
+    user: User = request[WEBAPP_USER]
     try:
         data = await request.json()
     except ValueError:
@@ -461,7 +467,7 @@ async def add_domain(request: web.Request) -> web.Response:
 @routes.delete("/domain/{domain_id:\\d+}")
 async def remove_domain(request: web.Request) -> web.Response:
     """DELETE /api/webapp/domain/{id} — remove from portfolio."""
-    user: User = request["user"]
+    user: User = request[WEBAPP_USER]
     try:
         did = int(request.match_info["domain_id"])
     except ValueError:
@@ -488,7 +494,7 @@ async def remove_domain(request: web.Request) -> web.Response:
 @routes.post("/bulk")
 async def bulk_actions(request: web.Request) -> web.Response:
     """POST /api/webapp/bulk — массовые действия (delete/add_to_group и др). Реализовано (TASK-0081)."""
-    user: User = request["user"]
+    user: User = request[WEBAPP_USER]
     data = await request.json()
     action = (data.get("action") or "").strip()
     raw_ids = data.get("ids") or []
@@ -563,7 +569,7 @@ async def remove_wishlist(request: web.Request) -> web.Response:
 
 @routes.post("/import")
 async def import_domains(request: web.Request) -> web.Response:
-    user: User = request["user"]
+    user: User = request[WEBAPP_USER]
     limits = request.config_dict.get(WEBAPP_LIMITS) or get_limits()
     try:
         content = await read_import_content(request, limits)
@@ -599,7 +605,7 @@ async def import_domains(request: web.Request) -> web.Response:
 
 @routes.get("/export")
 async def export_domains(request: web.Request) -> web.Response:
-    user: User = request["user"]
+    user: User = request[WEBAPP_USER]
     try:
         content, _ = await generate_user_csv(user.id)
     except Exception:

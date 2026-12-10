@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.webapp import api
+from src.bot.webapp.dependencies import WEBAPP_USER
 from src.db.models import UserDomain, UserDomainGroup, WhoisCache
 from src.db.repositories import DomainRepository, GroupRepository, UserRepository
 from src.services.webapp_groups import GroupNotFoundError, WebAppGroupsService
@@ -152,7 +153,7 @@ async def test_group_portfolio_http_beyond_first_page_exact_total(real_db_sessio
 
     @web.middleware
     async def identity(request, handler):
-        request["user"] = owner
+        request[WEBAPP_USER] = owner
         return await handler(request)
 
     monkeypatch.setattr(api, "get_session", session)

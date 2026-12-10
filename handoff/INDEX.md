@@ -2,7 +2,7 @@
 
 > АВТО-генерируется `python scripts/handoff.py board`. Не править руками.
 
-Всего задач: 139
+Всего задач: 140
 
 | ID | Статус | Майлстоун | ADR | Область | Тема | Ветка |
 |----|--------|-----------|-----|---------|------|-------|
@@ -36,6 +36,7 @@
 | TASK-0140 | open | webapp-audit-followup | — | code | WebApp import: пакетные SQL операции | — |
 | TASK-0141 | open | webapp-audit-followup | — | infra | WebApp: восстановить ESLint gate | — |
 | TASK-0142 | open | webapp-audit-followup | — | code | WebApp API: серверные rate limits по ADR 043 | — |
+| TASK-0143 | open | webapp-audit-followup | — | code | Remove temporary aiohttp override after upstream compatibility | — |
 | TASK-0135 | claimed | webapp-audit-followup | — | code | Runtime dependencies: security refresh и transport review | task/0135-runtime-dependencies-transport-caps |
 | TASK-0001 | done | v0.8.1 | 034 | code | Багфикс wishlist ↔ tracked (авто-промоут) | task/0001-wishlist-tracked-fix |
 | TASK-0002 | done | v0.9.0 | 035 | code | PSL — зависимость tldextract + src/utils/domains.py | task/0002-psl-utils-domains |

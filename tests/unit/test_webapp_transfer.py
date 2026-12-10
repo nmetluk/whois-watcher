@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot import webhook
 from src.bot.webapp import api
-from src.bot.webapp.dependencies import WEBAPP_ARQ_REDIS
+from src.bot.webapp.dependencies import WEBAPP_ARQ_REDIS, WEBAPP_USER
 from src.config.limits import Limits
 from src.config.settings import Settings
 from src.db.models import User, UserDomain, WhoisCache
@@ -96,7 +96,7 @@ def store(monkeypatch):
 
     @web.middleware
     async def identity(request, handler):
-        request["user"] = User(id=17, notify_days=[30, 7, 1])
+        request[WEBAPP_USER] = User(id=17, notify_days=[30, 7, 1])
         return await handler(request)
 
     monkeypatch.setattr(api, "create_webapp_auth_middleware", lambda settings: identity)
@@ -408,3 +408,26 @@ async def test_production_root_export_import_does_not_create_domain_from_note(st
     assert original.note == "memo" + separator + "unexpected.example.com"
     domains.add.assert_not_awaited()
     queue.enqueue_job.assert_not_awaited()
+
+
+async def test_small_compressed_json_preserves_decoded_byte_cap_on_production_root(store):
+    import gzip
+    import json
+
+    domains, _, _, queue, rows, _, caps = store
+    caps[0] = Limits(webapp_import_max_bytes=11)
+    async with client_for(queue) as c:
+
+        async def post(text):
+            return await c.post(
+                "/api/webapp/import",
+                data=gzip.compress(json.dumps({"text": text}).encode()),
+                headers={"Content-Type": "application/json", "Content-Encoding": "gzip"},
+            )
+
+        good = await post("example.com")
+        assert good.status == 200 and (await good.json())["added_pending"] == 1
+        bad = await post("example.net\nx")
+        assert bad.status == 413 and await bad.json() == {"error": "file_too_large"}
+    assert list(rows) == ["example.com"]
+    domains.add.assert_awaited_once_with(17, "example.com")

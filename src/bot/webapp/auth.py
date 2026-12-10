@@ -2,7 +2,7 @@
 
 Clean functions for unit-testing (no side effects, no HTTP).
 Auth middleware for aiohttp: extracts initData from headers (X-*/Authorization tma), validates,
-loads/creates User, attaches to request['user'].
+loads/creates User, attaches to request[WEBAPP_USER].
 Invalid/expired → 401 JSON.
 """
 
@@ -19,6 +19,7 @@ from urllib.parse import unquote
 
 from aiohttp import web
 
+from src.bot.webapp.dependencies import WEBAPP_AUTH, WEBAPP_USER
 from src.config.settings import Settings
 from src.db.repositories.users import UserRepository
 from src.db.session import get_session
@@ -147,7 +148,7 @@ def _extract_init_data(request: web.Request, *, allow_dev_fallback: bool = False
 def create_webapp_auth_middleware(settings: Settings) -> Any:
     """Factory: returns aiohttp middleware that does initData auth + user load/register.
 
-    On success: request['user'] = User (db model), request['webapp_auth'] = WebAppAuthResult
+    On success: request[WEBAPP_USER] = User (db model), request[WEBAPP_AUTH] = WebAppAuthResult
     On failure: 401 JSON, no further processing.
     """
 
@@ -187,8 +188,8 @@ def create_webapp_auth_middleware(settings: Settings) -> Any:
                     )
                 else:
                     await repo.touch_last_active(user.id)
-                request["user"] = user
-                request["webapp_auth"] = auth_res
+                request[WEBAPP_USER] = user
+                request[WEBAPP_AUTH] = auth_res
         except Exception:
             logger.exception("webapp auth: failed to load/create user")
             return web.json_response({"error": "unauthorized"}, status=401)

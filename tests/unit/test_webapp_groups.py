@@ -9,6 +9,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.webapp import api
+from src.bot.webapp.dependencies import WEBAPP_USER
 from src.db.models import DomainGroup, User, UserDomain
 from src.db.repositories import DomainRepository, GroupRepository
 from src.db.repositories.webapp_portfolio import WebAppPortfolioRepository
@@ -88,7 +89,7 @@ def store(monkeypatch):
 async def client_for():
     @web.middleware
     async def identity(request, handler):
-        request["user"] = User(id=17, telegram_id=1700)
+        request[WEBAPP_USER] = User(id=17, telegram_id=1700)
         return await handler(request)
 
     app = web.Application(middlewares=[identity])

@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import delete, event, insert, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.bot.webapp.dependencies import WEBAPP_USER
 from src.db.models import (
     EmailIntelCache,
     SentNotification,
@@ -444,7 +445,7 @@ async def test_committed_http_all_read_entrypoints_and_profile_counts(owned, mon
     @web.middleware
     async def auth(request, handler):
         async with transaction() as fresh:
-            request["user"] = await UserRepository(fresh).get_by_id(uid)
+            request[WEBAPP_USER] = await UserRepository(fresh).get_by_id(uid)
         return await handler(request)
 
     monkeypatch.setattr(api, "get_session", transaction)

@@ -10,7 +10,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.webapp import api
-from src.bot.webapp.dependencies import WEBAPP_LIMITS
+from src.bot.webapp.dependencies import WEBAPP_LIMITS, WEBAPP_USER
 from src.config.limits import Limits
 from src.db.models import DomainGroup, User, UserDomain, WhoisCache, Wishlist
 from src.db.repositories import GroupRepository
@@ -94,7 +94,7 @@ def boundaries(monkeypatch):
 async def client():
     @web.middleware
     async def auth(request, handler):
-        request["user"] = User(id=17, telegram_id=17)
+        request[WEBAPP_USER] = User(id=17, telegram_id=17)
         return await handler(request)
 
     app = web.Application(middlewares=[auth])

@@ -15,7 +15,7 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.webapp import api
-from src.bot.webapp.dependencies import WEBAPP_ARQ_REDIS, WEBAPP_LIMITS
+from src.bot.webapp.dependencies import WEBAPP_ARQ_REDIS, WEBAPP_LIMITS, WEBAPP_USER
 from src.config.limits import Limits
 from src.db.models import WhoisCache
 from src.db.repositories import (
@@ -70,7 +70,7 @@ async def test_import_export_committed_owner_rollback_and_roundtrip(real_db_sess
     async def client(user):
         @web.middleware
         async def identity(request, handler):
-            request["user"] = user
+            request[WEBAPP_USER] = user
             return await handler(request)
 
         app = web.Application(middlewares=[identity])
@@ -208,7 +208,7 @@ async def test_committed_csv_cell_separators_never_create_wishlist_or_tracked_do
 
     @web.middleware
     async def identity(request, handler):
-        request["user"] = user
+        request[WEBAPP_USER] = user
         return await handler(request)
 
     monkeypatch.setattr(api, "get_session", transaction)

@@ -11,7 +11,7 @@ from arq import ArqRedis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.webapp import api
-from src.bot.webapp.dependencies import WEBAPP_ARQ_REDIS
+from src.bot.webapp.dependencies import WEBAPP_ARQ_REDIS, WEBAPP_USER
 from src.config.limits import Limits
 from src.config.settings import Settings
 from src.db.models import User, WhoisCache, Wishlist
@@ -94,7 +94,7 @@ def store(monkeypatch):
 async def client_for(queue):
     @web.middleware
     async def auth(request, handler):
-        request["user"] = User(id=17, telegram_id=1700)
+        request[WEBAPP_USER] = User(id=17, telegram_id=1700)
         return await handler(request)
 
     app = web.Application(middlewares=[auth])

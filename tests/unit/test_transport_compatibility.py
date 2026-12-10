@@ -124,6 +124,8 @@ async def test_real_bot_client_json_file_errors_and_session_lifecycle():
 async def test_real_inbound_root_subapp_webhook_auth_and_di(monkeypatch):
     async with telegram_api() as (bot, seen, _):
         dispatcher = Dispatcher()
+        dispose = create_autospec(webhook.dispose_engine)
+        monkeypatch.setattr(webhook, "dispose_engine", dispose)
         handled = asyncio.Event()
         pool = create_autospec(ArqRedis, instance=True)
         redis = create_autospec(Redis, instance=True)
@@ -167,5 +169,6 @@ async def test_real_inbound_root_subapp_webhook_auth_and_di(monkeypatch):
             assert response.status == 200
             await asyncio.wait_for(handled.wait(), 2)
         assert "setWebhook" in seen and "deleteWebhook" in seen and seen.count("setMyCommands") == 2
+        dispose.assert_awaited_once()
         pool.close.assert_awaited_once()
         redis.close.assert_awaited_once()

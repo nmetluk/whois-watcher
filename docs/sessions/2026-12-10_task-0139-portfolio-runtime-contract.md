@@ -124,3 +124,22 @@ icon assets, rate/queue/outbox/import perf/global frontend cleanup не меня
 Данные только synthetic; production/external/нагрузочные/Telegram mobile
 проверки, deploy/PR merge и следующие задачи не выполнялись.
 Новых архитектурных вопросов по контракту нет.
+
+## Опубликованный CI и submit
+
+[PR #92](https://github.com/nmetluk/whois-watcher/pull/92), code head
+`e825efa23bd9833f030512eebfe6f695b01adf23`.
+[Полный CI](https://github.com/nmetluk/whois-watcher/actions/runs/48542742637) success:
+1926 backend tests (233.75s),266 frontend tests/build, Ruff/Black/mypy и
+настоящие PostgreSQL/Redis contracts.
+[Handoff](https://github.com/nmetluk/whois-watcher/actions/runs/48542742813) success.
+CLI submit проверил опубликованный head, PR/report и все checks, установил
+in_review/validated_head_sha code head. Далее отдельный status commit должен
+пройти полный CI; exact final SHA/checks передаются в PR/сессию архитектора,
+без повторного submit ради SHA коммита статуса.
+
+Hooks файлов коммита зелёные. Fixture чтение/регенерация явно UTF-8 для
+кроссплатформенности; HTTP snapshot после уточнения повторно2/2 passed,
+изменений wire данных нет. Собственные temporary PostgreSQL/Redis остановлены
+после проверок, чужие checkout/сервисы и предыдущие task-ветки сохранены.
+PR merge/production deploy не выполнялись.

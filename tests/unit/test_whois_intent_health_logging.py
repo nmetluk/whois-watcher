@@ -7,8 +7,7 @@ import textwrap
 
 
 def test_production_json_contains_aggregate_health_without_private_exception_payload():
-    script = textwrap.dedent(
-        """
+    script = textwrap.dedent("""
         import asyncio
         from unittest.mock import create_autospec
         from redis.asyncio import Redis
@@ -26,8 +25,7 @@ def test_production_json_contains_aggregate_health_without_private_exception_pay
         redis.pipeline.side_effect = ConnectionError("SECRET domain.example payload token")
         asyncio.run(health.WhoisIntentHealth(Limits()).observe(redis,
             TickProgress(errors={"publication_unknown":20})))
-    """
-    )
+    """)
     result = subprocess.run(
         [sys.executable, "-c", script], capture_output=True, text=True, timeout=30, check=False
     )

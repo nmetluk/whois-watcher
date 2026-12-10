@@ -132,13 +132,11 @@ class WhoisIntentRepository(BaseRepository):
             maximum = max(maximum, int(row["max_attempts"]))
         completed, last_completed = (
             await self.session.execute(
-                text(
-                    """
+                text("""
             SELECT count(*) FILTER (WHERE state='completed') AS count,
                    max(finished_at) FILTER (WHERE state='completed') AS latest
             FROM whois_check_intents WHERE state IN ('completed','canceled')
-        """
-                )
+        """),
             )
         ).one()
         age = max(0, int((now - oldest).total_seconds())) if oldest is not None else 0

@@ -82,3 +82,17 @@ localhost ports, только synthetic данные. Production/external/load/T
 и реальные TLS проверки не выполнялись. Frozen locks/override/TASK-0143,
 auth/HMAC/TTL/CORS/RequestKey/bulk/ID/VDS/workflows/schema/icon assets сохранены.
 Не выполнялись merge PR/deploy/следующие задачи. Открытых вопросов нет.
+
+## Опубликованный code CI и повторный submit
+
+Code head `a7f45d46410b7740e049fcaa14b405ee0f3105de`:
+[полный CI](https://github.com/nmetluk/whois-watcher/actions/runs/48548089750)
+success — 1926 backend tests (234.49s), 277 frontend tests/build, lint/types;
+[Handoff](https://github.com/nmetluk/whois-watcher/actions/runs/48548089752) success.
+CLI submit повторно проверил PR/session/все checks именно этого head,
+записал in_review и validated_head_sha. Следующий отдельный status commit
+проверяется полным CI; его SHA/checks передаются в PR/сессию архитектора,
+без повторного submit ради коммита статуса.
+
+Собственные temporary PostgreSQL/Redis остановлены после проверок. Hooks
+коммита исправлений прошли, мутаций в опубликованном source нет.

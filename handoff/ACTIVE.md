@@ -1,51 +1,51 @@
 # Текущее назначение
 
-**Обновлено: 2026-12-10.** Архитектор ведёт постановку/review/merge,
+**Обновлено: 2026-12-11.** Архитектор ведёт постановку/review/merge,
 исполнитель работает отдельно. GitHub — источник правды.
 
-## Исполнителю
+## Аудитору в новой отдельной сессии
 
-Назначена **[TASK-0145 — Node dev tooling security refresh](tasks/TASK-0145-node-dev-tooling-security-refresh.md)**,
-[Issue #103](https://github.com/nmetluk/whois-watcher/issues/103).
-TASK-0144 принят и слит в PR #102, merge
-`88389d8f3e7adc14bb636242f02c286ace1a00b5`; CLI done подтвердил merge.
+Назначена **[TASK-0146 — независимый аудит remediation/tooling](tasks/TASK-0146-audit-webapp-remediation-tooling.md)**,
+[Issue #105](https://github.com/nmetluk/whois-watcher/issues/105).
+Это новая сессия после авторов реализаций. Старая исполнительская сессия
+TASK-0145 завершает передачу и не берёт этот claim. TASK-0145 принят/слит в
+PR #104, merge `1073f1e8a5037ce6e57376760b02ca271deace23`; CLI done подтвердил merge.
 
-Clean отдельная копия от свежего main, frozen Python/Node dependencies/hooks/
-CLI claim TASK-0145 --owner codex; одна новая ветка
-`task/0145-node-dev-tooling-security-refresh`, один PR. Старую ветку144/
-чужие checkout сохранить, другие задачи не брать.
+Clean отдельный clone от свежего main, frozen dependencies/hooks/CLI claim
+TASK-0146 --owner codex; одна новая ветка
+`task/0146-audit-webapp-remediation-tooling`, один audit PR. Зафиксировать свой
+actual audited main SHA; предыдущие/чужие checkout сохранить.
 
-Scope: fresh full/omit-dev npm audit + primary GHSA/upstream release/engine/
-peer metadata, patched stable compatible dev/build/tooling versions/constraints/
-package-lock и необходимые compatibility adaptations. Исторический18 affected
-nodes/omit-dev0 из0135 не текущая security assessment; сравнивать records/IDs/
-package nodes и reachability, не incidents. Никаких advisory ignores/PoC/probes.
+Scope: независимая проверка исправлений F01…F08, ADR047/DB-queue protocol,
+import chunks/quotas/ownership/IDs/bulk, portfolio/aggregate/CSV/DTO, API admission,
+frontend lifecycle/late/unmount/pending/manual retry/StrictMode, fresh dependency
+inventories, cross-platform handoff и CI/VDS/fork policy. Источники и обычные
+ограниченные локальные проверки с synthetic data, primary dependency metadata.
+Предыдущие reports/green CI — evidence для проверки, не вывод нового аудита.
 
-CI Node22, reviewer local Node26: фиксировать оба, support CI22 доказывать
-engine metadata/npm ci/lint0/test/build в текущем CI. Routine обоснованные dev
-major upgrades разрешены при сохранении current Node/React/browser contracts.
-Новые engine minimum/Node CI major/runtime React-fonts-icons/unsupported peer
-or override graph сначала точным вопросом в Issue; independent triage продолжать.
+Только audit/docs/свой task metadata+INDEX/session. Findings с severity/evidence/
+impact/fix direction, чётким go/fix-then-go и limitations. Исправления и новые
+follow-up tasks в этой сессии не выполнять; назначения — за архитектором.
+Не работать с production/пользовательскими данными/Telegram network/внешними
+системами; не проводить нагрузочные или эксплуатационные эксперименты и не
+запускать старые experimental scripts. Windows/mobile/production smoke честно
+отметить limitation, если не выполнен. Полный scope/DoD — в task и Issue105.
 
-Сохранять lint0/rules/scope/current-state/late/unmount/pending/File/input/
-query/page/scroll/DTO и все backend/ADR047/auth/rate guards. Node refresh не
-меняет Python144/known override143/pytest cap147. Полные scope/DoD в task.
-Session/primary matrix/PR/Issue, frozen npm ci+lint0/380+tests/build/icon/full
-PG+Redis code CI→CLI submit→status commit→final SHA CI→review. Не self-merge/
-done/deploy/production/schema/migrations/внешние или нагрузочные проверки.
-
-## Очередь после текущей приёмки
-
-Текущая0145; после её приёмки — комплексный audit0146 в новой отдельной сессии,
-без совмещения с реализацией. Audit146 сейчас open/unassigned, claim/audit не
-назначен. Conditional0143 и новый conditional0147 (pytest/AnyIO cap) сохраняются,
-тоже без claim/fixes сейчас. Исходные F01…F08 закрыты в коде main, Python dev144
-принят; это не closure Node residuals/новых risks/production-ready.
-План19рекомендаций/TASK-0111…0131/общий0129 сохранены. Production текущими merge
-не обновлялся; отдельное поручение и fresh verified pg_dump перед deploy/migration
-обязательны.
+Full code/docs CI→CLI submit→status commit→final-SHA CI→review. Не self-merge/
+done/deploy/production migrations. TASK-0143 (aiohttp metadata override removal)
+и TASK-0147 (pytest/AnyIO cap) conditional/open/unassigned, без claim/fixes здесь.
+План19рекомендаций/TASK-0111…0131 и общий release0129 сохранены. Production этими
+merge не обновлялся; отдельное поручение и fresh verified pg_dump перед будущим
+deploy/migration обязательны.
 
 ## Завершено
+
+- TASK-0145: [PR #104](https://github.com/nmetluk/whois-watcher/pull/104), merge
+  `1073f1e8a5037ce6e57376760b02ca271deace23`. Patched Node dev tools/primary
+  matrix:18 affected nodes/25GHSA→0known records; runtime5entries/constraints,
+  browser target/CI Node22 и существующие380tests/lint0 сохранены. Exact-head
+  CI2123 backend/380 frontend/Handoff зелёный, CLI done подтвердил merge.
+  Production не обновлялся; audit0 не означает отсутствие любых рисков.
 
 - TASK-0144: [PR #102](https://github.com/nmetluk/whois-watcher/pull/102), merge
   `88389d8f3e7adc14bb636242f02c286ace1a00b5`. Patched Python dev tools/primary
@@ -141,7 +141,8 @@ done/deploy/production/schema/migrations/внешние или нагрузоч�
 
 ## Архитектору
 
-Сначала review draft ADR047/schema/protocol/caller/test proposal TASK-0138.
-Не мержить docs proposal как готовую0138 и не разрешать первую миграцию
-до конкретного решения в Issue/PR. Затем тот же branch/PR для реализации
-в принятом scope. Не терять TASK-0143/0144; после service-core/release общий0129.
+Следующее review — TASK-0146 / Issue105 из новой отдельной аудиторской сессии.
+Проверять scope/audited SHA/evidence/findings/limitations и exact-head CI.
+Новые findings оформить отдельными задачами после приёмки аудита; не терять
+conditional143/147 и общий0129. Production readiness/deploy не выводить из
+текущего green CI или closure старых findings.

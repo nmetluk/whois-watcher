@@ -5,9 +5,37 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-10 · TASK-0144 / PR #102 принят и слит (88389d8), CLI done подтвердил merge. Назначена TASK-0145 / Issue #103, Node dev security/compatibility. Audit146 и conditional143/новый147 open/unassigned. Production не обновлялся.
+**Обновлено:** 2026-12-11 · TASK-0145 / PR #104 принят и слит (1073f1e), CLI done подтвердил merge. Назначена TASK-0146 / Issue #105 для НОВОЙ отдельной аудиторской сессии. Conditional143/147 open/unassigned. Production не обновлялся.
 
-## Текущее назначение после Python dev refresh — 2026-12-10
+## Текущее назначение после Node dev refresh — 2026-12-11
+
+- Принят head `a6b437012c35480aac85281de5bb4c96d3b81ce4`, merge
+  `1073f1e8a5037ce6e57376760b02ca271deace23`. Exact-head CI2123 backend/
+  380 frontend/lint0/build/icon/PG/Redis/migrations/Ruff/Black/mypy/Handoff success.
+  [Review](https://github.com/nmetluk/whois-watcher/pull/104#pullrequestreview-6288690431),
+  [отчёт](../docs/sessions/2026-12-11_architect-accept-task-0145.md).
+- Независимо сверены25 primary GHSA/ranges/severity и отсутствие withdrawn,
+  runtime5lock entries/resolved/integrity/constraints идентичны; browser target
+  es2020/config/source/tests/workflows/Python graph сохранены. 3dev bounds и
+  supported upstream graph, engines допускают прежний22.22.2/CI22.23.5/local22.24.
+  Frozen reviewer Node26 npm ci strict engines/peers/ls/full+omit-dev audit0known,
+  lint0/380frontend/tsc/build/icon/validate144/diff проходят. CI actual22.23.5
+  отдельно подтверждён логами, full backend локально не повторялся.
+- Vite8.4.2/ESLint10.16/typescript-eslint8.75,18 affected nodes/25GHSA→0known
+  scoped records, без overrides/ignores/force/удаления tools/tests. Это не
+  отсутствие новых рисков или production-ready. Conditional143/147 сохраняются.
+- Назначена только TASK-0146 / Issue105, НОВАЯ отдельная audit session после
+  авторов реализаций. Clean main/hooks/claim/одна ветка/PR, actual audited SHA,
+  independent source/ordinary bounded synthetic regressions/primary metadata.
+  Только audit/docs/свой task+INDEX/session; findings без fixes/новых задач.
+  Product/schema/workflows/locks не менять. Production/external/load/Telegram
+  network/эксплуатационные эксперименты не входят; limits записать явно.
+- Исходные F01…F08 и dev144/145 приняты в main; их closure/green CI не вывод
+  нового аудита. План19рекомендаций/conditional143/147/общий0129 сохранены.
+  Production/deploy/миграции не выполнялись и не поручены; future release и
+  verified backup gate остаются.
+
+## Назначение после Python dev refresh — 2026-12-10 (история)
 
 - Принят head `1fc0a151f539df3477d3c5046e6663253375b252`, merge
   `88389d8f3e7adc14bb636242f02c286ace1a00b5`. Exact-head CI2123 backend/

@@ -11,6 +11,7 @@ owner: ""
 session: ""
 pr: ""
 created: 2026-12-10
+issue: https://github.com/nmetluk/whois-watcher/issues/105
 ---
 
 # TASK-0146 — комплексный аудит remediation/tooling
@@ -19,13 +20,19 @@ created: 2026-12-10
 
 AGENTS.md требует отдельный комплексный аудит после крупного раздела. После
 принятых F01…F08 fixes и dev refresh0144/0145 нужна независимая проверка всего
-изменённого слоя. Сейчас task **open/unassigned**, claim/audit/fixes не назначены.
-Зависимости0134/0144/0145 должны быть done; назначаться будет новой отдельной
-сессии после авторов реализаций. Текущее назначение — только0144.
+изменённого слоя. 2026-12-11 назначена
+новой отдельной аудиторской сессии: [Issue #105](https://github.com/nmetluk/whois-watcher/issues/105).
+Зависимости0134/0144/0145 done. PR #104 принят, merge
+`1073f1e8a5037ce6e57376760b02ca271deace23`; actual audited main SHA после
+собственного fetch зафиксировать отдельно. Авторы реализаций не берут этот claim.
+Статус open до CLI claim новой сессии; fixes/другие задачи не назначены.
 
-## При будущем назначении
+## Конкретное назначение — 2026-12-11
 
-Clean актуальный main/hooks/одна audit ветка/PR, зафиксировать audited SHA,
+Clean отдельный clone от актуального origin/main, frozen dependencies/hooks/
+CLI claim TASK-0146 --owner codex, одна ветка
+`task/0146-audit-webapp-remediation-tooling`, один PR. Прежние/чужие checkout
+сохранить. Зафиксировать audited SHA,
 прочитать исходный audit0134 и remediation135–142/ADR047/tooling144–145/reviews/
 CI evidence, не переносить их статус автоматически в вывод нового аудита.
 Независимо проверить безопасность/архитектуру/performance/test quality/
@@ -46,6 +53,20 @@ StrictMode/late/unmount/pending/scroll/manual retry и реальный lint0 CI
 VDS/fork permissions/timeouts/ports/tmpfs и Python3.11/3.12/стандартный CLI
 workflow проверяются по коду/CI; отсутствие настоящего Windows/mobile/production
 run записать как limitation, не имитировать успешный real-world smoke.
+
+## Проверяемое основание
+
+- Исходный audit0134: [AUDIT-2026-12-10](../audits/AUDIT-2026-12-10-webapp-0104-0110.md).
+  Review/merge доказательства каждого исправления — STATE/ACTIVE и session reports.
+- Финальные tooling reviews: [Python PR102](https://github.com/nmetluk/whois-watcher/pull/102#pullrequestreview-6287895926),
+  [Node PR104](https://github.com/nmetluk/whois-watcher/pull/104#pullrequestreview-6288690431).
+  Latest exact-head CI2123 backend/380 frontend — evidence, а не новый audit result.
+- Локально reviewer Node26, actual CI22.23.5/npm10.9.9, executor22.24.0;
+  Python3.11/3.12. Fresh inventories явно отделять от исторических counts,
+  build/dev от runtime, records/affected nodes/unique IDs от incidents.
+- ADR047 accepted implementation — docs/outbox-design.md, migration
+  20261210_whois_intents; source/cache+receipt/fencing/commit semantics проверять
+  независимо, не обещать exactly-once Telegram delivery или historical backfill.
 
 ## Результат и границы
 

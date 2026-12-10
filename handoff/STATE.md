@@ -7,6 +7,19 @@
 
 **Обновлено:** 2026-12-10 · TASK-0134 / PR #84 принят и слит (`4de7754`), done подтверждён GitHub. Аудит fix-then-go, восемь findings остаются open. Назначена TASK-0135 / Issue #85.
 
+## RequestKey adaptation TASK-0135 — 2026-12-10
+
+Compatibility gate исполнителя выявил NotAppKeyWarning на первых строковых
+request user/webapp_auth, в strict warnings=error даёт500/401. Публичный
+RequestKey и поведение подтверждены upstream source/docs. Разрешена только
+механическая миграция двух внутренних context keys, общие typed экземпляры
+в dependencies, все auth/api readers/writers и fixtures, без смены policy,
+HMAC/TTL/user load/JSON/middleware order. Подписываемый user payload остаётся
+строковым. Warning suppression/private once-state patches не разрешены.
+Нужны standalone/mounted signed-first-request regressions в свежих процессах
+Python3.11/3.12 с прежними strict warnings, остальные gates сохраняются.
+Продукт в архитектурной сессии не менялся; точный контракт — в TASK-0135.
+
 ## Resolver decision TASK-0135 — 2026-12-10
 
 Исполнитель воспроизвёл конфликт fixed aiohttp / aiogram[redis] / ARQ.

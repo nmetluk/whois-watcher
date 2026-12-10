@@ -21,6 +21,9 @@ Resolver conflict рассмотрен: разрешён только време
 к дополнительным compatibility tests, не подтверждение upstream поддержки.
 Точные границы, metadata mismatch и removal-follow-up — в task/Issue #85.
 Существующий claim сохранить, интегрировать новое main обычным merge.
+Дополнительно разрешена механическая миграция только User/auth-result request
+context на общие typed RequestKey, без смены auth/JSON semantics; все readers/
+fixtures и first-signed-request strict-warnings gates — по разделу task.
 Полный scope, запрещённые affected ranges, проверки и DoD — в task, не только
 в этом абзаце. Node graph только inventory; package-lock/CI и API rate limit/
 outbox/прочие findings не смешивать. Не читать production данные.

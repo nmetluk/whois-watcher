@@ -189,3 +189,51 @@ uv lock или импортов. Production/deploy не разрешён.
 повторная оценка при следующем dependency refresh/перед будущим release.
 Это разрешённая постановка в docs того же PR, не claim/реализация новой задачи.
 До создания сверить номера с GitHub. Все остальные назначения остаются прежними.
+
+
+## Compatibility adaptation RequestKey — 2026-12-10
+
+По [вопросу исполнителя](https://github.com/nmetluk/whois-watcher/issues/85#issuecomment-7580391450)
+разрешена **механическая миграция ровно двух внутренних request context keys**:
+пользователь ORM User и WebAppAuthResult. В aiohttp3.14.5 это публичный
+[web.RequestKey](https://docs.aiohttp.org/en/stable/web_reference.html#aiohttp.web.RequestKey);
+[source Request.__setitem__](https://github.com/aio-libs/aiohttp/blob/v3.14.5/aiohttp/web_request.py)
+подтверждает NotAppKeyWarning для первого строкового ключа. Это адаптация
+интеграции к выбранному transport, а не изменение auth policy.
+
+В src/bot/webapp/dependencies.py определить общие typed RequestKey[User] и
+RequestKey[WebAppAuthResult]; auth/api и все читатели/писатели/tests используют
+**те же экземпляры** из одного модуля. Не создавать повторные RequestKey с
+тем же именем в отдельных fixtures. Избежать circular import dependencies↔auth
+через TYPE_CHECKING/forward annotation; при реальной необходимости допустимо
+вынести только dataclass WebAppAuthResult в нейтральный types module,
+сохранив прежний import/export для callers. Не подменять типы на Any ради mypy.
+
+Область правок: эти две константы, механические request indexing/get и
+соответствующие fixtures/readers/unit/integration compatibility tests/docs.
+Это явно допускает необходимые внутренние изменения auth.py/api.py в рамках
+TASK-0135. Auth extraction/validate_init_data/HMAC/TTL, user load/create/touch,
+saved language, 401/200 outcomes, JSON/API DTO и middleware order не менять.
+Ключ **user внутри подписываемого initData/JSON остаётся строковым**: мигрирует
+только server request context. HTTP headers/query/payload names не трогать.
+Application AppKey для settings/limits/ARQ и сторонние key contracts не менять.
+
+Никакого dual string/typed fallback или двойной записи «для совместимости»,
+монкипатча aiohttp/private seen-key state, подавления NotAppKeyWarning,
+изменений filterwarnings или порядка тестов для сокрытия первого отказа.
+Глобальный grep всех request context readers/writers, включая fixtures обоих
+root/subapp paths, обязателен. Исправление fixture, которая инжектирует User,
+должно следовать production context contract, а не обходить настоящую auth.
+
+Добавить/расширить обычную regression через настоящие app factories и
+подписанный synthetic initData: первый допустимый request успешен и видит
+правильные User/auth identity/profile; missing/invalid/expired остаются401.
+Standalone и mounted entry paths, saved-language и обычный add сохранить.
+Выполнить соответствующий signed-request набор отдельно в **свежем процессе**
+при прежнем warnings=error на Python3.11/3.12, затем общий suite/CI. Не
+полагаться на то, что предыдущий тест уже зарегистрировал строковый ключ
+в upstream once-per-key состоянии. Не обнулять это private состояние.
+
+Остальные ограничения override/triage/compatibility gate/session/submit/CI
+сохраняются. Если нужен другой source adaptation или смена поведения — новый
+точный вопрос до расширения scope. Production/deploy не разрешён.

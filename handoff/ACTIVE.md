@@ -9,12 +9,16 @@
 [Issue #83](https://github.com/nmetluk/whois-watcher/issues/83).
 Основание — обязательный отдельный аудит после крупного раздела в AGENTS.md.
 TASK-0104–0110 приняты в main; новая сессия отличается от автора реализации.
-Начать с чистого актуального main через новый claim --owner codex; ветка
-`task/0134-audit-webapp-0104-0110`, один новый audit-only PR.
+Предыдущая аудиторская сессия прервалась с системным флагом возможного
+киберриска. Владелец поручил новый запуск; границы уточнены в task.
+Claim уже опубликован (`50399fc`): продолжить существующую ветку
+`task/0134-audit-webapp-0104-0110` в собственном clone, без повторного claim.
+Интегрировать актуальный main обычным merge, один audit-only PR (ещё не открыт).
+Черновики сохранить и перепроверить, старые экспериментальные scripts не запускать.
 
 Проверить security/ownership/auth/privacy, architecture/async/anti-drift,
 SQL/large portfolio, реальные contracts/UX/tests, dependencies/supply chain,
-cross-platform/docs/CI. Synthetic evidence и точный audited SHA обязательны.
+cross-platform/docs/CI. Ссылки на код/обычные regression tests и точный audited SHA обязательны.
 Отчёт — handoff/audits, каждый подтверждённый finding — open task или связь
 с существующим. Реализацию fixes не начинать. Полный scope/DoD — в task.
 Следующие фичи (включая TASK-0111) и общий аудит TASK-0129 пока не назначены;
@@ -22,6 +26,9 @@ cross-platform/docs/CI. Synthetic evidence и точный audited SHA обяз�
 реализованными. Не читать production данные, не менять код продукта,
 workflows/lockfiles/schema/auth/CORS/TTL и секреты, не выполнять deploy.
 
+Scope продолжения — review своего кода, обычные локальные тесты и сверка
+advisories/lockfiles. Демонстрации эксплуатации/истощения ресурсов и внешние
+проверки не поручены. Полный текст и пути сохранённых drafts — в task.
 Результат — audit + session + submit + CI финального SHA на review.
 Самостоятельного merge/deploy нет. Архитектор определит очередь по аудиту.
 Сессии автора TASK-0110 новое исполнение сейчас не поручено.

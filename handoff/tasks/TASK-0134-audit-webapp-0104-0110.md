@@ -28,8 +28,9 @@ service-core/release TASK-0129 с его будущими зависимостя
 Все 19 принятых рекомендаций и TASK-0111…0131 остаются в плане.
 
 Выполнить в отдельной свежей сессии, не в сессии автора реализации.
-Роль исполнителя здесь — аудитор. Новый clean clone актуального main,
-hooks, claim --owner codex, ветка `task/0134-audit-webapp-0104-0110`, один PR.
+Роль исполнителя здесь — аудитор. При первом запуске: clean clone актуального
+main, hooks и claim --owner codex. При возобновлении применять раздел ниже:
+существующая ветка `task/0134-audit-webapp-0104-0110`, один PR.
 Сохранить прежние checkout. Проверять актуальный GitHub/code, а не только
 предыдущие отчёты и зелёные checks. Точный базовый commit зафиксировать
 в отчёте; изменения main за время аудита не объявлять проверенными автоматически.
@@ -45,9 +46,10 @@ IP/NS/DNS partial failures и безопасная static WebApp раздача)
 
 Проверить минимум следующие направления:
 
-1. Security/privacy: authenticated root+subapp read/write routes, HMAC/TTL/
-   tampered initData, user ownership на обоих концах связей, ID validation,
-   foreign/missing indistinguishability, SQL/literal search, CSV injection,
+1. Корректность защитных проверок по исходному коду и обычным тестам:
+   authenticated root+subapp routes, проверка подписи/срока тестового initData,
+   user ownership на обоих концах связей, ID validation, одинаковые ответы
+   для отсутствующих/чужих записей, literal search и безопасный CSV export,
    multipart/body/record caps/chunked upload, transaction rollback при queue/DB
    failure, safe filenames/HTML/static paths/CORS. Проверить публичные ошибки/
    logs на отсутствие secrets/notes/WHOIS контактов. Не публиковать реальные
@@ -64,16 +66,19 @@ IP/NS/DNS partial failures и безопасная static WebApp раздача)
 4. Tests/UX: реальные entry paths через root/subapp + App, RU/EN/saved language,
    loading/error/empty/pending/retry/malformed/late/unmount guards, back/page/
    scroll, counters после mutation, null links/unknown caches/ambiguous WHOIS.
-   Проверить силу регрессий, не только test counts. Для важных подозрений —
-   конкретный synthetic repro и/или mutation, без публикации мутаций в src.
+   Проверить силу регрессий, не только test counts. Для спорного поведения —
+   ссылки на код и результаты обычного локального regression test, без
+   нагрузочных или эксплуатационных демонстраций.
    Mobile-width localhost smoke допустим с synthetic данными; реальный
    Telegram Android/iPhone не объявлять проверенным без наблюдения.
 5. Dependencies/supply chain: текущие uv.lock/package-lock и используемые
    Python/Node/CI pins; выполнить доступные audit инструменты на текущем lock,
    классифицировать runtime/build/dev/CI exposure. Исторические 18 tooling
    advisories при 0 runtime в TASK-0104 — вход аудита, не текущий результат.
-   Проверять актуальные advisories по первичным источникам; версии/зависимости
-   самостоятельно не обновлять. Отделить exploitability от числа advisories.
+   Проверять актуальные advisories по первичным источникам и сопоставлять
+   версии/использование с lockfile/кодом. Демонстрации эксплуатации не нужны;
+   версии/зависимости самостоятельно не обновлять. Отделить наличие advisory
+   от подтверждённого использования затронутой функции.
 6. Cross-platform/docs/operations: pathlib/stdlb handoff, Windows/macOS/Linux
    обязательный путь, кодировки/newlines, документация release/backup gate,
    реальные release/deploy ограничения, VDS routing/forks/read-only permissions/
@@ -89,9 +94,8 @@ IP/NS/DNS partial failures и безопасная static WebApp раздача)
   реализовано по плану (history/freshness/ICS/read receipts) без выдачи
   каждой будущей фичи за новый дефект.
 - На каждый подтверждённый finding: severity + path/line/SHA + trigger +
-  actual/expected impact + воспроизводимый synthetic evidence + remediation/
-  проверка. Не записывать предположения как доказанные дефекты. Возможные
-  проблемы без repro/исследования — отдельно unresolved с точным ограничением.
+  actual/expected impact + проверяемая ссылка на код/обычный тест + remediation/проверка. Не записывать предположения как доказанные дефекты. Возможные
+  проблемы без достаточных доказательств — отдельно unresolved с ограничением.
 - Каждый новый finding превращается в отдельный open task через handoff.py
   new (заголовок/slug/area/depends и конкретные scope/tests/DoD/severity/ссылка
   на audit); сформировать tasks в том же audit PR, не claim/implement их.
@@ -106,11 +110,11 @@ IP/NS/DNS partial failures и безопасная static WebApp раздача)
 
 Это audit-only PR: отчёт/постановки/INDEX/session, без правок src/webapp
 продукта, workflows, lockfiles, схемы/миграций, auth/CORS/TTL и секретов.
-Воспроизведения можно выполнять в /tmp/отдельном clone/временной БД, всё
-нужное для повторения описать в git. Случайные локальные мутации восстановить,
-не публиковать их как исправление. Чужие checkout не трогать.
+Обычные регрессионные тесты можно выполнять в собственном clone/временной
+БД с синтетическими фикстурами, методику описать в git. Рабочие копии других
+сессий не изменять. Прежние экспериментальные скрипты не запускать.
 
-Проверки: релевантные независимые synthetic tests/repros, frontend test/build,
+Проверки: релевантные обычные локальные regression tests, frontend test/build,
 полный CI PostgreSQL/Redis на точном head, handoff validate/INDEX, локальные
 Markdown links, git diff --check и hooks. Если инструмент недоступен — честно
 отметить, не подменять доказательство старым отчётом. Не писать одинаковый
@@ -122,3 +126,45 @@ submit TASK-0134 --pr URL --session PATH, отдельный status commit, пр
 CI его SHA и вернуть PR архитектору. Самостоятельного merge/deploy, чтения
 production данных/ручного Telegram через реальные credentials и старта
 TASK-0111/других fixes нет. Следующий порядок определит архитектор по аудиту.
+
+
+## Возобновление после прерванной сессии — 2026-12-10
+
+Владелец поручил проверить постановку и запустить новую сессию TASK-0134.
+Предыдущая сессия завершилась системным сообщением о возможном киберриске;
+конкретный фрагмент не указан. Это не заключение аудита и не доказательство
+дефекта продукта. Ниже зафиксированы уточнённые границы продолжения.
+
+Это проверка качества и корректности принадлежащего владельцу репозитория
+`nmetluk/whois-watcher`: чтение кода, сопоставление контрактов, существующие
+unit/integration/frontend tests и обычные небольшие тестовые фикстуры.
+Новые эксплуатационные демонстрации, сценарии истощения памяти/CPU,
+compressed-body stress и проверки внешних/production систем не поручены.
+Проверки зависимостей ограничены advisory/lockfile/кодом, без выполнения
+примеров эксплуатации. Обнаруженный риск достаточно описать со ссылкой на
+код/первичный advisory и отметить недостающую проверку. Недоступные проверки
+остаются явными ограничениями; защита среды продолжает действовать.
+
+Claim уже опубликован: `50399fcbe3d25e03032df9b62f80accf4cc2b85d`,
+ветка `task/0134-audit-webapp-0104-0110`, status claimed. Повторный claim,
+новая task-ветка или дублирующий Issue не нужны; PR пока не открыт.
+В собственном чистом clone получить существующую ветку, установить hooks,
+интегрировать актуальный origin/main обычным merge без переписывания истории.
+Сохранить audited base SHA; административные изменения постановки отделить
+от изученного продуктового кода.
+
+Незавершённые материалы находятся в `/tmp/ww-audit-0134-fn3e2ZUo`:
+изменённый audit report/INDEX и черновики TASK-0135…0142; дополнительно есть
+`/tmp/ww-audit-0134-report.md`. Разрешено только прочитать и перенести нужные
+документы в свой clone. Не считать черновые severity/findings проверенным
+результатом: сверить их с кодом и обычными тестами, убрать лишние детали
+экспериментальных сценариев, явно разделить наблюдения/предположения.
+Старые scripts из /tmp не запускать. Исходные материалы оставить нетронутыми.
+Номера 0135…0142 уже заняты локальными draft-файлами: не создавать другие
+задачи с теми же номерами. Перед публикацией сверить GitHub на новые задачи.
+
+Результат остаётся audit-only PR с отчётом/обоснованными follow-up tasks,
+новым session, validate/CI/submit по существующему workflow. Исправление кода,
+production deploy и новые фичи не поручены. При повторном ограничении среды
+записать точный остановленный шаг/ограничение и вернуть доступный результат
+в GitHub; не искать способ отключить или обойти защиту.

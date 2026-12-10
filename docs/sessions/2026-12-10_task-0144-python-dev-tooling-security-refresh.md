@@ -131,3 +131,17 @@ Node145/комплексный audit146/conditional143 не брались. Ар
 [compatibility decision/results](https://github.com/nmetluk/whois-watcher/issues/101#issuecomment-7598797070).
 Собственные loopback PostgreSQL/Redis остановлены после обеих full suites;
 проверялись только synthetic данные и существующие dev migrations.
+
+## Published code CI и submit
+
+Code/validated head `5f32522d5757fb0ad3c1db42e63f75b9f57c579e`:
+[full CI success](https://github.com/nmetluk/whois-watcher/actions/runs/48636096075)
+— **2123 backend /380 frontend**, Ruff/Black/mypy, lint0/tsc/build/icon check и
+реальные PostgreSQL/Redis/migration gates.
+[Handoff success](https://github.com/nmetluk/whois-watcher/actions/runs/48636095972).
+[Issue full evidence](https://github.com/nmetluk/whois-watcher/issues/101#issuecomment-7598926258).
+PR102 non-draft. Canonical CLI submit проверил code SHA и записал
+validated_head_sha/in_review. Отдельный status/evidence commit сохраняет эту
+привязку; полный CI его конечного SHA проверяется отдельно, затем результат
+публикуется в PR/Issue и передаётся архитектору. Submit не повторяется ради
+SHA коммита статуса. Самостоятельных merge/done/deploy/следующих задач нет.

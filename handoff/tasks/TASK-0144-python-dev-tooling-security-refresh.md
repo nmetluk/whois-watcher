@@ -1,7 +1,7 @@
 ---
 id: TASK-0144
 title: Python dev tooling: security refresh и compatibility
-status: claimed
+status: in_review
 milestone: webapp-audit-followup
 adr: ""
 area: infra
@@ -12,6 +12,7 @@ session: docs/sessions/2026-12-10_task-0144-python-dev-tooling-security-refresh.
 pr: https://github.com/nmetluk/whois-watcher/pull/102
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/101
+validated_head_sha: 5f32522d5757fb0ad3c1db42e63f75b9f57c579e
 ---
 
 # TASK-0144 — Python dev tooling security refresh

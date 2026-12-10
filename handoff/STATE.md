@@ -880,3 +880,23 @@ PR #67 слит в main 2026-12-08; маршрутизация уже работ
 TASK-0133 на усиление CLI. Обсуждение — [Issue #68](https://github.com/nmetluk/whois-watcher/issues/68).
 Код задачи выполняется отдельной сессией; архитектор принимает будущий PR.
 Отчёт: `docs/sessions/2026-12-08_architect-handoff.md`.
+
+
+## Вопросы аудита TASK-0134 — 2026-12-10
+
+Новая отдельная сессия возобновила существующий claim, интегрировала main
+`693bec09` обычным merge и подготовила audit-only результаты:
+[аудит](audits/AUDIT-2026-12-10-webapp-0104-0110.md),
+[session](../docs/sessions/2026-12-10_task-0134-webapp-audit-resume.md).
+Заключение — fix-then-go; F01 high по runtime advisory/code evidence,
+F02–F08 по коду и обычным локальным regression tests. Предыдущие
+экспериментальные scripts не запускались, их детали не перенесены.
+TASK-0135…0142 остаются open, без назначения/claim/реализации.
+
+Архитектору нужно определить DB↔queue/recovery гарантию F04 (TASK-0138):
+enqueue-before-commit не атомарен с rollback, а простой перенос после commit
+не сохраняет прежний queue-failure rollback контракт. Также согласовать
+API rate budgets/failure policy F08 (TASK-0142) и порядок security refresh/
+fixes. Схему/outbox и приоритеты аудитор самостоятельно не выбирает.
+ACTIVE/план/приёмка этапа не меняются; review/merge и следующие назначения —
+за архитектором. Production/внешние системы не проверялись и не менялись.

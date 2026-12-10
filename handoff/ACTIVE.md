@@ -5,51 +5,46 @@
 
 ## Исполнителю
 
-Назначена **[TASK-0139 — runtime contract портфеля](tasks/TASK-0139-webapp-portfolio-runtime-contract.md)**,
-[Issue #91](https://github.com/nmetluk/whois-watcher/issues/91).
-TASK-0136 принят. TASK-0139 возвращена после review в существующий
-[PR #92](https://github.com/nmetluk/whois-watcher/pull/92), ветка
-`task/0139-webapp-portfolio-runtime-contract`. Новый claim/ветку/PR не
-создавать; интегрировать актуальный main обычным merge, CLI in_review →
-claimed. Предыдущие ветки и чужие checkout сохранить.
+Назначена **[TASK-0142 — серверные лимиты WebApp API](tasks/TASK-0142-webapp-api-rate-limits.md)**,
+[Issue #93](https://github.com/nmetluk/whois-watcher/issues/93).
+TASK-0139 принят. Clean актуальный main/hooks/new claim --owner codex,
+ветка `task/0142-webapp-api-rate-limits`, один новый PR. Предыдущую ветку
+портфеля/чужие checkout сохранить.
 
-Исправить P2: reader отклоняет строковый whitespace SSL issuer, который
-настоящие X.509 parser/cache/producer сохраняют буквально, и скрывает весь
-портфель. Согласовать именно reader с wire string contract, без изменений
-SSL parser/cache/API. Добавить parser/ORM/HTTP fixture→frontend regression.
-Также P3: четыре missing Wishlist field cases имеют filter=all в envelope
-и падают на query mismatch до item reader; валидный wish control и точные
-negative/mutation checks. Полный scope — в task и
-[review](https://github.com/nmetluk/whois-watcher/pull/92#pullrequestreview-6279825642).
-TASK-0142 и следующие задачи пока не назначаются.
+Принятые budgets:read120/min,write30/min, add+Wishlist100/h, import5 файлов/
+сутки, export5/min, positive Limits/env. После auth, до body/business SQL/
+queue; shared Redis/typed DI/atomic multi-budget admission с fixed TTL
+windows.429rate_limited/Retry-After; Redis missing/down/timeout→503
+rate_limit_unavailable/fail closed. ROOT health/static/webhook/OPTIONS вне
+limiter, HEAD/export учитывается. RU/EN retry на существующих API error
+paths, без потери ввода/File/state и автоматического повтора mutations.
+Полный route/window/accounting/DI/frontend/testing контракт — в task.
 
-Typed runtime reader на настоящей fetchPortfolio boundary: malformed200
-становится RU/EN error/retry, не empty/fake counts. Явные tracked/Wishlist
-DTO и page/query contracts по реальным producers. У legacy portfolio wish
-без group нет filter/sort/q echo — только для этой ветки явно поддержать
-отсутствие; tracked echo обязательно. Сохранить cache null/DENIC unknown,
-negative Wishlist IDs, request state/page correction/back/scroll/late guards.
-Canonical producer/HTTP fixtures + реальные fetch/App regression tests.
-Полный контракт и DoD — в task, этот абзац их не заменяет.
-
-Lock/override/RequestKey/ID/bulk/active Limits и все0104–0110/auth/transport/
-FSM/ARQ guards сохраняются. Только обычные synthetic локальные tests.
-Production/schema/migrations/deploy/workflows/VDS/Node lock/icon assets/
-auth policy не меняются. Новый review-fix session + code CI/submit/status commit/
-CI конечного SHA на review. Самостоятельного merge/deploy и следующих
-задач нет.
+Locks/override/RequestKey/ID/bulk/active Limits/portfolio и все0104–0110/auth/
+transport/FSM/ARQ guards сохраняются. Только обычные bounded synthetic
+локальные tests с малыми budgets/своим Redis. Production/schema/migrations/
+deploy/workflows/VDS/Node lock/icon assets/HMAC/TTL/origins не меняются;
+только expose Retry-After допускается по прежнему origin. Новый session,
+code CI→submit→status commit→CI конечного SHA→review. Самостоятельного
+merge/deploy и следующих задач нет.
 
 ## Очередь после текущей приёмки
 
-Предварительно: 0142→0138→0140→0141→0144, каждое назначение отдельно.
+Предварительно: 0138→0140→0141→0144, каждое назначение отдельно.
 TASK-0143 — снятие metadata exception по условиям upstream; не скрывать.
-F01/F02/F03 закрыты в коде main; F04–F08 остаются open, F05 — текущая0139.
-TASK-0144 сохраняет Python dev-only advisories, решения F04/F08 —
-TASK-0138/0142. Старый план19рекомендаций/TASK-0111…0131 и общий audit0129
-сохранены. Fix-then-go не означает production-ready: release/backup gate
-остаётся, production текущими merge не обновлялся.
+F01/F02/F03/F05 закрыты в коде main; F04/F06/F07/F08 open, F08 — текущая0142.
+TASK-0144 сохраняет Python dev-only advisories, F04 — TASK-0138 с отдельным
+ADR/schema review до миграции. План19рекомендаций/TASK-0111…0131 и общий
+0129 сохранены. Fix-then-go не означает production-ready: release/backup
+gate остаётся, production текущими merge не обновлялся.
 
 ## Завершено
+
+- TASK-0139: [PR #92](https://github.com/nmetluk/whois-watcher/pull/92), merge
+  `9c797263b3dd3be283e5b975693388fae6c1bd2e`. F05 закрыт в коде main:
+  typed runtime portfolio contract/real producer fixtures/error/retry/state
+  guards; SSL issuer P2/Wishlist negative tests P3 исправлены до merge.
+  Exact-head CI1926 backend +277 frontend зелёный, CLI done подтвердил merge.
 
 - TASK-0136: [PR #90](https://github.com/nmetluk/whois-watcher/pull/90), merge
   `604ce32f3fe3cea81da92781c1c510c7bbe61a23`. F02 закрыт в коде main:
@@ -103,7 +98,7 @@ TASK-0138/0142. Старый план19рекомендаций/TASK-0111…0131
 
 ## Архитектору
 
-Принять TASK-0139 по actual producer/HTTP DTO, runtime validation и
-реальным fetch/App error/retry/state guards на точном CI. Затем отдельное
-назначение0142. Не терять TASK-0143/0144; перед TASK-0138 конкретный ADR/schema
-остаётся на review. После полного service-core/release — общий TASK-0129.
+Принять TASK-0142 по настоящему Redis/signed factories/admission ordering,
+TTL/multi-budget accounting/error contracts и frontend state/retry на точном
+CI. Затем отдельное назначение0138 с предварительным конкретным ADR/schema
+review. Не терять TASK-0143/0144; после полного service-core/release общий0129.

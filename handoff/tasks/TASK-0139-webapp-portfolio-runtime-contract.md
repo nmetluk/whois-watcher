@@ -1,7 +1,7 @@
 ---
 id: TASK-0139
 title: WebApp: runtime contract портфеля
-status: in_review
+status: done
 milestone: webapp-audit-followup
 adr: ""
 area: code
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/92
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/91
 validated_head_sha: a7f45d46410b7740e049fcaa14b405ee0f3105de
+merge_commit: 9c797263b3dd3be283e5b975693388fae6c1bd2e
 ---
 
 # TASK-0139 — WebApp: runtime contract портфеля

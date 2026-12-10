@@ -5,9 +5,31 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-10 · TASK-0139 / PR #92 возвращена на точечную доработку: P2 valid SSL issuer и P3 negative Wishlist fixture. PR открыт, merge не выполнялся. TASK-0136 принят; production не обновлялся.
+**Обновлено:** 2026-12-10 · TASK-0139 / PR #92 принят и слит (`9c79726`), CLI done подтвердил merge. F05 закрыт в коде main; назначена TASK-0142 / Issue #93. Production не обновлялся.
 
-## Текущее ревью TASK-0139 — 2026-12-10
+## Текущее назначение после portfolio contract — 2026-12-10
+
+- Принят head `f148a3edc6ff788acdb8d50568a1d5d32d26485b`, merge
+  `9c797263b3dd3be283e5b975693388fae6c1bd2e`. P2/P3 закрыты: literal SSL
+  issuer string contract + real parser/ORM/HTTP/frontend fixture, независимые
+  Wishlist negative controls/mutation evidence. Exact-head CI1926 backend/
+  277 frontend, PostgreSQL/Redis/lint/types/build/handoff зелёные. Независимо
+  локально2 HTTP producer tests/все277 frontend tests/build прошли.
+  [Отчёт](../docs/sessions/2026-12-10_architect-accept-task-0139.md).
+- F05 закрыт: strict runtime portfolio boundary/typed tracked-Wishlist DTO,
+  page/query echo/legacy exception, RU/EN error/retry вместо fake empty,
+  state/page/back/scroll/late guards и shared actual-producer fixtures.
+- Единственное новое назначение — TASK-0142 / Issue #93, clean main/hooks/
+  new claim/branch/PR. Утверждённые read/write/add/import/export budgets,
+  fixed TTL windows/shared Redis/atomic admission/typed DI после auth до
+  body/business SQL,429/Retry-After и503fail-closed; HEAD/exempt routes,
+  UI errors/input/File/state/manual retry — полный контракт в task.
+- F01/F02/F03/F05 закрыты в main, F04/F06/F07/F08 open. Очередь после142:
+  138→140→141→144. TASK-0143 conditional upstream removal и TASK-0144 dev
+  advisories/план19рекомендаций/общий0129 сохраняются. Locks/override/
+  RequestKey/auth/bulk/portfolio/VDS/schema сохранены; production не обновлён.
+
+## Первое ревью TASK-0139 — 2026-12-10 (история, исправлено до merge)
 
 - Проверен head `2254756077cc5e7b629a900b8668c4d0da8993ca` PR #92.
   Exact-head CI/Handoff зелёные:1926 backend и266 frontend. Независимо

@@ -30,7 +30,7 @@ residuals. Это tooling inventory, не доказанные production incide
 Сверить текущие первичные advisories/release metadata, подобрать исправленный
 поддерживаемый Black/pytest и связанные pytest-asyncio/plugins/pre-commit
 constraints. Нынешние Black<26/pytest<9 не ослаблять молча; обосновать новые
-границы и миграции fixtures. Node/ESLint — TASK-0141, не смешивать.
+границы и миграции fixtures. ESLint code/CI — TASK-0141, Node dev security refresh — TASK-0145; не смешивать.
 
 Сохранить frozen reproducibility, Python3.11/3.12, strict warnings/mypy и
 anti-drift/реальный PostgreSQL+Redis suite. Не выключать tests/warnings/rules

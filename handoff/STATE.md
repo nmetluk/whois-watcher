@@ -5,9 +5,37 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-10 · TASK-0138 / PR #96 принята и слита (e956013), CLI done подтвердил merge. F04 закрыт в коде main; назначена TASK-0140 / Issue #97, пакетные SQL операции WebApp import. Production не обновлялся.
+**Обновлено:** 2026-12-10 · TASK-0140 / PR #98 принят и слит (bfb589e), CLI done подтвердил merge. F06 закрыт в коде main; назначена TASK-0141 / Issue #99, ESLint code/hooks fixes + обязательный CI gate. Node dev residuals отдельно в open/unassigned TASK-0145. Production не обновлялся.
 
-## Текущее назначение после durable intent — 2026-12-10
+## Текущее назначение после batch import SQL — 2026-12-10
+
+- Принят head `03eba2e56e5a55be9472b5c1e2c7b6d63b53d7c4`, merge
+  `bfb589ec92750b6930388c495200591fbdf7958b`. Exact-head CI2123 backend/
+  345 frontend, PostgreSQL/Redis/migration/lint/types/build/Handoff зелёные;
+  независимо локально80 unit/HTTP/mock-boundary tests прошли, validate141/diff
+  чистые. Real PG/Redis execution проверен по CI, локально не повторялся.
+  [Review](https://github.com/nmetluk/whois-watcher/pull/98#pullrequestreview-6286340215),
+  [отчёт](../docs/sessions/2026-12-10_architect-accept-task-0140.md).
+- F06 закрыт в main: shared validation, typed bounded chunks/один owner lock-
+  count/actual IDs/input order/quota, parent expiry policy/per-subscription I,
+  whole-batch rollback/unknown commit/cancellation/ARQ receipt сохранены.
+  Fresh baseline cold1/10/20 SQL9/90/180→7/7/7 при chunk200; PG cap4 sizes
+  подтверждают рост только по chunks. Это не latency/throughput SLA.
+- Назначена только TASK-0141 / Issue99: clean main/hooks/claim/одна ветка/PR,
+  исправить source/hooks/typed lint и обязательный existing WebApp CI lint
+  с нулевым warning budget, сохранив test/build/VDS/forks/guard behavior.
+  Fresh local baseline31 errors/15 warnings, npm lint exit1 ожидаем и не
+  относится к приёмке140; существующий CI ещё не проверяет frontend ESLint.
+- Node dev advisory residuals0135 выделены CLI в TASK-0145 (open/unassigned),
+  чтобы lint-only141 не закрывал security inventory. Python dev0144 и
+  conditional override0143 сохранены; очередность144/145 уточняется отдельным
+  назначением после141. Изменения dependencies/locks в141 по умолчанию не нужны.
+- F01/F02/F03/F04/F05/F06/F08 закрыты в main, F07 open; план19рекомендаций/
+  общий0129 сохранены. Production/миграции/deploy не выполнялись и не поручены,
+  release/verified backup gate остаётся. Остальные auth/rate/locks/VDS/assets
+  guards и ADR047 не меняются.
+
+## Назначение после durable intent — 2026-12-10 (история)
 
 - Принят конечный head `74ffd2998f818f0223a0e7f619aaa851b8c9098c`, merge
   `e95601305286d4224b2a1975802094184da7d5fc`. Exact-head CI2095 backend/

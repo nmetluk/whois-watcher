@@ -42,8 +42,12 @@ F08 закрыт в коде main.
 TASK-0138 принят 2026-12-10: PR #96 / merge `e956013` — ADR047 durable intents,
 SQL receipt/recovery/download eligibility/commit outcomes/ops health; followup
 identity и diagnostics P2 закрыты до merge. F04 закрыт в коде main, exact-head
-CI2095backend/345frontend зелёный. Следующее назначение — TASK-0140 / Issue #97:
-пакетные SQL операции WebApp import без изменения гарантий0138. F06/F07 открыты.
+CI2095backend/345frontend зелёный.
+TASK-0140 принят 2026-12-10: PR #98 / merge `bfb589e` — typed bounded batch SQL,
+actual IDs/input order/quota/atomic T-C-I, cold10rows90→7 SQL; F06 закрыт в коде
+main, CI2123backend/345frontend зелёный. Следующее назначение — TASK-0141 /
+Issue #99, ESLint code/CI gate; F07 открыт. Node dev security residuals отдельно
+в open/unassigned TASK-0145, lint-приёмка их не закрывает.
 TASK-0143 сохраняет metadata override removal, TASK-0144 — Python dev-only
 security tooling follow-up. Порядок исправлений — ACTIVE/STATE, каждый
 таск назначается отдельно. Принятый аудит

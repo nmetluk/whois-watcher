@@ -5,44 +5,53 @@
 
 ## Исполнителю
 
-Назначена **[TASK-0140 — пакетные SQL операции WebApp import](tasks/TASK-0140-webapp-import-batch-sql.md)**,
-[Issue #97](https://github.com/nmetluk/whois-watcher/issues/97).
-TASK-0138 принят и слит в PR #96, merge
-`e95601305286d4224b2a1975802094184da7d5fc`; CLI done подтвердил merge.
+Назначена **[TASK-0141 — восстановить ESLint gate](tasks/TASK-0141-webapp-eslint-gate.md)**,
+[Issue #99](https://github.com/nmetluk/whois-watcher/issues/99).
+TASK-0140 принят и слит в PR #98, merge
+`bfb589ec92750b6930388c495200591fbdf7958b`; CLI done подтвердил merge.
 
-Чистая отдельная копия от свежего main, hooks и CLI claim TASK-0140 --owner
-codex; одна новая ветка `task/0140-webapp-import-batch-sql` и один PR.
-Прежнюю задачу/ветку138 и чужие checkout сохранить, другие задачи не брать.
-Сначала прочитать актуальные task/STATE/AGENTS и принятый ADR047/design.
+Clean отдельная копия от свежего main, frozen dependencies/hooks и CLI claim
+TASK-0141 --owner codex; одна новая ветка `task/0141-webapp-eslint-gate`, один PR.
+Старую задачу140 и чужие checkout сохранить, другие задачи не брать.
 
-Scope: typed batch path WebApp import, пакетные repository reads/actual-created
-writes/cache ensure/intent stage с bounded chunking и одной writer transaction.
-Не N SELECT/count/refresh/flush по числу строк. Сохранить исходный порядок,
-точные statuses/summary/duplicates-before-limit/quota/ownership/PSL и ADR047:
-per-subscription intents, durable atomic commit, без Redis enqueue до commit,
-без coalescing/изменения publisher/recovery/receipt/commit cancellation.
-Полный контракт и query-count/PG/HTTP/ARQ regressions — в task.
+Свежий baseline после140: npm run lint —31 errors/15 warnings. Исправить
+существующие typed code/hooks/реальные lint findings, довести errors/warnings
+до0 и добавить обязательный npm run lint с --max-warnings=0 в существующий
+WebApp CI. Сохранить npm test/build, routing VDS/forks/permissions/timeouts/
+random ports/tmpfs; не ослаблять правила/coverage и не скрывать warnings.
 
-Аудитный baseline60 SQL для10 строк исторический. Измерить текущий baseline
-после merged138 и сравнить query shape/count на небольших разных sizes, без
-нагрузочных/wall-clock SLA. Реальные PostgreSQL commit/new Session/concurrent
-quota/rollback плюс signed standalone/mounted import и прежние regression gates.
+Hooks fixes сохраняют saved language, current-state/input/File/pending/manual
+retry, portfolio query/page/card-back/scroll, late responses/unmount guards.
+Runtime portfolio validation (включая control chars) не ослаблять ради lint.
+Новые App/component regressions — для реально затронутого поведения, через
+настоящие locales/fetch boundaries; не mirror-тесты YAML или стиля кода.
+Полные scope/DoD/baseline rules в task.
 
-Session/PR/Issue evidence, полный зелёный code CI→CLI submit→status commit→
-полный CI конечного SHA→архитектурное review. Сохранять single-add/bot/download/
-Wishlist API, auth/rate/CSV/portfolio/bulk/ID/locks/override/VDS/assets. Миграции,
-production/deploy/внешние или нагрузочные проверки и следующие задачи не назначены.
-Новые архитектурные вопросы/существенный scope expansion сначала в GitHub.
+Product/backend/schema/migrations/UX redesign/lockfile dependency refresh не
+назначены. Node dev advisory refresh вынесен в open/unassigned TASK-0145;
+закрытие lint не означает закрытие dependency residuals. Python dev0144 и
+conditional override0143 сохраняются. Значимые departures сначала в GitHub.
+
+Session/PR/Issue, lint0/test/build/full PG+Redis code CI→CLI submit→status commit
+→полный CI конечного SHA→review. Самостоятельно done/merge/production/deploy/
+внешние или нагрузочные проверки и следующие задачи не выполнять.
 
 ## Очередь после текущей приёмки
 
-Текущая 0140, затем 0141→0144; каждое назначение отдельно после приёмки текущей.
-F01/F02/F03/F04/F05/F08 закрыты в коде main, F06/F07 open. TASK-0143 conditional
-upstream metadata exception removal сохраняется. План19рекомендаций/TASK-0111…
-0131/общий0129 сохранены. Production текущими merge не обновлялся; отдельное
-поручение и fresh verified pg_dump перед deploy/migration остаются обязательны.
+Текущая0141; затем0144 и отдельная0145 после нового назначения. TASK-0145 только
+open backlog, не claim/не реализация сейчас. Conditional0143 сохраняется.
+F01/F02/F03/F04/F05/F06/F08 закрыты в коде main, F07 open. План19рекомендаций/
+TASK-0111…0131/общий0129 сохранены. Production текущими merge не обновлялся;
+отдельное поручение и fresh verified pg_dump перед deploy/migration обязательны.
 
 ## Завершено
+
+- TASK-0140: [PR #98](https://github.com/nmetluk/whois-watcher/pull/98), merge
+  `bfb589ec92750b6930388c495200591fbdf7958b`. Typed bounded import SQL/actual
+  IDs/input order/quota/atomic T-C-I сохранены, cold10rows90→7 SQL при chunk200.
+  Exact-head CI2123 backend/345 frontend зелёный, CLI done подтвердил merge.
+  F06 закрыт в коде main, production не обновлялся.
+
 
 - TASK-0138: [PR #96](https://github.com/nmetluk/whois-watcher/pull/96), merge
   `e95601305286d4224b2a1975802094184da7d5fc`. ADR047 durable subscription intent/

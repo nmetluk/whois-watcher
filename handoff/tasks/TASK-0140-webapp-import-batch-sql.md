@@ -1,7 +1,7 @@
 ---
 id: TASK-0140
 title: WebApp import: пакетные SQL операции
-status: in_review
+status: done
 milestone: webapp-audit-followup
 adr: ""
 area: code
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/98
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/97
 validated_head_sha: 26bdf3b53545da2d23cf3fe27d099bf8abce8dab
+merge_commit: bfb589ec92750b6930388c495200591fbdf7958b
 ---
 
 # TASK-0140 — WebApp import: пакетные SQL операции

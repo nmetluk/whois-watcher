@@ -10,11 +10,12 @@ Clean clone `/tmp/ww-task-0146-auditor`, claim `9e1ad5d`, ветка
 
 Аудит принят архитектором в [PR106 review](https://github.com/nmetluk/whois-watcher/pull/106#pullrequestreview-6289174994),
 merge `b1dadc31a535b1b3082b2eeb992d5333ac04cb1f`, CLI done подтвердил merge.
-Findings **остаются open**, приёмка отчёта не означает их исправление:
-A146-01 → [TASK-0148](../tasks/TASK-0148-settings-active-limits.md), назначена /
-[Issue107](https://github.com/nmetluk/whois-watcher/issues/107);
-A146-02 → [TASK-0149](../tasks/TASK-0149-telegram-sdk-subscription-cleanup.md),
-open/unassigned. Original audited SHA/вывод/evidence ниже сохранены; последующие
+Приёмка отчёта сама по себе не означает исправление findings:
+A146-01 → [TASK-0148](../tasks/TASK-0148-settings-active-limits.md) **закрыт в main**,
+[PR108](https://github.com/nmetluk/whois-watcher/pull/108), merge
+`105dcc454fd00c8f8707e88ecaba50e2adaccc27`, CI2140backend/380frontend зелёный;
+A146-02 → [TASK-0149](../tasks/TASK-0149-telegram-sdk-subscription-cleanup.md)
+**open**, назначена / [Issue109](https://github.com/nmetluk/whois-watcher/issues/109). Original audited SHA/вывод/evidence ниже сохранены; последующие
 product SHA не объявляются проверенными автоматически. Production не обновлялся.
 
 ## Решение: GO для проверенного remediation scope

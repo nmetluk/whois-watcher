@@ -1,7 +1,7 @@
 ---
 id: TASK-0148
 title: Settings: использовать активные Limits приложения
-status: in_review
+status: done
 milestone: webapp-audit-followup
 adr: ""
 area: code
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/108
 created: 2026-12-11
 issue: https://github.com/nmetluk/whois-watcher/issues/107
 validated_head_sha: d8153c479d4c7114d88bf7ae83f761588bd6aa2d
+merge_commit: 105dcc454fd00c8f8707e88ecaba50e2adaccc27
 ---
 
 # TASK-0148 — активные Limits в settings

@@ -5,49 +5,61 @@
 
 ## Исполнителю
 
-Назначена **[TASK-0148 — активные Limits в settings](tasks/TASK-0148-settings-active-limits.md)**,
-[Issue #107](https://github.com/nmetluk/whois-watcher/issues/107).
-Независимый audit TASK-0146 / PR #106 принят, merge
-`b1dadc31a535b1b3082b2eeb992d5333ac04cb1f`; CLI done подтвердил merge.
-GO относится к проверенному remediation scope. Два low findings ещё open:
-A146-01 → TASK-0148, A146-02 → TASK-0149. Аудитор завершает передачу, fixes
-выполняет отдельная исполнительская сессия.
+Назначена **[TASK-0149 — lifecycle подписок Telegram SDK](tasks/TASK-0149-telegram-sdk-subscription-cleanup.md)**,
+[Issue #109](https://github.com/nmetluk/whois-watcher/issues/109).
+TASK-0148 / PR #108 принят, merge `105dcc454fd00c8f8707e88ecaba50e2adaccc27`;
+CLI done подтвердил merge. A146-01 закрыт в коде main. A146-02 из принятого
+независимого audit146 остаётся open до приёмки0149.
 
 Clean отдельный clone от свежего main, frozen dependencies/hooks/CLI claim
-TASK-0148 --owner codex; одна новая ветка `task/0148-settings-active-limits`,
+TASK-0149 --owner codex; одна ветка `task/0149-telegram-sdk-subscription-cleanup`,
 один PR. Предыдущие/чужие checkout сохранить, другие задачи не брать.
 
-Scope: settings handler/service получает активные request.config_dict/
-WEBAPP_LIMITS с ленивым global fallback; user/domain GET/PATCH/POST/legacy
-операции и DTO используют один active config. Public standalone/mounted
-factory limits= до создания app, signed HTTP, оба направления active/global,
-правильные DTO/400 до update+audit, отсутствие global вызова при active и
-настоящий fallback без active. Null/effective/alias/toggle/ownership/auth/
-admission и все прежние guards сохраняются. Полная спецификация — в task.
+Scope: syncTheme возвращает owned disposer и App effect возвращает cleanup;
+проверить соседние setupBackButton/back effect/onClick-offClick и исправить
+аналогичную утечку при source/ordinary regression evidence. Capture точного
+SDK instance/callback, снимать только свои handlers, idempotent cleanup и
+partial/absent SDK fallback без изменения навигации/theme UX. При отсутствии
+optional off-method деактивировать свой callback; физическое удаление без
+метода не обещается. MainButton flows/global Any migration не добавлять.
 
-Миграция не нужна. Не менять policy/schema/worker/outbox/queue/auth/HMAC/TTL/
-CORS/rate/frontend/locks/override/cap/workflows/VDS/forks/assets. Свой session/
-task/INDEX, meaningful regression, frozen Python3.11/3.12/settings/auth, hooks/
-Ruff/Black/mypy/handoff/links/diff и полный PG/Redis/backend/frontend CI.
+Meaningful regression A146-02, настоящий App/StrictMode/Set identities/event
+delivery/unmount/remount/callback replacement/show-hide/partial SDK. Не только
+mock call counts; сохранять все380+tests/lint0/rules/full scope/tsc/build/icon/
+state/late/unmount/pending/query/File/scroll/manual retry guards. Полный scope
+и DoD — task/Issue109. SDK primary methods — официальная Telegram документация.
+
+Frontend SDK bridge/effect/tests, свой session/task/INDEX. Runtime React/fonts/
+icons/locks/engines/browser target/DTO/auth/rate/backend/schema/migrations/outbox/
+workflows/VDS/forks policy не менять. Production/пользовательские данные/external/
+нагрузочные/Telegram-network проверки не назначены; mobile smoke не заявлять.
 Full code CI → CLI submit → status commit → final-SHA CI → review.
-Не self-merge/done/deploy/production migrations/следующая задача. Production/
-пользовательские данные/external/load/Telegram network не входят.
+Не self-merge/done/deploy/следующая задача. Существенный новый дефект/расширение
+scope — точным вопросом с evidence в Issue до такой правки.
 
 ## Очередь после текущей приёмки
 
-После0148 — TASK-0149, cleanup theme и проверка соседнего BackButton lifecycle;
-сейчас open/unassigned, без claim. Conditional0143 (aiohttp metadata override)
-и0147 (pytest/AnyIO cap) тоже open/unassigned. Новая проверка146 не заменяет
-общий release0129, реальный mobile/ops review или verified backup gate.
-План19рекомендаций/TASK-0111…0131 сохранён. Production этими merge не обновлялся;
-future deploy/migration требует отдельного поручения и свежего verified pg_dump.
+Текущая0149 закрывает оставшийся low finding audit146. Conditional0143
+(aiohttp metadata override) и0147 (pytest/AnyIO cap) open/unassigned. После0149
+архитектор отдельно назначает следующий шаг принятого плана; сейчас не брать
+следующие фичи. План19рекомендаций/TASK-0111…0131 и общий release0129 сохранены.
+GO audit146 не заменяет реальный mobile/ops review или verified backup gate.
+Production этими merge не обновлялся; future deploy/migration требует отдельного
+поручения и свежего verified pg_dump.
 
 ## Завершено
 
+- TASK-0148: [PR #108](https://github.com/nmetluk/whois-watcher/pull/108), merge
+  `105dcc454fd00c8f8707e88ecaba50e2adaccc27`. A146-01 закрыт в коде main:
+  active settings Limits/lazy fallback/public factories/DTO/guards. Exact-head
+  CI2140 backend/380 frontend/Handoff зелёный, CLI done подтвердил merge.
+  Независимо205 targeted3.12 и fresh signed3.11 strict2passed. Production не обновлялся.
+
 - TASK-0146: [PR #106](https://github.com/nmetluk/whois-watcher/pull/106), merge
   `b1dadc31a535b1b3082b2eeb992d5333ac04cb1f`. Независимый audit main3fed1e8:
-  GO для проверенного remediation scope, два low findings A146-01/02 сохранены
-  отдельными TASK-0148/0149, новых critical/high/medium не подтверждено.
+  GO для проверенного remediation scope, два low findings сохранены отдельными
+  TASK-0148/0149 (A146-01 теперь закрыт, A146-02 open), новых critical/high/medium
+  аудитом не подтверждено.
   Exact-head CI2123 backend/380 frontend/Handoff зелёный, CLI done подтвердил
   merge. Product/schema/workflows/locks/production не менялись audit PR.
 
@@ -152,8 +164,8 @@ future deploy/migration требует отдельного поручения �
 
 ## Архитектору
 
-Следующее review — TASK-0148 / Issue107. Проверять public app Limits DI,
-два направления active/global на обеих factories, DTO/validation/no-write и
-ленивый fallback; CI конечного head. После приёмки назначить0149 отдельно.
-Не закрывать A146-01/02 по факту приёмки аудита; closure только после merge fixes.
-Не терять conditional143/147, общий0129 и production backup gate.
+Следующее review — TASK-0149 / Issue109. Проверять identity/capture SDK/disposal,
+реальную доставку событий/Set callbacks/StrictMode/unmount/remount/partial SDK и
+сохранение navigation/async guards. CI конечного head. Не закрывать A146-02 до
+merge исправления. Затем отдельно назначить следующий шаг плана; conditional
+143/147, общий0129 и production backup gate сохранить.

@@ -5,9 +5,33 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-11 · Независимый audit TASK-0146 / PR #106 принят и слит (b1dadc3), CLI done подтвердил merge. GO для проверенного scope, два low findings open. Назначена TASK-0148 / Issue #107; TASK-0149 и conditional143/147 open/unassigned. Production не обновлялся.
+**Обновлено:** 2026-12-11 · TASK-0148 / PR #108 принят и слит (105dcc4), CLI done подтвердил merge. A146-01 закрыт в коде main; A146-02 open, назначена TASK-0149 / Issue #109. Conditional143/147 open/unassigned. Production не обновлялся.
 
-## Текущее назначение после независимого аудита — 2026-12-11
+## Текущее назначение после active settings Limits — 2026-12-11
+
+- Принят final head `eb8b2926149ad48fae8d339de7111cbf6dac6239`, merge
+  `105dcc454fd00c8f8707e88ecaba50e2adaccc27`, CLI done подтвердил merge.
+  [Review](https://github.com/nmetluk/whois-watcher/pull/108#pullrequestreview-6289760314),
+  [приёмка](../docs/sessions/2026-12-11_architect-accept-task-0148.md).
+- A146-01 закрыт: общий settings handler использует active WEBAPP_LIMITS и
+  lazy global fallback; сервис/policy/DTO/auth/admission не менялись.17 cases
+  обеих public factories/signed HTTP/active-vs-global/границ/DTO/no-write/
+  aliases/null/false/toggle/fallback/401-429-503 сохранены. Независимо frozen
+  3.12 settings/auth/IDs/bulk205passed (15.30s), fresh3.11 -Werror signed2passed.
+- Final exact-head CI2140backend (343.24s)/380frontend/lint0/types/build/icons/
+  PG/Redis/migrations/Ruff/Black/mypy и Handoff зелёные; actualNode22.23.5.
+  Full local PG/Redis reviewer не повторял, executor/CI limitations сохранены.
+- Назначена только TASK-0149 / Issue109: owned theme disposer→App cleanup и
+  проверка соседнего BackButton lifecycle, actual App/StrictMode/Set/event
+  delivery/idempotency/SDK capture/partial fallback без product UX redesign.
+  Dependencies141/146/148 done; clean main/hooks/frozen/claim/одна ветка/PR.
+  Runtime graph/locks/assets/engines/backend/auth/rate/outbox/CI policy сохранить.
+- A146-02 open до приёмки0149. Conditional143/147/план19рекомендаций/общий0129
+  сохранены, следующие задачи не назначены. Production/миграции/deploy/реальный
+  mobile Telegram smoke не выполнялись; future deploy требует отдельного
+  поручения и свежего verified pg_dump.
+
+## Назначение после независимого аудита — 2026-12-11 (история)
 
 - Принят final head `626bf9e2e7644c9d47be66d1b3c3cbb8be3bf70f`, merge
   `b1dadc31a535b1b3082b2eeb992d5333ac04cb1f`. Audited main

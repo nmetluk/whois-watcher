@@ -75,3 +75,20 @@ ID/auth/HMAC/TTL/CORS/workflows/VDS/schema/icon assets и очередь сох�
 Production/external/нагрузочные проверки, deploy/merge и TASK-0139 не выполнялись.
 Новых вопросов по контракту нет. После code CI — submit с этим новым session,
 отдельный status commit, весь CI конечного SHA и повторное review архитектора.
+
+## Опубликованный code CI и повторный submit
+
+Code head `2bcbaff512d4ebca65b78c200884fac6e7001f56`:
+[полный CI](https://github.com/nmetluk/whois-watcher/actions/runs/48532329611) success —
+1924 backend tests (223.29s),153 frontend tests/build, Ruff/Black/mypy и
+настоящие PostgreSQL/Redis contracts.
+[Handoff](https://github.com/nmetluk/whois-watcher/actions/runs/48532329519) success.
+CLI submit с новым session проверил этот опубликованный head/PR/report/checks
+и сохранил validated_head_sha code head. Далее отдельный status commit должен
+пройти полный CI; exact final SHA/checks передаются в PR/сессию архитектора,
+без повторного submit ради SHA коммита статуса.
+
+Hooks файлов коммита зелёные. Собственные PostgreSQL/Redis повторного review
+остановлены после локальных проверок; чужие сервисы/checkout не изменены.
+Предыдущий отчёт сохранён как история, source/service/repositories/client
+вне active Limits fix не переделывались. PR не мержился, deploy не выполнялся.

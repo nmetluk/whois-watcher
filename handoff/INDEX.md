@@ -29,12 +29,11 @@
 | TASK-0129 | open | audit | — | audit | Аудит завершённого WebApp и выпуска | — |
 | TASK-0130 | open | audit | — | audit | Аудит уведомлений и инцидентов | — |
 | TASK-0131 | open | audit | — | audit | Аудит новых мониторингов и интеграций | — |
-| TASK-0138 | open | webapp-audit-followup | — | code | WebApp: согласовать DB и queue commit boundary | — |
+| TASK-0138 | open | webapp-audit-followup | 047 | code | WebApp: согласовать DB и queue commit boundary | — |
 | TASK-0140 | open | webapp-audit-followup | — | code | WebApp import: пакетные SQL операции | — |
 | TASK-0141 | open | webapp-audit-followup | — | infra | WebApp: восстановить ESLint gate | — |
 | TASK-0143 | open | webapp-audit-followup | — | code | Remove temporary aiohttp override after upstream compatibility | — |
 | TASK-0144 | open | webapp-audit-followup | — | infra | Python dev tooling: security refresh и compatibility | — |
-| TASK-0142 | in_review | webapp-audit-followup | — | code | WebApp API: серверные rate limits по ADR 043 | task/0142-webapp-api-rate-limits |
 | TASK-0001 | done | v0.8.1 | 034 | code | Багфикс wishlist ↔ tracked (авто-промоут) | task/0001-wishlist-tracked-fix |
 | TASK-0002 | done | v0.9.0 | 035 | code | PSL — зависимость tldextract + src/utils/domains.py | task/0002-psl-utils-domains |
 | TASK-0003 | done | v0.9.0 | 035 | code | Схема user_domains (registrable_domain, is_subdomain) + WHOIS-джойны | task/0003-subdomain-schema-whois-joins |
@@ -147,3 +146,4 @@
 | TASK-0136 | done | webapp-audit-followup | — | code | WebApp bulk: фактический count и строгий payload | task/0136-webapp-bulk-actual-count |
 | TASK-0137 | done | webapp-audit-followup | — | code | WebApp: единая валидация диапазона domain ID | task/0137-webapp-domain-id-range |
 | TASK-0139 | done | webapp-audit-followup | — | code | WebApp: runtime contract портфеля | task/0139-webapp-portfolio-runtime-contract |
+| TASK-0142 | done | webapp-audit-followup | — | code | WebApp API: серверные rate limits по ADR 043 | task/0142-webapp-api-rate-limits |

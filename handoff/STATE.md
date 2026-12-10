@@ -5,9 +5,35 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-10 · TASK-0139 / PR #92 принят и слит (`9c79726`), CLI done подтвердил merge. F05 закрыт в коде main; назначена TASK-0142 / Issue #93. Production не обновлялся.
+**Обновлено:** 2026-12-10 · TASK-0142 / PR #94 принят и слит (`b734504`), CLI done подтвердил merge. F08 закрыт в коде main; назначена TASK-0138 / Issue #95, только фаза1 ADR/schema proposal. Production не обновлялся.
 
-## Текущее назначение после portfolio contract — 2026-12-10
+## Текущее назначение после API limiter — 2026-12-10
+
+- Принят head `b5893cebeaf0b48afec860e24f5352052dae096c`, merge
+  `b73450457fabb8fa5f86d6c4b2a29c4692f24c4c`. Exact-head CI1991 backend/
+  337 frontend, PostgreSQL/Redis/lint/types/build/handoff зелёные. Независимо
+  локально81 rate/bulk/auth/producer tests и все337 frontend tests/build прошли.
+  Реальный локальный Redis/PostgreSQL run не повторялся: Docker daemon
+  недоступен, интеграционные gates подтверждены CI. Отчёт:
+  [architect acceptance](../docs/sessions/2026-12-10_architect-accept-task-0142.md).
+- F08 закрыт: auth-before-admission-before-body/business, named/generic/HEAD
+  budgets, one EVAL/read-validate-before-write/fixed TTL/atomic decline,
+  controlled429/503/fail-closed/no side effects, borrowed typed Redis/active
+  Limits и UI machine metadata/RU/EN/manual retry/state guards. Остальные
+  auth/queue/import/validation contracts и locks/override/VDS/schema сохранены.
+- Единственное новое назначение — TASK-0138 / Issue #95, **только фаза1**:
+  clean main/hooks/new claim/branch и один draft PR с proposed ADR047/
+  schema/protocol/caller/UX/migration/test plan +session. До review решения
+  в Issue/PR не менять product/schema/tests/migrations; task claimed,
+  submit/in_review/done пока нет. Продолжение реализации после gate в той
+  же ветке/PR. Нового outbox в main ещё нет, F04 остаётся open.
+- F01/F02/F03/F05/F08 закрыты в main, F04/F06/F07 open. Очередь после полной
+  0138:140→141→144. TASK-0143 conditional upstream removal/0144 dev advisories/
+  план19рекомендаций/общий0129 сохранены. API limiter failure до transaction
+  и publisher failure после будущего durable commit — разные слои, не
+  обходить admission. Production не обновлялся, backup/release gates остаются.
+
+## Назначение после portfolio contract — 2026-12-10 (история)
 
 - Принят head `f148a3edc6ff788acdb8d50568a1d5d32d26485b`, merge
   `9c797263b3dd3be283e5b975693388fae6c1bd2e`. P2/P3 закрыты: literal SSL

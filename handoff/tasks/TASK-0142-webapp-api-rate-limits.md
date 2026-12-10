@@ -1,7 +1,7 @@
 ---
 id: TASK-0142
 title: WebApp API: серверные rate limits по ADR 043
-status: in_review
+status: done
 milestone: webapp-audit-followup
 adr: ""
 area: code
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/94
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/93
 validated_head_sha: 84b8be232af836f8ef435cc53368490b65fe84b3
+merge_commit: b73450457fabb8fa5f86d6c4b2a29c4692f24c4c
 ---
 
 # TASK-0142 — WebApp API: серверные rate limits по ADR 043

@@ -35,8 +35,12 @@ scoped actual counts/atomic rollback/post-commit audit; active app cap P2
 исправлен до merge. F02 закрыт в коде main.
 TASK-0139 принят 2026-12-10: PR #92 / merge `9c79726` — runtime portfolio
 contract/producer fixtures/error-retry-state guards; P2/P3 исправлены до merge.
-F05 закрыт в коде main. Следующее назначение — TASK-0142 / Issue #93;
-F04/F06/F07/F08 открыты.
+F05 закрыт в коде main.
+TASK-0142 принят 2026-12-10: PR #94 / merge `b734504` — shared Redis API
+admission/atomic TTL budgets/controlled errors/owned RU-EN manual retry.
+F08 закрыт в коде main. Следующее назначение — TASK-0138 / Issue #95:
+сначала proposed ADR/schema gate, без product changes до review. F04/F06/F07
+открыты; проектирование outbox не считается его реализацией.
 TASK-0143 сохраняет metadata override removal, TASK-0144 — Python dev-only
 security tooling follow-up. Порядок исправлений — ACTIVE/STATE, каждый
 таск назначается отдельно. Принятый аудит

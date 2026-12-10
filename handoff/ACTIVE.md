@@ -5,40 +5,48 @@
 
 ## Исполнителю
 
-Назначена **[TASK-0142 — серверные лимиты WebApp API](tasks/TASK-0142-webapp-api-rate-limits.md)**,
-[Issue #93](https://github.com/nmetluk/whois-watcher/issues/93).
-TASK-0139 принят. Clean актуальный main/hooks/new claim --owner codex,
-ветка `task/0142-webapp-api-rate-limits`, один новый PR. Предыдущую ветку
-портфеля/чужие checkout сохранить.
+Назначена **[TASK-0138 — DB↔queue boundary](tasks/TASK-0138-webapp-queue-commit-boundary.md)**,
+[Issue #95](https://github.com/nmetluk/whois-watcher/issues/95), **только фаза1:
+конкретный ADR/schema proposal до product changes**. TASK-0142 принят.
+Clean актуальный main/hooks/new claim --owner codex, отдельная ветка
+`task/0138-webapp-queue-commit-boundary`, один draft PR для всей задачи.
+Предыдущую ветку limiter/чужие checkout сохранить.
 
-Принятые budgets:read120/min,write30/min, add+Wishlist100/h, import5 файлов/
-сутки, export5/min, positive Limits/env. После auth, до body/business SQL/
-queue; shared Redis/typed DI/atomic multi-budget admission с fixed TTL
-windows.429rate_limited/Retry-After; Redis missing/down/timeout→503
-rate_limit_unavailable/fail closed. ROOT health/static/webhook/OPTIONS вне
-limiter, HEAD/export учитывается. RU/EN retry на существующих API error
-paths, без потери ввода/File/state и автоматического повтора mutations.
-Полный route/window/accounting/DI/frontend/testing контракт — в task.
+Целевая durable intent + eventual at-least-once гарантия уже утверждена.
+Сейчас подготовить proposed ADR047/design/session: полный caller inventory,
+конкретные table/state/dedup/leases/retention/publisher/recovery/consumer/
+UX/test/migration решения. Рассмотреть также bot download fire-and-forget,
+различие actual Job/None/kept results, crash windows и API admission отдельно
+от publication failure после commit. Схема должна быть reviewable до первой
+миграции. Полный scope/gate — в task.
 
-Locks/override/RequestKey/ID/bulk/active Limits/portfolio и все0104–0110/auth/
-transport/FSM/ARQ guards сохраняются. Только обычные bounded synthetic
-локальные tests с малыми budgets/своим Redis. Production/schema/migrations/
-deploy/workflows/VDS/Node lock/icon assets/HMAC/TTL/origins не меняются;
-только expose Retry-After допускается по прежнему origin. Новый session,
-code CI→submit→status commit→CI конечного SHA→review. Самостоятельного
-merge/deploy и следующих задач нет.
+Разрешены только source review/документы/свой CLI metadata и INDEX; без
+src/webapp/config/migrations/tests/scripts изменений и runnable experiments.
+Proposed ADR не accepted, F04 не закрывать. Draft PR+session+проверки+полный
+CI передать на архитектурное review и остановиться. Task оставить claimed;
+submit/in_review/done и implementation до явного решения в Issue/PR нет.
+После одобрения продолжение той же ветки/PR, новый claim/PR не создавать.
+
+Locks/override/RequestKey/auth/bulk/portfolio/rate/VDS/schema/assets и все
+предыдущие guards сохраняются. Production/external/load/Telegram-network/
+schema execution/migrations/deploy/self-merge и следующие задачи не назначены.
 
 ## Очередь после текущей приёмки
 
-Предварительно: 0138→0140→0141→0144, каждое назначение отдельно.
-TASK-0143 — снятие metadata exception по условиям upstream; не скрывать.
-F01/F02/F03/F05 закрыты в коде main; F04/F06/F07/F08 open, F08 — текущая0142.
-TASK-0144 сохраняет Python dev-only advisories, F04 — TASK-0138 с отдельным
-ADR/schema review до миграции. План19рекомендаций/TASK-0111…0131 и общий
-0129 сохранены. Fix-then-go не означает production-ready: release/backup
-gate остаётся, production текущими merge не обновлялся.
+Предварительно: 0140→0141→0144, каждое назначение отдельно после полной0138.
+TASK-0143 conditional upstream metadata exception removal сохраняется.
+F01/F02/F03/F05/F08 закрыты в коде main; F04/F06/F07 open. F04 — текущая0138,
+пока только design gate. TASK-0144 dev advisories/план19рекомендаций/
+TASK-0111…0131/общий0129 сохранены. Fix-then-go не означает production-ready:
+release/verified backup gate остаётся, production текущими merge не обновлялся.
 
 ## Завершено
+
+- TASK-0142: [PR #94](https://github.com/nmetluk/whois-watcher/pull/94), merge
+  `b73450457fabb8fa5f86d6c4b2a29c4692f24c4c`. F08 закрыт в коде main:
+  typed Redis admission/atomic multi-budget TTL/429/503/no side effects,
+  active Limits/DI/HEAD/exemptions и RU/EN owned error/manual retry states.
+  Exact-head CI1991 backend +337 frontend зелёный, CLI done подтвердил merge.
 
 - TASK-0139: [PR #92](https://github.com/nmetluk/whois-watcher/pull/92), merge
   `9c797263b3dd3be283e5b975693388fae6c1bd2e`. F05 закрыт в коде main:
@@ -98,7 +106,7 @@ gate остаётся, production текущими merge не обновлялс
 
 ## Архитектору
 
-Принять TASK-0142 по настоящему Redis/signed factories/admission ordering,
-TTL/multi-budget accounting/error contracts и frontend state/retry на точном
-CI. Затем отдельное назначение0138 с предварительным конкретным ADR/schema
-review. Не терять TASK-0143/0144; после полного service-core/release общий0129.
+Сначала review draft ADR047/schema/protocol/caller/test proposal TASK-0138.
+Не мержить docs proposal как готовую0138 и не разрешать первую миграцию
+до конкретного решения в Issue/PR. Затем тот же branch/PR для реализации
+в принятом scope. Не терять TASK-0143/0144; после service-core/release общий0129.

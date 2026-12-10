@@ -3,14 +3,15 @@ id: TASK-0138
 title: WebApp: согласовать DB и queue commit boundary
 status: open
 milestone: webapp-audit-followup
-adr: ""
+adr: "047"
 area: code
-depends_on: [TASK-0134]
+depends_on: [TASK-0134, TASK-0142]
 branch: ""
 owner: ""
 session: ""
 pr: ""
 created: 2026-12-10
+issue: https://github.com/nmetluk/whois-watcher/issues/95
 ---
 
 # TASK-0138 — WebApp: согласовать DB и queue commit boundary
@@ -85,5 +86,135 @@ commit без durable recovery и не использовать удаление
 отдельно None/dedup, commit failure, rollback batch, queue failure, restart
 publisher, crash между publish/mark, повторная доставка/consumer idempotency.
 Использовать управляемые barriers/короткие таймауты вместо timing races.
-Новые production миграции/деплой не поручены. TASK-0138 пока open и не
-назначен; сначала TASK-0135 и предыдущие решения очереди из ACTIVE/STATE.
+Новые production миграции/деплой не поручены. Актуальное назначение и
+обязательная граница первой фазы — ниже.
+
+
+## Назначение: фаза 1, конкретный ADR/schema proposal — 2026-12-10
+
+Единственное назначение — [Issue #95](https://github.com/nmetluk/whois-watcher/issues/95).
+TASK-0142 принят в PR #94, merge `b73450457fabb8fa5f86d6c4b2a29c4692f24c4c`.
+Clean актуальный main/hooks/new claim --owner codex, отдельная ветка
+`task/0138-webapp-queue-commit-boundary`, один PR для всей задачи.
+Предыдущую ветку limiter/чужие checkout сохранить, другие задачи не брать.
+
+Сейчас разрешены **только исследование исходников и конкретное предложение**.
+Целевая durable intent + eventual at-least-once гарантия уже утверждена;
+повторно спрашивать её не нужно. Конкретный schema/protocol ещё не принят.
+Первые product/schema/migration changes НЕ назначены до письменного
+архитектурного решения в этом Issue/PR. Новый outbox ещё нельзя называть
+реализованным или F04 закрытым. Это не production deploy/backup gate.
+
+### Deliverables и границы первой фазы
+
+- Proposed ADR047 в docs/decisions.md: номер047 свободен на текущем main;
+  перед append проверить свежий main/другие ADR, при коллизии сообщить.
+  Статус proposed/на review, не accepted. Детальный schema/protocol/state/
+  failure matrix можно вынести в docs/outbox-design.md со ссылкой из ADR.
+- Полная таблица callers и границ DB/queue/ответов, конкретная предложенная
+  схема с DDL в документации, state diagram/алгоритмы, migration/rollout/
+  recovery/retention план и матрица будущих deterministic tests. Нужен один
+  согласованный рекомендуемый вариант с аргументами, не список общих опций.
+- Per-session отчёт docs/sessions/ с inspected main SHA, source pointers,
+  решениями/допущениями/ограничениями и точными вопросами на gate. Только
+  synthetic примеры, никаких production данных/инцидентов из предположений.
+
+Не создавать Alembic revision, модели/репозитории/publisher/worker code,
+новые runnable experiments/tests или зависимости. DDL/псевдокод в документе
+допустим, исполнение/накатывание схемы нет. Не менять src/, webapp/, config/, migrations/, tests/, scripts/, locks/
+workflows/VDS/auth/limiter/остальные задачи.
+Свой task metadata и INDEX — через CLI; STATE только для необходимых открытых
+вопросов/ссылки на proposal, не менять очередь/ACTIVE/статусы чужих задач.
+
+### Обязательный source inventory
+
+Перечислить каждый вход: DomainService.add_for_user/WhoisFacade.enqueue_check,
+WebApp add/subdomain add/import/Wishlist, bot add/WHOIS add callbacks/list
+adds/subdomains track/track_all, Wishlist add/move/notice callbacks. Проверить
+все callers сигнатур через rg. Bot download сейчас bulk_add/bulk_ensure commit,
+затем create_task(_enqueue_checks_with_delay) без durable recovery — также
+рассмотреть явно. Прямые enqueue в scheduler/notifications/других tasks
+пометить как включённые либо direct on-demand/cron вне scope с объяснением.
+Исключения не должны оставлять transactional add/import/Wishlist на старом
+enqueue-before-commit/fire-and-forget пути. Покрытие утверждается на gate.
+
+Таблица: source/function/caller → owner transaction/session → changed rows →
+cold/warm/duplicate policy → canonical registrable WHOIS target/original
+subscription identity → нынешний enqueue/commit/response order → proposed
+intent/publication/result. Сохранить duplicate-before-limit/квоты/
+независимость Wishlist/added/added_pending/already_tracked/import counts.
+Разницу старого bot Wishlist и WebApp warm recheck (сейчас всегда enqueue)
+назвать явно и предложить согласованное поведение. WHOIS parent vs original
+DNS/SSL/email identity сохранить, параллельные subsystem не переделывать.
+
+### Что конкретно должно решать предложение
+
+1. Минимальный WHOIS check intent, не универсальная event bus/history:
+   table/columns/types/nullability/PK/unique/CHECK/FK/ON DELETE/indexes и
+   точные payload/identity/source fields; без contacts/WHOIS snapshots/notes/
+   tokens. Domain/user deletion/cache cleanup/pending work имеют явные
+   semantics. Не прятать обязательные поля в бесконтрольном JSON payload.
+2. Intent создаётся тем же AsyncSession/transaction, что subscription/import
+   rows; при rollback/commit failure нет committed intent/публикации. Точные
+   repository/service DI/signature changes, batch atomicity и missing required
+   DI до writes. Не enqueue в hooks до commit/незавершённом create_task.
+3. Что означает completion: durable intent/accepted queue job/фактический check;
+   отличить at-least-once publication и processing/notification guarantees.
+   Redis data loss/job expiry после publication, worker failure/kept ARQ
+   result, необходимость ack/reconciliation должны быть решены явно. Не
+   обещать exactly-once lookup/notification/доставку.
+4. Stable identity/job ID и dedup/coalescing: несколько users/subdomains на
+   один parent, concurrent adds/import/duplicates, повтор intent после уже
+   выполненной job. Настоящая принятая Job и None — разные наблюдения;
+   доказать, когда None подтверждает нужную работу, а когда нужен retry/
+   status check. Existing direct jobs/kept results не должны терять новый
+   committed intent. None mock не доказывает принятую Redis job.
+5. Publisher process/lifecycle/startup+cron/recovery, bounded batch/concurrency/
+   timeouts/next_attempt/backoff, leases/fencing/CAS/SKIP LOCKED и SQL indexes.
+   Concurrent publishers/истёкший lease/поздний старый publisher не должны
+   стирать новое intent/generation. Не держать длительный network I/O в DB lock.
+6. Crash до commit, после commit до publish, после publish до mark, при worker
+   processing/ack; restart/recovery/Redis reconnect и consumer idempotency.
+   Явные transaction/cancellation boundaries. Backoff/terminal/cancel states
+   не должны молча выбрасывать accepted intent/терять работу.
+7. Retention/cleanup только завершённого/явно canceled intent, bounded backlog
+   discovery и наблюдаемость без DB audit/Telegram spam на каждую попытку.
+   Не обходить все50k domains/full WHOIS snapshots на publisher tick.
+   Migration от настоящего Alembic head (узнать через alembic heads): single
+   head, SQL defaults/PostgreSQL round-trip/данные/backfill/downgrade policy.
+   Не терять pending work при downgrade; concrete plan на gate, не migration.
+8. Явный API/bot UX contract после commit: stored pending не превращается в
+   fake rollback/503 из-за publisher failure. При DB/validation failure
+   import атомарно rollback; required DI missing до записи — controlled отказ.
+   Cached added/duplicates/independent Wishlist semantics сохраняются.
+   Новые DTO поля/локали/счётчики — только согласованно, без fake immediate
+   lookup success/потери ввода/возможности retry.
+9. TASK-0142 остаётся: API Redis admission unavailable даёт503 ДО business
+   transaction и ничего не сохраняет. Outbox publisher может отказать ПОСЛЕ
+   durable commit — это другой слой. Не обходить limiter/fail-closed ради
+   демонстрации pending; разделить эти scenarios в контракте/tests.
+10. Никакого subsystem redesign/history0111/import perf0140/global lint0141/
+    dev0144/runtime override removal0143/production orchestration. Назвать
+    минимальный touch list и breaking/compatibility decisions заранее.
+
+### Gate первой фазы и продолжение
+
+Открыть **draft PR** той же задачи с proposed ADR/design/session. Commit+push
+всех артефактов, handoff validate/links/diff/hooks и полный CI актуального SHA
+(существующие1991 backend/337 frontend guards остаются). Сослаться на draft
+PR/design/session/checks в Issue95 и передать архитектору со списком конкретных
+решений, требующих review. Можно записать pr/session через CLI status claimed.
+
+Оставить task claimed; **не выполнять submit** (он требует non-draft/полной
+готовности), не ставить in_review/done и не начинать migration/product changes.
+На этом остановиться до архитектурного review. Это рабочий gate внутри
+одного task/branch/PR, а не завершение TASK-0138/новая ветка/новый таск.
+После явного решения архитектора в Issue/PR продолжить ту же ветку и PR в
+утверждённом scope; только затем implementation/migration/tests и обычные
+code CI→submit→status commit→CI final SHA→финальное review/merge.
+
+Production/external/load/Telegram-network проверки, исполнение новой предложенной схемы/migration/
+deploy/self-merge и следующие задачи в первой фазе не назначены. Существующий
+CI с baseline migrations на synthetic DB допустим. Новые dev/CI
+миграции разрешаются только отдельным gate decision; будущий production
+deploy/migration всегда требует свежего проверенного pg_dump по AGENTS.md.

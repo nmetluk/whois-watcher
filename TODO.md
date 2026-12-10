@@ -3,7 +3,7 @@
 ## Активный план — 2026-12-11
 
 Все 19 рекомендаций владельцем приняты: [план развития](PLAN_service_development.md),
-задачи TASK-0104–0131. TASK-0104–0110 приняты в main; аудит TASK-0134 принят с fix-then-go. TASK-0135/0137/0136/0139/0142/0138/0140/0141/0144/0145 приняты; следующий шаг — TASK-0146, независимый аудит в новой сессии.
+задачи TASK-0104–0131. TASK-0104–0110 приняты в main; аудит TASK-0134 принят с fix-then-go. TASK-0135/0137/0136/0139/0142/0138/0140/0141/0144/0145 приняты; TASK-0146 принят; следующий шаг — TASK-0148, active settings Limits (A146-01).
 Актуальные статусы: [handoff/INDEX.md](handoff/INDEX.md).
 Ниже сохранён исторический roadmap релизов; его старые checkbox не заменяют
 актуальные состояния handoff и нового плана.
@@ -13,7 +13,7 @@
 план следующих версий.
 
 Актуальное назначение между сессиями — [handoff/ACTIVE.md](handoff/ACTIVE.md).
-TASK-0133 и TASK-0104–0110 приняты; текущее назначение — TASK-0146 / Issue #105, независимый аудит remediation/tooling.
+TASK-0133 и TASK-0104–0110 приняты; текущее назначение — TASK-0148 / Issue #107, active settings Limits.
 [Принятый план развития](PLAN_service_development.md) и TASK-0104…0131
 опубликованы в main; PR #66 с add-flow, #72 с настройками, #74 с группами
 и #76 с Wishlist, #78 с импортом/экспортом, #80 с пагинацией/поиском слиты
@@ -23,7 +23,7 @@ TASK-0133 и TASK-0104–0110 приняты; текущее назначени�
 
 Аудит [TASK-0134 / PR #84](https://github.com/nmetluk/whois-watcher/pull/84)
 принят; F01 закрыт через TASK-0135/PR #86, F03 через TASK-0137/PR #88, F02 через TASK-0136/PR #90, F05 через TASK-0139/PR #92, F08 через TASK-0142/PR #94, F04 через TASK-0138/PR #96, F06 через TASK-0140/PR #98, F07 через TASK-0141/PR #100; исходные F01…F08 закрыты в коде main.
-Python dev0144 и Node0145 приняты; audit0146 назначен новой отдельной сессии, conditional metadata143/pytest147 open/unassigned. Очередь/границы —
+Python dev0144/Node0145/audit0146 приняты; два low findings нового аудита: A146-01→0148 (назначен), A146-02→0149 (open/unassigned). Conditional metadata143/pytest147 open/unassigned. Очередь/границы —
 в ACTIVE/STATE/task-файлах. Приёмка отчёта не закрывает исправления.
 
 ## Released

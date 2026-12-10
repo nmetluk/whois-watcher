@@ -1,7 +1,7 @@
 ---
 id: TASK-0146
 title: Audit WebApp remediation and tooling
-status: in_review
+status: done
 milestone: webapp-audit-followup
 adr: ""
 area: audit
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/106
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/105
 validated_head_sha: 9335ee2dd42ea28663271154deda10898ceaff5a
+merge_commit: b1dadc31a535b1b3082b2eeb992d5333ac04cb1f
 ---
 
 # TASK-0146 — комплексный аудит remediation/tooling

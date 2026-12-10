@@ -55,7 +55,10 @@ exact-head CI2123backend/380frontend зелёный.
 TASK-0145 принят 2026-12-11: PR #104 / merge `1073f1e` — Node dev security/
 compatibility,18 affected nodes/25GHSA→0known records; runtime5entries/browser
 контракт/CI22 сохранены, exact-head CI2123backend/380frontend зелёный.
-Назначен TASK-0146 / Issue #105 в новой отдельной аудиторской сессии.
+TASK-0146 принят 2026-12-11: PR #106 / merge `b1dadc3`, независимый audit main3fed1e8,
+GO для проверенного remediation scope; два low findings A146-01/02 остаются open.
+Назначена TASK-0148 / Issue #107 (active settings Limits); TASK-0149 (cleanup
+SDK subscriptions) open/unassigned до отдельного назначения после0148.
 Conditional pytest/AnyIO cap147 и metadata143 сохраняются; scoped audit0 не
 означает нулевой риск или production-ready.
 TASK-0143 сохраняет metadata override removal, TASK-0147 — conditional pytest/AnyIO cap cleanup. Порядок исправлений — ACTIVE/STATE, каждый

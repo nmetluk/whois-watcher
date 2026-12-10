@@ -5,9 +5,36 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-11 · TASK-0145 / PR #104 принят и слит (1073f1e), CLI done подтвердил merge. Назначена TASK-0146 / Issue #105 для НОВОЙ отдельной аудиторской сессии. Conditional143/147 open/unassigned. Production не обновлялся.
+**Обновлено:** 2026-12-11 · Независимый audit TASK-0146 / PR #106 принят и слит (b1dadc3), CLI done подтвердил merge. GO для проверенного scope, два low findings open. Назначена TASK-0148 / Issue #107; TASK-0149 и conditional143/147 open/unassigned. Production не обновлялся.
 
-## Текущее назначение после Node dev refresh — 2026-12-11
+## Текущее назначение после независимого аудита — 2026-12-11
+
+- Принят final head `626bf9e2e7644c9d47be66d1b3c3cbb8be3bf70f`, merge
+  `b1dadc31a535b1b3082b2eeb992d5333ac04cb1f`. Audited main
+  `3fed1e84256feeb0ea9fe1be40e27f6de0b056e6`; только audit/docs/task/INDEX.
+  [Review](https://github.com/nmetluk/whois-watcher/pull/106#pullrequestreview-6289174994),
+  [audit](audits/AUDIT-2026-12-11-webapp-remediation.md),
+  [приёмка](../docs/sessions/2026-12-11_architect-accept-task-0146.md).
+- Матрица F01…F08/ADR047/import/admission/frontend/deps/handoff/CI принята с
+  указанными limitations. Новых critical/high/medium не подтверждено, GO только
+  для проверенного remediation scope; не production/release permission.
+  Exact-head CI2123 backend (329.46s)/380 frontend/lint0/types/build/icons/
+  PG/Redis/migrations/Ruff/Black/mypy и Handoff зелёные; actual Node22.23.5.
+- Архитектор независимо повторил обычные temporary regressions: A146-01 оба
+  PATCH при active3/global100 дают200 вместо400/DTO100; A146-02 после StrictMode
+  mount callbacks2 вместо1, после unmount2 вместо0. CSV CR/LF/CRLF3passed.
+  Временные файлы удалены, product diff отсутствует. Project/lock hashes и
+  scoped inventory counts проверены; full local PG/Redis автора не повторён.
+- Созданы CLI TASK-0148 (A146-01) и TASK-0149 (A146-02). Назначена только0148 /
+  Issue107 прежней отдельной исполнительской сессии, не автору аудита.
+  Active settings config/lazy fallback/public factories/signed HTTP/DTO/guards;
+  policy/schema/auth/rate/outbox/locks/workflows/production не меняются.
+- TASK-0149 open/unassigned до приёмки0148; conditional143/147 и план19/
+  TASK-0111…0131/общий0129 сохранены. A146-01/02 остаются open до merge fixes.
+  Реальные Windows/mobile Telegram/production/runner controls/restore/EXPLAIN
+  не заявлены выполненными; future deploy требует отдельного поручения и backup.
+
+## Назначение после Node dev refresh — 2026-12-11 (история)
 
 - Принят head `a6b437012c35480aac85281de5bb4c96d3b81ce4`, merge
   `1073f1e8a5037ce6e57376760b02ca271deace23`. Exact-head CI2123 backend/

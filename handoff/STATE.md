@@ -5,9 +5,34 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-10 · Повторный gate TASK-0138 / PR #96 пройден для docs head 8b13e38. Разрешена фаза 2: реализация и одна additive migration только на dev/CI в той же ветке/PR. Task claimed, F04 open до приёмки кода; production не обновлялся.
+**Обновлено:** 2026-12-10 · Code review TASK-0138 / PR #96 head4677f83 вернул два P2: original identity/ownership pending followup и отсутствующая backlog/ops диагностика. Исправления в той же task/branch/PR; schema design принят, код не слит, F04 open, production не обновлялся.
 
-## Текущее назначение TASK-0138: фаза 2 — 2026-12-10
+## Текущее code review TASK-0138 — 2026-12-10
+
+- Проверен конечный head `4677f83b84110b21b611823e4a2355745be5fc05` PR #96,
+  non-draft/open/in_review, code validated_head_sha=d27fffe. Exact-head CI2048
+  backend/345 frontend, PostgreSQL/Redis/migration/lint/types/build/Handoff
+  зелёные; независимо локально 116 backend и все345 frontend/build прошли.
+  [Review](https://github.com/nmetluk/whois-watcher/pull/96#pullrequestreview-6284049717),
+  [отчёт](../docs/sessions/2026-12-10_architect-review-task-0138-implementation.md).
+- P2-1 воспроизведён offline actual registration→flush→formatter со spec/
+  autospec и synthetic service results: два added_pending sub/other.example.com
+  дают parent registry={1}, одну карточку example.com без исходных имён.
+  В registry потеряна original identity, flusher не перепроверяет ownership.
+  Исправить transient compatibility/identity и real RU/EN IDN/multiple/
+  unsubscribe regressions, без durable notification guarantee/новой таблицы.
+- P2-2 static design completeness: активный backlog count/oldest age/progress/
+  error summary/агрегированный health из design5 отсутствуют; есть per-RPC
+  warning и silent retire missing/terminal/invalid. Реализовать минимальную
+  indexed repository диагностику/bounded reporting, не приравнивать attempts
+  успешной публикации. Существенная новая схема требует вопроса в Issue.
+- Исправления в том же PR/branch: обычный merge main, CLI in_review→claimed,
+  новый session/code CI/submit/status commit/final SHA CI/review. Design gate
+  не переоткрыт, остальные phase2 guards сохранены. F04 open, merge/done/
+  production/deploy/следующие задачи не выполнялись и не поручены.
+  Локальных реальных PG/Redis/Telegram probes на этом review не было.
+
+## Назначение TASK-0138: фаза 2 — 2026-12-10 (история)
 
 - Повторно проверен docs head `8b13e381ce12b621b8f6a2efc9067ddfa45b80b8`:
   ровно 7 docs/handoff paths против main, claimed/draft/no validated_head_sha.

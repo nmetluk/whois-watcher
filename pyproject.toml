@@ -35,10 +35,10 @@ dependencies = [
     "idna>=3.6,<4.0",
     "tldextract>=5.0,<6.0",
     # SSL / X.509 (Этап 12) — parsing peer certificates
-    "cryptography>=42.0,<46.0",
+    "cryptography>=51.0.1,<52.0",
     # Config & validation
     "pydantic>=2.6,<3.0",
-    "pydantic-settings>=2.2,<3.0",
+    "pydantic-settings>=2.16.4,<3.0",
     # Logging & monitoring
     "structlog>=24.1,<25.0",
     "sentry-sdk>=2.0,<3.0",
@@ -47,7 +47,7 @@ dependencies = [
     # JSON
     "orjson>=3.9,<4.0",
     "python-dateutil>=2.9,<3.0",
-    "dnspython>=2.6,<3",
+    "dnspython>=2.9.2,<3",
     "matplotlib>=3.8,<4.0",
 ]
 

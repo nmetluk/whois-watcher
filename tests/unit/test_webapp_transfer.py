@@ -23,6 +23,7 @@ from src.db.models import User, UserDomain, WhoisCache
 from src.db.repositories import DomainRepository, WhoisCacheRepository
 from src.services import csv_io
 from src.services.results import AddDomainResult
+from tests.webapp_helpers import admitted_limiter
 
 
 @pytest.fixture
@@ -107,6 +108,7 @@ def store(monkeypatch):
 async def client_for(queue):
     # Use the same root factory as production, not a standalone subapp.
     root = webhook.create_app(
+        rate_limiter=admitted_limiter(),
         bot=Bot("123:TEST"),
         dp=Dispatcher(),
         settings=Settings(
@@ -339,12 +341,14 @@ async def test_export_import_auth_and_cors(store, monkeypatch):
         webhook_secret="secret",
         webapp_origin="https://allowed.example",
     )
-    app = api.create_webapp_app(settings=settings)
+    app = api.create_webapp_app(rate_limiter=admitted_limiter(), settings=settings)
     async with TestClient(TestServer(app)) as c:
         response = await c.get("/export", headers={"Origin": "https://allowed.example"})
-        assert response.headers["Access-Control-Expose-Headers"] == "Content-Disposition"
+        assert (
+            response.headers["Access-Control-Expose-Headers"] == "Content-Disposition, Retry-After"
+        )
     monkeypatch.setattr(api, "create_webapp_auth_middleware", create_webapp_auth_middleware)
-    app = api.create_webapp_app(settings=settings)
+    app = api.create_webapp_app(rate_limiter=admitted_limiter(), settings=settings)
     async with TestClient(TestServer(app)) as c:
         assert (await c.get("/export")).status == 401
         assert (await c.post("/import", json={"text": "example.com"})).status == 401

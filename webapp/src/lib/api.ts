@@ -1,3 +1,4 @@
+import { ApiError, readRetryAfter } from './api-error';
 import { portfolioQuery, readPortfolio } from './portfolio-contract';
 import type { PortfolioPage, PortfolioRequest } from './portfolio-contract';
 import { readStatistics, readCalendar, readJournal } from './read-contracts';
@@ -31,12 +32,10 @@ export async function requestResponse(path: string, init: RequestInit = {}): Pro
     headers,
   });
   if (!res.ok) {
-    let errBody: any = {};
-    try { errBody = await res.json(); } catch {}
-    const msg = res.status === 401 ? getMessages().telegramRequired : errBody?.error || `HTTP ${res.status}`;
-    const e: any = new Error(msg);
-    e.status = res.status;
-    throw e;
+    let body: unknown;
+    try { body = await res.json(); } catch { body = null; }
+    const code = body && typeof body === 'object' && 'error' in body && typeof body.error === 'string' ? body.error : `HTTP ${res.status}`;
+    throw new ApiError(res.status, code, readRetryAfter(res.headers.get('Retry-After')), res.status === 401 ? getMessages().telegramRequired : code);
   }
   return res;
 }

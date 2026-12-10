@@ -1,3 +1,4 @@
+import { failure, presentError, type Failure } from '../lib/api-error';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { fetchSettings, updateSettings, type UserSettings, type UserSettingsPatch } from '../lib/api';
 import { parseDays, parseInteger } from '../lib/settings-contract';
@@ -11,6 +12,7 @@ function draftOf(value: UserSettings) {
 
 export function SettingsScreen() {
   const messages = useMessages();
+ const [rateFailure,setRateFailure]=useState<Failure>(false);
   const [data, setData] = useState<UserSettings | null>(null);
   const [draft, setDraft] = useState<ReturnType<typeof draftOf> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -20,12 +22,12 @@ export function SettingsScreen() {
   const active = useRef(true);
   const submitting = useRef(false);
   const load = useCallback(async () => {
-    setLoading(true); setError(null);
+    setLoading(true); setError(null);setRateFailure(false);
     try {
       const value = await fetchSettings();
       if (!active.current) return;
       setData(value); setDraft(draftOf(value)); setSavedLanguage(value.language);
-    } catch { if (active.current) setError('load'); }
+    } catch (reason) { if (active.current) {setRateFailure(failure(reason));setError('load');} }
     finally { if (active.current) setLoading(false); }
   }, []);
   useEffect(() => { active.current = true; void load(); return () => { active.current = false; }; }, [load]);
@@ -33,7 +35,7 @@ export function SettingsScreen() {
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!data || !draft || submitting.current) return;
-    setSaved(false); setError(null);
+    setSaved(false); setError(null);setRateFailure(false);
     let patch: UserSettingsPatch;
     try {
       const values = { language: draft.language, timezone: draft.timezone,
@@ -49,13 +51,13 @@ export function SettingsScreen() {
       const confirmed = await fetchSettings();
       if (!active.current) return;
       setData(confirmed); setDraft(draftOf(confirmed)); setSavedLanguage(confirmed.language); setSaved(true);
-    } catch (reason) { if (active.current) setError(reason instanceof Error && reason.message === 'invalid_settings' ? 'validation' : 'save-error'); }
+    } catch (reason) { if (active.current) {setRateFailure(failure(reason));setError(reason instanceof Error && reason.message === 'invalid_settings' ? 'validation' : 'save-error');} }
     finally { submitting.current = false; if (active.current) setPending(false); }
   }
   if (loading) return <p className="tg-pad" role="status">{messages.loading}</p>;
-  if (!data || !draft) return <div className="tg-pad"><p role="alert">{messages.settingsLoadFailed}</p><button className="pv-btn" onClick={load}>{messages.retry}</button></div>;
+  if (!data || !draft) return <div className="tg-pad"><p role="alert">{presentError(rateFailure,messages,messages.settingsLoadFailed)}</p><button className="pv-btn" onClick={load}>{messages.retry}</button></div>;
   const change = (key: keyof typeof draft, value: string) => {
-    setDraft({ ...draft, [key]: value }); setSaved(false); setError(null);
+    setDraft({ ...draft, [key]: value }); setSaved(false); setError(null);setRateFailure(false);
   };
   const dirty = JSON.stringify(draft) !== JSON.stringify(draftOf(data));
   return <form className="tg-settings tg-pad" onSubmit={save} aria-busy={pending}>
@@ -70,7 +72,7 @@ export function SettingsScreen() {
       <label>{messages.intervalLabel}<input type="number" min="1" max={data.limits.maxSubdomainIntervalDays} step="1" value={draft.subdomainIntervalDays} onChange={event => change('subdomainIntervalDays', event.target.value)} /></label>
       <button className="pv-btn pv-btn-primary" type="submit" disabled={!dirty}>{pending ? messages.saving : messages.save}</button>
     </fieldset>
-    {error && <p role="alert">{error === 'validation' ? messages.invalidSettings : messages.settingsSaveFailed}</p>}
+    {error && <p role="alert">{presentError(rateFailure,messages,error === 'validation' ? messages.invalidSettings : messages.settingsSaveFailed)}</p>}
     {saved && <p role="status">{messages.settingsSaved}</p>}
   </form>;
 }

@@ -1,3 +1,4 @@
+import { rateEn } from './rate';
 import { readsEn } from './reads';
 import { transferEn } from './transfer';
 import { wishlistEn } from './wishlist';
@@ -6,6 +7,7 @@ import { settingsEn } from './settings';
 import type { messages as russian } from './ru';
 
 export const messages: { [K in keyof typeof russian]: typeof russian[K] } = {
+  ...rateEn,
   ...readsEn,
   ...transferEn,
   ...wishlistEn,

@@ -29,6 +29,15 @@ class Limits(BaseSettings):
         extra="ignore",
     )
 
+    webapp_read_requests: int = Field(120, ge=1, le=2_147_483_647)
+    webapp_read_window_seconds: int = Field(60, ge=1, le=2_147_483)
+    webapp_write_requests: int = Field(30, ge=1, le=2_147_483_647)
+    webapp_write_window_seconds: int = Field(60, ge=1, le=2_147_483)
+    webapp_export_requests: int = Field(5, ge=1, le=2_147_483_647)
+    webapp_export_window_seconds: int = Field(60, ge=1, le=2_147_483)
+    webapp_rate_timeout_seconds: float = Field(1, gt=0, allow_inf_nan=False)
+    webapp_rate_unavailable_retry_seconds: int = Field(5, ge=1)
+
     webapp_bulk_max_ids: int = Field(200, ge=1)
 
     webapp_search_max_chars: int = Field(512, ge=1)

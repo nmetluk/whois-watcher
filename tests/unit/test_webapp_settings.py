@@ -25,6 +25,7 @@ from src.services.webapp_settings import (
     domain_settings_dto,
     user_settings_dto,
 )
+from tests.webapp_helpers import admitted_limiter
 
 
 def make_user() -> User:
@@ -362,7 +363,9 @@ async def test_malformed_json_is_400_before_writes(store, method, path):
 async def test_auth_and_cors_still_required():
     from src.config.settings import Settings
 
-    app = api.create_webapp_app(settings=Settings(webapp_origin="https://app.example"))
+    app = api.create_webapp_app(
+        rate_limiter=admitted_limiter(), settings=Settings(webapp_origin="https://app.example")
+    )
     async with TestClient(TestServer(app)) as client:
         for path in ("/settings", "/domain/23/settings"):
             response = await client.get(path, headers={"Origin": "https://app.example"})

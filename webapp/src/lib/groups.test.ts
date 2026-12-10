@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { createGroup, updateGroup, deleteGroup, fetchGroups, readGroup, setMembership } from './groups';
 const group = {id: 10, kind:'client', name:'Actual', color:null, icon:null, count:0};
 beforeEach(() => vi.stubGlobal('fetch', vi.fn()));
-function respond(body: unknown, status=200) { vi.mocked(fetch).mockResolvedValueOnce({ok:status===200,status,json:async()=>body} as Response); }
+function respond(body: unknown, status=200) { vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}})); }
 it('uses real endpoints and preserves explicit null', async () => {
   respond({ok:true,group}); await createGroup({name:'Actual',kind:'client'});
   expect(fetch).toHaveBeenLastCalledWith('/api/webapp/groups',expect.objectContaining({method:'POST',body:JSON.stringify({name:'Actual',kind:'client'})}));

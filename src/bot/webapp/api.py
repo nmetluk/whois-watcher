@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from aiohttp import web
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.webapp.auth import WebAppAuthResult, create_webapp_auth_middleware
@@ -23,9 +24,12 @@ from src.bot.webapp.dependencies import (
     WEBAPP_ARQ_REDIS,
     WEBAPP_AUTH,
     WEBAPP_LIMITS,
+    WEBAPP_RATE_LIMITER,
+    WEBAPP_REDIS,
     WEBAPP_SETTINGS,
     WEBAPP_USER,
 )
+from src.bot.webapp.rate_limits import rate_limit_middleware
 from src.bot.webapp.uploads import ImportRequestError, import_transport_limit, read_import_content
 from src.config.limits import Limits, get_limits
 from src.config.settings import Settings
@@ -52,6 +56,7 @@ from src.services.webapp_bulk import (
 )
 from src.services.webapp_groups import GroupNotFoundError, WebAppGroupsService
 from src.services.webapp_portfolio import _shape_domain, portfolio_page
+from src.services.webapp_rate_limits import ApiRateLimiter, RedisApiRateLimiter
 from src.services.webapp_settings import (
     ProfileIdentity,
     SettingsNotFoundError,
@@ -415,7 +420,7 @@ async def toggle_notifications(request: web.Request) -> web.Response:
     return await _settings_operation(request, "toggle")
 
 
-@routes.post("/add")
+@routes.post("/add", name="webapp-add")
 async def add_domain(request: web.Request) -> web.Response:
     """POST /api/webapp/add — add domain (uses DomainService for limits/ownership)."""
     user: User = request[WEBAPP_USER]
@@ -539,7 +544,7 @@ async def mark_alerts_read(request: web.Request) -> web.Response:
     return web.json_response({"error": "read_state_unavailable"}, status=501)
 
 
-@routes.post("/wishlist")
+@routes.post("/wishlist", name="webapp-wishlist-add")
 async def add_wishlist(request: web.Request) -> web.Response:
     return await _wishlist_operation(request, "add")
 
@@ -549,7 +554,7 @@ async def remove_wishlist(request: web.Request) -> web.Response:
     return await _wishlist_operation(request, "remove")
 
 
-@routes.post("/import")
+@routes.post("/import", name="webapp-upload")
 async def import_domains(request: web.Request) -> web.Response:
     user: User = request[WEBAPP_USER]
     limits = request.config_dict.get(WEBAPP_LIMITS) or get_limits()
@@ -585,7 +590,7 @@ async def import_domains(request: web.Request) -> web.Response:
         return web.json_response({"error": "import_failed"}, status=503)
 
 
-@routes.get("/export")
+@routes.get("/export", name="webapp-export")
 async def export_domains(request: web.Request) -> web.Response:
     user: User = request[WEBAPP_USER]
     try:
@@ -608,13 +613,20 @@ async def export_domains(request: web.Request) -> web.Response:
 # --- Setup ---
 
 
-def create_webapp_app(*, settings: Settings, limits: Limits | None = None) -> web.Application:
+def create_webapp_app(
+    *,
+    settings: Settings,
+    limits: Limits | None = None,
+    redis: Redis[str] | None = None,
+    rate_limiter: ApiRateLimiter | None = None,
+) -> web.Application:
     """Create the sub-application for /api/webapp with its own middleware stack."""
     active_limits = limits or get_limits()
     sub = web.Application(
         client_max_size=import_transport_limit(active_limits),
         middlewares=[
             create_webapp_auth_middleware(settings),
+            rate_limit_middleware,
         ],
     )
 
@@ -636,23 +648,33 @@ def create_webapp_app(*, settings: Settings, limits: Limits | None = None) -> we
                 )
                 resp.headers["Access-Control-Allow-Methods"] = "GET,POST,PATCH,PUT,DELETE,OPTIONS"
                 resp.headers["Access-Control-Allow-Credentials"] = "true"
-                resp.headers["Access-Control-Expose-Headers"] = "Content-Disposition"
+                resp.headers["Access-Control-Expose-Headers"] = "Content-Disposition, Retry-After"
             return resp
 
         sub.middlewares.insert(0, cors_mw)  # type: ignore[arg-type]
 
-    # Optional rate limit hook (reusing Limits idea; simple impl, extend in 0070+)
-    # For now rely on global nginx / later redis rate in middleware if needed.
-
     sub.add_routes(routes)
     sub[WEBAPP_SETTINGS] = settings
     sub[WEBAPP_LIMITS] = active_limits
+    sub[WEBAPP_RATE_LIMITER] = (
+        rate_limiter if rate_limiter is not None else RedisApiRateLimiter(redis)
+    )
+    if redis is not None:
+        sub[WEBAPP_REDIS] = redis
     return sub
 
 
-def setup_webapp_on_main(app: web.Application, *, settings: Settings) -> None:
+def setup_webapp_on_main(
+    app: web.Application,
+    *,
+    settings: Settings,
+    rate_limiter: ApiRateLimiter | None = None,
+    limits: Limits | None = None,
+) -> None:
     """Mount the webapp subapp at /api/webapp on the main aiohttp application."""
-    sub = create_webapp_app(settings=settings)
+    sub = create_webapp_app(
+        settings=settings, redis=app.get(WEBAPP_REDIS), rate_limiter=rate_limiter, limits=limits
+    )
     app.add_subapp("/api/webapp", sub)
     logger.info(
         "Mounted /api/webapp (origin=%r, ttl=%s)",

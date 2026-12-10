@@ -19,6 +19,7 @@ from src.config.settings import Settings
 from src.db.models import User, UserDomain, WhoisCache
 from src.db.repositories import DomainRepository, WhoisCacheRepository
 from src.services.results import AddStatus
+from tests.webapp_helpers import admitted_limiter
 
 
 @pytest.fixture
@@ -169,7 +170,7 @@ async def test_production_auth_still_rejects_unsigned_add(repositories):
     domain, _, queue = repositories
     root = web.Application()
     root[WEBAPP_ARQ_REDIS] = queue
-    api.setup_webapp_on_main(root, settings=Settings())
+    api.setup_webapp_on_main(root, rate_limiter=admitted_limiter(), settings=Settings())
     async with TestClient(TestServer(root)) as client:
         response = await client.post("/api/webapp/add", json={"domain": "example.com"})
         assert response.status == 401
@@ -199,7 +200,11 @@ async def test_bot_startup_shares_existing_queue_with_webapp(monkeypatch: pytest
     monkeypatch.setattr(bot, "set_my_commands", create_autospec(bot.set_my_commands))
     dp = Dispatcher()
     app = webhook.create_app(
-        bot=bot, dp=dp, settings=Settings(), redis=create_autospec(Redis, instance=True)
+        rate_limiter=admitted_limiter(),
+        bot=bot,
+        dp=dp,
+        settings=Settings(),
+        redis=create_autospec(Redis, instance=True),
     )
     try:
         await app.on_startup[-1](app)

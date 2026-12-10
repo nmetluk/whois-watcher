@@ -21,6 +21,7 @@ from src.bot.webapp.auth import (
     validate_init_data,
 )
 from src.bot.webapp.dependencies import WEBAPP_USER
+from tests.webapp_helpers import admitted_limiter
 
 
 def _sign_init_data(data_check_string: str, bot_token: str) -> str:
@@ -219,14 +220,18 @@ async def test_first_signed_factory_request_typed_context_and_unchanged_401(monk
     bot = Bot(BOT_TOKEN)
     if mounted:
         app = webhook.create_app(
-            bot=bot, dp=Dispatcher(), settings=settings, redis=create_autospec(Redis, instance=True)
+            rate_limiter=admitted_limiter(),
+            bot=bot,
+            dp=Dispatcher(),
+            settings=settings,
+            redis=create_autospec(Redis, instance=True),
         )
         app.on_startup.clear()
         app.on_shutdown.clear()
         app.on_cleanup.clear()
         prefix = "/api/webapp"
     else:
-        app = api.create_webapp_app(settings=settings)
+        app = api.create_webapp_app(rate_limiter=admitted_limiter(), settings=settings)
         prefix = ""
     now = int(time.time())
     data = {"id": 1700, "first_name": "Synthetic", "username": "signed_user", "language_code": "en"}

@@ -18,6 +18,7 @@ from src.db.models import User, WhoisCache, Wishlist
 from src.db.repositories import WhoisCacheRepository, WishlistRepository
 from src.services.webapp_wishlist import wishlist_dto
 from src.utils.domains import registrable_domain
+from tests.webapp_helpers import admitted_limiter
 
 
 @pytest.fixture
@@ -295,9 +296,10 @@ def test_real_orm_dto_honest_registration(state):
 
 async def test_auth_required_without_repository(store):
     app = api.create_webapp_app(
+        rate_limiter=admitted_limiter(),
         settings=Settings(
             bot_token="123:test", webhook_base_url="https://test.example", webhook_secret="test"
-        )
+        ),
     )
     async with TestClient(TestServer(app)) as c:
         for method, path in [

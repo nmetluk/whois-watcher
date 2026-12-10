@@ -28,13 +28,14 @@ from redis.asyncio import Redis
 
 from src.bot.commands import COMMANDS_EN, COMMANDS_RU
 from src.bot.webapp.api import setup_webapp_on_main
-from src.bot.webapp.dependencies import WEBAPP_ARQ_REDIS
+from src.bot.webapp.dependencies import WEBAPP_ARQ_REDIS, WEBAPP_REDIS
 from src.bot.webapp.uploads import import_transport_limit
-from src.config.limits import get_limits
+from src.config.limits import Limits, get_limits
 from src.config.settings import Settings
 from src.db.session import dispose_engine
 from src.services.alerts import AlertService
 from src.services.audit import audit
+from src.services.webapp_rate_limits import ApiRateLimiter
 from src.tasks.arq_config import get_redis_settings
 
 logger = logging.getLogger(__name__)
@@ -52,14 +53,18 @@ def create_app(
     dp: Dispatcher,
     settings: Settings,
     redis: Redis[str],
+    rate_limiter: ApiRateLimiter | None = None,
+    limits: Limits | None = None,
 ) -> web.Application:
     """Создаёт aiohttp-приложение со всеми эндпойнтами и lifecycle-хуками."""
-    app = web.Application(client_max_size=import_transport_limit(get_limits()))
+    active_limits = limits or get_limits()
+    app = web.Application(client_max_size=import_transport_limit(active_limits))
     app.router.add_get("/health", _health)
 
     # WebApp JSON API (ADR 043 / TASK-0066). Mounted at /api/webapp/*
     # Auth (initData) + CORS inside the subapp.
-    setup_webapp_on_main(app, settings=settings)
+    app[WEBAPP_REDIS] = redis
+    setup_webapp_on_main(app, settings=settings, rate_limiter=rate_limiter, limits=active_limits)
 
     SimpleRequestHandler(
         dispatcher=dp,

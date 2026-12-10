@@ -38,9 +38,12 @@ contract/producer fixtures/error-retry-state guards; P2/P3 исправлены 
 F05 закрыт в коде main.
 TASK-0142 принят 2026-12-10: PR #94 / merge `b734504` — shared Redis API
 admission/atomic TTL budgets/controlled errors/owned RU-EN manual retry.
-F08 закрыт в коде main. Следующее назначение — TASK-0138 / Issue #95:
-сначала proposed ADR/schema gate, без product changes до review. F04/F06/F07
-открыты; проектирование outbox не считается его реализацией.
+F08 закрыт в коде main.
+TASK-0138 принят 2026-12-10: PR #96 / merge `e956013` — ADR047 durable intents,
+SQL receipt/recovery/download eligibility/commit outcomes/ops health; followup
+identity и diagnostics P2 закрыты до merge. F04 закрыт в коде main, exact-head
+CI2095backend/345frontend зелёный. Следующее назначение — TASK-0140 / Issue #97:
+пакетные SQL операции WebApp import без изменения гарантий0138. F06/F07 открыты.
 TASK-0143 сохраняет metadata override removal, TASK-0144 — Python dev-only
 security tooling follow-up. Порядок исправлений — ACTIVE/STATE, каждый
 таск назначается отдельно. Принятый аудит

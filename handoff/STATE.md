@@ -5,9 +5,36 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-10 · Code review TASK-0138 / PR #96 head4677f83 вернул два P2: original identity/ownership pending followup и отсутствующая backlog/ops диагностика. Исправления в той же task/branch/PR; schema design принят, код не слит, F04 open, production не обновлялся.
+**Обновлено:** 2026-12-10 · TASK-0138 / PR #96 принята и слита (e956013), CLI done подтвердил merge. F04 закрыт в коде main; назначена TASK-0140 / Issue #97, пакетные SQL операции WebApp import. Production не обновлялся.
 
-## Текущее code review TASK-0138 — 2026-12-10
+## Текущее назначение после durable intent — 2026-12-10
+
+- Принят конечный head `74ffd2998f818f0223a0e7f619aaa851b8c9098c`, merge
+  `e95601305286d4224b2a1975802094184da7d5fc`. Exact-head CI2095 backend/
+  345 frontend, PostgreSQL/Redis/migration/lint/types/build/Handoff зелёные;
+  независимо локально74 целевых followup/logging/mutation/core tests прошли.
+  [Review](https://github.com/nmetluk/whois-watcher/pull/96#pullrequestreview-6284939237),
+  [отчёт](../docs/sessions/2026-12-10_architect-accept-task-0138.md).
+- P2 закрыты: versioned transient user/original hints, scoped ownership перед
+  send/real RU-EN original banner, legacy compatibility; indexed backlog
+  snapshot/confirmed-vs-attempted progress/aggregated shared ops health,
+  cooldown/recovery/JSON renderer/private payload guard. Новая схема сверх
+  согласованного ADR047 не вводилась. Disposable telemetry не durability source.
+- F04 закрыт в коде main: одна S для subscription/cache/intent, publication
+  только после commit, SQL receipt atomic с cache, restart/reconcile/fencing,
+  download initial eligibility/cursor, honest pending/commit_unknown и source
+  cancellation. No historical backfill/coalescing/Telegram guarantee/global
+  lookup SLA. Production не обновлён, production migration не выполнялась.
+- Назначена только TASK-0140 / Issue97: clean актуальный main/hooks/new claim/
+  одна ветка/PR, typed bounded batch SQL import с сохранением ADR047/summary/
+  order/quota/ownership/PSL и rollback. Fresh current baseline query counts,
+  небольшие deterministic PG/HTTP/ARQ tests, без migrations/load/production.
+- F01/F02/F03/F04/F05/F08 закрыты в main, F06/F07 open. Далее141→144 после
+  отдельной приёмки140; conditional0143/план19рекомендаций/общий0129 сохранены.
+  Все прежние auth/rate/locks/override/VDS/assets guards и release/backup gate
+  остаются. CLI done/task INDEX фиксируют подтверждённый merge0138.
+
+## Code review TASK-0138 — 2026-12-10 (история, исправлено до merge)
 
 - Проверен конечный head `4677f83b84110b21b611823e4a2355745be5fc05` PR #96,
   non-draft/open/in_review, code validated_head_sha=d27fffe. Exact-head CI2048

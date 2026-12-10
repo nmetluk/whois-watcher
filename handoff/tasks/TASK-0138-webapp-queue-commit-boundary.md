@@ -1,7 +1,7 @@
 ---
 id: TASK-0138
 title: WebApp: согласовать DB и queue commit boundary
-status: in_review
+status: done
 milestone: webapp-audit-followup
 adr: 047
 area: code
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/96
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/95
 validated_head_sha: ae830f142133220bd5037830252429017aa9ab99
+merge_commit: e95601305286d4224b2a1975802094184da7d5fc
 ---
 
 # TASK-0138 — WebApp: согласовать DB и queue commit boundary

@@ -5,52 +5,52 @@
 
 ## Исполнителю
 
-Продолжается **[TASK-0138 — DB↔queue boundary](tasks/TASK-0138-webapp-queue-commit-boundary.md)**,
-[Issue #95](https://github.com/nmetluk/whois-watcher/issues/95), исправления
-review в существующей ветке `task/0138-webapp-queue-commit-boundary`/
-[PR #96](https://github.com/nmetluk/whois-watcher/pull/96). Новый claim/ветку/PR
-не создавать. Интегрировать свежий main обычным merge, затем существующий task
-перевести CLI in_review→claimed для доработок; предыдущие/чужие checkout сохранить.
+Назначена **[TASK-0140 — пакетные SQL операции WebApp import](tasks/TASK-0140-webapp-import-batch-sql.md)**,
+[Issue #97](https://github.com/nmetluk/whois-watcher/issues/97).
+TASK-0138 принят и слит в PR #96, merge
+`e95601305286d4224b2a1975802094184da7d5fc`; CLI done подтвердил merge.
 
-[Code review head4677f83](https://github.com/nmetluk/whois-watcher/pull/96#pullrequestreview-6284049717)
-вернул два P2 до merge:
+Чистая отдельная копия от свежего main, hooks и CLI claim TASK-0140 --owner
+codex; одна новая ветка `task/0140-webapp-import-batch-sql` и один PR.
+Прежнюю задачу/ветку138 и чужие checkout сохранить, другие задачи не брать.
+Сначала прочитать актуальные task/STATE/AGENTS и принятый ADR047/design.
 
-1. Parent followup registry теряет original FQDN: два pending add поддоменов
-   одного parent/user дают одну карточку родителя. Сохранить original identity,
-   текущее владение subscription и compatibility transient registry; real
-   RU/EN registration→flush regressions, включая IDN/multiple/unsubscribe.
-2. Согласованные backlog active count/oldest age/progress/error classes и
-   bounded aggregated ops health из design5 отсутствуют. Реализовать минимальную
-   repository-owned indexed диагностику и meaningful bounded tests, без
-   per-row spam/domain payload/производственных проверок. Если нужна новая
-   схема/существенный отход от design — точный вопрос в Issue до такой правки.
+Scope: typed batch path WebApp import, пакетные repository reads/actual-created
+writes/cache ensure/intent stage с bounded chunking и одной writer transaction.
+Не N SELECT/count/refresh/flush по числу строк. Сохранить исходный порядок,
+точные statuses/summary/duplicates-before-limit/quota/ownership/PSL и ADR047:
+per-subscription intents, durable atomic commit, без Redis enqueue до commit,
+без coalescing/изменения publisher/recovery/receipt/commit cancellation.
+Полный контракт и query-count/PG/HTTP/ARQ regressions — в task.
 
-Полное уточнение/evidence — в последнем разделе task и
-[отчёте](../docs/sessions/2026-12-10_architect-review-task-0138-implementation.md).
-Согласованный ADR047/schema/phase2 остаётся разрешённым, заново design gate
-не проходить. Новых tables/history/notification outbox/global lookup SLA,
-coalescing/backfill, другой очереди или задач не добавлять.
+Аудитный baseline60 SQL для10 строк исторический. Измерить текущий baseline
+после merged138 и сравнить query shape/count на небольших разных sizes, без
+нагрузочных/wall-clock SLA. Реальные PostgreSQL commit/new Session/concurrent
+quota/rollback плюс signed standalone/mounted import и прежние regression gates.
 
-После исправлений: новый session/PR description/Issue, целевые проверки и
-полный зелёный code CI; CLI submit, отдельный status commit, полный CI точного
-конечного SHA, затем повторное архитектурное review. F04 остаётся open до
-приёмки реализации. Самостоятельно done/merge/deploy и следующие задачи не выполнять.
-
-Locks/override/RequestKey/auth/bulk/portfolio/rate/VDS/assets и прежние guards
-сохраняются. Production/external/load/Telegram-network/production migration/
-deploy не назначены. Production потребует отдельного поручения и свежего
-проверенного pg_dump по AGENTS.md; текущие dev/CI tests этого не заменяют.
+Session/PR/Issue evidence, полный зелёный code CI→CLI submit→status commit→
+полный CI конечного SHA→архитектурное review. Сохранять single-add/bot/download/
+Wishlist API, auth/rate/CSV/portfolio/bulk/ID/locks/override/VDS/assets. Миграции,
+production/deploy/внешние или нагрузочные проверки и следующие задачи не назначены.
+Новые архитектурные вопросы/существенный scope expansion сначала в GitHub.
 
 ## Очередь после текущей приёмки
 
-Предварительно: 0140→0141→0144, каждое назначение отдельно после полной0138.
-TASK-0143 conditional upstream metadata exception removal сохраняется.
-F01/F02/F03/F05/F08 закрыты в коде main; F04/F06/F07 open. F04 — текущая0138,
-дизайн согласован, реализация ещё не принята. TASK-0144 dev advisories/план19рекомендаций/
-TASK-0111…0131/общий0129 сохранены. Fix-then-go не означает production-ready:
-release/verified backup gate остаётся, production текущими merge не обновлялся.
+Текущая 0140, затем 0141→0144; каждое назначение отдельно после приёмки текущей.
+F01/F02/F03/F04/F05/F08 закрыты в коде main, F06/F07 open. TASK-0143 conditional
+upstream metadata exception removal сохраняется. План19рекомендаций/TASK-0111…
+0131/общий0129 сохранены. Production текущими merge не обновлялся; отдельное
+поручение и fresh verified pg_dump перед deploy/migration остаются обязательны.
 
 ## Завершено
+
+- TASK-0138: [PR #96](https://github.com/nmetluk/whois-watcher/pull/96), merge
+  `e95601305286d4224b2a1975802094184da7d5fc`. ADR047 durable subscription intent/
+  SQL receipt/recovery, initial download slots/epoch fencing, commit_unknown/
+  cancellation и backlog health приняты. Followup original identity/ownership
+  и ops P2 исправлены до merge. Exact-head CI2095 backend/345 frontend зелёный,
+  CLI done подтвердил merge. F04 закрыт в коде main, production не обновлялся.
+
 
 - TASK-0142: [PR #94](https://github.com/nmetluk/whois-watcher/pull/94), merge
   `b73450457fabb8fa5f86d6c4b2a29c4692f24c4c`. F08 закрыт в коде main:

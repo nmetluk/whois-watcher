@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
@@ -151,4 +152,26 @@ it('does not correct page or call loaded for a current malformed response', asyn
   render(<ListScreen state={{query:'',filter:'all',sort:'expiry',offset:50}} onStateChange={changed} onLoaded={loaded} onAdd={vi.fn()} onOpenDomain={vi.fn()}/>);
   await screen.findByText(en.portfolioError);
   expect(loaded).not.toHaveBeenCalled();expect(changed).not.toHaveBeenCalled();
+});
+
+it.each(['ru', 'en'] as const)('StrictMode discards the first request and keeps a retry after unmount (%s)', async lang => {
+  language = lang; const m = lang === 'ru' ? ru : en;
+  const first = deferred(), afterUnmount = deferred(); let requests = 0;
+  reply = async url => ++requests === 1 ? first.promise : normal(url);
+  const view = render(<StrictMode><App /></StrictMode>);
+  await screen.findByText('page-1.com'); await screen.findByLabelText(m.portfolioSearch);
+  await act(async () => first.resolve(json({}))); // Old malformed200 must never hide current data.
+  expect(screen.queryByRole('alert')).toBeNull();
+  reply = async () => json({}, 503);
+  fireEvent.change(screen.getByLabelText(m.portfolioSearch), { target: { value: 'retained' } });
+  await screen.findByText(m.portfolioError);
+  expect(screen.getByLabelText<HTMLInputElement>(m.portfolioSearch).value).toBe('retained');
+  reply = () => afterUnmount.promise;
+  fireEvent.click(screen.getByRole('button', { name: m.groupRetry }));
+  await screen.findByText(m.portfolioLoading);
+  view.unmount();
+  await act(async () => afterUnmount.resolve(json(portfolioWire([trackedItem(999)], 1, { q: 'retained' }))));
+  reply = normal; render(<App />); await screen.findByText('page-1.com');
+  expect(screen.queryByText('page-999.com')).toBeNull();
+  expect(screen.queryByRole('alert')).toBeNull();
 });

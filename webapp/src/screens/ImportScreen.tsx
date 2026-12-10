@@ -9,7 +9,7 @@ export function ImportScreen() {
  const [file,setFile]=useState<File|null>(null),[pending,setPending]=useState(false);
  const [summary,setSummary]=useState<ImportSummary|null>(null),[error,setError]=useState<string|null>(null),[download,setDownload]=useState(false);
  const generation=useRef(0),active=useRef(true),busy=useRef(false);
- useEffect(()=>{active.current=true;return()=>{active.current=false;generation.current++;};},[]);
+ useEffect(()=>{active.current=true; const epoch = generation; return()=>{active.current=false;epoch.current++;};},[]);
  function failure(e:unknown) {const f=e as {status?:number;message?:string};return f.status===401?'auth':f.message || 'error';}
  function errorText(){if(error==='auth')return m.telegramRequired;if(error==='file_too_large'||error==='too_many_records')return m.transferTooLarge;if(error==='queue_unavailable')return m.transferQueue;if(error==='import_failed')return m.transferRollback;if(error==='empty_file'||error==='binary_file'||error==='malformed_csv'||error==='invalid_encoding'||error==='unsupported_content_type')return m.transferInvalid;if(error==='no_file')return m.transferNoFile;return m.transferLoadFailed;}
  async function run(exporting=false){

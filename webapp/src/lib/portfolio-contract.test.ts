@@ -103,3 +103,13 @@ it('accepts extra fields and empty past-last pages without fabricating totals',(
   expect(readPortfolio({...portfolioWire([],50,{offset:50}),future:'ignored'},portfolioQuery({offset:50})).total).toBe(50);
   expect(readPortfolio(portfolioWire(),portfolioQuery()).total).toBe(0);
 });
+
+// Exact Python str.strip character set, including controls that JS trim omits.
+it.each([9,10,11,12,13,28,29,30,31,32,0x85,0xa0,0x1680,
+  0x2000,0x2001,0x2002,0x2003,0x2004,0x2005,0x2006,0x2007,0x2008,0x2009,0x200a,
+  0x2028,0x2029,0x202f,0x205f,0x3000])('preserves query control/space parity U+%s', code => {
+  const char = String.fromCodePoint(code);
+  expect(portfolioQuery({ q: char + 'a' + char + 'b' + char }).q).toBe('a' + char + 'b');
+  expect(portfolioQuery({ q: char.repeat(2) }).q).toBe('');
+  expect(portfolioQuery({ q: '\ufeffa\ufeff' }).q).toBe('\ufeffa\ufeff');
+});

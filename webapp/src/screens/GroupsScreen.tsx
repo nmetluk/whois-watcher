@@ -1,5 +1,5 @@
 import { failure, presentError, type Failure } from '../lib/api-error';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createGroup, deleteGroup, fetchGroups, groupColors, groupIcons, updateGroup } from '../lib/groups';
 import type { Group, GroupPatch } from '../lib/groups';
 import { GroupTag } from '../components/GroupTag';
@@ -19,13 +19,18 @@ export function GroupsScreen({ onOpen }: { onOpen: (group: Group) => void }) {
   const [form, setForm] = useState({ name: '', kind: 'client' as Group['kind'], color: '', icon: '' });
   const [invalid, setInvalid] = useState(false);
   const generation = useRef(0);
-  async function load() {
-    const id = ++generation.current; setLoading(true); setLoadError(false);
-    try { const result = await fetchGroups(); if (active.current && generation.current === id) setGroups(result); }
-    catch (e) { if (active.current && generation.current === id) setLoadError(failure(e)); }
-    finally { if (active.current && generation.current === id) setLoading(false); }
-  }
-  useEffect(() => { active.current = true; void load(); return () => { active.current = false; generation.current++; }; }, []);
+  const read = useCallback(() => {
+    const request = ++generation.current;
+    return fetchGroups().then(value => {
+      if (active.current && request === generation.current) { setGroups(value); }
+    }).catch(reason => {
+      if (active.current && request === generation.current) { setLoadError(failure(reason)); }
+    }).finally(() => {
+      if (active.current && request === generation.current) setLoading(false);
+    });
+  }, []);
+  const load = () => { setLoading(true); setLoadError(false); return read(); };
+  useEffect(() => { active.current = true; const epoch = generation; void read(); return () => { active.current = false; epoch.current++; }; }, [read]);
   function edit(group: Group | 'new') {
     setEditing(group); setError(false); setInvalid(false);
     setForm(group === 'new' ? { name: '', kind: 'client', color: '', icon: '' } : { name: group.name, kind: group.kind, color: group.color || '', icon: group.icon || '' });

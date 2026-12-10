@@ -1,4 +1,4 @@
-import {useCallback,useEffect,useState} from 'react';
+import {useCallback,useState} from 'react';
 import {useMessages} from '../locales';
 import {fetchCalendar} from '../lib/api';
 import {useRead} from '../lib/useRead';
@@ -8,8 +8,8 @@ export function CalendarScreen({onOpenDomain}:{onOpenDomain:(d:WebAppDomain)=>vo
  const m=useMessages(),now=new Date();
  const [month,setMonth]=useState(()=>`${now.getUTCFullYear()}-${String(now.getUTCMonth()+1).padStart(2,'0')}`),[day,setDay]=useState<string|null>(null),[offset,setOffset]=useState(0);
  const fetcher=useCallback(()=>fetchCalendar(month,day,offset),[month,day,offset]);
- const {data,loading,error,retry}=useRead(fetcher);
- useEffect(()=>{if(!loading&&!error&&data&&data.offset===offset&&offset>0&&offset>=data.total)setOffset(Math.max(0,Math.ceil(data.total/50)-1)*50);},[data,offset,loading,error]);
+ const {data,loading,error,retry}=useRead(fetcher, data => { if (data.offset===offset&&offset>0&&offset>=data.total) setOffset(Math.max(0,Math.ceil(data.total/50)-1)*50); });
+
  const [year,mon]=month.split('-').map(Number);
  const first=new Date(month+'-01T00:00:00Z'),start=(first.getUTCDay()+6)%7;
  const count=new Date(Date.UTC(year,mon,0)).getUTCDate();

@@ -1,10 +1,23 @@
 import { failure, type Failure } from './api-error';
-import {useCallback,useEffect,useRef,useState} from 'react';
-/** Each matching request owns data/error/loading; unmount/retry invalidates older replies. */
-export function useRead<T>(fetcher:()=>Promise<T>) {
- const [data,setData]=useState<T|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState<Failure>(false);
- const generation=useRef(0);
- const load=useCallback(async()=>{const id=++generation.current;setLoading(true);setError(false);try{const value=await fetcher();if(id===generation.current)setData(value);}catch(e){if(id===generation.current){setError(failure(e));setData(null);}}finally{if(id===generation.current)setLoading(false);}},[fetcher]);
- useEffect(()=>{void load();return()=>{generation.current++;};},[load]);
- return {data,loading,error,retry:load};
+import { useCallback, useEffect, useEffectEvent, useState } from 'react';
+/** Only the current fetcher/retry may publish. Cleanup also fences StrictMode/unmount. */
+export function useRead<T>(fetcher: () => Promise<T>, onSuccess?: (value: T) => void, onError?: (reason: unknown) => void) {
+  const [revision, setRevision] = useState(0);
+  const [result, setResult] = useState<{
+    fetcher: typeof fetcher; revision: number; data: T | null; error: Failure;
+  } | null>(null);
+  const received = useEffectEvent((value: T) => onSuccess?.(value));
+  const rejected = useEffectEvent((reason: unknown) => onError?.(reason));
+  useEffect(() => {
+    let active = true;
+    fetcher().then(
+      data => { if (active) { setResult({ fetcher, revision, data, error: false }); received(data); } },
+      reason => { if (active) { setResult({ fetcher, revision, data: null, error: failure(reason) }); rejected(reason); } },
+    );
+    return () => { active = false; };
+  }, [fetcher, revision]);
+  const retry = useCallback(() => setRevision(value => value + 1), []);
+  const matching = result?.fetcher === fetcher && result.revision === revision;
+  return { data: matching ? result.data : null, loading: !matching,
+    error: matching ? result.error : false, retry };
 }

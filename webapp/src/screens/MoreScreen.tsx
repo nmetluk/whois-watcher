@@ -6,7 +6,7 @@ import { fetchSettings } from '../lib/api';
 import type { UserProfile } from '../lib/settings-contract';
 
 interface MoreScreenProps {
-  go: (target: { screen?: string; tab?: string }) => void;
+  go: (target: { screen: 'groups' | 'wishlist' | 'stats' | 'import' | 'settings' | 'add' }) => void;
   toast: (message: string, icon?: string) => void;
   theme: 'light' | 'dark';
   setTheme: (theme: 'light' | 'dark') => void;
@@ -18,18 +18,20 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ go, theme, setTheme }) =
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Failure>(false);
   const active = useRef(true), generation = useRef(0);
-  const load = useCallback(async () => {
-    const id = ++generation.current; setLoading(true); setError(false);
-    try {
-      const value = await fetchSettings();
-      if (!active.current || id !== generation.current) return;
-      setProfile(value.profile); setSavedLanguage(value.language);
-    } catch (e) { if (active.current && id === generation.current) { setError(failure(e)); setProfile(null); } }
-    finally { if (active.current && id === generation.current) setLoading(false); }
+  const read = useCallback(() => {
+    const request = ++generation.current;
+    return fetchSettings().then(value => {
+      if (active.current && request === generation.current) { setProfile(value.profile); setSavedLanguage(value.language); }
+    }).catch(reason => {
+      if (active.current && request === generation.current) { setError(failure(reason)); setProfile(null); }
+    }).finally(() => {
+      if (active.current && request === generation.current) setLoading(false);
+    });
   }, []);
-  useEffect(() => { active.current = true; void load(); return () => { active.current = false; generation.current++; }; }, [load]);
+  const load = () => { setLoading(true); setError(false); return read(); };
+  useEffect(() => { active.current = true; const epoch = generation; void read(); return () => { active.current = false; epoch.current++; }; }, [read]);
   const name = profile && [profile.firstName, profile.lastName].filter(Boolean).join(' ');
-  const row = (label: string, icon: string, target: string, count?: number) => <button className="tg-settings-menu" onClick={() => go({ screen: target })}>
+  const row = (label: string, icon: string, target: Parameters<MoreScreenProps['go']>[0]['screen'], count?: number) => <button className="tg-settings-menu" onClick={() => go({ screen: target })}>
     <Icon name={icon} /><span>{label}</span>{count !== undefined && <span>{count}</span>}<Icon name="chevron_right" />
   </button>;
   return <div className="tg-pad tg-pad-b">

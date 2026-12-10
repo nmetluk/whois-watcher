@@ -27,6 +27,9 @@ function draftOf(data: DomainSettings) {
 }
 
 export function DomainSettingsPanel({ domainId }: { domainId: number | string }) {
+  return <DomainSettingsForm key={domainId} domainId={domainId} />;
+}
+function DomainSettingsForm({ domainId }: { domainId: number | string }) {
   const messages = useMessages();
  const [rateFailure,setRateFailure]=useState<Failure>(false);
   const [data, setData] = useState<DomainSettings | null>(null);
@@ -38,17 +41,18 @@ export function DomainSettingsPanel({ domainId }: { domainId: number | string })
   const active = useRef(true);
   const generation = useRef(0);
   const submitting = useRef(false);
-  const load = useCallback(async () => {
-    const epoch = ++generation.current;
-    setLoading(true); setError(null);setRateFailure(false); setSaved(false);
-    try {
-      const value = await fetchDomainSettings(domainId);
-      if (!active.current || epoch !== generation.current) return;
-      setData(value); setDraft(draftOf(value));
-    } catch (reason) { if (active.current && epoch === generation.current) {setRateFailure(failure(reason));setError('load');} }
-    finally { if (active.current && epoch === generation.current) setLoading(false); }
+  const read = useCallback(() => {
+    const request = ++generation.current;
+    return fetchDomainSettings(domainId).then(value => {
+      if (active.current && request === generation.current) { setData(value); setDraft(draftOf(value)); }
+    }).catch(reason => {
+      if (active.current && request === generation.current) { setRateFailure(failure(reason)); setError('load'); }
+    }).finally(() => {
+      if (active.current && request === generation.current) setLoading(false);
+    });
   }, [domainId]);
-  useEffect(() => { active.current = true; void load(); return () => { active.current = false; generation.current++; }; }, [load]);
+  const load = () => { setLoading(true); setError(null); setRateFailure(false); setSaved(false); return read(); };
+  useEffect(() => { active.current = true; const epoch = generation; void read(); return () => { active.current = false; epoch.current++; }; }, [read]);
 
   async function save(event: FormEvent) {
     event.preventDefault();

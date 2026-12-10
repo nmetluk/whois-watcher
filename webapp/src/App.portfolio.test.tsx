@@ -46,7 +46,7 @@ it.each(['ru','en'] as const)('dashboard links reset group/page/query and use re
  }
 });
 it('ignores late old success and errors, distinguishes error/retry/no matches',async()=>{
- const old=deferred<any>(),fail=deferred<any>();
+ const old=deferred<Awaited<ReturnType<typeof fetchPortfolio>>>(),fail=deferred<Awaited<ReturnType<typeof fetchPortfolio>>>();
  vi.mocked(fetchPortfolio).mockImplementation(async p=>p?.q==='old'?old.promise:p?.q==='fail'?fail.promise:portfolioPage([domain(1)],1,p));
  render(<App/>);await screen.findByText('page-1.com');
  const search=screen.getByLabelText(ru.portfolioSearch);
@@ -73,7 +73,7 @@ it('clears group/page on dashboard navigation and ignores a late group 404',asyn
  fireEvent.click(screen.getByRole('button',{name:ru.tabMore}));fireEvent.click(screen.getByRole('button',{name:new RegExp(ru.groupsLabel)}));
  fireEvent.click(await screen.findByRole('button',{name:ru.groupOpen}));await screen.findByText('page-1.com');
  fireEvent.click(screen.getByRole('button',{name:ru.portfolioNext}));await screen.findByText('page-51.com');
- const stale=deferred<any>();vi.mocked(fetchPortfolio).mockImplementation(async p=>p?.group?stale.promise:portfolioPage([domain(1)],251,p));
+ const stale=deferred<Awaited<ReturnType<typeof fetchPortfolio>>>();vi.mocked(fetchPortfolio).mockImplementation(async p=>p?.group?stale.promise:portfolioPage([domain(1)],251,p));
  fireEvent.change(screen.getByLabelText(ru.portfolioSearch),{target:{value:'old'}});
  fireEvent.click(screen.getByRole('button',{name:ru.groupRemoveFilter}));await screen.findByText('page-1.com');
  await act(async()=>stale.reject(Object.assign(new Error('old missing'),{status:404})));

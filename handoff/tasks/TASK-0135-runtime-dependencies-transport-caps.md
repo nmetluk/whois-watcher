@@ -119,3 +119,73 @@ pyproject; runtime обновление фиксируется явным lock d
   limitations и результатами. Зелёный CI кода → submit → отдельный status
   commit → все checks конечного SHA → PR архитектору. Самостоятельного merge,
   production/deploy/миграций и следующих задач нет. Только synthetic данные.
+
+
+## Решение по resolver conflict — 2026-12-10
+
+Вопрос исполнителя: [Issue #85, metadata и варианты](https://github.com/nmetluk/whois-watcher/issues/85#issuecomment-7580073741).
+Архитектор проверил первичные PyPI metadata
+[aiogram3.22](https://pypi.org/pypi/aiogram/3.22.0/json),
+[aiogram3.34](https://pypi.org/pypi/aiogram/3.34.0/json),
+[ARQ0.28](https://pypi.org/pypi/arq/0.28.0/json),
+[aiohttp3.14.5](https://pypi.org/pypi/aiohttp/3.14.5/json).
+Aiogram3.22 требует aiohttp<3.13; новый aiogram допускает aiohttp<3.15,
+но его Redis extra требует >=6.2,<8, тогда как ARQ0.28 требует redis<6.
+Совместимый опубликованный graph с сохранённым extra сейчас не разрешается.
+
+**Выбран вариант1 — допуск ограниченного transport override к проверке.**
+Сохранить aiogram[redis]==3.22.0 и ARQ==0.28.0; Redis5 в допустимом диапазоне
+их metadata (baseline5.2.1). Не убирать extra и не override Redis/ARQ/
+pydantic constraints. Единственное новое исключение — aiohttp>=3.14.5,<3.15,
+с exact version/hash в uv.lock и таким же ограниченным direct requirement.
+Использовать явный root `tool.uv.override-dependencies` для aiohttp,
+с комментарием/ссылкой на это решение, а не изменять installed metadata,
+не применять no-deps install/скрытый patched wheel/неосвещённый fork.
+[Семантика uv overrides](https://docs.astral.sh/uv/concepts/resolution/#dependency-overrides)
+заменяет опубликованное ограничение, а не доказывает runtime compatibility.
+
+Это временное осознанное исключение из upper bound aiogram, **не upstream
+supported graph** и не разрешение считать совместимость уже подтверждённой.
+Выбор минимизирует текущую область изменения: не переводим Redis client
+на новый major и не меняем ARQ. Остальные runtime updates/triage в исходном
+scope продолжаются. Если исправление другого reachable advisory потребует
+ещё одного исключения/смены framework graph, вернуть отдельный вопрос:
+этот допуск не распространяется автоматически на другие пакеты.
+
+В session/PR добавить отдельную матрицу published requirements vs resolved
+pins и точную причину единственного исключения. Если pip check/uv pip check
+сообщит ожидаемый конфликт aiogram→aiohttp, сохранить его честно как известное
+metadata mismatch; не выдавать check за зелёный, не выключать общие tests и
+не игнорировать другие mismatches. Обычный frozen resolver/install/CI проекта
+должен работать воспроизводимо с явным override. Все иные constraints
+соблюдаются. Запрещённые affected aiohttp ranges не возвращаются.
+
+### Дополнительный compatibility gate перед приёмкой override
+
+На Python3.11 и3.12 проверить настоящий aiogram AiohttpSession и Bot против
+небольшого localhost fake Telegram API (без реального token/API): создание/
+закрытие session, обычный getMe/sendMessage, маленький multipart sendDocument
+через BufferedInputFile, перевод controlled HTTP/timeout ошибок. Использовать
+публичный aiogram API, не мокать весь AiohttpSession вместо проверки связки.
+Inbound webhook/root/subapp, auth/CORS, малые upload/file/JSON/лимиты и DI
+проходят через реальные app factories; transport exception не ломает lifecycle.
+
+Проверить FSM RedisStorage и используемую event isolation/TTL на настоящем
+тестовом Redis, state/data round-trip и close; ARQ pool/enqueue/Job vs None/
+worker/result/shutdown на том же client graph с DI. Существующие PostgreSQL/
+Redis integration tests сохранить; дополнительные тесты защищают именно
+проверяемую связку. Не обращаться к production/Telegram и не выполнять
+эксплуатационные/нагрузочные сценарии. Общий CI1857+/146+ и прочие проверки
+не заменяют этих точных compatibility paths.
+
+Если gate не проходит или обнаруживается несовместимый вызов — не ослаблять
+тест/границы ради обхода; зафиксировать контракт/ошибку и вернуться в Issue
+до расширения scope. Override не принимается только на основании успешного
+uv lock или импортов. Production/deploy не разрешён.
+
+При подготовке PR создать через handoff.py отдельный **open** follow-up на
+снятие этого исключения: зависимость TASK-0135, baseline metadata/причина,
+условие удаления — совместимый upstream graph + те же regression gates,
+повторная оценка при следующем dependency refresh/перед будущим release.
+Это разрешённая постановка в docs того же PR, не claim/реализация новой задачи.
+До создания сверить номера с GitHub. Все остальные назначения остаются прежними.

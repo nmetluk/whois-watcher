@@ -7,6 +7,18 @@
 
 **Обновлено:** 2026-12-10 · TASK-0134 / PR #84 принят и слит (`4de7754`), done подтверждён GitHub. Аудит fix-then-go, восемь findings остаются open. Назначена TASK-0135 / Issue #85.
 
+## Resolver decision TASK-0135 — 2026-12-10
+
+Исполнитель воспроизвёл конфликт fixed aiohttp / aiogram[redis] / ARQ.
+Первичные metadata проверены архитектором. Выбран вариант1: явный временный
+root aiohttp override>=3.14.5,<3.15, сохранить aiogram[redis]3.22/Redis5/ARQ0.28.
+Redis/ARQ/pydantic overrides и удаление extra не разрешены. Это выход за
+опубликованный aiohttp upper bound aiogram, с честным metadata mismatch и
+усиленным реальным localhost aiogram client/webhook/FSM/ARQ gate на3.11/3.12.
+Успех resolver не доказывает compatibility; подробности/условия отказа и
+обязательный open removal-follow-up — в TASK-0135. Существующая ветка/claim
+сохраняются. Продукт/production этим архитектурным решением не менялись.
+
 ## Актуальное назначение после аудита — 2026-12-10
 
 - Принят audit-only head `83bffb54a0dfae41dade4b259839158453a15341`,

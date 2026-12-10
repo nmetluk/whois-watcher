@@ -383,8 +383,14 @@ scheduler/refresher/queue guarantees would require another decision.
 - Rollback new readers and writers as a unit (stop/drain new workers first),
   keep additive columns unused. Never leave freshness-aware readers with old
   writers that cannot maintain outcome metadata. Do not drop columns as part
-  of routine binary rollback; future re-enable must re-establish writer cutover
-  and treat old metadata as unknown (explicit invalidation plan before reuse).
+  of routine binary rollback. Before re-enable: drain/stop old writers, invalidate
+  all four last_result_code fields to null and email last_attempt_at to null in
+  a controlled metadata-only transaction, then start the new writers/readers.
+  Preserve every existing success/attempt/next/snapshot field; this discards
+  unverifiable v1 metadata, never reconstructs dates. Email pair constraint is
+  maintained. Failed invalidation means do not re-enable freshness-aware readers.
+  Dev/CI tests cover old-writer mutation between rollback and this re-enable;
+  production execution requires separately authorized release/backup procedure.
   Dev downgrade drops five metadata columns/checks after readers/writers stop;
   no source snapshots/intent data removed. It loses freshness metadata, not
   actual domain data. Production release/recovery governed by0114/0127/0129

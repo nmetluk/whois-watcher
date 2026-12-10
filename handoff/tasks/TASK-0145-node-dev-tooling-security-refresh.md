@@ -8,8 +8,8 @@ area: infra
 depends_on: [TASK-0135, TASK-0141, TASK-0144]
 branch: task/0145-node-dev-tooling-security-refresh
 owner: codex
-session: ""
-pr: ""
+session: docs/sessions/2026-12-11_task-0145-node-dev-tooling-security-refresh.md
+pr: https://github.com/nmetluk/whois-watcher/pull/104
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/103
 ---

@@ -1,17 +1,18 @@
 ---
 id: TASK-0148
 title: Settings: использовать активные Limits приложения
-status: claimed
+status: in_review
 milestone: webapp-audit-followup
 adr: ""
 area: code
 depends_on: [TASK-0105, TASK-0146]
 branch: task/0148-settings-active-limits
 owner: codex
-session: ""
-pr: ""
+session: docs/sessions/2026-12-11_task-0148-settings-active-limits.md
+pr: https://github.com/nmetluk/whois-watcher/pull/108
 created: 2026-12-11
 issue: https://github.com/nmetluk/whois-watcher/issues/107
+validated_head_sha: d8153c479d4c7114d88bf7ae83f761588bd6aa2d
 ---
 
 # TASK-0148 — активные Limits в settings

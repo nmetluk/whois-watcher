@@ -60,3 +60,26 @@ Telegram/external/load/deploy и мобильный smoke не выполнял�
 TASK-0149/143/147 и следующие задачи не начаты. Исполнитель не выполняет
 merge/done/deploy. После зелёного code CI — submit, отдельный status commit,
 проверка полного CI точного конечного SHA и передача архитектору.
+
+## Code CI и submit
+
+[PR #108](https://github.com/nmetluk/whois-watcher/pull/108), code head
+`d8153c479d4c7114d88bf7ae83f761588bd6aa2d`:
+[full CI48662600519](https://github.com/nmetluk/whois-watcher/actions/runs/48662600519)
+SUCCESS:2140 backend (383.25s),380 frontend, lint0/types/build/icons,
+PostgreSQL/Redis и migration guards.
+[Handoff48662600472](https://github.com/nmetluk/whois-watcher/actions/runs/48662600472)
+SUCCESS. Все три required checks точного code SHA зелёные.
+
+Fresh-process first-signed strict-warnings auth gate отдельно:2 passed
+на Python3.11 и2 passed на3.12. Ruff/Black327/mypy189/all-files hooks,
+handoff146 и локальные относительные ссылки отчёта прошли.
+Eager mutation фактически дала2 failed/151 deselected; после восстановления
+2 passed/151 deselected. Mutant не опубликован.
+
+После полного green code CI PR переведён в ready; CLI submit подтвердил
+code SHA и записал in_review/PR/session/validated_head_sha. Следующий коммит
+содержит только status/evidence. Его final-SHA CI будет проверен отдельно;
+validated_head_sha остаётся code head, повторного submit ради status SHA нет.
+Итоговые ссылки CI и exact final SHA публикуются в PR/Issue107 до передачи
+архитектору.

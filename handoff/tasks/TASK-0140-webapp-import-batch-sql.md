@@ -1,13 +1,13 @@
 ---
 id: TASK-0140
 title: WebApp import: пакетные SQL операции
-status: open
+status: claimed
 milestone: webapp-audit-followup
 adr: ""
 area: code
 depends_on: [TASK-0134, TASK-0138]
-branch: ""
-owner: ""
+branch: task/0140-webapp-import-batch-sql
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-10

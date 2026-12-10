@@ -112,3 +112,18 @@ Production/external/Telegram-network/load/deploy probes не выполняли�
 После полного зелёного code CI — non-draft/submit, отдельный status commit,
 полный CI конечного SHA и передача архитектору; самостоятельно merge/done и
 следующие задачи не выполнять.
+
+## Published code CI и submit
+
+[PR #98](https://github.com/nmetluk/whois-watcher/pull/98), code head
+`26bdf3b53545da2d23cf3fe27d099bf8abce8dab`:
+[полный CI success](https://github.com/nmetluk/whois-watcher/actions/runs/48617503727)
+— **2123 backend / 345 frontend**, build/lint/types и PostgreSQL/Redis/migration
+checks; [Handoff success](https://github.com/nmetluk/whois-watcher/actions/runs/48617503337).
+[Issue evidence](https://github.com/nmetluk/whois-watcher/issues/97#issuecomment-7596404751).
+
+PR non-draft. Canonical CLI submit проверил этот code SHA и записал
+`in_review`/`validated_head_sha`. Отдельный status/evidence commit сохраняет
+эту проверенную привязку; полный CI его конечного SHA проверяется отдельно,
+результат публикуется в PR/Issue перед передачей архитектору. Это передача на
+review, не принятие F06 и не разрешение self-merge/done/deploy.

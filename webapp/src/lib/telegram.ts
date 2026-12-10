@@ -26,32 +26,62 @@ export function initTelegram(): { isTelegram: boolean } {
   return { isTelegram: !!tg };
 }
 
-export function syncTheme(setTheme: (theme: 'light' | 'dark') => void) {
-  const tg = getTg();
-  if (!tg) return;
-  const apply = () => {
-    const t = tg.colorScheme || 'light';
-    setTheme(t);
-    document.documentElement.setAttribute('data-theme', t);
-    if (tg.themeParams) {
-      // apply some vars if needed
-    }
-  };
-  apply();
-  tg.onEvent?.('themeChanged', apply);
+type Dispose = () => void;
+interface ThemeSdk {
+  colorScheme?: 'light' | 'dark';
+  onEvent?: (event: 'themeChanged', callback: () => void) => void;
+  offEvent?: (event: 'themeChanged', callback: () => void) => void;
+}
+interface BackButtonSdk {
+  show?: () => void;
+  hide?: () => void;
+  onClick?: (callback: () => void) => void;
+  offClick?: (callback: () => void) => void;
 }
 
-export function setupBackButton(back: () => void, show: boolean) {
-  const tg = getTg();
-  if (!tg?.BackButton) return;
+export function syncTheme(setTheme: (theme: 'light' | 'dark') => void): Dispose {
+  const tg: ThemeSdk | null = getTg();
+  if (!tg) return () => {};
+  let active = true;
+  const apply = () => {
+    if (!active) return;
+    const theme = tg.colorScheme || 'light';
+    setTheme(theme);
+    document.documentElement.setAttribute('data-theme', theme);
+  };
+  apply();
+  try { tg.onEvent?.('themeChanged', apply); }
+  catch { /* Optional SDK subscription may be unsupported. */ }
+  return () => {
+    if (!active) return;
+    active = false;
+    try { tg.offEvent?.('themeChanged', apply); }
+    catch { /* Inactive callback is harmless even if removal is unavailable. */ }
+  };
+}
+
+export function setupBackButton(back: () => void, show: boolean): Dispose {
+  const button: BackButtonSdk | undefined = getTg()?.BackButton;
+  if (!button) return () => {};
+  let active = true;
+  const onClick = () => { if (active) back(); };
   try {
     if (show) {
-      tg.BackButton.show();
-      tg.BackButton.onClick(back);
+      button.show?.();
+      button.onClick?.(onClick);
     } else {
-      tg.BackButton.hide();
+      button.hide?.();
     }
   } catch { /* Telegram integration is optional in browser/unsupported clients. */ }
+  return () => {
+    if (!active) return;
+    active = false;
+    if (!show) return;
+    try { button.offClick?.(onClick); }
+    catch { /* Deactivate even when physical removal is unsupported. */ }
+    try { button.hide?.(); }
+    catch { /* Optional SDK visibility method may be unsupported. */ }
+  };
 }
 
 export function setupMainButton(opts: { text?: string; onClick?: () => void; visible?: boolean }) {

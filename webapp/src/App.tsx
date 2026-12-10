@@ -47,14 +47,14 @@ export default function App() {
 
   initTelegram();
 
-  useEffect(() => { syncTheme(setTheme); }, []);
+  useEffect(() => syncTheme(setTheme), []);
 
   const top = stack[stack.length - 1] || null;
   const showBack = !!top;
 
   const back = useCallback(() => setStack(p => p.slice(0, -1)), []);
 
-  useEffect(() => { setupBackButton(back, showBack); }, [showBack, back]);
+  useEffect(() => setupBackButton(back, showBack), [showBack, back]);
 
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(toastTimer.current), []);

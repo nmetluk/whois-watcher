@@ -1,13 +1,13 @@
 ---
 id: TASK-0135
 title: Runtime dependencies: security refresh и transport review
-status: open
+status: claimed
 milestone: webapp-audit-followup
 adr: ""
 area: code
 depends_on: [TASK-0134]
-branch: ""
-owner: ""
+branch: task/0135-runtime-dependencies-transport-caps
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-10

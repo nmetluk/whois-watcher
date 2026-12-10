@@ -1,17 +1,18 @@
 ---
 id: TASK-0134
 title: Аудит: WebApp 0104–0110
-status: claimed
+status: in_review
 milestone: webapp-core-audit
 adr: ""
 area: audit
 depends_on: [TASK-0104, TASK-0105, TASK-0106, TASK-0107, TASK-0108, TASK-0109, TASK-0110]
 branch: task/0134-audit-webapp-0104-0110
 owner: codex
-session: ""
-pr: ""
+session: docs/sessions/2026-12-10_task-0134-webapp-audit-resume.md
+pr: https://github.com/nmetluk/whois-watcher/pull/84
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/83
+validated_head_sha: 25bce65d84100dcab698b24a08dede36b4d079de
 ---
 
 # TASK-0134 — отдельный комплексный аудит WebApp 0104–0110

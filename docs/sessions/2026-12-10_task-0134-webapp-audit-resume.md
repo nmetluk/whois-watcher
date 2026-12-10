@@ -84,3 +84,17 @@ recovery, live logs/runner policy, Windows и реальный Telegram Android/
 Это точные limitations, не причина объявлять доступные независимые проверки
 заблокированными. History/read receipts/freshness/ICS/release/restore/e2e остаются
 в уже принятых задачах 0111/0113/0123/0114/0127/0128, не новые дефекты.
+
+
+## Сдача после CI
+
+[PR #84](https://github.com/nmetluk/whois-watcher/pull/84) открыт, non-draft.
+Code/docs head `25bce65d84100dcab698b24a08dede36b4d079de` полностью зелёный:
+[CI 48496895065](https://github.com/nmetluk/whois-watcher/actions/runs/48496895065),
+[Handoff 48496895113](https://github.com/nmetluk/whois-watcher/actions/runs/48496895113).
+Логи проверены: **1857 backend passed, 146 frontend passed**, Ruff/Black/mypy/
+icons/build success, реальные PostgreSQL/Redis и migration regressions.
+CLI submit успешно перевёл TASK-0134 в in_review и записал validated_head_sha.
+Этот отдельный status commit также добавляет CI evidence в session/audit и
+точные code links F07; продукт по-прежнему не меняется. Его SHA и итоговый
+CI публикуются в PR/Issue после проверки, submit ради SHA повторяться не будет.

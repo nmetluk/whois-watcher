@@ -28,3 +28,13 @@ it('blocks duplicates and discards a late result for a replaced file',async()=>{
 it('shows failure when the download platform refuses and allows retry',async()=>{
  vi.mocked(saveCsv).mockImplementationOnce(()=>{throw new Error('platform refused');});render(<ImportScreen/>);fireEvent.click(screen.getByRole('button',{name:ru.transferExport}));await screen.findByRole('alert');expect(screen.queryByText(ru.transferDownloadStarted)).toBeNull();fireEvent.click(screen.getByRole('button',{name:ru.transferExport}));await screen.findByText(ru.transferDownloadStarted);
 });
+it.each(['ru','en'] as const)('keeps File and counters unconfirmed after commit_unknown in %s without replay',async lang=>{
+ const {ApiError}=await import('../lib/api-error');setSavedLanguage(lang);const m=lang==='ru'?ru:en;
+ vi.mocked(uploadPortfolio).mockRejectedValueOnce(new ApiError(503,'commit_unknown',null));
+ render(<ImportScreen/>);const file=choose(m.transferFile);fireEvent.click(screen.getByRole('button',{name:m.transferImport}));
+ expect((await screen.findByRole('alert')).textContent).toBe(m.commitUnknown);
+ expect(screen.queryByRole('heading',{name:m.transferResult})).toBeNull();
+ expect(uploadPortfolio).toHaveBeenCalledTimes(1);
+ fireEvent.click(screen.getByRole('button',{name:m.transferImport}));await screen.findByRole('heading',{name:m.transferResult});
+ expect(uploadPortfolio).toHaveBeenLastCalledWith(file);
+});

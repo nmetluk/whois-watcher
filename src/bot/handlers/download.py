@@ -24,7 +24,6 @@ from __future__ import annotations
 import asyncio
 import logging
 from contextlib import suppress
-from typing import Any, cast
 
 from aiogram import Bot, F, Router
 from aiogram.filters import Command, StateFilter
@@ -40,14 +39,18 @@ from arq import ArqRedis
 from redis.asyncio import Redis
 
 from src.bot.keyboards import DownloadAction
+from src.bot.mutation_errors import whois_write_errors
 from src.bot.states import DownloadStates
 from src.config.limits import Limits
 from src.db.models import User
+from src.db.mutation_session import get_whois_mutation_session
 from src.db.repositories import DomainRepository, WhoisCacheRepository
+from src.db.repositories.whois_intents import WhoisIntentRepository
 from src.db.session import get_session
 from src.locales import t
 from src.services.audit import audit
 from src.services.csv_io import parse_domain_file
+from src.services.domains import WhoisIntentConfigurationError
 
 logger = logging.getLogger(__name__)
 
@@ -223,6 +226,7 @@ async def on_not_document(message: Message, lang: str) -> None:
     StateFilter(DownloadStates.confirming_import),
     DownloadAction.filter(F.action == "add"),
 )
+@whois_write_errors
 async def on_confirm_add(
     query: CallbackQuery,
     state: FSMContext,
@@ -242,34 +246,40 @@ async def on_confirm_add(
             await query.message.answer(t("download.nothing_to_add", lang))
         return
 
-    async with get_session() as session:
+    if arq_redis is None:
+        raise WhoisIntentConfigurationError("queue_unavailable")
+    async with get_whois_mutation_session() as session:
         domain_repo = DomainRepository(session)
         cache_repo = WhoisCacheRepository(session)
-
+        await domain_repo.lock_owner(user.id)
+        existing = await domain_repo.bulk_existing_for_user(user.id, new_domains)
+        candidates = list(dict.fromkeys(d for d in new_domains if d not in existing))
         current = await domain_repo.count_by_user(user.id)
         free_slots = max(0, limits.max_domains_per_user - current)
-        to_add = new_domains[:free_slots]
-        was_truncated_by_limit = len(to_add) < len(new_domains)
-
-        inserted = await domain_repo.bulk_add(user.id, to_add) if to_add else 0
-        # Заводим строки в whois_cache только для тех, кого ещё нет —
-        # bulk_ensure возвращает домены, для которых строка была создана.
-        if to_add:
-            created_cache = await cache_repo.bulk_ensure(to_add)
-        else:
-            created_cache = []
-
-    # Считаем дневной счётчик ТОЛЬКО когда реально что-то добавили.
-    if inserted > 0:
-        await _increment_download_counter(redis, user.id)
-
-    # Очереди ставим распределённо — без блокировки текущего ответа.
-    if created_cache:
-        asyncio.create_task(  # noqa: RUF006
-            _enqueue_checks_with_delay(arq_redis, list(created_cache))
+        to_add = candidates[:free_slots]
+        was_truncated_by_limit = len(to_add) < len(candidates)
+        created = await domain_repo.bulk_add_created(user.id, to_add)
+        by_domain = {row.domain: row for row in created}
+        ordered = [by_domain[d] for d in to_add if d in by_domain]
+        parents = list(dict.fromkeys(row.registrable_domain for row in ordered))
+        await cache_repo.bulk_ensure(parents)
+        cold = await cache_repo.cold_targets(parents)
+        await WhoisIntentRepository(session).stage_download(
+            [row for row in ordered if row.registrable_domain in cold]
         )
+        inserted = len(ordered)
 
-    await state.clear()
+    # The committed subscription/intent does not depend on these transient hints.
+    if inserted > 0:
+        try:
+            await _increment_download_counter(redis, user.id)
+        except Exception:
+            logger.warning("download_counter_unavailable_after_commit")
+
+    try:
+        await state.clear()
+    except Exception:
+        logger.warning("download_fsm_unavailable_after_commit")
     await query.answer()
 
     if query.message is not None and isinstance(query.message, Message):
@@ -346,23 +356,6 @@ async def _increment_download_counter(redis: Redis[str], user_id: int) -> None:
 
 def _download_counter_key(user_id: int) -> str:
     return f"rate:user:{user_id}:download_day"
-
-
-async def _enqueue_checks_with_delay(arq_redis: ArqRedis, domains: list[str]) -> None:
-    """Ставит ``check_domain`` для каждого домена с растущим defer-смещением.
-
-    ARQ умеет ``_defer_by`` через ``defer_until`` или ``_defer_by`` — мы
-    используем ``_defer_by`` (timedelta) на каждый job. Это не блокирует
-    воркера и не плодит ``asyncio.sleep`` в хэндлере.
-    """
-    from datetime import timedelta
-
-    for index, domain in enumerate(domains):
-        defer_by = timedelta(seconds=_PER_DOMAIN_ENQUEUE_DELAY_SECONDS * index)
-        try:
-            await cast(Any, arq_redis).enqueue_job("check_domain", domain, _defer_by=defer_by)
-        except Exception:
-            logger.exception("Failed to enqueue check_domain for %s", domain)
 
 
 __all__ = ["router"]

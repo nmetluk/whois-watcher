@@ -39,6 +39,10 @@ class WhoisFacade:
         self._arq = arq_redis
         self._limits = limits
 
+    @property
+    def queue_configured(self) -> bool:
+        return self._arq is not None
+
     async def get_or_fetch(
         self,
         domain: str,

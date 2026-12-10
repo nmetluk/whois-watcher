@@ -107,3 +107,15 @@ it('uses the confirmed saved language when it differs from the device', () => {
   render(<AddScreen onAdded={vi.fn()} toast={vi.fn()} />);
   expect(screen.getByLabelText(messages.domainLabel)).toBeTruthy();
 });
+it.each(['ru','en'] as const)('keeps input on ambiguous commit in %s and only retries manually',async lang=>{
+ const {ApiError}=await import('../lib/api-error');const {messages:en}=await import('../locales/en');
+ setSavedLanguage(lang);const m=lang==='ru'?messages:en;
+ add.mockRejectedValueOnce(new ApiError(503,'commit_unknown',null));
+ const onAdded=vi.fn(),toast=vi.fn();render(<AddScreen onAdded={onAdded} toast={toast}/>);
+ const input=screen.getByLabelText<HTMLInputElement>(m.domainLabel);fireEvent.change(input,{target:{value:'sub.example.com'}});
+ fireEvent.click(screen.getByRole('button',{name:m.addDomainTitle}));
+ expect((await screen.findByRole('alert')).textContent).toBe(m.commitUnknown);
+ expect(input.value).toBe('sub.example.com');expect(onAdded).not.toHaveBeenCalled();expect(toast).not.toHaveBeenCalled();expect(add).toHaveBeenCalledTimes(1);
+ add.mockResolvedValueOnce({ok:true,status:'already_tracked',domain:'sub.example.com'});
+ fireEvent.click(screen.getByRole('button',{name:m.addDomainTitle}));await waitFor(()=>expect(onAdded).toHaveBeenCalledOnce());
+});

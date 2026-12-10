@@ -21,6 +21,7 @@ from src.config.limits import Limits
 from src.config.settings import Settings
 from src.db.models import User, UserDomain, WhoisCache
 from src.db.repositories import DomainRepository, WhoisCacheRepository
+from src.db.repositories.whois_intents import WhoisIntentRepository
 from src.services import csv_io
 from src.services.results import AddDomainResult
 from tests.webapp_helpers import admitted_limiter
@@ -62,7 +63,7 @@ def store(monkeypatch):
         cache_rows.setdefault(name, WhoisCache(domain=name))
         return cache_rows[name]
 
-    domains.add.side_effect = add
+    domains.add_created.side_effect = add
     caches.get.side_effect = lambda name: cache_rows.get(name)
     caches.upsert.side_effect = ensure
     domains.iter_all_with_whois.side_effect = lambda uid: [
@@ -84,6 +85,11 @@ def store(monkeypatch):
             raise
 
     monkeypatch.setattr(api, "get_session", transaction)
+    monkeypatch.setattr(api, "get_whois_mutation_session", transaction)
+    intents = create_autospec(WhoisIntentRepository, instance=True)
+    monkeypatch.setattr(
+        api, "WhoisIntentRepository", create_autospec(WhoisIntentRepository, return_value=intents)
+    )
     monkeypatch.setattr(csv_io, "get_session", transaction)
     for module in [api, csv_io]:
         monkeypatch.setattr(
@@ -140,7 +146,7 @@ def upload(content, extra=False):
 
 async def test_real_status_summary_and_preserve_legacy_imported(store):
     domains, caches, _, queue, rows, cache_rows, _ = store
-    await domains.add(17, "existing.com")
+    await domains.add_created(17, "existing.com")
     cache_rows["warm.com"] = WhoisCache(
         domain="warm.com", expires_at=datetime(2030, 1, 1, tzinfo=UTC)
     )
@@ -213,7 +219,7 @@ async def test_strict_json(store, payload):
                 headers={"Content-Type": "application/json"},
             )
         ).status == 400
-    store[0].add.assert_not_awaited()
+    store[0].add_created.assert_not_awaited()
 
 
 @pytest.mark.parametrize("kind", ["multipart", "json"])
@@ -244,18 +250,21 @@ async def test_record_cap_no_truncation_or_writes(store):
             "/api/webapp/import", json={"text": "example.com\nexample.com\ninvalid"}
         )
         assert response.status == 413 and (await response.json())["error"] == "too_many_records"
-    store[0].add.assert_not_awaited()
+    store[0].add_created.assert_not_awaited()
     store[3].enqueue_job.assert_not_awaited()
 
 
-@pytest.mark.parametrize("failure", ["queue", "db"])
+@pytest.mark.parametrize("failure", ["intent", "db"])
 async def test_unexpected_error_rolls_back_whole_batch(store, failure):
     domains, _, session, queue, rows, cache_rows, _ = store
-    await domains.add(17, "existing.com")
-    if failure == "queue":
-        queue.enqueue_job.side_effect = [None, RuntimeError("SECRET SQL / credential")]
+    await domains.add_created(17, "existing.com")
+    if failure == "intent":
+        api.WhoisIntentRepository.return_value.stage_created.side_effect = [
+            None,
+            RuntimeError("SECRET SQL / credential"),
+        ]
     else:
-        original = domains.add.side_effect
+        original = domains.add_created.side_effect
 
         async def broken(uid, name):
             await original(uid, name)
@@ -263,7 +272,7 @@ async def test_unexpected_error_rolls_back_whole_batch(store, failure):
                 raise RuntimeError("SECRET SQL / credential")
             return rows[name]
 
-        domains.add.side_effect = broken
+        domains.add_created.side_effect = broken
     async with client_for(queue) as c:
         response = await c.post("/api/webapp/import", json={"text": "first.com\nsecond.com"})
         assert response.status == 503
@@ -289,7 +298,7 @@ async def test_missing_queue_and_invalid_transport_no_writes(store):
                 "/api/webapp/import", data="{broken", headers={"Content-Type": "application/json"}
             )
         ).status == 400
-    store[0].add.assert_not_awaited()
+    store[0].add_created.assert_not_awaited()
 
 
 async def test_domain_service_invalid_status_is_counted(store, monkeypatch):
@@ -313,8 +322,8 @@ async def test_export_real_bytes_and_header_only_empty(store):
         assert empty.headers["Content-Disposition"].startswith('attachment; filename="domains_')
         assert (await empty.read()).startswith(b"\xef\xbb\xbf")
         for i in range(205):
-            await store[0].add(17, f"example{i}.com")
-        await store[0].add(18, "foreign.com")
+            await store[0].add_created(17, f"example{i}.com")
+        await store[0].add_created(18, "foreign.com")
         response = await c.get("/api/webapp/export")
         data = await response.read()
         parsed = csv_io.parse_domain_file(data, 1000)
@@ -383,10 +392,10 @@ async def test_chunked_upload_counts_bytes_without_content_length(store, size, s
 @pytest.mark.parametrize("separator", ["\u2028", "\u2029", "\u0085", "\v", "\f"])
 async def test_production_root_export_import_does_not_create_domain_from_note(store, separator):
     domains, _, _, queue, rows, _, _ = store
-    original = await domains.add(17, "original.example.com")
+    original = await domains.add_created(17, "original.example.com")
     original.note = "memo" + separator + "unexpected.example.com"
     queue.enqueue_job.reset_mock()
-    domains.add.reset_mock()
+    domains.add_created.reset_mock()
     async with client_for(queue) as c:
         response = await c.get("/api/webapp/export")
         assert response.status == 200
@@ -410,7 +419,7 @@ async def test_production_root_export_import_does_not_create_domain_from_note(st
         assert result["errors"] == []
     assert set(rows) == {"original.example.com"}
     assert original.note == "memo" + separator + "unexpected.example.com"
-    domains.add.assert_not_awaited()
+    domains.add_created.assert_not_awaited()
     queue.enqueue_job.assert_not_awaited()
 
 
@@ -434,4 +443,4 @@ async def test_small_compressed_json_preserves_decoded_byte_cap_on_production_ro
         bad = await post("example.net\nx")
         assert bad.status == 413 and await bad.json() == {"error": "file_too_large"}
     assert list(rows) == ["example.com"]
-    domains.add.assert_awaited_once_with(17, "example.com")
+    domains.add_created.assert_awaited_once_with(17, "example.com")

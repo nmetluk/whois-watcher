@@ -12,19 +12,23 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy import (
     ARRAY,
     BigInteger,
     Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     PrimaryKeyConstraint,
     String,
     Text,
     UniqueConstraint,
+    Uuid,
     func,
     text,
 )
@@ -870,3 +874,159 @@ class SubdomainEnumCache(Base):
 
     def __repr__(self) -> str:  # pragma: no cover
         return f"<SubdomainEnumCache registrable={self.registrable_domain!r} subdomains={len(self.subdomains) if self.subdomains else 0}>"
+
+
+class WhoisCheckDownloadBatch(Base):
+    __tablename__ = "whois_check_download_batches"
+    __table_args__ = (
+        CheckConstraint("initial_count > 0", name="ck_whois_check_download_batches_initial_count"),
+        UniqueConstraint("id", "initial_count"),
+        CheckConstraint(
+            "0 <= accepted_count AND accepted_count <= next_ordinal AND next_ordinal <= initial_count",
+            name="ck_whois_check_download_batches_14",
+        ),
+        CheckConstraint(
+            "\n        (accepted_count=0 AND num_nonnulls(anchor_at,anchor_ordinal,last_eligible_at,last_ordinal)=0)\n        OR (accepted_count>0 AND num_nonnulls(anchor_at,anchor_ordinal,last_eligible_at,last_ordinal)=4\n            AND 0 <= anchor_ordinal AND anchor_ordinal <= last_ordinal\n            AND last_ordinal < next_ordinal\n            AND last_eligible_at >= anchor_at + (last_ordinal-anchor_ordinal)*interval '1 second'\n            AND accepted_count <= last_ordinal-anchor_ordinal+1)",
+            name="ck_whois_check_download_batches_15",
+        ),
+        CheckConstraint(
+            "(lease_token IS NULL AND lease_until IS NULL)\n        OR (lease_token IS NOT NULL AND lease_until IS NOT NULL AND next_ordinal < initial_count)",
+            name="ck_whois_check_download_batches_16",
+        ),
+        CheckConstraint(
+            "(next_ordinal < initial_count AND next_attempt_at IS NOT NULL AND initial_done_at IS NULL)\n        OR (next_ordinal=initial_count AND next_attempt_at IS NULL AND initial_done_at IS NOT NULL)",
+            name="ck_whois_check_download_batches_17",
+        ),
+        Index(
+            "ix_whois_download_batches_due",
+            "next_attempt_at",
+            "id",
+            postgresql_where=text("next_ordinal < initial_count"),
+        ),
+        Index(
+            "ix_whois_download_batches_retention",
+            "initial_done_at",
+            "id",
+            postgresql_where=text("initial_done_at IS NOT NULL"),
+        ),
+    )
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, nullable=False)
+    initial_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+    next_ordinal: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    accepted_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    anchor_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    anchor_ordinal: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_eligible_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_ordinal: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, server_default=text("CURRENT_TIMESTAMP")
+    )
+    lease_token: Mapped[UUID | None] = mapped_column(Uuid, nullable=True)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    initial_done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class WhoisCheckIntent(Base):
+    __tablename__ = "whois_check_intents"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["download_batch_id", "download_batch_size"],
+            ["whois_check_download_batches.id", "whois_check_download_batches.initial_count"],
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("download_batch_id", "download_ordinal"),
+        CheckConstraint(
+            "source IN (\n        'webapp_add','webapp_import','webapp_wishlist','bot_add','bot_whois_add',\n        'bot_subdomain','bot_subdomain_all','bot_download','bot_wishlist_add',\n        'bot_wishlist_move')",
+            name="ck_whois_check_intents_source",
+        ),
+        CheckConstraint(
+            "state IN (\n        'ready','publishing','awaiting_ack','running','completed','canceled')",
+            name="ck_whois_check_intents_state",
+        ),
+        CheckConstraint("dispatch_epoch >= 0", name="ck_whois_check_intents_dispatch_epoch"),
+        CheckConstraint("attempts >= 0", name="ck_whois_check_intents_attempts"),
+        CheckConstraint(
+            "outcome IN ('lookup_success','lookup_error')", name="ck_whois_check_intents_outcome"
+        ),
+        CheckConstraint(
+            "last_error_code IN (\n        'redis_unavailable','publication_unknown','job_missing',\n        'job_terminal_without_receipt','invalid_job','parent_busy',\n        'worker_lease_expired','invalid_identity')",
+            name="ck_whois_check_intents_last_error_code",
+        ),
+        CheckConstraint(
+            "\n        (source='bot_download' AND download_batch_id IS NOT NULL\n            AND download_batch_size IS NOT NULL AND download_batch_size > 0\n            AND download_ordinal IS NOT NULL AND 0 <= download_ordinal\n            AND download_ordinal < download_batch_size\n            AND (initial_eligible_at IS NULL OR (dispatch_eligible_at IS NOT NULL AND dispatch_eligible_at=initial_eligible_at))\n            AND (state NOT IN ('awaiting_ack','running','completed') OR initial_eligible_at IS NOT NULL))\n        OR (source<>'bot_download' AND num_nonnulls(download_batch_id,download_batch_size,\n            download_ordinal,dispatch_eligible_at,initial_eligible_at)=0)",
+            name="ck_download_pacing",
+        ),
+        CheckConstraint("num_nonnulls(tracked_id,wishlist_id)=1", name="ck_intent_owner"),
+        CheckConstraint(
+            "\n        (wishlist_id IS NOT NULL AND source IN ('webapp_wishlist','bot_wishlist_add'))\n        OR (tracked_id IS NOT NULL AND source IN (\n            'webapp_add','webapp_import','bot_add','bot_whois_add','bot_subdomain',\n            'bot_subdomain_all','bot_download','bot_wishlist_move'))",
+            name="ck_intent_source",
+        ),
+        CheckConstraint(
+            "\n        octet_length(target_domain) BETWEEN 1 AND 253\n        AND target_domain ~ '^[a-z0-9.-]+$'",
+            name="ck_intent_target",
+        ),
+        CheckConstraint(
+            "\n        (state IN ('publishing','running') AND lease_token IS NOT NULL AND lease_until IS NOT NULL)\n        OR (state NOT IN ('publishing','running') AND lease_token IS NULL AND lease_until IS NULL)",
+            name="ck_intent_lease",
+        ),
+        CheckConstraint(
+            "\n        (state='completed' AND finished_at IS NOT NULL AND outcome IS NOT NULL)\n        OR (state='canceled' AND finished_at IS NOT NULL AND outcome IS NULL)\n        OR (state IN ('ready','publishing','awaiting_ack','running') AND finished_at IS NULL AND outcome IS NULL)",
+            name="ck_intent_finish",
+        ),
+        Index(
+            "ix_whois_intents_due",
+            "next_attempt_at",
+            "id",
+            postgresql_where=text(
+                "state IN ('ready','publishing','awaiting_ack','running')\n      AND (source<>'bot_download' OR initial_eligible_at IS NOT NULL)"
+            ),
+        ),
+        Index(
+            "ix_whois_intents_retention",
+            "finished_at",
+            "id",
+            postgresql_where=text("state IN ('completed','canceled')"),
+        ),
+        Index("ix_whois_intents_target", "target_domain"),
+    )
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, nullable=False)
+    tracked_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("user_domains.id", ondelete="CASCADE"), unique=True, nullable=True
+    )
+    wishlist_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("wishlist.id", ondelete="CASCADE"), unique=True, nullable=True
+    )
+    target_domain: Mapped[str] = mapped_column(
+        Text, ForeignKey("whois_cache.domain", ondelete="RESTRICT"), nullable=False
+    )
+    download_batch_id: Mapped[UUID | None] = mapped_column(Uuid, nullable=True)
+    download_batch_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    download_ordinal: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    dispatch_eligible_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    initial_eligible_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    state: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'ready'"))
+    dispatch_epoch: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, server_default=text("0")
+    )
+    attempts: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+    next_attempt_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+    lease_token: Mapped[UUID | None] = mapped_column(Uuid, nullable=True)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    outcome: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_error_code: Mapped[str | None] = mapped_column(Text, nullable=True)

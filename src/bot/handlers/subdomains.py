@@ -19,9 +19,12 @@ from aiogram.types import CallbackQuery, Message
 from arq import ArqRedis
 
 from src.bot.keyboards import SubdomainAction, subdomains_keyboard
+from src.bot.mutation_errors import whois_write_errors
 from src.config.limits import Limits
 from src.db.models import SubdomainEnumCache, User
+from src.db.mutation_session import get_whois_mutation_session
 from src.db.repositories import DomainRepository, SubdomainEnumCacheRepository, WhoisCacheRepository
+from src.db.repositories.whois_intents import WhoisIntentRepository
 from src.db.session import get_session
 from src.locales import t
 from src.services.domains import DomainService
@@ -156,6 +159,7 @@ async def cb_subdomains_refresh(
 
 
 @router.callback_query(SubdomainAction.filter(F.action == "track"))
+@whois_write_errors
 async def cb_subdomains_track(
     callback: CallbackQuery,
     callback_data: SubdomainAction,
@@ -178,12 +182,17 @@ async def cb_subdomains_track(
     subdomain = cached.subdomains[idx]
 
     # Используем DomainService.add_for_user (как /add)
-    async with get_session() as session:
+    async with get_whois_mutation_session() as session:
         domain_repo = DomainRepository(session)
         cache_repo = WhoisCacheRepository(session)
         facade = WhoisFacade(cache_repo, arq_redis, limits)
         service = DomainService(
-            domain_repo=domain_repo, cache_repo=cache_repo, facade=facade, limits=limits
+            domain_repo=domain_repo,
+            cache_repo=cache_repo,
+            facade=facade,
+            limits=limits,
+            intents=WhoisIntentRepository(session),
+            source="bot_subdomain",
         )
         result = await service.add_for_user(
             user_id=user.id,
@@ -212,6 +221,7 @@ async def cb_subdomains_track(
 
 
 @router.callback_query(SubdomainAction.filter(F.action == "track_all"))
+@whois_write_errors
 async def cb_subdomains_track_all(
     callback: CallbackQuery,
     callback_data: SubdomainAction,
@@ -237,7 +247,7 @@ async def cb_subdomains_track_all(
     skipped = 0
     error_count = 0
 
-    async with get_session() as session:
+    async with get_whois_mutation_session() as session:
         domain_repo = DomainRepository(session)
         whois_cache_repo = WhoisCacheRepository(session)
         facade = WhoisFacade(whois_cache_repo, arq_redis, limits)
@@ -246,6 +256,8 @@ async def cb_subdomains_track_all(
             cache_repo=whois_cache_repo,
             facade=facade,
             limits=limits,
+            intents=WhoisIntentRepository(session),
+            source="bot_subdomain_all",
         )
 
         for subdomain in cached.subdomains[:_MAX_DISPLAY_SUBDOMAINS]:

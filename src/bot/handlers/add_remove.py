@@ -16,16 +16,19 @@ from aiogram.types import Message
 from arq import ArqRedis
 from redis.asyncio import Redis
 
+from src.bot.mutation_errors import whois_write_errors
 from src.bot.states import AwaitingDomainArg
 from src.config.limits import Limits
 from src.db.models import User
+from src.db.mutation_session import get_whois_mutation_session
 from src.db.repositories import DomainRepository, WhoisCacheRepository
+from src.db.repositories.whois_intents import WhoisIntentRepository
 from src.db.session import get_session
 from src.locales import t
 from src.services.domains import DomainService
 from src.services.formatters import format_add_success
 from src.services.whois_facade import WhoisFacade
-from src.utils.domains import is_public_suffix_only
+from src.utils.domains import is_public_suffix_only, registrable_domain
 from src.utils.idn import from_punycode
 
 logger = logging.getLogger(__name__)
@@ -37,6 +40,7 @@ _PENDING_FOLLOWUP_TTL = 600
 
 
 @router.message(Command("add"))
+@whois_write_errors
 async def cmd_add(
     message: Message,
     command: CommandObject,
@@ -67,12 +71,17 @@ async def cmd_add(
         await message.answer(t("errors.public_suffix_not_domain", lang))
         return
 
-    async with get_session() as session:
+    async with get_whois_mutation_session() as session:
         domain_repo = DomainRepository(session)
         cache_repo = WhoisCacheRepository(session)
         facade = WhoisFacade(cache_repo, arq_redis, limits)
         service = DomainService(
-            domain_repo=domain_repo, cache_repo=cache_repo, facade=facade, limits=limits
+            domain_repo=domain_repo,
+            cache_repo=cache_repo,
+            facade=facade,
+            limits=limits,
+            intents=WhoisIntentRepository(session),
+            source="bot_add",
         )
         result = await service.add_for_user(
             user_id=user.id,
@@ -89,9 +98,12 @@ async def cmd_add(
         )
     elif result.status == "added_pending":
         # Регистрируем followup для followup'а после фоновой проверки.
-        key = f"pending_add_followup:{result.normalized_domain}"
-        await redis.sadd(key, str(user.id))
-        await redis.expire(key, _PENDING_FOLLOWUP_TTL)
+        key = f"pending_add_followup:{registrable_domain(result.normalized_domain)}"
+        try:
+            await redis.sadd(key, str(user.id))
+            await redis.expire(key, _PENDING_FOLLOWUP_TTL)
+        except Exception:
+            logger.warning("optional_followup_unavailable_after_commit")
         await message.answer(t("commands.add.success_no_data", lang, domain=display))
     elif result.status == "already_tracked":
         await message.answer(t("commands.add.already_tracked", lang, domain=display))

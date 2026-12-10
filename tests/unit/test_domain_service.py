@@ -14,6 +14,7 @@ import pytest
 from src.config.limits import Limits
 from src.db.models import UserDomain, WhoisCache
 from src.db.repositories import DomainRepository, WhoisCacheRepository
+from src.db.repositories.whois_intents import WhoisIntentRepository
 from src.services.domains import DomainService
 from src.services.whois_facade import WhoisFacade
 
@@ -30,12 +31,20 @@ def _make_service(
     facade: AsyncMock | None = None,
     limits: Limits | None = None,
 ) -> DomainService:
-    return DomainService(
+    intents = create_autospec(WhoisIntentRepository, instance=True)
+    domain_repo.add_created.side_effect = lambda uid, name: UserDomain(
+        id=1, user_id=uid, domain=name
+    )
+    actual_facade = facade or create_autospec(WhoisFacade, instance=True)
+    actual_facade.queue_configured = True
+    service = DomainService(
         domain_repo=domain_repo,
         cache_repo=cache_repo,
-        facade=facade or AsyncMock(),
+        facade=actual_facade,
+        intents=intents,
         limits=limits or _limits(),
     )
+    return service
 
 
 # ---------------------------------------------------------------------------
@@ -67,7 +76,7 @@ class TestAddForUser:
         assert result.status == "limit_reached"
         assert result.limit == 100
         # ``add`` НЕ вызвался
-        domain_repo.add.assert_not_called()
+        domain_repo.add_created.assert_not_called()
 
     async def test_already_tracked_returns_cached(self) -> None:
         domain_repo = AsyncMock()
@@ -95,7 +104,7 @@ class TestAddForUser:
         assert result.whois_data is not None
         assert result.whois_data.registrar == "Example Inc."
         # ``add`` НЕ должен вызываться повторно
-        domain_repo.add.assert_not_called()
+        domain_repo.add_created.assert_not_called()
 
     async def test_added_with_existing_cache(self) -> None:
         """Домен в общем кэше уже есть → status='added' + whois_data."""
@@ -117,7 +126,7 @@ class TestAddForUser:
         assert result.status == "added"
         assert result.whois_data is not None
         assert result.whois_data.expires_at == datetime(2027, 3, 15, tzinfo=UTC)
-        domain_repo.add.assert_called_once()
+        domain_repo.add_created.assert_called_once()
         facade.enqueue_check.assert_not_called()
 
     async def test_added_pending_when_cache_empty(self) -> None:
@@ -135,7 +144,8 @@ class TestAddForUser:
         )
         assert result.status == "added_pending"
         cache_repo.upsert.assert_called_once_with("example.com")
-        facade.enqueue_check.assert_called_once_with("example.com")
+        service._intents.stage_created.assert_awaited_once()
+        facade.enqueue_check.assert_not_called()
 
     async def test_added_pending_when_cache_has_no_expiry(self) -> None:
         """Запись в кэше есть, но expires_at=None → тоже pending (нужна свежая проверка)."""
@@ -151,7 +161,8 @@ class TestAddForUser:
             user_id=1, notify_days=[30, 7, 1], domain_input="example.com"
         )
         assert result.status == "added_pending"
-        facade.enqueue_check.assert_called_once()
+        service._intents.stage_created.assert_awaited_once()
+        facade.enqueue_check.assert_not_called()
 
     async def test_domain_normalization(self) -> None:
         """``Example.COM`` → ``example.com``: проверяем нормализацию ввода."""
@@ -166,7 +177,7 @@ class TestAddForUser:
             user_id=1, notify_days=[30, 7, 1], domain_input="EXAMPLE.com"
         )
         assert result.normalized_domain == "example.com"
-        domain_repo.add.assert_called_once_with(1, "example.com")
+        domain_repo.add_created.assert_called_once_with(1, "example.com")
 
 
 # ---------------------------------------------------------------------------

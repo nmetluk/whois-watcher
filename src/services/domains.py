@@ -5,10 +5,10 @@
 - нормализация и валидация домена (через ``utils.idn`` и ``bot.validators``)
 - проверка лимитов
 - работа с репозиториями ``UserDomain`` / ``WhoisCache``
-- постановка фоновой проверки в очередь, если домена нет в общем кэше
+- durable intent фоновой проверки, если в общем кэше нет срока
 
-Никаких аиограм-объектов и сетевых запросов — только БД и Redis (через
-``WhoisFacade``).
+Никаких аиограм-объектов, Redis RPC или сетевых запросов в mutation path —
+подписка/cache/intent сохраняются в одной транзакции.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ import idna
 from src.bot.validators import is_valid_domain
 from src.config.limits import Limits
 from src.db.repositories import DomainRepository, WhoisCacheRepository
+from src.db.repositories.whois_intents import IntentSource, WhoisIntentRepository
 from src.services.results import (
     AddDomainResult,
     FacadeResult,
@@ -35,6 +36,10 @@ from src.whois.types import WhoisData
 logger = logging.getLogger(__name__)
 
 
+class WhoisIntentConfigurationError(Exception):
+    """Required durable writer dependencies are not configured."""
+
+
 class DomainService:
     """Бизнес-логика управления портфелем доменов пользователя."""
 
@@ -45,11 +50,15 @@ class DomainService:
         cache_repo: WhoisCacheRepository,
         facade: WhoisFacade,
         limits: Limits,
+        intents: WhoisIntentRepository | None = None,
+        source: IntentSource = "bot_add",
     ) -> None:
         self._domains = domain_repo
         self._cache = cache_repo
         self._facade = facade
         self._limits = limits
+        self._intents = intents
+        self._source = source
 
     # ------------------------------------------------------------------
     # /add
@@ -89,6 +98,19 @@ class DomainService:
                 notify_days_label=_format_days(notify_days),
             )
 
+        if self._intents is None or not self._facade.queue_configured:
+            raise WhoisIntentConfigurationError("queue_unavailable")
+        await self._domains.lock_owner(user_id)
+        # Recheck after the per-user lock, before quota, for concurrent duplicates.
+        if await self._domains.get_for_user(user_id, normalized) is not None:
+            cached = await self._cache.get(registrable)
+            return AddDomainResult(
+                status="already_tracked",
+                normalized_domain=normalized,
+                whois_data=_cache_to_data(cached, normalized) if cached else None,
+                notify_days_label=_format_days(notify_days),
+            )
+
         # Лимит ограничивает только новые записи, не повторное добавление.
         current_count = await self._domains.count_by_user(user_id)
         if current_count >= self._limits.max_domains_per_user:
@@ -99,7 +121,15 @@ class DomainService:
             )
 
         # Вставка в user_domains.
-        await self._domains.add(user_id, normalized)
+        created = await self._domains.add_created(user_id, normalized)
+        if created is None:
+            cached = await self._cache.get(registrable)
+            return AddDomainResult(
+                status="already_tracked",
+                normalized_domain=normalized,
+                whois_data=_cache_to_data(cached, normalized) if cached else None,
+                notify_days_label=_format_days(notify_days),
+            )
 
         # Что насчёт общего кэша? Ищем по registrable-домену.
         cached = await self._cache.get(registrable)
@@ -113,7 +143,7 @@ class DomainService:
 
         # Кэша нет — заводим строку и ставим задачу по registrable.
         await self._cache.upsert(registrable)  # пустая строка с PK
-        await self._facade.enqueue_check(registrable)
+        await self._intents.stage_created(created, self._source)
         return AddDomainResult(
             status="added_pending",
             normalized_domain=normalized,

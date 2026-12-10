@@ -22,7 +22,7 @@ export const messages = {
   domainPlaceholder: 'example.com',
   addingDomain: 'Добавляем…',
   domainAdded: '{domain} добавлен в портфель.',
-  domainAddedPending: '{domain} добавлен. Первичная проверка поставлена в очередь.',
+  domainAddedPending: '{domain} сохранён. Первичная WHOIS-проверка ожидает выполнения в фоне.',
   domainAlreadyTracked: '{domain} уже есть в вашем портфеле.',
   invalidDomain: 'Введите домен, например example.com, без пути к странице.',
   domainLimitReached: 'Достигнут лимит доменов. Удалите ненужный домен и повторите попытку.',

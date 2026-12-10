@@ -9,6 +9,7 @@ from src.bot.validators import is_valid_domain
 from src.config.limits import Limits
 from src.db.models import WhoisCache, Wishlist
 from src.db.repositories import WhoisCacheRepository, WishlistRepository
+from src.db.repositories.whois_intents import IntentSource, WhoisIntentRepository
 from src.utils.domains import registrable_domain
 from src.utils.idn import from_punycode, normalize_domain
 
@@ -99,18 +100,23 @@ def wishlist_dto(
     }
 
 
-class WebAppWishlistService:
+class WishlistMutationService:
     def __init__(
         self,
         wishlist: WishlistRepository,
         cache: WhoisCacheRepository,
         limits: Limits,
         queue: ArqRedis | None,
+        *,
+        intents: WhoisIntentRepository | None = None,
+        source: IntentSource = "webapp_wishlist",
     ):
         self.wishlist = wishlist
         self.cache = cache
         self.limits = limits
         self.queue = queue
+        self.intents = intents
+        self.source = source
 
     async def list(
         self, uid: int, *, limit: int, offset: int, q: str = "", sort: str = "added"
@@ -133,6 +139,11 @@ class WebAppWishlistService:
         result = {"ok": True, "domain": domain, "status": "already_wishlist"}
         if await self.wishlist.exists(uid, domain):
             return result
+        if self.queue is None or self.intents is None:
+            raise WishlistQueueError("queue_unavailable")
+        await self.wishlist.lock_owner(uid)
+        if await self.wishlist.exists(uid, domain):
+            return result
         if await self.wishlist.count_by_user(uid) >= self.limits.max_domains_per_user:
             raise WishlistLimitError("limit_reached")
         if self.queue is None:
@@ -142,15 +153,13 @@ class WebAppWishlistService:
             return result
         parent = registrable_domain(domain)
         await self.cache.upsert(parent)
-        try:
-            # Always enqueue, including a warm cache: worker must recompute wishlist TTL.
-            # None is ARQ's normal job deduplication outcome.
-            await self.queue.enqueue_job("check_domain", parent)
-        except Exception as exc:
-            # Must escape get_session() to roll back both new rows before HTTP 503.
-            raise WishlistQueueError("queue_unavailable") from exc
+        await self.intents.stage_created(added, self.source)
         return result | {"status": "added"}
 
     async def remove(self, uid: int, raw_domain: object) -> dict[str, Any]:
         domain = wishlist_domain(raw_domain)
         return {"ok": True, "domain": domain, "removed": await self.wishlist.remove(uid, domain)}
+
+
+class WebAppWishlistService(WishlistMutationService):
+    """HTTP compatibility adapter over the shared Wishlist mutation contract."""

@@ -140,6 +140,7 @@ async def test_failed_lookup_cannot_enqueue_available_notice(monkeypatch):
     redis = create_autospec(Redis, instance=True)
     redis.set = AsyncMock(spec=Redis.set, return_value=True)
     redis.delete = AsyncMock(spec=Redis.delete)
+    redis.eval = AsyncMock(spec=Redis.eval)
     cache = create_autospec(WhoisCacheRepository, instance=True)
     cache.get.return_value = None
     monkeypatch.setattr(cd, "get_session", session)

@@ -140,11 +140,19 @@ def _build_functions() -> list[Any]:
     from src.tasks.ssl_reminders_scheduler import ssl_reminders_scheduler
     from src.tasks.ssl_scheduler import ssl_scheduler_tick
     from src.tasks.webapp_health import webapp_health_check
+    from src.tasks.whois_intents import (
+        check_domain_intent,
+        cleanup_whois_intents,
+        publish_whois_intents,
+    )
 
     return [
         webapp_health_check,
         backup_postgres,
         check_domain,
+        check_domain_intent,
+        publish_whois_intents,
+        cleanup_whois_intents,
         check_email_deep,
         scheduler_tick,
         send_change_notice,
@@ -204,8 +212,16 @@ def _build_cron_jobs() -> list[Any]:
     from src.tasks.ssl_scheduler import ssl_scheduler_tick
     from src.tasks.subdomain_scheduler import subdomain_scheduler_tick
     from src.tasks.webapp_health import webapp_health_check
+    from src.tasks.whois_intents import cleanup_whois_intents, publish_whois_intents
 
     return [
+        cron(
+            publish_whois_intents,
+            name="publish_whois_intents",
+            second=set(range(0, 60, 5)),
+            run_at_startup=True,
+        ),
+        cron(cleanup_whois_intents, name="cleanup_whois_intents", minute=set(range(0, 60, 5))),
         cron(
             webapp_health_check,
             name="webapp_health_check",

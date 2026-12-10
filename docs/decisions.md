@@ -2049,10 +2049,9 @@ relay/TCI отдавал легитимный «No entries found», парсер
 
 ## 047. Durable WHOIS check intent на DB↔queue boundary (TASK-0138)
 
-**Статус: proposed / на архитектурном review, 2026-12-10.**
-Номер проверен на main `2c1a17e549ad000322d4782dd94ad7106fd9e1a5`: последний
-принятый ADR046. Это **не** разрешение первой миграции/реализации и не закрытие
-F04. [Task](../handoff/tasks/TASK-0138-webapp-queue-commit-boundary.md),
+**Статус: accepted-design, 2026-12-10.**
+Конкретный schema/protocol согласован [архитекторским review](https://github.com/nmetluk/whois-watcher/pull/96#pullrequestreview-6282855725).
+Фаза 2 реализации разрешена; механизм ещё не принят, F04 остаётся open. [Task](../handoff/tasks/TASK-0138-webapp-queue-commit-boundary.md),
 [Issue #95](https://github.com/nmetluk/whois-watcher/issues/95).
 
 ### Проблема и рекомендуемый вариант

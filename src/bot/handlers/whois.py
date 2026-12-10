@@ -20,8 +20,10 @@ from arq import ArqRedis
 from redis.asyncio import Redis
 
 from src.bot.keyboards import WhoisAction, subdomains_keyboard, whois_actions
+from src.bot.mutation_errors import whois_write_errors
 from src.config.limits import Limits
 from src.db.models import EmailDeepCache, SubdomainEnumCache, User
+from src.db.mutation_session import get_whois_mutation_session
 from src.db.repositories import (
     DNSCacheRepository,
     DomainRepository,
@@ -32,6 +34,7 @@ from src.db.repositories import (
     WhoisCacheRepository,
     WishlistRepository,
 )
+from src.db.repositories.whois_intents import WhoisIntentRepository
 from src.db.session import get_session
 from src.locales import t
 from src.services.domains import DomainService
@@ -328,6 +331,7 @@ async def on_whois_action(
         )
 
 
+@whois_write_errors
 async def _track(
     message: Message,
     *,
@@ -339,12 +343,17 @@ async def _track(
     limits: Limits,
 ) -> None:
     """Добавить домен пользователю (кнопка «Следить»)."""
-    async with get_session() as session:
+    async with get_whois_mutation_session() as session:
         domain_repo = DomainRepository(session)
         cache_repo = WhoisCacheRepository(session)
         facade = WhoisFacade(cache_repo, arq_redis, limits)
         service = DomainService(
-            domain_repo=domain_repo, cache_repo=cache_repo, facade=facade, limits=limits
+            domain_repo=domain_repo,
+            cache_repo=cache_repo,
+            facade=facade,
+            limits=limits,
+            intents=WhoisIntentRepository(session),
+            source="bot_whois_add",
         )
         result = await service.add_for_user(
             user_id=user.id,
@@ -511,9 +520,12 @@ async def _register_pending_followup(
     ARQ-задача ``check_domain`` после успешной проверки прочитает set и
     отправит карточку WHOIS этим пользователям.
     """
-    key = f"pending_add_followup:{domain}"
-    await redis.sadd(key, str(user_id))
-    await redis.expire(key, 600)
+    try:
+        key = f"pending_add_followup:{registrable_domain(domain)}"
+        await redis.sadd(key, str(user_id))
+        await redis.expire(key, 600)
+    except Exception:
+        logger.warning("optional_followup_unavailable_after_commit")
 
 
 # ---------------------------------------------------------------------------

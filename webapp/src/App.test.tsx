@@ -138,3 +138,17 @@ it('imports a real File from the menu and downloads actual authenticated CSV byt
  fireEvent.change(screen.getByLabelText(m.transferFile),{target:{files:[new File(['example.com'],'actual.csv',{type:'text/csv'})]}});fireEvent.click(screen.getByRole('button',{name:m.transferImport}));await screen.findByRole('heading',{name:m.transferResult});
  fireEvent.click(screen.getByRole('button',{name:m.transferExport}));await screen.findByText(m.transferDownloadStarted);const blob=create.mock.calls[0][0] as unknown as Blob;expect(await blob.text()).toContain('example.com');expect(click).toHaveBeenCalledTimes(1);click.mockRestore();
 });
+it.each(['ru','en'] as const)('keeps App add view after commit_unknown in %s until explicit retry',async lang=>{
+ const {ApiError}=await import('./lib/api-error');const m=lang==='ru'?messages:en;
+ vi.mocked(fetchSettings).mockResolvedValue({...userSettings(),language:lang});
+ vi.mocked(fetchPortfolio).mockResolvedValue(portfolioPage());
+ vi.mocked(addDomain).mockRejectedValueOnce(new ApiError(503,'commit_unknown',null));
+ render(<App/>);await screen.findByText(m.portfolioEmpty);
+ fireEvent.click(screen.getByRole('button',{name:m.addDomainTitle}));
+ const input=screen.getByLabelText<HTMLInputElement>(m.domainLabel);fireEvent.change(input,{target:{value:'sub.example.com'}});
+ fireEvent.click(screen.getByRole('button',{name:m.addDomainTitle}));
+ expect((await screen.findByRole('alert')).textContent).toBe(m.commitUnknown);expect(input.value).toBe('sub.example.com');
+ expect(addDomain).toHaveBeenCalledTimes(1);expect(fetchPortfolio).toHaveBeenCalledTimes(1);
+ vi.mocked(addDomain).mockResolvedValueOnce({ok:true,status:'already_tracked',domain:'sub.example.com'});
+ fireEvent.click(screen.getByRole('button',{name:m.addDomainTitle}));await waitFor(()=>expect(fetchPortfolio).toHaveBeenCalledTimes(2));
+});

@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy import and_, delete, false, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from src.db.models import UserDomain, UserDomainGroup, WhoisCache
+from src.db.models import User, UserDomain, UserDomainGroup, WhoisCache
 from src.db.repositories.base import BaseRepository
 from src.utils.database_ids import valid_id
 from src.utils.domains import (
@@ -111,6 +111,33 @@ class DomainRepository(BaseRepository):
         await self.session.flush()
         await self.session.refresh(row)
         return row
+
+    async def lock_owner(self, user_id: int) -> None:
+        await self.session.execute(select(User.id).where(User.id == user_id).with_for_update())
+
+    async def add_created(self, user_id: int, domain: str) -> UserDomain | None:
+        rows = await self.bulk_add_created(user_id, [domain])
+        return rows[0] if rows else None
+
+    async def bulk_add_created(self, user_id: int, domains: Iterable[str]) -> list[UserDomain]:
+        values = [
+            {
+                "user_id": user_id,
+                "domain": domain,
+                "registrable_domain": get_registrable_domain(domain),
+                "is_subdomain": is_domain_subdomain(domain),
+            }
+            for domain in dict.fromkeys(domains)
+        ]
+        if not values:
+            return []
+        result = await self.session.execute(
+            pg_insert(UserDomain)
+            .values(values)
+            .on_conflict_do_nothing(constraint="uq_user_domains_user_domain")
+            .returning(UserDomain)
+        )
+        return list(result.scalars().all())
 
     async def bulk_add(self, user_id: int, domains: Iterable[str]) -> int:
         """Bulk INSERT в ``user_domains`` с пропуском дублей.

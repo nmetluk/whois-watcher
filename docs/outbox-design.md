@@ -1,5 +1,14 @@
 # ADR047 proposal — durable WHOIS intents (TASK-0138, phase 1)
 
+**Accepted-design (2026-12-10), implementation pending review.**
+[Gate approval](https://github.com/nmetluk/whois-watcher/pull/96#pullrequestreview-6282855725)
+согласовал schema/protocol на docs head `8b13e381ce12b621b8f6a2efc9067ddfa45b80b8`
+и разрешил фазу 2. Формулировки proposed/future/docs-only ниже описывают
+исходный проект и завершённый gate фазы 1; разрешение текущей реализации —
+[назначение фазы 2](../handoff/tasks/TASK-0138-webapp-queue-commit-boundary.md#назначение-фазы-2-реализация-после-gate--2026-12-10).
+F04 остаётся open до приёмки кода; production migration/deploy не разрешены.
+
+
 **PROPOSED, требуется архитектурное решение в Issue #95/единственном draft PR.**
 Ничего ниже ещё не реализовано. Inspected main:
 `2c1a17e549ad000322d4782dd94ad7106fd9e1a5`. Только source review/документы.

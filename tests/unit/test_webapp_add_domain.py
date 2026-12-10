@@ -18,6 +18,7 @@ from src.config.limits import Limits
 from src.config.settings import Settings
 from src.db.models import User, UserDomain, WhoisCache
 from src.db.repositories import DomainRepository, WhoisCacheRepository
+from src.db.repositories.whois_intents import WhoisIntentRepository
 from src.services.results import AddStatus
 from tests.webapp_helpers import admitted_limiter
 
@@ -27,6 +28,7 @@ def repositories(monkeypatch: pytest.MonkeyPatch):
     domain = create_autospec(DomainRepository, instance=True)
     domain.count_by_user.return_value = 0
     domain.get_for_user.return_value = None
+    domain.add_created.side_effect = lambda uid, name: UserDomain(id=1, user_id=uid, domain=name)
     cache = create_autospec(WhoisCacheRepository, instance=True)
     cache.get.return_value = None
     queue = create_autospec(ArqRedis, instance=True)
@@ -36,6 +38,11 @@ def repositories(monkeypatch: pytest.MonkeyPatch):
         yield create_autospec(AsyncSession, instance=True)
 
     monkeypatch.setattr(api, "get_session", session)
+    monkeypatch.setattr(api, "get_whois_mutation_session", session)
+    intents = create_autospec(WhoisIntentRepository, instance=True)
+    monkeypatch.setattr(
+        api, "WhoisIntentRepository", create_autospec(WhoisIntentRepository, return_value=intents)
+    )
     monkeypatch.setattr(
         api, "DomainRepository", create_autospec(DomainRepository, return_value=domain)
     )
@@ -84,9 +91,11 @@ async def test_cold_add_persists_normalized_domain_and_queues_parent(
             "status": "added_pending",
             "domain": normalized,
         }
-    domain.add.assert_awaited_once_with(17, normalized)
+    domain.add_created.assert_awaited_once_with(17, normalized)
     cache.upsert.assert_awaited_once_with(parent)
-    queue.enqueue_job.assert_awaited_once_with("check_domain", parent)
+    queue.enqueue_job.assert_not_awaited()
+    staged = api.WhoisIntentRepository.return_value.stage_created.await_args
+    assert staged.args[0].domain == normalized and staged.args[1] == "webapp_add"
 
 
 async def test_cached_add_is_successful_without_unnecessary_lookup(repositories):
@@ -98,7 +107,7 @@ async def test_cached_add_is_successful_without_unnecessary_lookup(repositories)
         response = await client.post("/api/webapp/add", json={"domain": "example.com"})
         assert response.status == 201
         assert (await response.json())["status"] == "added"
-    domain.add.assert_awaited_once()
+    domain.add_created.assert_awaited_once()
     queue.enqueue_job.assert_not_awaited()
 
 
@@ -111,7 +120,7 @@ async def test_duplicate_is_idempotent_success_even_at_limit(repositories, count
         response = await client.post("/api/webapp/add", json={"domain": "example.com"})
         assert response.status == 200
         assert (await response.json())["status"] == "already_tracked"
-    domain.add.assert_not_awaited()
+    domain.add_created.assert_not_awaited()
     domain.count_by_user.assert_not_awaited()
     queue.enqueue_job.assert_not_awaited()
 
@@ -125,7 +134,7 @@ async def test_invalid_input_never_writes_or_queues(repositories, body):
         response = await client.post("/api/webapp/add", json=body)
         assert response.status == 400
         assert (await response.json())["error"] == "invalid_domain"
-    domain.add.assert_not_awaited()
+    domain.add_created.assert_not_awaited()
     queue.enqueue_job.assert_not_awaited()
 
 
@@ -136,7 +145,7 @@ async def test_limit_has_distinct_error_without_insert(repositories):
         response = await client.post("/api/webapp/add", json={"domain": "example.com"})
         assert response.status == 409
         assert await response.json() == {"error": "limit_reached"}
-    domain.add.assert_not_awaited()
+    domain.add_created.assert_not_awaited()
 
 
 @pytest.mark.parametrize(
@@ -148,7 +157,7 @@ async def test_unavailable_queue_returns_503_before_any_write(repositories, path
         response = await client.post("/api/webapp" + path, json=body)
         assert response.status == 503
         assert await response.json() == {"error": "queue_unavailable"}
-    domain.add.assert_not_awaited()
+    domain.add_created.assert_not_awaited()
     cache.upsert.assert_not_awaited()
 
 
@@ -162,8 +171,9 @@ async def test_import_counts_added_pending_as_success(repositories):
         result = await response.json()
         assert result["imported"] == 2
         assert result["errors"] == []
-    assert domain.add.await_count == 2
-    assert queue.enqueue_job.await_count == 2
+    assert domain.add_created.await_count == 2
+    assert api.WhoisIntentRepository.return_value.stage_created.await_count == 2
+    queue.enqueue_job.assert_not_awaited()
 
 
 async def test_production_auth_still_rejects_unsigned_add(repositories):
@@ -174,7 +184,7 @@ async def test_production_auth_still_rejects_unsigned_add(repositories):
     async with TestClient(TestServer(root)) as client:
         response = await client.post("/api/webapp/add", json={"domain": "example.com"})
         assert response.status == 401
-    domain.add.assert_not_awaited()
+    domain.add_created.assert_not_awaited()
 
 
 def test_every_service_status_is_classified_explicitly():
@@ -225,5 +235,5 @@ async def test_import_duplicate_at_limit_is_success_without_writes(repositories)
         result = await response.json()
         assert result["imported"] == 1
         assert result["errors"] == []
-    domain.add.assert_not_awaited()
+    domain.add_created.assert_not_awaited()
     queue.enqueue_job.assert_not_awaited()

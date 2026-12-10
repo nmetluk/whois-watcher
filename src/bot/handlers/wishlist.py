@@ -29,15 +29,23 @@ from arq import ArqRedis
 from redis.asyncio import Redis
 
 from src.bot.keyboards import WishlistAction, list_pagination
+from src.bot.mutation_errors import whois_write_errors
 from src.config.limits import Limits
 from src.db.models import User
+from src.db.mutation_session import get_whois_mutation_session
 from src.db.repositories import WhoisCacheRepository, WishlistRepository
+from src.db.repositories.whois_intents import WhoisIntentRepository
 from src.db.session import get_session
 from src.locales import t
 from src.services.domains import DomainService
 from src.services.formatters import format_list_row
+from src.services.webapp_wishlist import (
+    WishlistLimitError,
+    WishlistMutationService,
+    WishlistValidationError,
+)
 from src.services.whois_facade import WhoisFacade
-from src.utils.idn import from_punycode, normalize_domain
+from src.utils.idn import from_punycode
 
 logger = logging.getLogger(__name__)
 
@@ -109,6 +117,7 @@ async def _show_wishlist(*, message: Message, user: User, lang: str) -> None:
     await message.answer(body, reply_markup=keyboard)
 
 
+@whois_write_errors
 async def _add_to_wishlist(
     *,
     message: Message,
@@ -118,51 +127,30 @@ async def _add_to_wishlist(
     arq_redis: ArqRedis,
     limits: Limits,
 ) -> None:
-    """Нормализует домен, проверяет лимиты, добавляет в wishlist.
-
-    Если домен СЕЙЧАС свободен (по кэшу) — не добавляем, а советуем /add.
-    Если домена нет в кэше вообще — добавляем и ставим первичную проверку:
-    после неё может сразу сработать wishlist-уведомление (если домен
-    оказался свободным).
-    """
+    """Store the subscription and its parent lookup intent in one transaction."""
     try:
-        normalized = normalize_domain(domain_input)
-    except Exception:
+        async with get_whois_mutation_session() as session:
+            service = WishlistMutationService(
+                WishlistRepository(session),
+                WhoisCacheRepository(session),
+                limits,
+                arq_redis,
+                intents=WhoisIntentRepository(session),
+                source="bot_wishlist_add",
+            )
+            result = await service.add(user.id, {"domain": domain_input})
+    except WishlistValidationError:
         await message.answer(t("errors.invalid_domain", lang))
         return
-
-    async with get_session() as session:
-        wishlist_repo = WishlistRepository(session)
-        cache_repo = WhoisCacheRepository(session)
-
-        # Лимит wishlist — та же квота, что и tracking
-        current = await wishlist_repo.count_by_user(user.id)
-        if current >= limits.max_domains_per_user:
-            await message.answer(t("errors.limit_reached", lang, limit=limits.max_domains_per_user))
-            return
-
-        cached = await cache_repo.get(normalized)
-        if cached is not None and cached.expires_at is None and cached.registrar is None:
-            # В кэше «пустая» запись (свежеcreated до /add). Это не
-            # «домен свободен» — это «ещё не проверили».
-            cached = None
-
-        # Если домен в кэше зарегистрирован — добавляем в wishlist.
-        # Если в кэше пусто — добавляем + триггерим проверку.
-        added = await wishlist_repo.add(user.id, normalized)
-        if added is None:
-            # Уже в wishlist
-            await message.answer(
-                t("commands.wishlist.already_added", lang, domain=from_punycode(normalized))
-            )
-            return
-
-        if cached is None or cached.expires_at is None:
-            await cache_repo.upsert(normalized)
-            facade = WhoisFacade(cache_repo, arq_redis, limits)
-            await facade.enqueue_check(normalized)
-
-    await message.answer(t("commands.wishlist.added", lang, domain=from_punycode(normalized)))
+    except WishlistLimitError:
+        await message.answer(t("errors.limit_reached", lang, limit=limits.max_domains_per_user))
+        return
+    key = (
+        "commands.wishlist.added"
+        if result["status"] == "added"
+        else "commands.wishlist.already_added"
+    )
+    await message.answer(t(key, lang, domain=from_punycode(result["domain"])))
 
 
 # ---------------------------------------------------------------------------
@@ -171,6 +159,7 @@ async def _add_to_wishlist(
 
 
 @router.callback_query(WishlistAction.filter())
+@whois_write_errors
 async def on_wishlist_action(
     query: CallbackQuery,
     callback_data: WishlistAction,
@@ -192,7 +181,7 @@ async def on_wishlist_action(
         return
 
     if callback_data.action == "track":
-        async with get_session() as session:
+        async with get_whois_mutation_session() as session:
             from src.db.repositories import DomainRepository
 
             domain_repo = DomainRepository(session)
@@ -204,6 +193,8 @@ async def on_wishlist_action(
                 cache_repo=cache_repo,
                 facade=facade,
                 limits=limits,
+                intents=WhoisIntentRepository(session),
+                source="bot_wishlist_move",
             )
             result = await service.add_for_user(
                 user_id=user.id,
@@ -211,7 +202,8 @@ async def on_wishlist_action(
                 domain_input=domain,
             )
             # Убираем из wishlist (переход «слежу вместо ожидания»)
-            await wishlist_repo.remove(user.id, domain)
+            if result.status in ("added", "added_pending", "already_tracked"):
+                await wishlist_repo.remove(user.id, result.normalized_domain)
 
         display = from_punycode(result.normalized_domain or domain)
         if result.status in ("added", "added_pending"):

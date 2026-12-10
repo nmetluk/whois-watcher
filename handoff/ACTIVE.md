@@ -6,46 +6,50 @@
 ## Исполнителю
 
 Продолжается **[TASK-0138 — DB↔queue boundary](tasks/TASK-0138-webapp-queue-commit-boundary.md)**,
-[Issue #95](https://github.com/nmetluk/whois-watcher/issues/95), **фаза1 docs
-revision** в существующем [draft PR #96](https://github.com/nmetluk/whois-watcher/pull/96).
-Существующие claim/ветку `task/0138-webapp-queue-commit-boundary` сохранить;
-новый claim/ветку/PR не создавать. Интегрировать свежий main обычным merge.
-Task claimed в PR, ADR047 proposed, submit/in_review/done пока нет.
+[Issue #95](https://github.com/nmetluk/whois-watcher/issues/95), **фаза 2:
+реализация согласованного дизайна** в существующих claim/ветке
+`task/0138-webapp-queue-commit-boundary`/[PR #96](https://github.com/nmetluk/whois-watcher/pull/96).
+Новый claim/ветку/PR не создавать. Интегрировать свежий main обычным merge;
+предыдущие и чужие checkout сохранить.
 
-[Design gate review](https://github.com/nmetluk/whois-watcher/pull/96#pullrequestreview-6282255119)
-согласовал основные пять групп решений, но конкретную схему/миграцию ещё не
-разрешил. Исправить P2: next_attempt_at=t+index*1s + tick5s/concurrency4
-схлопывает download pacing в пакет одновременно eligible jobs. Нужен один
-конкретный durable batch/eligibility plan с DDL/transitions/restart/test matrix.
-Также явно сохранить CancelledError как cancellation при commit uncertainty.
-Повторный gate review до любых product/schema changes; полный контракт ниже
-в task. Это не разрешение начать implementation.
+[Повторный gate review](https://github.com/nmetluk/whois-watcher/pull/96#pullrequestreview-6282855725)
+согласовал конкретный ADR047/design head
+`8b13e381ce12b621b8f6a2efc9067ddfa45b80b8`: две additive таблицы intent/download
+header, serial initial batch slots/_defer_until/epoch fencing, atomic cache+
+SQL receipt и исходный CancelledError после cleanup. Старые ограничения
+«только docs» относятся к завершённой фазе 1; теперь разрешена реализация
+по полному назначению фазы 2 в конце task. F04 остаётся open до приёмки кода.
 
-Целевая durable intent + eventual at-least-once гарантия уже утверждена.
-Сейчас подготовить proposed ADR047/design/session: полный caller inventory,
-конкретные table/state/dedup/leases/retention/publisher/recovery/consumer/
-UX/test/migration решения. Рассмотреть также bot download fire-and-forget,
-различие actual Job/None/kept results, crash windows и API admission отдельно
-от publication failure после commit. Схема должна быть reviewable до первой
-миграции. Полный scope/gate — в task.
+Разрешены product changes по caller matrix/touch list, одна additive Alembic
+revision от актуального head, выполнение новой схемы на собственных временных
+dev/CI PostgreSQL, bounded synthetic PostgreSQL/Redis/ARQ regressions, RU/EN
+pending/commit_unknown UI и bot paths. ADR047 отметить accepted-design со
+ссылкой на gate; это не принятие готового механизма. Actual Job/None/kept
+result, crash/restart/CAS, download initial eligibility/cursor/holes/TTL,
+cache+receipt atomicity и commit cancellation — обязательные test gates.
 
-Разрешены только source review/документы/свой CLI metadata и INDEX; без
-src/webapp/config/migrations/tests/scripts изменений и runnable experiments.
-Proposed ADR не accepted, F04 не закрывать. Draft PR+session+проверки+полный
-CI передать на архитектурное review и остановиться. Task оставить claimed;
-submit/in_review/done и implementation до явного решения в Issue/PR нет.
-После одобрения продолжение той же ветки/PR, новый claim/PR не создавать.
+Сохранить admission TASK-0142 до business transaction; publisher outage после
+commit даёт stored pending, не rollback503. Общий get_session остальных callers
+не переписывать. Не добавлять history, coalescing, historical backfill или
+Telegram delivery guarantee. При существенном отклонении от согласованной
+схемы/протокола сначала вопрос в GitHub, не молчаливый redesign.
 
-Locks/override/RequestKey/auth/bulk/portfolio/rate/VDS/schema/assets и все
-предыдущие guards сохраняются. Production/external/load/Telegram-network/
-schema execution/migrations/deploy/self-merge и следующие задачи не назначены.
+Task остаётся claimed, PR draft во время работы. Перед сдачей: session,
+релевантные проверки и полный зелёный CI кода; затем non-draft/CLI submit,
+отдельный status commit и полный CI конечного SHA, передача на review.
+Самостоятельно merge/done/deploy и следующие задачи не выполнять.
+
+Locks/override/RequestKey/auth/bulk/portfolio/rate/VDS/assets и прежние guards
+сохраняются. Production/external/load/Telegram-network/production migration/
+deploy не назначены. Production потребует отдельного поручения и свежего
+проверенного pg_dump по AGENTS.md; текущая dev/CI migration этого не заменяет.
 
 ## Очередь после текущей приёмки
 
 Предварительно: 0140→0141→0144, каждое назначение отдельно после полной0138.
 TASK-0143 conditional upstream metadata exception removal сохраняется.
 F01/F02/F03/F05/F08 закрыты в коде main; F04/F06/F07 open. F04 — текущая0138,
-пока только design gate. TASK-0144 dev advisories/план19рекомендаций/
+дизайн согласован, реализация ещё не принята. TASK-0144 dev advisories/план19рекомендаций/
 TASK-0111…0131/общий0129 сохранены. Fix-then-go не означает production-ready:
 release/verified backup gate остаётся, production текущими merge не обновлялся.
 

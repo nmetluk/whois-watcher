@@ -5,9 +5,36 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-10 · TASK-0138 / draft PR #96 рассмотрена на design gate. Основные решения согласованы, P2 download pacing и cancellation clarification требуют docs revision. Схема/миграция/implementation пока не разрешены; F04 open, production не обновлялся.
+**Обновлено:** 2026-12-10 · Повторный gate TASK-0138 / PR #96 пройден для docs head 8b13e38. Разрешена фаза 2: реализация и одна additive migration только на dev/CI в той же ветке/PR. Task claimed, F04 open до приёмки кода; production не обновлялся.
 
-## Текущее review фазы1 TASK-0138 — 2026-12-10
+## Текущее назначение TASK-0138: фаза 2 — 2026-12-10
+
+- Повторно проверен docs head `8b13e381ce12b621b8f6a2efc9067ddfa45b80b8`:
+  ровно 7 docs/handoff paths против main, claimed/draft/no validated_head_sha.
+  Exact-head CI1991 backend/337 frontend, PostgreSQL/Redis/lint/types/build/
+  Handoff зелёные; независимые local validate141/links/diff прошли.
+  [Gate approval](https://github.com/nmetluk/whois-watcher/pull/96#pullrequestreview-6282855725),
+  [отчёт](../docs/sessions/2026-12-10_architect-approve-task-0138-design.md).
+- P2 закрыт на уровне проекта: download header/ordinal/size, persisted future
+  reservation до RPC, ARQ _defer_until, serial initial head, atomic cursor/
+  count/anchor и batch→intent lock order. Restart сдвигает только unpublished
+  tail, confirmed slots неизменны, stale epoch/token CAS не пишет новый state.
+  Глобальный lookup SLA/сглаживание всех overdue published jobs не обещаются.
+- Cancellation clarification принята: bounded cleanup и re-raise исходного
+  CancelledError до/во время/после commit; отдельные ordinary commit_unknown,
+  confirmed rollback и known commit+publisher failure, без automatic replay.
+- Разрешены реализация ADR047/design, две таблицы одной additive revision от
+  свежего Alembic head и её выполнение только на собственных временных dev/CI
+  PostgreSQL, product/test changes по caller matrix/touch list и future gates.
+  Старые docs-only запреты относятся к фазе 1. ADR можно пометить accepted-design;
+  task claimed/PR draft до готовности, затем обычные non-draft/submit/current
+  SHA CI/review. Новый claim/ветку/PR не создавать, main интегрировать merge.
+- F04 остаётся open до приёмки механизма; новых outbox runtime tests/DDL на
+  gate не выполняли, baseline CI не выдаётся за проверку предлагаемой схемы.
+  Остальные findings/очередь/guards/locks/VDS/override сохранены. Production,
+  production migration, deploy/самостоятельный merge и следующие задачи не назначены.
+
+## Review фазы1 TASK-0138 — 2026-12-10 (история, исправлено в 8b13e38)
 
 - Проверен docs head `ebb4cf607f84639bc422c6ac35f09bb471a58450`: ровно6
   docs/handoff files, draft/claimed/proposed/no validated_head_sha сохранены.

@@ -154,3 +154,32 @@ Malformed200 не выдавать за success, controlled400/413/404/503 до�
   handoff validate. Новый session с исходным processed2/actual0 и исправлением,
   submit после зелёного code CI, отдельный status commit, checks его SHA,
   PR архитектору. Самостоятельного merge/deploy и следующих задач нет.
+
+## Возврат после архитектурного ревью — 2026-12-10
+
+Существующий [PR #90](https://github.com/nmetluk/whois-watcher/pull/90),
+head `9b70eadbd7d73ad4399339fdfa0bded96735eb9b`, не принят:
+[один P2](https://github.com/nmetluk/whois-watcher/pull/90#pullrequestreview-6278470511).
+Отчёт: [architect review](../../docs/sessions/2026-12-10_architect-review-task-0136.md).
+
+create_webapp_app(settings=..., limits=Limits(webapp_bulk_max_ids=1))
+сохраняет active Limits в WEBAPP_LIMITS, но bulk_actions использует global
+get_limits(). Независимый HTTP repro на standalone и mounted factories:
+global cap200, active cap1, POST delete с ids[1,2] →200/processed0 и business
+session; требуется413batch_too_large до business query/write. Обратное
+различие caps также не должно ошибочно отклонять допустимый batch.
+
+- Читать active Limits через request.config_dict/WEBAPP_LIMITS по общему
+  механизму; global fallback только при отсутствии app config.
+- HTTP regressions обоих направлений различия active/global cap на обоих
+  entry forms, с Limits, переданным именно public factory limits=, и
+  проверкой отсутствия business session/audit при413. Обычные env/default,
+  raw cap до dedup, empty/actual count/rollback/ownership guards сохранить.
+  Нынешний cap test подменяет global getter после создания app и маскирует
+  дефект; fixture должна задавать настоящий active app Limits. При изменении
+  request fixture не заменять эту проверку неограниченным MagicMock.
+- Продолжать ту же ветку/PR, не создавать новый claim/PR: интегрировать main
+  обычным merge, CLI status in_review → claimed, исправление и новый session,
+  полный зелёный code CI → submit → отдельный status commit → CI его SHA.
+  Повторное review архитектором; самостоятельного merge/deploy нет.
+- Остальной scope неизменен. TASK-0139 и дальнейшие задачи не назначены.

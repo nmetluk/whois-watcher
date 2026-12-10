@@ -1,17 +1,18 @@
 ---
 id: TASK-0135
 title: Runtime dependencies: security refresh и transport review
-status: claimed
+status: in_review
 milestone: webapp-audit-followup
 adr: ""
 area: code
 depends_on: [TASK-0134]
 branch: task/0135-runtime-dependencies-transport-caps
 owner: codex
-session: ""
-pr: ""
+session: docs/sessions/2026-12-10_task-0135-runtime-dependencies.md
+pr: https://github.com/nmetluk/whois-watcher/pull/86
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/85
+validated_head_sha: de33e93b557437a96bd611ec913b5f6c22ddcd7f
 ---
 
 # TASK-0135 — Runtime dependencies: security refresh и transport review

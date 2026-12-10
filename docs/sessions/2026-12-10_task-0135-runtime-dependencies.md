@@ -159,3 +159,21 @@ DB schema/migrations и другие findings не менялись. Production-
 production services, deploy и merge не выполнялись. Открытых вопросов,
 требующих нового source adaptation, сейчас нет; metadata исключение остаётся
 явным и подлежит архитектурному review.
+
+## Опубликованный code CI и submit
+
+[PR #86](https://github.com/nmetluk/whois-watcher/pull/86).
+Code head: `de33e93b557437a96bd611ec913b5f6c22ddcd7f`.
+[Полный CI](https://github.com/nmetluk/whois-watcher/actions/runs/48512819861) — success:
+1865 backend tests (216.56s),146 frontend tests/build, Ruff/Black/mypy и
+PostgreSQL/Redis contracts. [Handoff](https://github.com/nmetluk/whois-watcher/actions/runs/48512820013) — success.
+CLI submit проверил настоящий опубликованный head, PR/report и все checks;
+TASK-0135 переведена в in_review с validated_head_sha этого code head.
+Следующий отдельный status commit должен пройти весь CI заново; его точный SHA
+и final CI передаются в PR/архитекторскую сессию без повторного submit.
+
+Инструменты локального снимка: uv0.11.16, pip-audit2.10.1,
+Python3.11.15/3.12.13, Node26.0.0/npm11.12.1. CI использует неизменённый
+Node22 и Python3.12 workflow; локальный Node не является сменой CI baseline.
+Собственные временные PostgreSQL/Redis остановлены после завершения проверок;
+чужие сервисы/checkout не изменены. Merge/deploy не выполнялись.

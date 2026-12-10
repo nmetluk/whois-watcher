@@ -1,0 +1,86 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { fetchPortfolio } from './api';
+import { portfolioQuery, readPortfolio } from './portfolio-contract';
+import { portfolioFixtures, portfolioWire, trackedItem, wishlistItem } from '../test/portfolio';
+
+afterEach(() => vi.unstubAllGlobals());
+const bytes = (value: unknown) => new Response(new TextEncoder().encode(JSON.stringify(value)), { headers: { 'Content-Type': 'application/json' } });
+it.each(Object.keys(portfolioFixtures))('accepts actual Python HTTP producer fixture %s via fetch bytes', async name => {
+  const sample = portfolioFixtures[name];
+  vi.stubGlobal('Telegram', { WebApp: { initData: 'synthetic-init-data' } });
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(bytes(sample.response)));
+  const page = await fetchPortfolio(sample.request);
+  expect(page.query).toEqual(portfolioQuery(sample.request));
+  expect(page.items).toHaveLength((sample.response as {items:unknown[]}).items.length);
+  expect(page.querySource).toBe(name === 'wish_legacy' ? 'legacy-request' : 'server');
+  expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/api/webapp/portfolio'), expect.objectContaining({ headers: expect.objectContaining({ 'X-Telegram-Init-Data': 'synthetic-init-data' }), credentials: 'include' }));
+});
+it('preserves nullable cache/DENIC unknown and does not invent tracked fields on Wishlist', () => {
+  const legacy = portfolioFixtures.wish_legacy;
+  const unknown = readPortfolio(legacy.response, portfolioQuery(legacy.request)).items[0];
+  expect(unknown.isWishlist && unknown.isRegistered).toBeNull();
+  expect(unknown.noData).toBe(false); expect(unknown.id).toBe(-9);
+  expect(unknown).not.toHaveProperty('registrarHost');
+  const noCache = readPortfolio(portfolioFixtures.tracked.response, portfolioQuery({limit:2})).items[1];
+  expect(noCache.noData).toBe(true); expect(noCache.daysLeft).toBeNull(); expect(noCache.ssl).toBeNull();
+});
+it('normalizes query exactly as Python strip, without changing sorting/mode defaults', () => {
+  expect(portfolioQuery({q:' \u0085\u001cпример\u3000 ',filter:'wish'})).toMatchObject({q:'пример',filter:'wish',sort:'expiry',limit:50,offset:0,group:null});
+  expect(portfolioQuery({q:'\ufeffname\ufeff'}).q).toBe('\ufeffname\ufeff');
+});
+const malformedPages = [
+  {}, null, [], 'bad', { ...portfolioWire(), items:null }, { ...portfolioWire(), items:{} },
+  ...['total','limit','offset'].flatMap(key => [undefined,null,true,'0',-1,1.5,Number.MAX_SAFE_INTEGER+1].map(value=>({...portfolioWire(),[key]:value}))),
+  {...portfolioWire(),limit:0}, {...portfolioWire(),limit:201}, {...portfolioWire(),limit:49}, {...portfolioWire(),offset:50},
+  {...portfolioWire(),filter:undefined}, {...portfolioWire(),sort:undefined}, {...portfolioWire(),q:undefined},
+  {...portfolioWire(),filter:'wish'}, {...portfolioWire(),sort:'name'}, {...portfolioWire(),q:'wrong'},
+  portfolioWire([trackedItem(1),trackedItem(1)],2), {...portfolioWire([trackedItem(1)]),total:0},
+  {...portfolioWire([trackedItem(1),trackedItem(2)],2),limit:1},
+];
+it.each(malformedPages.map((value,index)=>({value,index})))('rejects malformed page $index at the real fetch boundary', async ({value}) => {
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValue(bytes(value)));
+  await expect(fetchPortfolio()).rejects.toThrow('invalid_response');
+});
+it('rejects non-JSON200 rather than returning an empty page', async()=>{
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValue(new Response('upstream broken',{status:200})));
+  await expect(fetchPortfolio()).rejects.toThrow('invalid_response');
+});
+const mutations: Array<(item:Record<string,unknown>)=>void> = [
+  ...['id','name','unicode','isWishlist','noData','daysLeft','health','subCount','groups','flags','registrar','notify','cost','registered','expires','updated','addedAt','lastCheck','registrarHost','ssl','dns','email'].map(key=>(item:Record<string,unknown>)=>{delete item[key];}),
+  ...[0,-1,Number.MAX_SAFE_INTEGER+1,1.5,'1',true].map(value=>(item:Record<string,unknown>)=>{item.id=value;}),
+  item=>{item.name='';}, item=>{item.unicode=' ';}, item=>{item.isWishlist=true;}, item=>{item.noData=null;},
+  item=>{item.daysLeft='1';}, item=>{item.health=101;}, item=>{item.subCount=-1;}, item=>{item.groups=[-9];},
+  item=>{item.flags=[null];}, item=>{item.registrar=false;}, item=>{item.notify={expiry:false,ns:false,registrar:false};},
+  item=>{item.cost='0';}, item=>{item.expires='2026-12-10';}, item=>{item.addedAt='31.02.2026';},
+  item=>{item.ssl={issuer:'X',validTo:'10.12.2026',daysLeft:1,grade:'A+',tls:'TLS 1.2',extra:true};delete (item.ssl as Record<string,unknown>).issuer;},
+  item=>{item.dns={a:'192.0.2.1',aaaa:[],ns:[],provider:null,asn:null,asnOrg:null,dnssec:false};},
+  item=>{item.email={mx:null,hasMX:false,spf:null,dkim:false,dmarc:null};},
+];
+it.each(mutations.map((mutate,index)=>({mutate,index})))('rejects the whole page for invalid tracked item $index', async({mutate})=>{
+  const item:Record<string,unknown> = {...trackedItem(1)};mutate(item);
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValue(bytes({...portfolioWire(),items:[item],total:1})));
+  await expect(fetchPortfolio()).rejects.toThrow('invalid_response');
+});
+it('requires Wishlist-specific fields/sign and rejects mode mixing',()=>{
+  for(const key of ['registrableDomain','isSubdomain','isRegistered','lookupError']){
+    const item:Record<string,unknown>={...wishlistItem()};delete item[key];
+    expect(()=>readPortfolio({...portfolioWire(),items:[item],total:1},portfolioQuery({filter:'wish'}))).toThrow('invalid_response');
+  }
+  for(const patch of [{id:9},{id:-Number.MAX_SAFE_INTEGER-1},{isRegistered:0},{isSubdomain:null},{lookupError:'false'},{groups:[1]},{ssl:{}},{addedAt:'10.12.2026'}]){
+    const item={...wishlistItem(),...patch};expect(()=>readPortfolio({...portfolioWire([],0,{filter:'wish'}),items:[item],total:1},portfolioQuery({filter:'wish'}))).toThrow('invalid_response');
+  }
+  expect(()=>readPortfolio(portfolioWire([wishlistItem()]),portfolioQuery())).toThrow('invalid_response');
+  expect(()=>readPortfolio(portfolioWire([trackedItem()],1,{filter:'wish'}),portfolioQuery({filter:'wish'}))).toThrow('invalid_response');
+});
+it('permits missing echo only in legacy wish without group, validating any fields that exist',()=>{
+  const response={items:[wishlistItem()],total:1,limit:50,offset:0};
+  expect(readPortfolio(response,portfolioQuery({filter:'wish'})).querySource).toBe('legacy-request');
+  expect(()=>readPortfolio(response,portfolioQuery({filter:'wish',group:11}))).toThrow('invalid_response');
+  expect(()=>readPortfolio({...response,filter:'all'},portfolioQuery({filter:'wish'}))).toThrow('invalid_response');
+  expect(()=>readPortfolio({...response,q:null},portfolioQuery({filter:'wish'}))).toThrow('invalid_response');
+  expect(readPortfolio({...response,filter:'wish'},portfolioQuery({filter:'wish'})).querySource).toBe('legacy-request');
+});
+it('accepts extra fields and empty past-last pages without fabricating totals',()=>{
+  expect(readPortfolio({...portfolioWire([],50,{offset:50}),future:'ignored'},portfolioQuery({offset:50})).total).toBe(50);
+  expect(readPortfolio(portfolioWire(),portfolioQuery()).total).toBe(0);
+});

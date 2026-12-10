@@ -1,3 +1,5 @@
+import { portfolioPage } from '../test/portfolio';
+import type { PortfolioPage } from '../lib/portfolio-contract';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { GroupsScreen } from './GroupsScreen';
@@ -21,7 +23,7 @@ beforeEach(() => {
   vi.mocked(deleteGroup).mockImplementation(async id => { stored = stored.filter(g => g.id !== id); });
   vi.mocked(fetchDomain).mockImplementation(async id => ({ id: Number(id), name: 'example.com', groups: [...members] }));
   vi.mocked(setMembership).mockImplementation(async (_id, gid, enabled) => { members = enabled ? [gid] : []; stored[0].count = enabled ? 1 : 0; });
-  vi.mocked(fetchPortfolio).mockResolvedValue({ items: [], total: 0 });
+  vi.mocked(fetchPortfolio).mockResolvedValue(portfolioPage());
 });
 
 it.each(['ru', 'en'] as const)('creates, renames, resets nullable fields and reloads in %s', async lang => {
@@ -113,13 +115,13 @@ it('does not optimistically change membership after failure, supports retry', as
 });
 
 it('ignores a stale group-filter response', async () => {
-  let finish!: (result: {items: []; total: number}) => void;
+  let finish!: (result: PortfolioPage) => void;
   vi.mocked(fetchPortfolio).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
   const clear = vi.fn();
   const view = render(<ListScreen group={first()} onClearGroup={clear} onAdd={vi.fn()} onOpenDomain={vi.fn()} />);
   view.rerender(<ListScreen group={null} onClearGroup={clear} onAdd={vi.fn()} onOpenDomain={vi.fn()} />);
   await screen.findByText(ru.portfolioEmpty);
-  await act(async () => finish({items:[], total:900}));
+  await act(async () => finish(portfolioPage([],900)));
   expect(screen.queryByText(/900/)).toBeNull(); expect(clear).not.toHaveBeenCalled();
 });
 

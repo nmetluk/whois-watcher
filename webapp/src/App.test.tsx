@@ -1,3 +1,4 @@
+import { portfolioPage, trackedItem, wishlistItem } from './test/portfolio';
 vi.mock('./lib/wishlist', async original => ({...await original<typeof import('./lib/wishlist')>(),fetchWishlist:vi.fn(),addWish:vi.fn(),removeWish:vi.fn()}));
 import { fetchGroups } from './lib/groups';
 vi.mock('./lib/groups', async importOriginal => ({ ...await importOriginal<typeof import('./lib/groups')>(), fetchGroups: vi.fn(), setMembership: vi.fn() }));
@@ -30,8 +31,8 @@ beforeEach(() => {
 
 it.each(['list', 'menu'] as const)('adds from %s and fetches the updated portfolio', async entry => {
   vi.mocked(fetchPortfolio)
-    .mockResolvedValueOnce({ items: [], total: 0 })
-    .mockResolvedValueOnce({ items: [{ id: 1, name: 'example.com', unicode: 'example.com', noData: true }], total: 1 });
+    .mockResolvedValueOnce(portfolioPage())
+    .mockResolvedValueOnce(portfolioPage([trackedItem(1, {name:'example.com',unicode:'example.com'})]));
   vi.mocked(addDomain).mockResolvedValue({ ok: true, domain: 'example.com', status: 'added_pending' });
   render(<App />);
   await screen.findByText('Доменов нет');
@@ -54,7 +55,7 @@ it.each(['list', 'menu'] as const)('adds from %s and fetches the updated portfol
 it('does not replace a confirmed language with a late startup settings response', async () => {
   let finishBootstrap!: (value: UserSettings) => void;
   let stored = userSettings();
-  vi.mocked(fetchPortfolio).mockResolvedValue({ items: [], total: 0 });
+  vi.mocked(fetchPortfolio).mockResolvedValue(portfolioPage());
   vi.mocked(fetchSettings)
     .mockImplementationOnce(() => new Promise(resolve => { finishBootstrap = resolve; }))
     .mockImplementation(async () => structuredClone(stored));
@@ -77,8 +78,8 @@ it('opens groups from the menu, filters portfolio and reloads membership in the 
   let member = true;
   const group = { id: 10, name: 'Portfolio group', kind: 'client' as const, color: 'a1', icon: 'label', count: 1 };
   vi.mocked(fetchGroups).mockImplementation(async () => [{...group, count:member ? 1 : 0}]);
-  const domain = () => ({ id:23, name:'grouped.example', unicode:'grouped.example', noData:true, groups:member ? [10] : [] });
-  vi.mocked(fetchPortfolio).mockImplementation(async params => ({items: params?.group && !member ? [] : [domain()], total:member ? 1 : 0}));
+  const domain = () => trackedItem(23, {name:'grouped.example', unicode:'grouped.example', groups:member ? [10] : []});
+  vi.mocked(fetchPortfolio).mockImplementation(async params => portfolioPage(params?.group && !member ? [] : [domain()], params?.group && !member ? 0 : 1, params));
   vi.mocked(fetchDomain).mockImplementation(async () => domain());
   vi.mocked(fetchDomainSettings).mockRejectedValue(new Error());
   vi.mocked(setMembership).mockImplementation(async (_did, _gid, enabled) => { member = enabled; });
@@ -106,10 +107,10 @@ it('runs Wishlist from the menu, refreshes profile and never opens tracked APIs 
   vi.mocked(fetchDomain).mockReset();vi.mocked(fetchDomainSettings).mockReset();
   const stored: import('./lib/wishlist').Wish[]=[];
   vi.mocked(fetchWishlist).mockImplementation(async()=>({items:[...stored],total:stored.length,limit:50,offset:0}));
-  vi.mocked(addWish).mockImplementation(async name=>{stored.push({id:-7,name,unicode:name,registrableDomain:name,isSubdomain:false,isWishlist:true,noData:true,isRegistered:null,registrar:null,expires:null,addedAt:'2026-12-09',lastCheck:null,lookupError:false});return{ok:true,domain:name,status:'added'};});
+  vi.mocked(addWish).mockImplementation(async name=>{stored.push({...wishlistItem(-7,name,{registrableDomain:name,isSubdomain:false}),addedAt:"2026-12-10T12:00:00+00:00"});return{ok:true,domain:name,status:'added'};});
   vi.mocked(removeWish).mockImplementation(async name=>{stored.splice(0);return {ok:true,domain:name,removed:true};});
   vi.mocked(fetchSettings).mockImplementation(async()=>{const settings=userSettings();settings.profile.wishlistCount=stored.length;return settings;});
-  vi.mocked(fetchPortfolio).mockImplementation(async params=>({items:params?.filter==='wish'?[...stored]:[],total:stored.length}));
+  vi.mocked(fetchPortfolio).mockImplementation(async params=>portfolioPage(params?.filter==='wish'?stored.map(w=>wishlistItem(w.id,w.name,w)):[],stored.length,params));
   render(<App/>);await screen.findByText(messages.portfolioEmpty);
   fireEvent.click(screen.getByRole('button',{name:messages.tabMore}));fireEvent.click(await screen.findByRole('button',{name:/Wishlist/}));
   await screen.findByText(messages.wishEmpty);fireEvent.change(screen.getByLabelText(messages.wishName),{target:{value:'wish.example.com'}});fireEvent.click(screen.getByRole('button',{name:messages.wishAdd}));
@@ -124,7 +125,7 @@ it('runs Wishlist from the menu, refreshes profile and never opens tracked APIs 
 it('imports a real File from the menu and downloads actual authenticated CSV bytes',async()=>{
  const {messages:m}=await import('./locales/ru');
  vi.stubGlobal('Telegram',{WebApp:{initData:'test-init-data'}});
- vi.mocked(fetchPortfolio).mockResolvedValue({items:[],total:0});vi.mocked(fetchSettings).mockResolvedValue(userSettings());
+ vi.mocked(fetchPortfolio).mockResolvedValue(portfolioPage());vi.mocked(fetchSettings).mockResolvedValue(userSettings());
  const create=vi.fn((_blob:Blob)=> 'blob:export');vi.stubGlobal('URL',Object.assign(URL,{createObjectURL:create,revokeObjectURL:vi.fn()}));
  const click=vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>{});
  vi.stubGlobal('fetch',vi.fn(async(path,init)=>{

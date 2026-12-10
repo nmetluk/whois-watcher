@@ -1,3 +1,4 @@
+import { portfolioPage, trackedItem } from './test/portfolio';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
@@ -8,7 +9,7 @@ import { messages as en } from './locales/en';
 import { userSettings } from './test/settings';
 vi.mock('./lib/api', async original => ({...await original<typeof import('./lib/api')>(), fetchPortfolio:vi.fn(),fetchSettings:vi.fn(),fetchDomain:vi.fn(),fetchDomainSettings:vi.fn(),fetchDashboard:vi.fn()}));
 vi.mock('./lib/groups', async original => ({...await original<typeof import('./lib/groups')>(),fetchGroups:vi.fn()}));
-const domain = (id:number) => ({id, name:`page-${id}.com`, unicode:`page-${id}.com`, noData:true, groups:[]});
+const domain = (id:number) => trackedItem(id);
 function deferred<T>() { let resolve!:(value:T)=>void, reject!:(error:unknown)=>void; const promise=new Promise<T>((a,b)=>{resolve=a;reject=b;}); return {promise,resolve,reject}; }
 beforeEach(()=>{
  vi.stubGlobal('Telegram',undefined);
@@ -16,7 +17,7 @@ beforeEach(()=>{
  vi.mocked(fetchSettings).mockReset().mockResolvedValue(userSettings());
  vi.mocked(fetchDomain).mockReset().mockImplementation(async id=>domain(Number(id)));
  vi.mocked(fetchDomainSettings).mockReset().mockRejectedValue(new Error('not loaded'));
- vi.mocked(fetchPortfolio).mockReset().mockImplementation(async p=>({items:[domain((p?.offset??0)+1)],total:251}));
+ vi.mocked(fetchPortfolio).mockReset().mockImplementation(async p=>portfolioPage([domain((p?.offset??0)+1)],251,p));
  vi.mocked(fetchDashboard).mockReset().mockResolvedValue({avgHealth:50,totalDomains:251,withExpiry:251,withoutExpiry:0,expired:0,expiring7:1,expiring30:3,sslNear:4,noDmarc:5,silentWhois:0,wishlistCount:0,renewalBudget:null,distribution:{'0-30':3,'30-90':0,'90+':248,expired:0,nodata:0},topRisks:[]});
 });
 it.each(['ru','en'] as const)('pages beyond 200, search/filter/sort/reset and card/back retain view/scroll in %s',async lang=>{
@@ -46,20 +47,20 @@ it.each(['ru','en'] as const)('dashboard links reset group/page/query and use re
 });
 it('ignores late old success and errors, distinguishes error/retry/no matches',async()=>{
  const old=deferred<any>(),fail=deferred<any>();
- vi.mocked(fetchPortfolio).mockImplementation(async p=>p?.q==='old'?old.promise:p?.q==='fail'?fail.promise:{items:[domain(1)],total:1});
+ vi.mocked(fetchPortfolio).mockImplementation(async p=>p?.q==='old'?old.promise:p?.q==='fail'?fail.promise:portfolioPage([domain(1)],1,p));
  render(<App/>);await screen.findByText('page-1.com');
  const search=screen.getByLabelText(ru.portfolioSearch);
  fireEvent.change(search,{target:{value:'old'}});fireEvent.change(search,{target:{value:'fail'}});fireEvent.change(search,{target:{value:'new'}});
- await screen.findByText('page-1.com');await act(async()=>{old.resolve({items:[domain(999)],total:1});fail.reject(Object.assign(new Error('late'),{status:404}));});
+ await screen.findByText('page-1.com');await act(async()=>{old.resolve(portfolioPage([domain(999)],1));fail.reject(Object.assign(new Error('late'),{status:404}));});
  expect(screen.queryByText('page-999.com')).toBeNull();expect(screen.queryByRole('alert')).toBeNull();
  vi.mocked(fetchPortfolio).mockRejectedValueOnce(new Error('current failure'));
  fireEvent.change(search,{target:{value:'broken'}});await screen.findByRole('alert');expect(screen.queryByText(ru.portfolioNoMatches)).toBeNull();
- vi.mocked(fetchPortfolio).mockResolvedValue({items:[],total:0});fireEvent.click(screen.getByRole('button',{name:ru.groupRetry}));await screen.findByText(ru.portfolioNoMatches);
+ vi.mocked(fetchPortfolio).mockResolvedValue(portfolioPage());fireEvent.click(screen.getByRole('button',{name:ru.groupRetry}));await screen.findByText(ru.portfolioNoMatches);
  fireEvent.click(screen.getByRole('button',{name:ru.portfolioReset}));await screen.findByText(ru.portfolioEmpty);
  expect(fetchPortfolio).toHaveBeenLastCalledWith(expect.objectContaining({q:'',filter:'all',offset:0}));
 });
 it('recounts an emptied last page after a card mutation and moves to the valid page',async()=>{
- let total=51;vi.mocked(fetchPortfolio).mockImplementation(async p=>({items:(p?.offset??0)>=total?[]:[domain((p?.offset??0)+1)],total}));
+ let total=51;vi.mocked(fetchPortfolio).mockImplementation(async p=>portfolioPage((p?.offset??0)>=total?[]:[domain((p?.offset??0)+1)],total,p));
  render(<App/>);await screen.findByText('page-1.com');fireEvent.click(screen.getByRole('button',{name:ru.portfolioNext}));await screen.findByText('page-51.com');
  fireEvent.click(screen.getByText('page-51.com'));await waitFor(()=>expect(fetchDomain).toHaveBeenCalled());total=50;
  fireEvent.click(screen.getByRole('button',{name:ru.back}));await screen.findByText('page-1.com');
@@ -72,7 +73,7 @@ it('clears group/page on dashboard navigation and ignores a late group 404',asyn
  fireEvent.click(screen.getByRole('button',{name:ru.tabMore}));fireEvent.click(screen.getByRole('button',{name:new RegExp(ru.groupsLabel)}));
  fireEvent.click(await screen.findByRole('button',{name:ru.groupOpen}));await screen.findByText('page-1.com');
  fireEvent.click(screen.getByRole('button',{name:ru.portfolioNext}));await screen.findByText('page-51.com');
- const stale=deferred<any>();vi.mocked(fetchPortfolio).mockImplementation(async p=>p?.group?stale.promise:{items:[domain(1)],total:251});
+ const stale=deferred<any>();vi.mocked(fetchPortfolio).mockImplementation(async p=>p?.group?stale.promise:portfolioPage([domain(1)],251,p));
  fireEvent.change(screen.getByLabelText(ru.portfolioSearch),{target:{value:'old'}});
  fireEvent.click(screen.getByRole('button',{name:ru.groupRemoveFilter}));await screen.findByText('page-1.com');
  await act(async()=>stale.reject(Object.assign(new Error('old missing'),{status:404})));

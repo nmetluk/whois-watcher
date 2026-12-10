@@ -1,3 +1,5 @@
+import { portfolioQuery, readPortfolio } from './portfolio-contract';
+import type { PortfolioPage, PortfolioRequest } from './portfolio-contract';
 import { readStatistics, readCalendar, readJournal } from './read-contracts';
 import type { AlertCategory } from './read-contracts';
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -53,11 +55,15 @@ export const api = {
   del: (p: string) => request(p, { method: 'DELETE' }),
 };
 
-export async function fetchPortfolio(params: Record<string, any> = {}) {
+export async function fetchPortfolio(params: PortfolioRequest = {}): Promise<PortfolioPage> {
+  const query = portfolioQuery(params);
   const qs = new URLSearchParams();
-  Object.entries(params).forEach(([k, v]) => { if (v != null) qs.set(k, String(v)); });
-  const q = qs.toString();
-  return request(`/portfolio${q ? '?' + q : ''}`);
+  Object.entries(params).forEach(([key, value]) => { if (value != null) qs.set(key, String(value)); });
+  const suffix = qs.toString();
+  const response = await requestResponse(`/portfolio${suffix ? '?' + suffix : ''}`);
+  let value: unknown;
+  try { value = await response.json(); } catch { throw new Error('invalid_response'); }
+  return readPortfolio(value, query);
 }
 
 export async function toggleNotify(domainId: number | string, enabled: boolean) {
@@ -128,7 +134,7 @@ export async function markAlertsRead(ids: Array<number | string>) {
   return api.post('/alerts/read', { ids });
 }
 
-// Types (loose to match design + backend shaping)
+// Legacy detail/statistics model; portfolio pages use the strict portfolio contract.
 export type WebAppDomain = {
   id: number;
   name: string;
@@ -146,11 +152,7 @@ export type WebAppDomain = {
   [k: string]: any;
 };
 
-export type PortfolioResponse = {
-  items: WebAppDomain[];
-  total?: number;
-  [k: string]: any;
-};
+export type PortfolioResponse = PortfolioPage;
 
 export type WebAppAlert = any;
 

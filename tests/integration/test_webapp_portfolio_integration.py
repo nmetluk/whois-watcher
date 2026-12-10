@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import delete, event, insert, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.bot.webapp.dependencies import WEBAPP_USER
 from src.db.models import EmailIntelCache, SSLCache, UserDomain, WhoisCache, Wishlist
 from src.db.repositories import GroupRepository, UserRepository
 from src.db.repositories.webapp_portfolio import WebAppPortfolioRepository, health_expression
@@ -418,7 +419,7 @@ async def test_exact_unknown_failed_silent_problem_predicates_and_http(owned, mo
 
     @web.middleware
     async def auth(request, handler):
-        request["user"] = User(id=uid, telegram_id=9_809_001)
+        request[WEBAPP_USER] = User(id=uid, telegram_id=9_809_001)
         return await handler(request)
 
     monkeypatch.setattr(api, "get_session", transaction)

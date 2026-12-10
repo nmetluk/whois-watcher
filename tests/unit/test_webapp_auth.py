@@ -20,6 +20,7 @@ from src.bot.webapp.auth import (
     WebAppAuthResult,
     validate_init_data,
 )
+from src.bot.webapp.dependencies import WEBAPP_USER
 
 
 def _sign_init_data(data_check_string: str, bot_token: str) -> str:
@@ -142,7 +143,7 @@ async def test_signed_device_language_only_initializes_new_users(
     app = web.Application(middlewares=[auth.create_webapp_auth_middleware(settings)])
 
     async def protected(request):
-        return web.json_response({"language": request["user"].language})
+        return web.json_response({"language": request[WEBAPP_USER].language})
 
     app.router.add_get("/", protected)
     init_data = _build_init_data(
@@ -162,3 +163,97 @@ async def test_signed_device_language_only_initializes_new_users(
         repo.touch_last_active.assert_awaited_once_with(17)
     else:
         repo.create.assert_awaited_once_with(telegram_id=1700, username=None, language=initial)
+
+
+@pytest.mark.parametrize("mounted", [False, True])
+async def test_first_signed_factory_request_typed_context_and_unchanged_401(monkeypatch, mounted):
+    """Run this gate in a fresh strict-warnings interpreter on both supported versions."""
+    import json
+    from contextlib import asynccontextmanager
+    from unittest.mock import create_autospec
+
+    from aiogram import Bot, Dispatcher
+    from aiohttp import web
+    from aiohttp.test_utils import TestClient, TestServer
+    from redis.asyncio import Redis
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from src.bot import webhook
+    from src.bot.webapp import api, auth
+    from src.bot.webapp.dependencies import WEBAPP_AUTH
+    from src.config.settings import Settings
+    from src.db.repositories import DomainRepository, UserRepository, WishlistRepository
+    from tests.unit.test_webapp_settings import make_user
+
+    assert isinstance(WEBAPP_USER, web.RequestKey) and isinstance(WEBAPP_AUTH, web.RequestKey)
+    user = make_user()
+    repo = create_autospec(UserRepository, instance=True)
+    repo.get_by_telegram_id.return_value = user
+    repo.get_by_id.return_value = user
+    domains = create_autospec(DomainRepository, instance=True)
+    domains.count_by_user.return_value = 3
+    wishlist = create_autospec(WishlistRepository, instance=True)
+    wishlist.count_by_user.return_value = 2
+
+    @asynccontextmanager
+    async def session():
+        yield create_autospec(AsyncSession, instance=True)
+
+    for module in [auth, api]:
+        monkeypatch.setattr(module, "get_session", session)
+        monkeypatch.setattr(
+            module, "UserRepository", create_autospec(UserRepository, return_value=repo)
+        )
+    monkeypatch.setattr(
+        api, "DomainRepository", create_autospec(DomainRepository, return_value=domains)
+    )
+    monkeypatch.setattr(
+        api, "WishlistRepository", create_autospec(WishlistRepository, return_value=wishlist)
+    )
+    settings = Settings(
+        bot_token=BOT_TOKEN,
+        webhook_base_url="https://local.example",
+        webhook_secret="synthetic-secret",
+        webapp_origin="https://app.example",
+    )
+    bot = Bot(BOT_TOKEN)
+    if mounted:
+        app = webhook.create_app(
+            bot=bot, dp=Dispatcher(), settings=settings, redis=create_autospec(Redis, instance=True)
+        )
+        app.on_startup.clear()
+        app.on_shutdown.clear()
+        app.on_cleanup.clear()
+        prefix = "/api/webapp"
+    else:
+        app = api.create_webapp_app(settings=settings)
+        prefix = ""
+    now = int(time.time())
+    data = {"id": 1700, "first_name": "Synthetic", "username": "signed_user", "language_code": "en"}
+    valid = _build_init_data({"auth_date": str(now), "user": json.dumps(data)}, BOT_TOKEN)
+    try:
+        async with TestClient(TestServer(app)) as c:
+            # First actual HTTP request is signed and succeeds without warning priming.
+            response = await c.get(
+                prefix + "/settings",
+                headers={"X-Telegram-Init-Data": valid, "Origin": "https://app.example"},
+            )
+            assert response.status == 200
+            body = await response.json()
+            assert body["language"] == "ru" and body["profile"]["firstName"] == "Synthetic"
+            assert (
+                body["profile"]["username"] == "owner"
+                and body["profile"]["domainsCount"] == 3
+                and body["profile"]["wishlistCount"] == 2
+            )
+            assert response.headers["Access-Control-Allow-Origin"] == "https://app.example"
+            repo.touch_last_active.assert_awaited_once_with(17)
+            repo.create.assert_not_awaited()
+            expired = _build_init_data(
+                {"auth_date": str(now - 100000), "user": json.dumps(data)}, BOT_TOKEN
+            )
+            for invalid in [None, valid.replace("hash=", "hash=bad"), expired]:
+                headers = {"X-Telegram-Init-Data": invalid} if invalid else {}
+                assert (await c.get(prefix + "/settings", headers=headers)).status == 401
+    finally:
+        await bot.session.close()

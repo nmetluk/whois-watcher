@@ -14,7 +14,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.webapp import api
-from src.bot.webapp.dependencies import WEBAPP_ARQ_REDIS
+from src.bot.webapp.dependencies import WEBAPP_ARQ_REDIS, WEBAPP_USER
 from src.config.limits import Limits
 from src.db.models import WhoisCache, Wishlist
 from src.db.repositories import (
@@ -60,7 +60,7 @@ async def test_wishlist_http_commits_independence_rollback_and_pages(real_db_ses
 
     @web.middleware
     async def identity(request, handler):
-        request["user"] = user
+        request[WEBAPP_USER] = user
         return await handler(request)
 
     @asynccontextmanager
@@ -259,7 +259,7 @@ async def test_denic_committed_cache_unknown_for_wishlist_and_portfolio(
 
     @web.middleware
     async def identity(request, handler):
-        request["user"] = user
+        request[WEBAPP_USER] = user
         return await handler(request)
 
     monkeypatch.setattr(api, "get_session", committed_session)

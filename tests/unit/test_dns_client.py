@@ -216,3 +216,39 @@ async def test_chain_fallback_to_second_resolver(
     assert isinstance(result, DNSRecords)
     assert result.a_records == ["9.9.9.9"]
     assert call_state["resolver_idx"] == 2  # fallback произошёл
+
+
+async def test_real_wire_answers_feed_application_dns_records(monkeypatch):
+    """Ordinary compressed DNS names exercise the refreshed wire parser before the app DTO."""
+    from unittest.mock import create_autospec
+
+    import dns.asyncresolver
+    import dns.message
+    import dns.name
+    import dns.rdatatype
+    import dns.rrset
+
+    monkeypatch.setenv("DNS_ENABLED", "true")
+    original = dns.asyncresolver.Resolver(configure=False)
+    resolver = create_autospec(original, spec_set=True)
+
+    async def answer(domain, rtype, **kwargs):
+        if rtype not in {"A", "NS"}:
+            raise dns.resolver.NoAnswer()
+        message = dns.message.make_response(dns.message.make_query(domain, rtype))
+        records = ["192.0.2.1"] if rtype == "A" else ["ns1.example.com.", "ns2.example.com."]
+        message.answer.append(dns.rrset.from_text(domain + ".", 60, "IN", rtype, *records))
+        wire = message.to_wire()
+        parsed = dns.message.from_wire(wire)
+        return dns.resolver.Answer(
+            dns.name.from_text(domain), dns.rdatatype.from_text(rtype), 1, parsed
+        )
+
+    resolver.resolve.side_effect = answer
+    constructor = create_autospec(dns.asyncresolver.Resolver, return_value=resolver)
+    monkeypatch.setattr(dns.asyncresolver, "Resolver", constructor)
+    result = await resolve_records("sub.example.com")
+    assert isinstance(result, DNSRecords) and result.resolution_state == "resolved"
+    assert result.domain == "sub.example.com" and result.a_records == ["192.0.2.1"]
+    assert result.ns_records == ["ns1.example.com.", "ns2.example.com."]
+    constructor.assert_called_once_with(configure=False)

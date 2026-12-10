@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.webapp import api
 from src.bot.webapp.auth import WebAppAuthResult
+from src.bot.webapp.dependencies import WEBAPP_AUTH, WEBAPP_USER
 from src.config.limits import Limits
 from src.db.models import User, UserDomain
 from src.db.repositories import DomainRepository, UserRepository, WishlistRepository
@@ -112,8 +113,8 @@ async def client_for(
 ) -> AsyncIterator[TestClient]:
     @web.middleware
     async def user_middleware(request, handler):
-        request["user"] = make_user()  # stale auth snapshot, not the repository's updated row
-        request["webapp_auth"] = identity
+        request[WEBAPP_USER] = make_user()  # stale auth snapshot, not the repository's updated row
+        request[WEBAPP_AUTH] = identity
         return await handler(request)
 
     root = web.Application(middlewares=[user_middleware])

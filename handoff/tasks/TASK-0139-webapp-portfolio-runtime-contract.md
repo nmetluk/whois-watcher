@@ -1,13 +1,13 @@
 ---
 id: TASK-0139
 title: WebApp: runtime contract портфеля
-status: open
+status: claimed
 milestone: webapp-audit-followup
 adr: ""
 area: code
 depends_on: [TASK-0134]
-branch: ""
-owner: ""
+branch: task/0139-webapp-portfolio-runtime-contract
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-10

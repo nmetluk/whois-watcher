@@ -294,3 +294,92 @@ rollback, ambiguous commit, known commit+publisher failure и cancellation
 product changes/миграций в этой фазе по-прежнему нет. Baseline CI1991/337
 сохраняется. PR не мержится как готовая задача, F04 остаётся open. Production/
 external/load/deploy/self-merge и следующие задачи не назначены.
+
+
+## Назначение фазы 2: реализация после gate — 2026-12-10
+
+[Повторный review](https://github.com/nmetluk/whois-watcher/pull/96#pullrequestreview-6282855725)
+согласовал конкретный docs head `8b13e381ce12b621b8f6a2efc9067ddfa45b80b8`:
+[ADR047/design](https://github.com/nmetluk/whois-watcher/blob/8b13e381ce12b621b8f6a2efc9067ddfa45b80b8/docs/outbox-design.md),
+[отчёт архитектора](../../docs/sessions/2026-12-10_architect-approve-task-0138-design.md).
+P2 download pacing и cancellation clarification закрыты на уровне проекта;
+**schema/protocol gate пройден, разрешена реализация фазы 2**. Прежние
+ограничения «только docs/без новых tests/migration» применялись к фазе 1,
+не запрещают ниже явно назначенную работу. Это не готовый механизм/закрытие F04.
+
+### Разрешённый scope
+
+- Продолжить существующие claim/ветку/PR #96, обычный merge свежего main;
+  нового claim/ветки/PR нет. ADR047 отметить accepted-design со ссылкой на
+  gate и явно отделить согласованный проект от ещё не принятой реализации.
+- Две таблицы whois_check_intents и whois_check_download_batches с согласованными
+  CHECK/unique/FK/partial indexes. Одна additive Alembic revision от фактического
+  актуального head; upgrade/catalog/round-trip/downgrade только на собственных
+  временных dev/CI PostgreSQL. Не менять существующие данные/backfill.
+- Typed models/repositories/writer DI по всему caller inventory design:
+  WebApp/bot add/import/Wishlist/WHOIS/subdomain/move/download. Stage в одной S
+  с actual inserted subscription; сохранять duplicate-before-limit/parent
+  policy, независимость Wishlist и failed move. Download — actual RETURNING
+  IDs/исходный порядок, без volatile create_task/ожидания publisher в ответе.
+- Publisher/cron/startup/reconcile/retention, ARQ consumer, минимальные hooks
+  check_domain cache+SQL receipt/nonce compare-delete, parent cache pin/GC.
+  Per-subscription/no-coalescing, completion=actual attempt success/error +
+  atomic cache/receipt, не Redis acceptance/lockskip/Telegram delivery.
+- Initial download protocol design5.1: один unconfirmed head, persisted
+  current-epoch future slot до RPC, _defer_until/expiry, atomic freeze/cursor/
+  count/anchor; batch→intent lock order и epoch/token CAS. Late stale jobs —
+  noop до lookup/cache/cursor; consumer-before-mark не считает дважды.
+  Confirmed prefix неизменен, unpublished tail после restart получает future
+  slots; mutable next_attempt_at не score. Это не global lookup rate/SLA.
+- Opt-in mutation session с тем же sessionmaker/репозиториями; ordinary
+  commit_unknown503 без fake rollback/success, known commit+publisher outage
+  →stored pending. Cancellation после bounded cleanup остаётся исходным
+  CancelledError, не ordinary503. Общий get_session других callers не менять.
+- RU/EN UI/bot input/File/pending/manual retry/counters/error guards. Прежние
+  wire statuses сохраняются, commit_unknown — согласованный новый typed code;
+  input/File не теряются, automatic mutation replay отсутствует. TASK-0142
+  admission429/503 до DB остаётся отдельным слоем и не обходится.
+
+### Обязательная проверка перед сдачей
+
+Все design5.1/10 gates реализовать обычными bounded synthetic tests на
+настоящих PostgreSQL/Redis/ARQ, actual ORM и spec/autospec в собственных
+изолированных loopback dev/CI сервисах; без production, внешних сетевых/
+нагрузочных проверок и timing-race experiments. В частности:
+
+- Writer visibility/rollback/commit+новый Session; concurrent duplicates,
+  quota/IDN/PSL/ownership, отсутствие Redis side effects до commit и при DB
+  failure. Реальный COMMIT + потеря подтверждения, explicit retry без второго
+  intent; pre/in/post-commit CancelledError и bounded cleanup отдельно.
+- Actual Job и отдельно None/queued/deferred/in_progress/kept results,
+  missing payload/Redis expiry/loss/restart, RPC→mark/consumer races, competing
+  publishers/leases/fencing, cache+receipt atomic rollback в обеих branches.
+  Проверять current identity/epoch/score и CAS0 без потери новой работы.
+- Healthy5s tick/long writer commit, independent batches, reservation→RPC/
+  reply→mark crash и новый unpublished tail; initial scores с интервалом не
+  менее1s (при медленном RPC допустимы большие промежутки),
+  TTL до eligibility+600s, late old epoch noop, ordinal holes/retention/refs.
+  Реальные lookup starts/global overdue backlog smoothing не заявлять.
+- PostgreSQL migration catalog/constraints/indices/single head/round-trip,
+  active backlog запрещает downgrade/purge. Cascade отменяет только свою
+  subscription, retained targets pin cache, отсутствие historical backfill.
+- Bot/WebApp real RU/EN и producer DTO/client contract; admission unavailable
+  даёт прежний503 без DB, а publisher failure после committed intent — stored
+  pending. Использовать настоящий успешный admission перед вторым сценарием.
+- Сохранить auth/ownership/PSL/CSV/DENIC/51–52 callback/bulk active Limits/
+  strict portfolio/runtime compatibility/FSM/ARQ и свежие signed strict-warning
+  gates на Python3.11/3.12. Frozen locks/override/workflows/VDS/assets не менять.
+  Полный backend/frontend CI на настоящих PostgreSQL/Redis, lint/types/build/
+  handoff, не только целевой набор. Значимые departures сначала вынести в Issue.
+
+Новый session с финальными scope/results/limitations, PR body и Issue95.
+Task остаётся claimed/PR draft во время реализации; после готовности и
+зелёного code CI — non-draft, CLI submit, отдельный status commit и полный
+CI конечного SHA, затем передача архитектору. Самостоятельно done/merge не
+выполнять. F04 остаётся open до приёмки кода; следующие задачи не начинать.
+
+Production/deploy/production migration не назначены. Для будущего production
+потребуются отдельное поручение и свежий проверенный pg_dump по AGENTS.md;
+dev/CI migration не отменяет этот gate. History0111/coalescing/historical
+catch-up/Telegram outbox, import perf0140/lint0141/dev0144/override0143,
+SSL/DNS/email redesign, auth/rate policy, VDS/workflows/lock/assets вне scope.

@@ -62,10 +62,12 @@ Issues = "https://github.com/nmetluk/whois-watcher/issues"
 # заставляют каждый раз вручную выпускать обновление зависимостей. Lockfile
 # (``uv.lock``) фиксирует точные версии для воспроизводимых сборок.
 dev = [
-    "pytest>=8.0,<9.0",
-    "pytest-asyncio>=0.23,<0.30",
-    "pytest-cov>=4.0,<7.0",
-    "black>=24.0,<26.0",
+    # pytest9.2 trips AnyIO4.14.2 plugin deprecation under strict warnings.
+    # Keep runtime unchanged; 9.1.1 includes tmpdir security fix9.0.3.
+    "pytest>=9.1.1,<9.2",
+    "pytest-asyncio>=1.5,<2.0",
+    "pytest-cov>=7.1,<8.0",
+    "black>=26.12,<27.0",
     "ruff>=0.3,<1.0",
     "mypy>=1.9,<2.0",
     "pre-commit>=3.0,<5.0",
@@ -73,7 +75,7 @@ dev = [
     "types-redis>=4.0",
     "types-python-dateutil>=2.0",
     "fakeredis>=2.20,<3.0",  # for FSM RedisStorage integration tests (ADR 041, TASK-0050)
-    "pytest-docker>=3.0,<4.0",  # for real Postgres+Redis integration tests of ARQ tasks (TASK-0052)
+    "pytest-docker>=3.2.6,<4.0",  # for real Postgres+Redis integration tests of ARQ tasks (TASK-0052)
 ]
 
 [build-system]
@@ -184,8 +186,10 @@ warn_required_dynamic_aliases = true
 # Pytest
 # ---------------------------------------------------------------------------
 [tool.pytest.ini_options]
-minversion = "8.0"
+minversion = "9.1.1"
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+asyncio_default_test_loop_scope = "function"
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]

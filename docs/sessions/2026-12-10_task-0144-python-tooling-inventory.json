@@ -1,0 +1,3265 @@
+{
+  "date": "2026-12-10",
+  "task": "TASK-0144",
+  "tool": "pip-audit==2.10.1",
+  "method": "uv export --frozen --no-emit-project --no-hashes; runtime --no-dev; pip-audit --no-deps --disable-pip, no ignores; native macOS interpreter markers",
+  "runtime_pins_markers_unchanged": true,
+  "phases": {
+    "baseline": {
+      "311": {
+        "full": {
+          "audited_export_packages": 91,
+          "raw_records": 6,
+          "unique_ghsa": [
+            "GHSA-3936-cmfr-pm3m",
+            "GHSA-6w46-j5rx-g56g",
+            "GHSA-cg8m-r9f2-5wm2",
+            "GHSA-v53h-f6m7-xcgm"
+          ],
+          "dependencies": [
+            {
+              "name": "aiofiles",
+              "version": "24.1.0",
+              "vulns": []
+            },
+            {
+              "name": "aiogram",
+              "version": "3.22.0",
+              "vulns": []
+            },
+            {
+              "name": "aiohappyeyeballs",
+              "version": "2.6.1",
+              "vulns": []
+            },
+            {
+              "name": "aiohttp",
+              "version": "3.14.5",
+              "vulns": []
+            },
+            {
+              "name": "aiosignal",
+              "version": "1.4.0",
+              "vulns": []
+            },
+            {
+              "name": "alembic",
+              "version": "1.18.4",
+              "vulns": []
+            },
+            {
+              "name": "annotated-types",
+              "version": "0.7.0",
+              "vulns": []
+            },
+            {
+              "name": "anyio",
+              "version": "4.14.2",
+              "vulns": []
+            },
+            {
+              "name": "arq",
+              "version": "0.28.0",
+              "vulns": []
+            },
+            {
+              "name": "asyncpg",
+              "version": "0.31.0",
+              "vulns": []
+            },
+            {
+              "name": "attrs",
+              "version": "26.1.0",
+              "vulns": []
+            },
+            {
+              "name": "black",
+              "version": "24.10.0",
+              "vulns": [
+                {
+                  "id": "PYSEC-2026-2121",
+                  "aliases": [
+                    "CVE-2026-32274",
+                    "GHSA-3936-cmfr-pm3m"
+                  ],
+                  "fix_versions": [
+                    "26.3.1"
+                  ]
+                },
+                {
+                  "id": "PYSEC-2026-2121",
+                  "aliases": [
+                    "CVE-2026-32274",
+                    "GHSA-3936-cmfr-pm3m"
+                  ],
+                  "fix_versions": [
+                    "26.3.1"
+                  ]
+                },
+                {
+                  "id": "PYSEC-2026-2120",
+                  "aliases": [
+                    "CVE-2026-31900",
+                    "GHSA-v53h-f6m7-xcgm"
+                  ],
+                  "fix_versions": [
+                    "26.3.0"
+                  ]
+                },
+                {
+                  "id": "CVE-2026-114134",
+                  "aliases": [
+                    "GHSA-cg8m-r9f2-5wm2"
+                  ],
+                  "fix_versions": [
+                    "26.10.1"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "certifi",
+              "version": "2026.11.20",
+              "vulns": []
+            },
+            {
+              "name": "cffi",
+              "version": "2.0.0",
+              "vulns": []
+            },
+            {
+              "name": "cfgv",
+              "version": "3.5.0",
+              "vulns": []
+            },
+            {
+              "name": "charset-normalizer",
+              "version": "3.4.7",
+              "vulns": []
+            },
+            {
+              "name": "click",
+              "version": "8.3.3",
+              "vulns": []
+            },
+            {
+              "name": "contourpy",
+              "version": "1.3.3",
+              "vulns": []
+            },
+            {
+              "name": "coverage",
+              "version": "7.14.0",
+              "vulns": []
+            },
+            {
+              "name": "cryptography",
+              "version": "51.0.1",
+              "vulns": []
+            },
+            {
+              "name": "cycler",
+              "version": "0.12.1",
+              "vulns": []
+            },
+            {
+              "name": "detect-secrets",
+              "version": "1.5.0",
+              "vulns": []
+            },
+            {
+              "name": "distlib",
+              "version": "0.4.4",
+              "vulns": []
+            },
+            {
+              "name": "dnspython",
+              "version": "2.9.2",
+              "vulns": []
+            },
+            {
+              "name": "fakeredis",
+              "version": "2.36.0",
+              "vulns": []
+            },
+            {
+              "name": "filelock",
+              "version": "4.4.2",
+              "vulns": []
+            },
+            {
+              "name": "fonttools",
+              "version": "4.63.0",
+              "vulns": []
+            },
+            {
+              "name": "frozenlist",
+              "version": "1.8.0",
+              "vulns": []
+            },
+            {
+              "name": "greenlet",
+              "version": "3.5.0",
+              "vulns": []
+            },
+            {
+              "name": "h11",
+              "version": "0.16.0",
+              "vulns": []
+            },
+            {
+              "name": "hiredis",
+              "version": "3.3.1",
+              "vulns": []
+            },
+            {
+              "name": "httpcore",
+              "version": "1.0.9",
+              "vulns": []
+            },
+            {
+              "name": "httpx",
+              "version": "0.28.1",
+              "vulns": []
+            },
+            {
+              "name": "identify",
+              "version": "2.6.19",
+              "vulns": []
+            },
+            {
+              "name": "idna",
+              "version": "3.15",
+              "vulns": []
+            },
+            {
+              "name": "iniconfig",
+              "version": "2.3.0",
+              "vulns": []
+            },
+            {
+              "name": "kiwisolver",
+              "version": "1.5.0",
+              "vulns": []
+            },
+            {
+              "name": "librt",
+              "version": "0.11.0",
+              "vulns": []
+            },
+            {
+              "name": "magic-filter",
+              "version": "1.0.12",
+              "vulns": []
+            },
+            {
+              "name": "mako",
+              "version": "1.3.12",
+              "vulns": []
+            },
+            {
+              "name": "markupsafe",
+              "version": "3.0.3",
+              "vulns": []
+            },
+            {
+              "name": "matplotlib",
+              "version": "3.10.9",
+              "vulns": []
+            },
+            {
+              "name": "multidict",
+              "version": "7.2.1",
+              "vulns": []
+            },
+            {
+              "name": "mypy",
+              "version": "1.20.2",
+              "vulns": []
+            },
+            {
+              "name": "mypy-extensions",
+              "version": "1.1.0",
+              "vulns": []
+            },
+            {
+              "name": "nodeenv",
+              "version": "1.10.0",
+              "vulns": []
+            },
+            {
+              "name": "numpy",
+              "version": "2.4.6",
+              "vulns": []
+            },
+            {
+              "name": "orjson",
+              "version": "3.11.9",
+              "vulns": []
+            },
+            {
+              "name": "packaging",
+              "version": "26.4",
+              "vulns": []
+            },
+            {
+              "name": "pathspec",
+              "version": "1.1.1",
+              "vulns": []
+            },
+            {
+              "name": "pillow",
+              "version": "13.0.0",
+              "vulns": []
+            },
+            {
+              "name": "platformdirs",
+              "version": "4.9.6",
+              "vulns": []
+            },
+            {
+              "name": "pluggy",
+              "version": "1.6.0",
+              "vulns": []
+            },
+            {
+              "name": "pre-commit",
+              "version": "3.8.0",
+              "vulns": []
+            },
+            {
+              "name": "propcache",
+              "version": "0.5.2",
+              "vulns": []
+            },
+            {
+              "name": "pycparser",
+              "version": "3.0",
+              "vulns": []
+            },
+            {
+              "name": "pydantic",
+              "version": "2.11.10",
+              "vulns": []
+            },
+            {
+              "name": "pydantic-core",
+              "version": "2.33.2",
+              "vulns": []
+            },
+            {
+              "name": "pydantic-settings",
+              "version": "2.16.4",
+              "vulns": []
+            },
+            {
+              "name": "pygments",
+              "version": "2.20.0",
+              "vulns": []
+            },
+            {
+              "name": "pyparsing",
+              "version": "3.3.2",
+              "vulns": []
+            },
+            {
+              "name": "pytest",
+              "version": "8.4.2",
+              "vulns": [
+                {
+                  "id": "PYSEC-2026-1845",
+                  "aliases": [
+                    "CVE-2025-71176",
+                    "GHSA-6w46-j5rx-g56g"
+                  ],
+                  "fix_versions": [
+                    "9.0.3"
+                  ]
+                },
+                {
+                  "id": "PYSEC-2026-1845",
+                  "aliases": [
+                    "CVE-2025-71176",
+                    "GHSA-6w46-j5rx-g56g"
+                  ],
+                  "fix_versions": [
+                    "9.0.3"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "pytest-asyncio",
+              "version": "0.23.8",
+              "vulns": []
+            },
+            {
+              "name": "pytest-cov",
+              "version": "4.1.0",
+              "vulns": []
+            },
+            {
+              "name": "pytest-docker",
+              "version": "3.2.5",
+              "vulns": []
+            },
+            {
+              "name": "python-dateutil",
+              "version": "2.9.0.post0",
+              "vulns": []
+            },
+            {
+              "name": "python-discovery",
+              "version": "1.9.11",
+              "vulns": []
+            },
+            {
+              "name": "python-dotenv",
+              "version": "1.2.2",
+              "vulns": []
+            },
+            {
+              "name": "python-whois",
+              "version": "0.9.6",
+              "vulns": []
+            },
+            {
+              "name": "pyyaml",
+              "version": "6.0.3",
+              "vulns": []
+            },
+            {
+              "name": "redis",
+              "version": "5.2.1",
+              "vulns": []
+            },
+            {
+              "name": "requests",
+              "version": "2.34.2",
+              "vulns": []
+            },
+            {
+              "name": "requests-file",
+              "version": "3.0.1",
+              "vulns": []
+            },
+            {
+              "name": "ruff",
+              "version": "0.3.7",
+              "vulns": []
+            },
+            {
+              "name": "sentry-sdk",
+              "version": "2.60.0",
+              "vulns": []
+            },
+            {
+              "name": "six",
+              "version": "1.17.0",
+              "vulns": []
+            },
+            {
+              "name": "sortedcontainers",
+              "version": "2.4.0",
+              "vulns": []
+            },
+            {
+              "name": "sqlalchemy",
+              "version": "2.0.49",
+              "vulns": []
+            },
+            {
+              "name": "structlog",
+              "version": "24.4.0",
+              "vulns": []
+            },
+            {
+              "name": "tldextract",
+              "version": "5.3.1",
+              "vulns": []
+            },
+            {
+              "name": "types-cffi",
+              "version": "2.0.0.20260508",
+              "vulns": []
+            },
+            {
+              "name": "types-pyopenssl",
+              "version": "24.1.0.20240722",
+              "vulns": []
+            },
+            {
+              "name": "types-python-dateutil",
+              "version": "2.9.0.20260508",
+              "vulns": []
+            },
+            {
+              "name": "types-redis",
+              "version": "4.6.0.20241004",
+              "vulns": []
+            },
+            {
+              "name": "types-setuptools",
+              "version": "82.0.0.20260508",
+              "vulns": []
+            },
+            {
+              "name": "typing-extensions",
+              "version": "4.15.0",
+              "vulns": []
+            },
+            {
+              "name": "typing-inspection",
+              "version": "0.4.2",
+              "vulns": []
+            },
+            {
+              "name": "urllib3",
+              "version": "2.8.0",
+              "vulns": []
+            },
+            {
+              "name": "virtualenv",
+              "version": "21.17.2",
+              "vulns": []
+            },
+            {
+              "name": "whoisit",
+              "version": "3.1.1",
+              "vulns": []
+            },
+            {
+              "name": "yarl",
+              "version": "1.25.1",
+              "vulns": []
+            }
+          ]
+        },
+        "runtime": {
+          "audited_export_packages": 60,
+          "raw_records": 0,
+          "unique_ghsa": [],
+          "dependencies": [
+            {
+              "name": "aiofiles",
+              "version": "24.1.0",
+              "vulns": []
+            },
+            {
+              "name": "aiogram",
+              "version": "3.22.0",
+              "vulns": []
+            },
+            {
+              "name": "aiohappyeyeballs",
+              "version": "2.6.1",
+              "vulns": []
+            },
+            {
+              "name": "aiohttp",
+              "version": "3.14.5",
+              "vulns": []
+            },
+            {
+              "name": "aiosignal",
+              "version": "1.4.0",
+              "vulns": []
+            },
+            {
+              "name": "alembic",
+              "version": "1.18.4",
+              "vulns": []
+            },
+            {
+              "name": "annotated-types",
+              "version": "0.7.0",
+              "vulns": []
+            },
+            {
+              "name": "anyio",
+              "version": "4.14.2",
+              "vulns": []
+            },
+            {
+              "name": "arq",
+              "version": "0.28.0",
+              "vulns": []
+            },
+            {
+              "name": "asyncpg",
+              "version": "0.31.0",
+              "vulns": []
+            },
+            {
+              "name": "attrs",
+              "version": "26.1.0",
+              "vulns": []
+            },
+            {
+              "name": "certifi",
+              "version": "2026.11.20",
+              "vulns": []
+            },
+            {
+              "name": "cffi",
+              "version": "2.0.0",
+              "vulns": []
+            },
+            {
+              "name": "charset-normalizer",
+              "version": "3.4.7",
+              "vulns": []
+            },
+            {
+              "name": "click",
+              "version": "8.3.3",
+              "vulns": []
+            },
+            {
+              "name": "contourpy",
+              "version": "1.3.3",
+              "vulns": []
+            },
+            {
+              "name": "cryptography",
+              "version": "51.0.1",
+              "vulns": []
+            },
+            {
+              "name": "cycler",
+              "version": "0.12.1",
+              "vulns": []
+            },
+            {
+              "name": "dnspython",
+              "version": "2.9.2",
+              "vulns": []
+            },
+            {
+              "name": "filelock",
+              "version": "4.4.2",
+              "vulns": []
+            },
+            {
+              "name": "fonttools",
+              "version": "4.63.0",
+              "vulns": []
+            },
+            {
+              "name": "frozenlist",
+              "version": "1.8.0",
+              "vulns": []
+            },
+            {
+              "name": "greenlet",
+              "version": "3.5.0",
+              "vulns": []
+            },
+            {
+              "name": "h11",
+              "version": "0.16.0",
+              "vulns": []
+            },
+            {
+              "name": "hiredis",
+              "version": "3.3.1",
+              "vulns": []
+            },
+            {
+              "name": "httpcore",
+              "version": "1.0.9",
+              "vulns": []
+            },
+            {
+              "name": "httpx",
+              "version": "0.28.1",
+              "vulns": []
+            },
+            {
+              "name": "idna",
+              "version": "3.15",
+              "vulns": []
+            },
+            {
+              "name": "kiwisolver",
+              "version": "1.5.0",
+              "vulns": []
+            },
+            {
+              "name": "magic-filter",
+              "version": "1.0.12",
+              "vulns": []
+            },
+            {
+              "name": "mako",
+              "version": "1.3.12",
+              "vulns": []
+            },
+            {
+              "name": "markupsafe",
+              "version": "3.0.3",
+              "vulns": []
+            },
+            {
+              "name": "matplotlib",
+              "version": "3.10.9",
+              "vulns": []
+            },
+            {
+              "name": "multidict",
+              "version": "7.2.1",
+              "vulns": []
+            },
+            {
+              "name": "numpy",
+              "version": "2.4.6",
+              "vulns": []
+            },
+            {
+              "name": "orjson",
+              "version": "3.11.9",
+              "vulns": []
+            },
+            {
+              "name": "packaging",
+              "version": "26.4",
+              "vulns": []
+            },
+            {
+              "name": "pillow",
+              "version": "13.0.0",
+              "vulns": []
+            },
+            {
+              "name": "propcache",
+              "version": "0.5.2",
+              "vulns": []
+            },
+            {
+              "name": "pycparser",
+              "version": "3.0",
+              "vulns": []
+            },
+            {
+              "name": "pydantic",
+              "version": "2.11.10",
+              "vulns": []
+            },
+            {
+              "name": "pydantic-core",
+              "version": "2.33.2",
+              "vulns": []
+            },
+            {
+              "name": "pydantic-settings",
+              "version": "2.16.4",
+              "vulns": []
+            },
+            {
+              "name": "pyparsing",
+              "version": "3.3.2",
+              "vulns": []
+            },
+            {
+              "name": "python-dateutil",
+              "version": "2.9.0.post0",
+              "vulns": []
+            },
+            {
+              "name": "python-dotenv",
+              "version": "1.2.2",
+              "vulns": []
+            },
+            {
+              "name": "python-whois",
+              "version": "0.9.6",
+              "vulns": []
+            },
+            {
+              "name": "redis",
+              "version": "5.2.1",
+              "vulns": []
+            },
+            {
+              "name": "requests",
+              "version": "2.34.2",
+              "vulns": []
+            },
+            {
+              "name": "requests-file",
+              "version": "3.0.1",
+              "vulns": []
+            },
+            {
+              "name": "sentry-sdk",
+              "version": "2.60.0",
+              "vulns": []
+            },
+            {
+              "name": "six",
+              "version": "1.17.0",
+              "vulns": []
+            },
+            {
+              "name": "sqlalchemy",
+              "version": "2.0.49",
+              "vulns": []
+            },
+            {
+              "name": "structlog",
+              "version": "24.4.0",
+              "vulns": []
+            },
+            {
+              "name": "tldextract",
+              "version": "5.3.1",
+              "vulns": []
+            },
+            {
+              "name": "typing-extensions",
+              "version": "4.15.0",
+              "vulns": []
+            },
+            {
+              "name": "typing-inspection",
+              "version": "0.4.2",
+              "vulns": []
+            },
+            {
+              "name": "urllib3",
+              "version": "2.8.0",
+              "vulns": []
+            },
+            {
+              "name": "whoisit",
+              "version": "3.1.1",
+              "vulns": []
+            },
+            {
+              "name": "yarl",
+              "version": "1.25.1",
+              "vulns": []
+            }
+          ]
+        },
+        "python": "3.11.15",
+        "metadata_check": [
+          "Using Python 3.11.15 environment at: /tmp/ww0144-baseline311",
+          "Checked 92 packages in 25ms",
+          "Found 1 incompatibility",
+          "The package `aiogram` requires `aiohttp>=3.9.0,<3.13`, but `3.14.5` is installed"
+        ]
+      },
+      "312": {
+        "full": {
+          "audited_export_packages": 91,
+          "raw_records": 6,
+          "unique_ghsa": [
+            "GHSA-3936-cmfr-pm3m",
+            "GHSA-6w46-j5rx-g56g",
+            "GHSA-cg8m-r9f2-5wm2",
+            "GHSA-v53h-f6m7-xcgm"
+          ],
+          "dependencies": [
+            {
+              "name": "aiofiles",
+              "version": "24.1.0",
+              "vulns": []
+            },
+            {
+              "name": "aiogram",
+              "version": "3.22.0",
+              "vulns": []
+            },
+            {
+              "name": "aiohappyeyeballs",
+              "version": "2.6.1",
+              "vulns": []
+            },
+            {
+              "name": "aiohttp",
+              "version": "3.14.5",
+              "vulns": []
+            },
+            {
+              "name": "aiosignal",
+              "version": "1.4.0",
+              "vulns": []
+            },
+            {
+              "name": "alembic",
+              "version": "1.18.4",
+              "vulns": []
+            },
+            {
+              "name": "annotated-types",
+              "version": "0.7.0",
+              "vulns": []
+            },
+            {
+              "name": "anyio",
+              "version": "4.14.2",
+              "vulns": []
+            },
+            {
+              "name": "arq",
+              "version": "0.28.0",
+              "vulns": []
+            },
+            {
+              "name": "asyncpg",
+              "version": "0.31.0",
+              "vulns": []
+            },
+            {
+              "name": "attrs",
+              "version": "26.1.0",
+              "vulns": []
+            },
+            {
+              "name": "black",
+              "version": "24.10.0",
+              "vulns": [
+                {
+                  "id": "PYSEC-2026-2121",
+                  "aliases": [
+                    "CVE-2026-32274",
+                    "GHSA-3936-cmfr-pm3m"
+                  ],
+                  "fix_versions": [
+                    "26.3.1"
+                  ]
+                },
+                {
+                  "id": "PYSEC-2026-2121",
+                  "aliases": [
+                    "CVE-2026-32274",
+                    "GHSA-3936-cmfr-pm3m"
+                  ],
+                  "fix_versions": [
+                    "26.3.1"
+                  ]
+                },
+                {
+                  "id": "PYSEC-2026-2120",
+                  "aliases": [
+                    "CVE-2026-31900",
+                    "GHSA-v53h-f6m7-xcgm"
+                  ],
+                  "fix_versions": [
+                    "26.3.0"
+                  ]
+                },
+                {
+                  "id": "CVE-2026-114134",
+                  "aliases": [
+                    "GHSA-cg8m-r9f2-5wm2"
+                  ],
+                  "fix_versions": [
+                    "26.10.1"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "certifi",
+              "version": "2026.11.20",
+              "vulns": []
+            },
+            {
+              "name": "cffi",
+              "version": "2.0.0",
+              "vulns": []
+            },
+            {
+              "name": "cfgv",
+              "version": "3.5.0",
+              "vulns": []
+            },
+            {
+              "name": "charset-normalizer",
+              "version": "3.4.7",
+              "vulns": []
+            },
+            {
+              "name": "click",
+              "version": "8.3.3",
+              "vulns": []
+            },
+            {
+              "name": "contourpy",
+              "version": "1.3.3",
+              "vulns": []
+            },
+            {
+              "name": "coverage",
+              "version": "7.14.0",
+              "vulns": []
+            },
+            {
+              "name": "cryptography",
+              "version": "51.0.1",
+              "vulns": []
+            },
+            {
+              "name": "cycler",
+              "version": "0.12.1",
+              "vulns": []
+            },
+            {
+              "name": "detect-secrets",
+              "version": "1.5.0",
+              "vulns": []
+            },
+            {
+              "name": "distlib",
+              "version": "0.4.4",
+              "vulns": []
+            },
+            {
+              "name": "dnspython",
+              "version": "2.9.2",
+              "vulns": []
+            },
+            {
+              "name": "fakeredis",
+              "version": "2.36.0",
+              "vulns": []
+            },
+            {
+              "name": "filelock",
+              "version": "4.4.2",
+              "vulns": []
+            },
+            {
+              "name": "fonttools",
+              "version": "4.63.0",
+              "vulns": []
+            },
+            {
+              "name": "frozenlist",
+              "version": "1.8.0",
+              "vulns": []
+            },
+            {
+              "name": "greenlet",
+              "version": "3.5.0",
+              "vulns": []
+            },
+            {
+              "name": "h11",
+              "version": "0.16.0",
+              "vulns": []
+            },
+            {
+              "name": "hiredis",
+              "version": "3.3.1",
+              "vulns": []
+            },
+            {
+              "name": "httpcore",
+              "version": "1.0.9",
+              "vulns": []
+            },
+            {
+              "name": "httpx",
+              "version": "0.28.1",
+              "vulns": []
+            },
+            {
+              "name": "identify",
+              "version": "2.6.19",
+              "vulns": []
+            },
+            {
+              "name": "idna",
+              "version": "3.15",
+              "vulns": []
+            },
+            {
+              "name": "iniconfig",
+              "version": "2.3.0",
+              "vulns": []
+            },
+            {
+              "name": "kiwisolver",
+              "version": "1.5.0",
+              "vulns": []
+            },
+            {
+              "name": "librt",
+              "version": "0.11.0",
+              "vulns": []
+            },
+            {
+              "name": "magic-filter",
+              "version": "1.0.12",
+              "vulns": []
+            },
+            {
+              "name": "mako",
+              "version": "1.3.12",
+              "vulns": []
+            },
+            {
+              "name": "markupsafe",
+              "version": "3.0.3",
+              "vulns": []
+            },
+            {
+              "name": "matplotlib",
+              "version": "3.10.9",
+              "vulns": []
+            },
+            {
+              "name": "multidict",
+              "version": "7.2.1",
+              "vulns": []
+            },
+            {
+              "name": "mypy",
+              "version": "1.20.2",
+              "vulns": []
+            },
+            {
+              "name": "mypy-extensions",
+              "version": "1.1.0",
+              "vulns": []
+            },
+            {
+              "name": "nodeenv",
+              "version": "1.10.0",
+              "vulns": []
+            },
+            {
+              "name": "numpy",
+              "version": "2.4.6",
+              "vulns": []
+            },
+            {
+              "name": "orjson",
+              "version": "3.11.9",
+              "vulns": []
+            },
+            {
+              "name": "packaging",
+              "version": "26.4",
+              "vulns": []
+            },
+            {
+              "name": "pathspec",
+              "version": "1.1.1",
+              "vulns": []
+            },
+            {
+              "name": "pillow",
+              "version": "13.0.0",
+              "vulns": []
+            },
+            {
+              "name": "platformdirs",
+              "version": "4.9.6",
+              "vulns": []
+            },
+            {
+              "name": "pluggy",
+              "version": "1.6.0",
+              "vulns": []
+            },
+            {
+              "name": "pre-commit",
+              "version": "3.8.0",
+              "vulns": []
+            },
+            {
+              "name": "propcache",
+              "version": "0.5.2",
+              "vulns": []
+            },
+            {
+              "name": "pycparser",
+              "version": "3.0",
+              "vulns": []
+            },
+            {
+              "name": "pydantic",
+              "version": "2.11.10",
+              "vulns": []
+            },
+            {
+              "name": "pydantic-core",
+              "version": "2.33.2",
+              "vulns": []
+            },
+            {
+              "name": "pydantic-settings",
+              "version": "2.16.4",
+              "vulns": []
+            },
+            {
+              "name": "pygments",
+              "version": "2.20.0",
+              "vulns": []
+            },
+            {
+              "name": "pyparsing",
+              "version": "3.3.2",
+              "vulns": []
+            },
+            {
+              "name": "pytest",
+              "version": "8.4.2",
+              "vulns": [
+                {
+                  "id": "PYSEC-2026-1845",
+                  "aliases": [
+                    "CVE-2025-71176",
+                    "GHSA-6w46-j5rx-g56g"
+                  ],
+                  "fix_versions": [
+                    "9.0.3"
+                  ]
+                },
+                {
+                  "id": "PYSEC-2026-1845",
+                  "aliases": [
+                    "CVE-2025-71176",
+                    "GHSA-6w46-j5rx-g56g"
+                  ],
+                  "fix_versions": [
+                    "9.0.3"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "pytest-asyncio",
+              "version": "0.23.8",
+              "vulns": []
+            },
+            {
+              "name": "pytest-cov",
+              "version": "4.1.0",
+              "vulns": []
+            },
+            {
+              "name": "pytest-docker",
+              "version": "3.2.5",
+              "vulns": []
+            },
+            {
+              "name": "python-dateutil",
+              "version": "2.9.0.post0",
+              "vulns": []
+            },
+            {
+              "name": "python-discovery",
+              "version": "1.9.11",
+              "vulns": []
+            },
+            {
+              "name": "python-dotenv",
+              "version": "1.2.2",
+              "vulns": []
+            },
+            {
+              "name": "python-whois",
+              "version": "0.9.6",
+              "vulns": []
+            },
+            {
+              "name": "pyyaml",
+              "version": "6.0.3",
+              "vulns": []
+            },
+            {
+              "name": "redis",
+              "version": "5.2.1",
+              "vulns": []
+            },
+            {
+              "name": "requests",
+              "version": "2.34.2",
+              "vulns": []
+            },
+            {
+              "name": "requests-file",
+              "version": "3.0.1",
+              "vulns": []
+            },
+            {
+              "name": "ruff",
+              "version": "0.3.7",
+              "vulns": []
+            },
+            {
+              "name": "sentry-sdk",
+              "version": "2.60.0",
+              "vulns": []
+            },
+            {
+              "name": "six",
+              "version": "1.17.0",
+              "vulns": []
+            },
+            {
+              "name": "sortedcontainers",
+              "version": "2.4.0",
+              "vulns": []
+            },
+            {
+              "name": "sqlalchemy",
+              "version": "2.0.49",
+              "vulns": []
+            },
+            {
+              "name": "structlog",
+              "version": "24.4.0",
+              "vulns": []
+            },
+            {
+              "name": "tldextract",
+              "version": "5.3.1",
+              "vulns": []
+            },
+            {
+              "name": "types-cffi",
+              "version": "2.0.0.20260508",
+              "vulns": []
+            },
+            {
+              "name": "types-pyopenssl",
+              "version": "24.1.0.20240722",
+              "vulns": []
+            },
+            {
+              "name": "types-python-dateutil",
+              "version": "2.9.0.20260508",
+              "vulns": []
+            },
+            {
+              "name": "types-redis",
+              "version": "4.6.0.20241004",
+              "vulns": []
+            },
+            {
+              "name": "types-setuptools",
+              "version": "82.0.0.20260508",
+              "vulns": []
+            },
+            {
+              "name": "typing-extensions",
+              "version": "4.15.0",
+              "vulns": []
+            },
+            {
+              "name": "typing-inspection",
+              "version": "0.4.2",
+              "vulns": []
+            },
+            {
+              "name": "urllib3",
+              "version": "2.8.0",
+              "vulns": []
+            },
+            {
+              "name": "virtualenv",
+              "version": "21.17.2",
+              "vulns": []
+            },
+            {
+              "name": "whoisit",
+              "version": "3.1.1",
+              "vulns": []
+            },
+            {
+              "name": "yarl",
+              "version": "1.25.1",
+              "vulns": []
+            }
+          ]
+        },
+        "runtime": {
+          "audited_export_packages": 60,
+          "raw_records": 0,
+          "unique_ghsa": [],
+          "dependencies": [
+            {
+              "name": "aiofiles",
+              "version": "24.1.0",
+              "vulns": []
+            },
+            {
+              "name": "aiogram",
+              "version": "3.22.0",
+              "vulns": []
+            },
+            {
+              "name": "aiohappyeyeballs",
+              "version": "2.6.1",
+              "vulns": []
+            },
+            {
+              "name": "aiohttp",
+              "version": "3.14.5",
+              "vulns": []
+            },
+            {
+              "name": "aiosignal",
+              "version": "1.4.0",
+              "vulns": []
+            },
+            {
+              "name": "alembic",
+              "version": "1.18.4",
+              "vulns": []
+            },
+            {
+              "name": "annotated-types",
+              "version": "0.7.0",
+              "vulns": []
+            },
+            {
+              "name": "anyio",
+              "version": "4.14.2",
+              "vulns": []
+            },
+            {
+              "name": "arq",
+              "version": "0.28.0",
+              "vulns": []
+            },
+            {
+              "name": "asyncpg",
+              "version": "0.31.0",
+              "vulns": []
+            },
+            {
+              "name": "attrs",
+              "version": "26.1.0",
+              "vulns": []
+            },
+            {
+              "name": "certifi",
+              "version": "2026.11.20",
+              "vulns": []
+            },
+            {
+              "name": "cffi",
+              "version": "2.0.0",
+              "vulns": []
+            },
+            {
+              "name": "charset-normalizer",
+              "version": "3.4.7",
+              "vulns": []
+            },
+            {
+              "name": "click",
+              "version": "8.3.3",
+              "vulns": []
+            },
+            {
+              "name": "contourpy",
+              "version": "1.3.3",
+              "vulns": []
+            },
+            {
+              "name": "cryptography",
+              "version": "51.0.1",
+              "vulns": []
+            },
+            {
+              "name": "cycler",
+              "version": "0.12.1",
+              "vulns": []
+            },
+            {
+              "name": "dnspython",
+              "version": "2.9.2",
+              "vulns": []
+            },
+            {
+              "name": "filelock",
+              "version": "4.4.2",
+              "vulns": []
+            },
+            {
+              "name": "fonttools",
+              "version": "4.63.0",
+              "vulns": []
+            },
+            {
+              "name": "frozenlist",
+              "version": "1.8.0",
+              "vulns": []
+            },
+            {
+              "name": "greenlet",
+              "version": "3.5.0",
+              "vulns": []
+            },
+            {
+              "name": "h11",
+              "version": "0.16.0",
+              "vulns": []
+            },
+            {
+              "name": "hiredis",
+              "version": "3.3.1",
+              "vulns": []
+            },
+            {
+              "name": "httpcore",
+              "version": "1.0.9",
+              "vulns": []
+            },
+            {
+              "name": "httpx",
+              "version": "0.28.1",
+              "vulns": []
+            },
+            {
+              "name": "idna",
+              "version": "3.15",
+              "vulns": []
+            },
+            {
+              "name": "kiwisolver",
+              "version": "1.5.0",
+              "vulns": []
+            },
+            {
+              "name": "magic-filter",
+              "version": "1.0.12",
+              "vulns": []
+            },
+            {
+              "name": "mako",
+              "version": "1.3.12",
+              "vulns": []
+            },
+            {
+              "name": "markupsafe",
+              "version": "3.0.3",
+              "vulns": []
+            },
+            {
+              "name": "matplotlib",
+              "version": "3.10.9",
+              "vulns": []
+            },
+            {
+              "name": "multidict",
+              "version": "7.2.1",
+              "vulns": []
+            },
+            {
+              "name": "numpy",
+              "version": "2.4.6",
+              "vulns": []
+            },
+            {
+              "name": "orjson",
+              "version": "3.11.9",
+              "vulns": []
+            },
+            {
+              "name": "packaging",
+              "version": "26.4",
+              "vulns": []
+            },
+            {
+              "name": "pillow",
+              "version": "13.0.0",
+              "vulns": []
+            },
+            {
+              "name": "propcache",
+              "version": "0.5.2",
+              "vulns": []
+            },
+            {
+              "name": "pycparser",
+              "version": "3.0",
+              "vulns": []
+            },
+            {
+              "name": "pydantic",
+              "version": "2.11.10",
+              "vulns": []
+            },
+            {
+              "name": "pydantic-core",
+              "version": "2.33.2",
+              "vulns": []
+            },
+            {
+              "name": "pydantic-settings",
+              "version": "2.16.4",
+              "vulns": []
+            },
+            {
+              "name": "pyparsing",
+              "version": "3.3.2",
+              "vulns": []
+            },
+            {
+              "name": "python-dateutil",
+              "version": "2.9.0.post0",
+              "vulns": []
+            },
+            {
+              "name": "python-dotenv",
+              "version": "1.2.2",
+              "vulns": []
+            },
+            {
+              "name": "python-whois",
+              "version": "0.9.6",
+              "vulns": []
+            },
+            {
+              "name": "redis",
+              "version": "5.2.1",
+              "vulns": []
+            },
+            {
+              "name": "requests",
+              "version": "2.34.2",
+              "vulns": []
+            },
+            {
+              "name": "requests-file",
+              "version": "3.0.1",
+              "vulns": []
+            },
+            {
+              "name": "sentry-sdk",
+              "version": "2.60.0",
+              "vulns": []
+            },
+            {
+              "name": "six",
+              "version": "1.17.0",
+              "vulns": []
+            },
+            {
+              "name": "sqlalchemy",
+              "version": "2.0.49",
+              "vulns": []
+            },
+            {
+              "name": "structlog",
+              "version": "24.4.0",
+              "vulns": []
+            },
+            {
+              "name": "tldextract",
+              "version": "5.3.1",
+              "vulns": []
+            },
+            {
+              "name": "typing-extensions",
+              "version": "4.15.0",
+              "vulns": []
+            },
+            {
+              "name": "typing-inspection",
+              "version": "0.4.2",
+              "vulns": []
+            },
+            {
+              "name": "urllib3",
+              "version": "2.8.0",
+              "vulns": []
+            },
+            {
+              "name": "whoisit",
+              "version": "3.1.1",
+              "vulns": []
+            },
+            {
+              "name": "yarl",
+              "version": "1.25.1",
+              "vulns": []
+            }
+          ]
+        },
+        "python": "3.12.13",
+        "metadata_check": [
+          "Checked 92 packages in 24ms",
+          "Found 1 incompatibility",
+          "The package `aiogram` requires `aiohttp>=3.9.0,<3.13`, but `3.14.5` is installed"
+        ]
+      }
+    },
+    "final": {
+      "311": {
+        "full": {
+          "audited_export_packages": 92,
+          "raw_records": 0,
+          "unique_ghsa": [],
+          "dependencies": [
+            {
+              "name": "aiofiles",
+              "version": "24.1.0",
+              "vulns": []
+            },
+            {
+              "name": "aiogram",
+              "version": "3.22.0",
+              "vulns": []
+            },
+            {
+              "name": "aiohappyeyeballs",
+              "version": "2.6.1",
+              "vulns": []
+            },
+            {
+              "name": "aiohttp",
+              "version": "3.14.5",
+              "vulns": []
+            },
+            {
+              "name": "aiosignal",
+              "version": "1.4.0",
+              "vulns": []
+            },
+            {
+              "name": "alembic",
+              "version": "1.18.4",
+              "vulns": []
+            },
+            {
+              "name": "annotated-types",
+              "version": "0.7.0",
+              "vulns": []
+            },
+            {
+              "name": "anyio",
+              "version": "4.14.2",
+              "vulns": []
+            },
+            {
+              "name": "arq",
+              "version": "0.28.0",
+              "vulns": []
+            },
+            {
+              "name": "asyncpg",
+              "version": "0.31.0",
+              "vulns": []
+            },
+            {
+              "name": "attrs",
+              "version": "26.1.0",
+              "vulns": []
+            },
+            {
+              "name": "black",
+              "version": "26.12.0",
+              "vulns": []
+            },
+            {
+              "name": "certifi",
+              "version": "2026.11.20",
+              "vulns": []
+            },
+            {
+              "name": "cffi",
+              "version": "2.0.0",
+              "vulns": []
+            },
+            {
+              "name": "cfgv",
+              "version": "3.5.0",
+              "vulns": []
+            },
+            {
+              "name": "charset-normalizer",
+              "version": "3.4.7",
+              "vulns": []
+            },
+            {
+              "name": "click",
+              "version": "8.3.3",
+              "vulns": []
+            },
+            {
+              "name": "contourpy",
+              "version": "1.3.3",
+              "vulns": []
+            },
+            {
+              "name": "coverage",
+              "version": "7.14.0",
+              "vulns": []
+            },
+            {
+              "name": "cryptography",
+              "version": "51.0.1",
+              "vulns": []
+            },
+            {
+              "name": "cycler",
+              "version": "0.12.1",
+              "vulns": []
+            },
+            {
+              "name": "detect-secrets",
+              "version": "1.5.0",
+              "vulns": []
+            },
+            {
+              "name": "distlib",
+              "version": "0.4.4",
+              "vulns": []
+            },
+            {
+              "name": "dnspython",
+              "version": "2.9.2",
+              "vulns": []
+            },
+            {
+              "name": "fakeredis",
+              "version": "2.36.0",
+              "vulns": []
+            },
+            {
+              "name": "filelock",
+              "version": "4.4.2",
+              "vulns": []
+            },
+            {
+              "name": "fonttools",
+              "version": "4.63.0",
+              "vulns": []
+            },
+            {
+              "name": "frozenlist",
+              "version": "1.8.0",
+              "vulns": []
+            },
+            {
+              "name": "greenlet",
+              "version": "3.5.0",
+              "vulns": []
+            },
+            {
+              "name": "h11",
+              "version": "0.16.0",
+              "vulns": []
+            },
+            {
+              "name": "hiredis",
+              "version": "3.3.1",
+              "vulns": []
+            },
+            {
+              "name": "httpcore",
+              "version": "1.0.9",
+              "vulns": []
+            },
+            {
+              "name": "httpx",
+              "version": "0.28.1",
+              "vulns": []
+            },
+            {
+              "name": "identify",
+              "version": "2.6.19",
+              "vulns": []
+            },
+            {
+              "name": "idna",
+              "version": "3.15",
+              "vulns": []
+            },
+            {
+              "name": "iniconfig",
+              "version": "2.3.0",
+              "vulns": []
+            },
+            {
+              "name": "kiwisolver",
+              "version": "1.5.0",
+              "vulns": []
+            },
+            {
+              "name": "librt",
+              "version": "0.11.0",
+              "vulns": []
+            },
+            {
+              "name": "magic-filter",
+              "version": "1.0.12",
+              "vulns": []
+            },
+            {
+              "name": "mako",
+              "version": "1.3.12",
+              "vulns": []
+            },
+            {
+              "name": "markupsafe",
+              "version": "3.0.3",
+              "vulns": []
+            },
+            {
+              "name": "matplotlib",
+              "version": "3.10.9",
+              "vulns": []
+            },
+            {
+              "name": "multidict",
+              "version": "7.2.1",
+              "vulns": []
+            },
+            {
+              "name": "mypy",
+              "version": "1.20.2",
+              "vulns": []
+            },
+            {
+              "name": "mypy-extensions",
+              "version": "1.1.0",
+              "vulns": []
+            },
+            {
+              "name": "nodeenv",
+              "version": "1.10.0",
+              "vulns": []
+            },
+            {
+              "name": "numpy",
+              "version": "2.4.6",
+              "vulns": []
+            },
+            {
+              "name": "orjson",
+              "version": "3.11.9",
+              "vulns": []
+            },
+            {
+              "name": "packaging",
+              "version": "26.4",
+              "vulns": []
+            },
+            {
+              "name": "pathspec",
+              "version": "1.1.1",
+              "vulns": []
+            },
+            {
+              "name": "pillow",
+              "version": "13.0.0",
+              "vulns": []
+            },
+            {
+              "name": "platformdirs",
+              "version": "4.9.6",
+              "vulns": []
+            },
+            {
+              "name": "pluggy",
+              "version": "1.6.0",
+              "vulns": []
+            },
+            {
+              "name": "pre-commit",
+              "version": "3.8.0",
+              "vulns": []
+            },
+            {
+              "name": "propcache",
+              "version": "0.5.2",
+              "vulns": []
+            },
+            {
+              "name": "pycparser",
+              "version": "3.0",
+              "vulns": []
+            },
+            {
+              "name": "pydantic",
+              "version": "2.11.10",
+              "vulns": []
+            },
+            {
+              "name": "pydantic-core",
+              "version": "2.33.2",
+              "vulns": []
+            },
+            {
+              "name": "pydantic-settings",
+              "version": "2.16.4",
+              "vulns": []
+            },
+            {
+              "name": "pygments",
+              "version": "2.20.0",
+              "vulns": []
+            },
+            {
+              "name": "pyparsing",
+              "version": "3.3.2",
+              "vulns": []
+            },
+            {
+              "name": "pytest",
+              "version": "9.1.1",
+              "vulns": []
+            },
+            {
+              "name": "pytest-asyncio",
+              "version": "1.5.0",
+              "vulns": []
+            },
+            {
+              "name": "pytest-cov",
+              "version": "7.1.0",
+              "vulns": []
+            },
+            {
+              "name": "pytest-docker",
+              "version": "3.2.6",
+              "vulns": []
+            },
+            {
+              "name": "python-dateutil",
+              "version": "2.9.0.post0",
+              "vulns": []
+            },
+            {
+              "name": "python-discovery",
+              "version": "1.9.11",
+              "vulns": []
+            },
+            {
+              "name": "python-dotenv",
+              "version": "1.2.2",
+              "vulns": []
+            },
+            {
+              "name": "python-whois",
+              "version": "0.9.6",
+              "vulns": []
+            },
+            {
+              "name": "pytokens",
+              "version": "0.4.1",
+              "vulns": []
+            },
+            {
+              "name": "pyyaml",
+              "version": "6.0.3",
+              "vulns": []
+            },
+            {
+              "name": "redis",
+              "version": "5.2.1",
+              "vulns": []
+            },
+            {
+              "name": "requests",
+              "version": "2.34.2",
+              "vulns": []
+            },
+            {
+              "name": "requests-file",
+              "version": "3.0.1",
+              "vulns": []
+            },
+            {
+              "name": "ruff",
+              "version": "0.3.7",
+              "vulns": []
+            },
+            {
+              "name": "sentry-sdk",
+              "version": "2.60.0",
+              "vulns": []
+            },
+            {
+              "name": "six",
+              "version": "1.17.0",
+              "vulns": []
+            },
+            {
+              "name": "sortedcontainers",
+              "version": "2.4.0",
+              "vulns": []
+            },
+            {
+              "name": "sqlalchemy",
+              "version": "2.0.49",
+              "vulns": []
+            },
+            {
+              "name": "structlog",
+              "version": "24.4.0",
+              "vulns": []
+            },
+            {
+              "name": "tldextract",
+              "version": "5.3.1",
+              "vulns": []
+            },
+            {
+              "name": "types-cffi",
+              "version": "2.0.0.20260508",
+              "vulns": []
+            },
+            {
+              "name": "types-pyopenssl",
+              "version": "24.1.0.20240722",
+              "vulns": []
+            },
+            {
+              "name": "types-python-dateutil",
+              "version": "2.9.0.20260508",
+              "vulns": []
+            },
+            {
+              "name": "types-redis",
+              "version": "4.6.0.20241004",
+              "vulns": []
+            },
+            {
+              "name": "types-setuptools",
+              "version": "82.0.0.20260508",
+              "vulns": []
+            },
+            {
+              "name": "typing-extensions",
+              "version": "4.15.0",
+              "vulns": []
+            },
+            {
+              "name": "typing-inspection",
+              "version": "0.4.2",
+              "vulns": []
+            },
+            {
+              "name": "urllib3",
+              "version": "2.8.0",
+              "vulns": []
+            },
+            {
+              "name": "virtualenv",
+              "version": "21.17.2",
+              "vulns": []
+            },
+            {
+              "name": "whoisit",
+              "version": "3.1.1",
+              "vulns": []
+            },
+            {
+              "name": "yarl",
+              "version": "1.25.1",
+              "vulns": []
+            }
+          ]
+        },
+        "runtime": {
+          "audited_export_packages": 60,
+          "raw_records": 0,
+          "unique_ghsa": [],
+          "dependencies": [
+            {
+              "name": "aiofiles",
+              "version": "24.1.0",
+              "vulns": []
+            },
+            {
+              "name": "aiogram",
+              "version": "3.22.0",
+              "vulns": []
+            },
+            {
+              "name": "aiohappyeyeballs",
+              "version": "2.6.1",
+              "vulns": []
+            },
+            {
+              "name": "aiohttp",
+              "version": "3.14.5",
+              "vulns": []
+            },
+            {
+              "name": "aiosignal",
+              "version": "1.4.0",
+              "vulns": []
+            },
+            {
+              "name": "alembic",
+              "version": "1.18.4",
+              "vulns": []
+            },
+            {
+              "name": "annotated-types",
+              "version": "0.7.0",
+              "vulns": []
+            },
+            {
+              "name": "anyio",
+              "version": "4.14.2",
+              "vulns": []
+            },
+            {
+              "name": "arq",
+              "version": "0.28.0",
+              "vulns": []
+            },
+            {
+              "name": "asyncpg",
+              "version": "0.31.0",
+              "vulns": []
+            },
+            {
+              "name": "attrs",
+              "version": "26.1.0",
+              "vulns": []
+            },
+            {
+              "name": "certifi",
+              "version": "2026.11.20",
+              "vulns": []
+            },
+            {
+              "name": "cffi",
+              "version": "2.0.0",
+              "vulns": []
+            },
+            {
+              "name": "charset-normalizer",
+              "version": "3.4.7",
+              "vulns": []
+            },
+            {
+              "name": "click",
+              "version": "8.3.3",
+              "vulns": []
+            },
+            {
+              "name": "contourpy",
+              "version": "1.3.3",
+              "vulns": []
+            },
+            {
+              "name": "cryptography",
+              "version": "51.0.1",
+              "vulns": []
+            },
+            {
+              "name": "cycler",
+              "version": "0.12.1",
+              "vulns": []
+            },
+            {
+              "name": "dnspython",
+              "version": "2.9.2",
+              "vulns": []
+            },
+            {
+              "name": "filelock",
+              "version": "4.4.2",
+              "vulns": []
+            },
+            {
+              "name": "fonttools",
+              "version": "4.63.0",
+              "vulns": []
+            },
+            {
+              "name": "frozenlist",
+              "version": "1.8.0",
+              "vulns": []
+            },
+            {
+              "name": "greenlet",
+              "version": "3.5.0",
+              "vulns": []
+            },
+            {
+              "name": "h11",
+              "version": "0.16.0",
+              "vulns": []
+            },
+            {
+              "name": "hiredis",
+              "version": "3.3.1",
+              "vulns": []
+            },
+            {
+              "name": "httpcore",
+              "version": "1.0.9",
+              "vulns": []
+            },
+            {
+              "name": "httpx",
+              "version": "0.28.1",
+              "vulns": []
+            },
+            {
+              "name": "idna",
+              "version": "3.15",
+              "vulns": []
+            },
+            {
+              "name": "kiwisolver",
+              "version": "1.5.0",
+              "vulns": []
+            },
+            {
+              "name": "magic-filter",
+              "version": "1.0.12",
+              "vulns": []
+            },
+            {
+              "name": "mako",
+              "version": "1.3.12",
+              "vulns": []
+            },
+            {
+              "name": "markupsafe",
+              "version": "3.0.3",
+              "vulns": []
+            },
+            {
+              "name": "matplotlib",
+              "version": "3.10.9",
+              "vulns": []
+            },
+            {
+              "name": "multidict",
+              "version": "7.2.1",
+              "vulns": []
+            },
+            {
+              "name": "numpy",
+              "version": "2.4.6",
+              "vulns": []
+            },
+            {
+              "name": "orjson",
+              "version": "3.11.9",
+              "vulns": []
+            },
+            {
+              "name": "packaging",
+              "version": "26.4",
+              "vulns": []
+            },
+            {
+              "name": "pillow",
+              "version": "13.0.0",
+              "vulns": []
+            },
+            {
+              "name": "propcache",
+              "version": "0.5.2",
+              "vulns": []
+            },
+            {
+              "name": "pycparser",
+              "version": "3.0",
+              "vulns": []
+            },
+            {
+              "name": "pydantic",
+              "version": "2.11.10",
+              "vulns": []
+            },
+            {
+              "name": "pydantic-core",
+              "version": "2.33.2",
+              "vulns": []
+            },
+            {
+              "name": "pydantic-settings",
+              "version": "2.16.4",
+              "vulns": []
+            },
+            {
+              "name": "pyparsing",
+              "version": "3.3.2",
+              "vulns": []
+            },
+            {
+              "name": "python-dateutil",
+              "version": "2.9.0.post0",
+              "vulns": []
+            },
+            {
+              "name": "python-dotenv",
+              "version": "1.2.2",
+              "vulns": []
+            },
+            {
+              "name": "python-whois",
+              "version": "0.9.6",
+              "vulns": []
+            },
+            {
+              "name": "redis",
+              "version": "5.2.1",
+              "vulns": []
+            },
+            {
+              "name": "requests",
+              "version": "2.34.2",
+              "vulns": []
+            },
+            {
+              "name": "requests-file",
+              "version": "3.0.1",
+              "vulns": []
+            },
+            {
+              "name": "sentry-sdk",
+              "version": "2.60.0",
+              "vulns": []
+            },
+            {
+              "name": "six",
+              "version": "1.17.0",
+              "vulns": []
+            },
+            {
+              "name": "sqlalchemy",
+              "version": "2.0.49",
+              "vulns": []
+            },
+            {
+              "name": "structlog",
+              "version": "24.4.0",
+              "vulns": []
+            },
+            {
+              "name": "tldextract",
+              "version": "5.3.1",
+              "vulns": []
+            },
+            {
+              "name": "typing-extensions",
+              "version": "4.15.0",
+              "vulns": []
+            },
+            {
+              "name": "typing-inspection",
+              "version": "0.4.2",
+              "vulns": []
+            },
+            {
+              "name": "urllib3",
+              "version": "2.8.0",
+              "vulns": []
+            },
+            {
+              "name": "whoisit",
+              "version": "3.1.1",
+              "vulns": []
+            },
+            {
+              "name": "yarl",
+              "version": "1.25.1",
+              "vulns": []
+            }
+          ]
+        },
+        "python": "3.11.15",
+        "metadata_check": [
+          "Using Python 3.11.15 environment at: /tmp/ww0144-final311",
+          "Checked 93 packages in 25ms",
+          "Found 1 incompatibility",
+          "The package `aiogram` requires `aiohttp>=3.9.0,<3.13`, but `3.14.5` is installed"
+        ]
+      },
+      "312": {
+        "full": {
+          "audited_export_packages": 92,
+          "raw_records": 0,
+          "unique_ghsa": [],
+          "dependencies": [
+            {
+              "name": "aiofiles",
+              "version": "24.1.0",
+              "vulns": []
+            },
+            {
+              "name": "aiogram",
+              "version": "3.22.0",
+              "vulns": []
+            },
+            {
+              "name": "aiohappyeyeballs",
+              "version": "2.6.1",
+              "vulns": []
+            },
+            {
+              "name": "aiohttp",
+              "version": "3.14.5",
+              "vulns": []
+            },
+            {
+              "name": "aiosignal",
+              "version": "1.4.0",
+              "vulns": []
+            },
+            {
+              "name": "alembic",
+              "version": "1.18.4",
+              "vulns": []
+            },
+            {
+              "name": "annotated-types",
+              "version": "0.7.0",
+              "vulns": []
+            },
+            {
+              "name": "anyio",
+              "version": "4.14.2",
+              "vulns": []
+            },
+            {
+              "name": "arq",
+              "version": "0.28.0",
+              "vulns": []
+            },
+            {
+              "name": "asyncpg",
+              "version": "0.31.0",
+              "vulns": []
+            },
+            {
+              "name": "attrs",
+              "version": "26.1.0",
+              "vulns": []
+            },
+            {
+              "name": "black",
+              "version": "26.12.0",
+              "vulns": []
+            },
+            {
+              "name": "certifi",
+              "version": "2026.11.20",
+              "vulns": []
+            },
+            {
+              "name": "cffi",
+              "version": "2.0.0",
+              "vulns": []
+            },
+            {
+              "name": "cfgv",
+              "version": "3.5.0",
+              "vulns": []
+            },
+            {
+              "name": "charset-normalizer",
+              "version": "3.4.7",
+              "vulns": []
+            },
+            {
+              "name": "click",
+              "version": "8.3.3",
+              "vulns": []
+            },
+            {
+              "name": "contourpy",
+              "version": "1.3.3",
+              "vulns": []
+            },
+            {
+              "name": "coverage",
+              "version": "7.14.0",
+              "vulns": []
+            },
+            {
+              "name": "cryptography",
+              "version": "51.0.1",
+              "vulns": []
+            },
+            {
+              "name": "cycler",
+              "version": "0.12.1",
+              "vulns": []
+            },
+            {
+              "name": "detect-secrets",
+              "version": "1.5.0",
+              "vulns": []
+            },
+            {
+              "name": "distlib",
+              "version": "0.4.4",
+              "vulns": []
+            },
+            {
+              "name": "dnspython",
+              "version": "2.9.2",
+              "vulns": []
+            },
+            {
+              "name": "fakeredis",
+              "version": "2.36.0",
+              "vulns": []
+            },
+            {
+              "name": "filelock",
+              "version": "4.4.2",
+              "vulns": []
+            },
+            {
+              "name": "fonttools",
+              "version": "4.63.0",
+              "vulns": []
+            },
+            {
+              "name": "frozenlist",
+              "version": "1.8.0",
+              "vulns": []
+            },
+            {
+              "name": "greenlet",
+              "version": "3.5.0",
+              "vulns": []
+            },
+            {
+              "name": "h11",
+              "version": "0.16.0",
+              "vulns": []
+            },
+            {
+              "name": "hiredis",
+              "version": "3.3.1",
+              "vulns": []
+            },
+            {
+              "name": "httpcore",
+              "version": "1.0.9",
+              "vulns": []
+            },
+            {
+              "name": "httpx",
+              "version": "0.28.1",
+              "vulns": []
+            },
+            {
+              "name": "identify",
+              "version": "2.6.19",
+              "vulns": []
+            },
+            {
+              "name": "idna",
+              "version": "3.15",
+              "vulns": []
+            },
+            {
+              "name": "iniconfig",
+              "version": "2.3.0",
+              "vulns": []
+            },
+            {
+              "name": "kiwisolver",
+              "version": "1.5.0",
+              "vulns": []
+            },
+            {
+              "name": "librt",
+              "version": "0.11.0",
+              "vulns": []
+            },
+            {
+              "name": "magic-filter",
+              "version": "1.0.12",
+              "vulns": []
+            },
+            {
+              "name": "mako",
+              "version": "1.3.12",
+              "vulns": []
+            },
+            {
+              "name": "markupsafe",
+              "version": "3.0.3",
+              "vulns": []
+            },
+            {
+              "name": "matplotlib",
+              "version": "3.10.9",
+              "vulns": []
+            },
+            {
+              "name": "multidict",
+              "version": "7.2.1",
+              "vulns": []
+            },
+            {
+              "name": "mypy",
+              "version": "1.20.2",
+              "vulns": []
+            },
+            {
+              "name": "mypy-extensions",
+              "version": "1.1.0",
+              "vulns": []
+            },
+            {
+              "name": "nodeenv",
+              "version": "1.10.0",
+              "vulns": []
+            },
+            {
+              "name": "numpy",
+              "version": "2.4.6",
+              "vulns": []
+            },
+            {
+              "name": "orjson",
+              "version": "3.11.9",
+              "vulns": []
+            },
+            {
+              "name": "packaging",
+              "version": "26.4",
+              "vulns": []
+            },
+            {
+              "name": "pathspec",
+              "version": "1.1.1",
+              "vulns": []
+            },
+            {
+              "name": "pillow",
+              "version": "13.0.0",
+              "vulns": []
+            },
+            {
+              "name": "platformdirs",
+              "version": "4.9.6",
+              "vulns": []
+            },
+            {
+              "name": "pluggy",
+              "version": "1.6.0",
+              "vulns": []
+            },
+            {
+              "name": "pre-commit",
+              "version": "3.8.0",
+              "vulns": []
+            },
+            {
+              "name": "propcache",
+              "version": "0.5.2",
+              "vulns": []
+            },
+            {
+              "name": "pycparser",
+              "version": "3.0",
+              "vulns": []
+            },
+            {
+              "name": "pydantic",
+              "version": "2.11.10",
+              "vulns": []
+            },
+            {
+              "name": "pydantic-core",
+              "version": "2.33.2",
+              "vulns": []
+            },
+            {
+              "name": "pydantic-settings",
+              "version": "2.16.4",
+              "vulns": []
+            },
+            {
+              "name": "pygments",
+              "version": "2.20.0",
+              "vulns": []
+            },
+            {
+              "name": "pyparsing",
+              "version": "3.3.2",
+              "vulns": []
+            },
+            {
+              "name": "pytest",
+              "version": "9.1.1",
+              "vulns": []
+            },
+            {
+              "name": "pytest-asyncio",
+              "version": "1.5.0",
+              "vulns": []
+            },
+            {
+              "name": "pytest-cov",
+              "version": "7.1.0",
+              "vulns": []
+            },
+            {
+              "name": "pytest-docker",
+              "version": "3.2.6",
+              "vulns": []
+            },
+            {
+              "name": "python-dateutil",
+              "version": "2.9.0.post0",
+              "vulns": []
+            },
+            {
+              "name": "python-discovery",
+              "version": "1.9.11",
+              "vulns": []
+            },
+            {
+              "name": "python-dotenv",
+              "version": "1.2.2",
+              "vulns": []
+            },
+            {
+              "name": "python-whois",
+              "version": "0.9.6",
+              "vulns": []
+            },
+            {
+              "name": "pytokens",
+              "version": "0.4.1",
+              "vulns": []
+            },
+            {
+              "name": "pyyaml",
+              "version": "6.0.3",
+              "vulns": []
+            },
+            {
+              "name": "redis",
+              "version": "5.2.1",
+              "vulns": []
+            },
+            {
+              "name": "requests",
+              "version": "2.34.2",
+              "vulns": []
+            },
+            {
+              "name": "requests-file",
+              "version": "3.0.1",
+              "vulns": []
+            },
+            {
+              "name": "ruff",
+              "version": "0.3.7",
+              "vulns": []
+            },
+            {
+              "name": "sentry-sdk",
+              "version": "2.60.0",
+              "vulns": []
+            },
+            {
+              "name": "six",
+              "version": "1.17.0",
+              "vulns": []
+            },
+            {
+              "name": "sortedcontainers",
+              "version": "2.4.0",
+              "vulns": []
+            },
+            {
+              "name": "sqlalchemy",
+              "version": "2.0.49",
+              "vulns": []
+            },
+            {
+              "name": "structlog",
+              "version": "24.4.0",
+              "vulns": []
+            },
+            {
+              "name": "tldextract",
+              "version": "5.3.1",
+              "vulns": []
+            },
+            {
+              "name": "types-cffi",
+              "version": "2.0.0.20260508",
+              "vulns": []
+            },
+            {
+              "name": "types-pyopenssl",
+              "version": "24.1.0.20240722",
+              "vulns": []
+            },
+            {
+              "name": "types-python-dateutil",
+              "version": "2.9.0.20260508",
+              "vulns": []
+            },
+            {
+              "name": "types-redis",
+              "version": "4.6.0.20241004",
+              "vulns": []
+            },
+            {
+              "name": "types-setuptools",
+              "version": "82.0.0.20260508",
+              "vulns": []
+            },
+            {
+              "name": "typing-extensions",
+              "version": "4.15.0",
+              "vulns": []
+            },
+            {
+              "name": "typing-inspection",
+              "version": "0.4.2",
+              "vulns": []
+            },
+            {
+              "name": "urllib3",
+              "version": "2.8.0",
+              "vulns": []
+            },
+            {
+              "name": "virtualenv",
+              "version": "21.17.2",
+              "vulns": []
+            },
+            {
+              "name": "whoisit",
+              "version": "3.1.1",
+              "vulns": []
+            },
+            {
+              "name": "yarl",
+              "version": "1.25.1",
+              "vulns": []
+            }
+          ]
+        },
+        "runtime": {
+          "audited_export_packages": 60,
+          "raw_records": 0,
+          "unique_ghsa": [],
+          "dependencies": [
+            {
+              "name": "aiofiles",
+              "version": "24.1.0",
+              "vulns": []
+            },
+            {
+              "name": "aiogram",
+              "version": "3.22.0",
+              "vulns": []
+            },
+            {
+              "name": "aiohappyeyeballs",
+              "version": "2.6.1",
+              "vulns": []
+            },
+            {
+              "name": "aiohttp",
+              "version": "3.14.5",
+              "vulns": []
+            },
+            {
+              "name": "aiosignal",
+              "version": "1.4.0",
+              "vulns": []
+            },
+            {
+              "name": "alembic",
+              "version": "1.18.4",
+              "vulns": []
+            },
+            {
+              "name": "annotated-types",
+              "version": "0.7.0",
+              "vulns": []
+            },
+            {
+              "name": "anyio",
+              "version": "4.14.2",
+              "vulns": []
+            },
+            {
+              "name": "arq",
+              "version": "0.28.0",
+              "vulns": []
+            },
+            {
+              "name": "asyncpg",
+              "version": "0.31.0",
+              "vulns": []
+            },
+            {
+              "name": "attrs",
+              "version": "26.1.0",
+              "vulns": []
+            },
+            {
+              "name": "certifi",
+              "version": "2026.11.20",
+              "vulns": []
+            },
+            {
+              "name": "cffi",
+              "version": "2.0.0",
+              "vulns": []
+            },
+            {
+              "name": "charset-normalizer",
+              "version": "3.4.7",
+              "vulns": []
+            },
+            {
+              "name": "click",
+              "version": "8.3.3",
+              "vulns": []
+            },
+            {
+              "name": "contourpy",
+              "version": "1.3.3",
+              "vulns": []
+            },
+            {
+              "name": "cryptography",
+              "version": "51.0.1",
+              "vulns": []
+            },
+            {
+              "name": "cycler",
+              "version": "0.12.1",
+              "vulns": []
+            },
+            {
+              "name": "dnspython",
+              "version": "2.9.2",
+              "vulns": []
+            },
+            {
+              "name": "filelock",
+              "version": "4.4.2",
+              "vulns": []
+            },
+            {
+              "name": "fonttools",
+              "version": "4.63.0",
+              "vulns": []
+            },
+            {
+              "name": "frozenlist",
+              "version": "1.8.0",
+              "vulns": []
+            },
+            {
+              "name": "greenlet",
+              "version": "3.5.0",
+              "vulns": []
+            },
+            {
+              "name": "h11",
+              "version": "0.16.0",
+              "vulns": []
+            },
+            {
+              "name": "hiredis",
+              "version": "3.3.1",
+              "vulns": []
+            },
+            {
+              "name": "httpcore",
+              "version": "1.0.9",
+              "vulns": []
+            },
+            {
+              "name": "httpx",
+              "version": "0.28.1",
+              "vulns": []
+            },
+            {
+              "name": "idna",
+              "version": "3.15",
+              "vulns": []
+            },
+            {
+              "name": "kiwisolver",
+              "version": "1.5.0",
+              "vulns": []
+            },
+            {
+              "name": "magic-filter",
+              "version": "1.0.12",
+              "vulns": []
+            },
+            {
+              "name": "mako",
+              "version": "1.3.12",
+              "vulns": []
+            },
+            {
+              "name": "markupsafe",
+              "version": "3.0.3",
+              "vulns": []
+            },
+            {
+              "name": "matplotlib",
+              "version": "3.10.9",
+              "vulns": []
+            },
+            {
+              "name": "multidict",
+              "version": "7.2.1",
+              "vulns": []
+            },
+            {
+              "name": "numpy",
+              "version": "2.4.6",
+              "vulns": []
+            },
+            {
+              "name": "orjson",
+              "version": "3.11.9",
+              "vulns": []
+            },
+            {
+              "name": "packaging",
+              "version": "26.4",
+              "vulns": []
+            },
+            {
+              "name": "pillow",
+              "version": "13.0.0",
+              "vulns": []
+            },
+            {
+              "name": "propcache",
+              "version": "0.5.2",
+              "vulns": []
+            },
+            {
+              "name": "pycparser",
+              "version": "3.0",
+              "vulns": []
+            },
+            {
+              "name": "pydantic",
+              "version": "2.11.10",
+              "vulns": []
+            },
+            {
+              "name": "pydantic-core",
+              "version": "2.33.2",
+              "vulns": []
+            },
+            {
+              "name": "pydantic-settings",
+              "version": "2.16.4",
+              "vulns": []
+            },
+            {
+              "name": "pyparsing",
+              "version": "3.3.2",
+              "vulns": []
+            },
+            {
+              "name": "python-dateutil",
+              "version": "2.9.0.post0",
+              "vulns": []
+            },
+            {
+              "name": "python-dotenv",
+              "version": "1.2.2",
+              "vulns": []
+            },
+            {
+              "name": "python-whois",
+              "version": "0.9.6",
+              "vulns": []
+            },
+            {
+              "name": "redis",
+              "version": "5.2.1",
+              "vulns": []
+            },
+            {
+              "name": "requests",
+              "version": "2.34.2",
+              "vulns": []
+            },
+            {
+              "name": "requests-file",
+              "version": "3.0.1",
+              "vulns": []
+            },
+            {
+              "name": "sentry-sdk",
+              "version": "2.60.0",
+              "vulns": []
+            },
+            {
+              "name": "six",
+              "version": "1.17.0",
+              "vulns": []
+            },
+            {
+              "name": "sqlalchemy",
+              "version": "2.0.49",
+              "vulns": []
+            },
+            {
+              "name": "structlog",
+              "version": "24.4.0",
+              "vulns": []
+            },
+            {
+              "name": "tldextract",
+              "version": "5.3.1",
+              "vulns": []
+            },
+            {
+              "name": "typing-extensions",
+              "version": "4.15.0",
+              "vulns": []
+            },
+            {
+              "name": "typing-inspection",
+              "version": "0.4.2",
+              "vulns": []
+            },
+            {
+              "name": "urllib3",
+              "version": "2.8.0",
+              "vulns": []
+            },
+            {
+              "name": "whoisit",
+              "version": "3.1.1",
+              "vulns": []
+            },
+            {
+              "name": "yarl",
+              "version": "1.25.1",
+              "vulns": []
+            }
+          ]
+        },
+        "python": "3.12.13",
+        "metadata_check": [
+          "Checked 93 packages in 2ms",
+          "Found 1 incompatibility",
+          "The package `aiogram` requires `aiohttp>=3.9.0,<3.13`, but `3.14.5` is installed"
+        ]
+      }
+    }
+  }
+}

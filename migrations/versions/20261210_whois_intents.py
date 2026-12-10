@@ -10,8 +10,7 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.execute(
-        """
+    op.execute("""
         CREATE TABLE whois_check_download_batches (
             id uuid PRIMARY KEY,
             initial_count integer NOT NULL CHECK (initial_count > 0),
@@ -40,24 +39,18 @@ def upgrade() -> None:
             CHECK ((next_ordinal < initial_count AND next_attempt_at IS NOT NULL AND initial_done_at IS NULL)
                 OR (next_ordinal=initial_count AND next_attempt_at IS NULL AND initial_done_at IS NOT NULL))
         )
-        """
-    )
-    op.execute(
-        """
+        """)
+    op.execute("""
         CREATE INDEX ix_whois_download_batches_due
             ON whois_check_download_batches(next_attempt_at,id)
             WHERE next_ordinal < initial_count
-        """
-    )
-    op.execute(
-        """
+        """)
+    op.execute("""
         CREATE INDEX ix_whois_download_batches_retention
             ON whois_check_download_batches(initial_done_at,id)
             WHERE initial_done_at IS NOT NULL
-        """
-    )
-    op.execute(
-        """
+        """)
+    op.execute("""
         CREATE TABLE whois_check_intents (
             id uuid PRIMARY KEY,
             tracked_id bigint UNIQUE REFERENCES user_domains(id) ON DELETE CASCADE,
@@ -115,26 +108,19 @@ def upgrade() -> None:
                 OR (state='canceled' AND finished_at IS NOT NULL AND outcome IS NULL)
                 OR (state IN ('ready','publishing','awaiting_ack','running') AND finished_at IS NULL AND outcome IS NULL))
         )
-        """
-    )
-    op.execute(
-        """
+        """)
+    op.execute("""
         CREATE INDEX ix_whois_intents_due ON whois_check_intents(next_attempt_at,id)
             WHERE state IN ('ready','publishing','awaiting_ack','running')
               AND (source<>'bot_download' OR initial_eligible_at IS NOT NULL)
-        """
-    )
-    op.execute(
-        """
+        """)
+    op.execute("""
         CREATE INDEX ix_whois_intents_retention ON whois_check_intents(finished_at,id)
             WHERE state IN ('completed','canceled')
-        """
-    )
-    op.execute(
-        """
+        """)
+    op.execute("""
         CREATE INDEX ix_whois_intents_target ON whois_check_intents(target_domain)
-        """
-    )
+        """)
 
 
 def downgrade() -> None:

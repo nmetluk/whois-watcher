@@ -97,23 +97,19 @@ def upgrade() -> None:
     op.create_index("ix_wishlist_registrable_domain", "wishlist", ["registrable_domain"])
 
     # FK на users.id (after table creation, PostgreSQL syntax)
-    op.execute(
-        """
+    op.execute("""
         ALTER TABLE wishlist
         ADD CONSTRAINT wishlist_user_id_fkey
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-        """
-    )
+        """)
 
     # 2. Переносим данные из user_domains WHERE is_wishlist = true
-    op.execute(
-        """
+    op.execute("""
         INSERT INTO wishlist (user_id, domain, registrable_domain, is_subdomain, added_at)
         SELECT user_id, domain, registrable_domain, is_subdomain, added_at
         FROM user_domains
         WHERE is_wishlist = true
-        """
-    )
+        """)
 
     # 3. Удаляем wishlist-строки из user_domains
     op.execute("DELETE FROM user_domains WHERE is_wishlist = true")
@@ -136,8 +132,7 @@ def downgrade() -> None:
 
     # 2. Переносим данные из wishlist обратно в user_domains
     # Используем только существующие колонки (без устаревших subdomain полей)
-    op.execute(
-        """
+    op.execute("""
         INSERT INTO user_domains (
             user_id, domain, registrable_domain, is_subdomain,
             added_at, is_wishlist,
@@ -181,8 +176,7 @@ def downgrade() -> None:
             notify_dns_unreachable = false,
             track_email = false,
             notify_email_change = false
-        """
-    )
+        """)
 
     # 3. Удаляем таблицу wishlist (с индексами и FK)
     op.execute("ALTER TABLE wishlist DROP CONSTRAINT IF EXISTS wishlist_user_id_fkey")

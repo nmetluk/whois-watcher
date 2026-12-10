@@ -173,3 +173,60 @@ malformed ответ не должен перезаписать более но�
   Новый session с исходным malformed200 repro/исправлением/границами; code
   CI → submit → отдельный status commit → CI конечного SHA → review.
   Самостоятельного merge/deploy и следующих задач нет.
+
+
+## Возврат после архитектурного ревью — 2026-12-10
+
+Существующий [PR #92](https://github.com/nmetluk/whois-watcher/pull/92),
+head `2254756077cc5e7b629a900b8668c4d0da8993ca`, пока не принят:
+[P2 и P3](https://github.com/nmetluk/whois-watcher/pull/92#pullrequestreview-6279825642).
+[Отчёт архитектора](../../docs/sessions/2026-12-10_architect-review-task-0139.md).
+
+### P2 — valid SSL issuer отклоняется вместе со всем портфелем
+
+readSsl требует nonempty(o.issuer), проверяющий trim. Но настоящий
+ssl.client._attr_str сохраняет строковые X.509 атрибуты буквально,
+_shape_domain выбирает issuer_cn or issuer_o or "Unknown". Обычный
+синтетический DER из existing _generate_self_signed(common_name=" ",
+issuer_org="Test CA") проходит _parse_x509, has_certificate=True,
+issuer_cn=" ". Реальный SSLCache→_shape_domain выдаёт ssl.issuer=" ".
+На полном DTO reader даёт invalid_response; замена только issuer на
+Test CA принимает ту же страницу. Мониторинг намеренно читает любые
+сертификаты, включая self-signed/неверный CN (CERT_NONE, ADR030).
+
+- Привести reader к настоящему string wire contract: сохранить строковое
+  содержимое issuer буквально, не вводить trim-nonempty content policy
+  для X.509 атрибута. Missing/null/wrong type по-прежнему отвергать.
+  Требование nonempty name/unicode и остальные field guards сохранить.
+- Не менять SSL parser/cache/business normalization или backend wire API
+  ради frontend reader. Это точечная совместимость nested DTO.
+- Добавить обычный real parser→ORM/producer→общий HTTP fixture→frontend
+  fetch-reader regression с whitespace issuer и позитивным контролем.
+  До исправления valid producer DTO должен падать именно из-за issuer;
+  после исправления приниматься целиком. Сохранить проверки missing/null/
+  wrong-type issuer, cache null/date/grade/query/state guards. Проверки
+  offline/synthetic, без реального TLS подключения/production/нагрузки.
+
+### P3 — unrelated query mismatch маскирует четыре negative cases
+
+В test requires Wishlist-specific fields/sign and rejects mode mixing
+цикл удаляет registrableDomain/isSubdomain/isRegistered/lookupError, но
+portfolioWire() задаёт filter=all при query.filter=wish. Reader падает на
+query echo до item fields. Даже intact valid item с тем же envelope уже
+вызывает invalid_response. Это пробел regression evidence; source guards
+этих четырёх полей сейчас присутствуют.
+
+- Сначала создать валидный wish envelope, например
+  portfolioWire([validWish],1,{filter:'wish'}), и проверить, что он принимается.
+  Затем независимо удалять каждое обязательное поле при неизменных valid
+  page/query/mode. Query/mode mismatch tests оставить отдельно.
+- Проверить чувствительность negatives: временное снятие соответствующего
+  item guard должно делать соответствующий case красным по отсутствию
+  ожидаемой ошибки. Не маскировать guard другим malformed полем; мутации
+  восстановить и не публиковать. Остальные строгие reader guards не ослаблять.
+
+Продолжать ту же ветку/PR/claim: обычный merge свежего main, CLI status
+in_review → claimed, исправления и новый session. Полный зелёный code CI →
+submit → отдельный status commit → CI его SHA → повторное review. Нового
+claim/PR не создавать. Остальной scope/locks/override/auth/bulk/VDS/schema/
+assets сохраняются. TASK-0142/следующие задачи, merge и deploy не назначены.

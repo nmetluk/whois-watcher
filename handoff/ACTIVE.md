@@ -7,9 +7,21 @@
 
 Назначена **[TASK-0139 — runtime contract портфеля](tasks/TASK-0139-webapp-portfolio-runtime-contract.md)**,
 [Issue #91](https://github.com/nmetluk/whois-watcher/issues/91).
-TASK-0136 принят. Clean актуальный main/hooks, новый claim --owner codex,
-ветка `task/0139-webapp-portfolio-runtime-contract`, один новый PR.
-Предыдущую ветку bulk и чужие checkout сохранить.
+TASK-0136 принят. TASK-0139 возвращена после review в существующий
+[PR #92](https://github.com/nmetluk/whois-watcher/pull/92), ветка
+`task/0139-webapp-portfolio-runtime-contract`. Новый claim/ветку/PR не
+создавать; интегрировать актуальный main обычным merge, CLI in_review →
+claimed. Предыдущие ветки и чужие checkout сохранить.
+
+Исправить P2: reader отклоняет строковый whitespace SSL issuer, который
+настоящие X.509 parser/cache/producer сохраняют буквально, и скрывает весь
+портфель. Согласовать именно reader с wire string contract, без изменений
+SSL parser/cache/API. Добавить parser/ORM/HTTP fixture→frontend regression.
+Также P3: четыре missing Wishlist field cases имеют filter=all в envelope
+и падают на query mismatch до item reader; валидный wish control и точные
+negative/mutation checks. Полный scope — в task и
+[review](https://github.com/nmetluk/whois-watcher/pull/92#pullrequestreview-6279825642).
+TASK-0142 и следующие задачи пока не назначаются.
 
 Typed runtime reader на настоящей fetchPortfolio boundary: malformed200
 становится RU/EN error/retry, не empty/fake counts. Явные tracked/Wishlist
@@ -23,7 +35,7 @@ Canonical producer/HTTP fixtures + реальные fetch/App regression tests.
 Lock/override/RequestKey/ID/bulk/active Limits и все0104–0110/auth/transport/
 FSM/ARQ guards сохраняются. Только обычные synthetic локальные tests.
 Production/schema/migrations/deploy/workflows/VDS/Node lock/icon assets/
-auth policy не меняются. Новый session + code CI/submit/status commit/
+auth policy не меняются. Новый review-fix session + code CI/submit/status commit/
 CI конечного SHA на review. Самостоятельного merge/deploy и следующих
 задач нет.
 

@@ -1,13 +1,13 @@
 ---
 id: TASK-0144
 title: Python dev tooling: security refresh и compatibility
-status: open
+status: claimed
 milestone: webapp-audit-followup
 adr: ""
 area: infra
 depends_on: [TASK-0135, TASK-0141]
-branch: ""
-owner: ""
+branch: task/0144-python-dev-tooling-security-refresh
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-10

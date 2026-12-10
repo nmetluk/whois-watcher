@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import idna
 
-from src.utils.group_fields import valid_id
+from src.utils.database_ids import parse_id
 from src.utils.idn import to_punycode
 
 FILTERS = frozenset(
@@ -64,9 +64,9 @@ class PortfolioQuery:
         group = None
         if "group" in values:
             raw = values["group"]
-            if not raw.isascii() or not raw.isdecimal() or len(raw) > 19 or not valid_id(int(raw)):
+            group = parse_id(raw)
+            if group is None:
                 raise PortfolioQueryError("not found")
-            group = int(raw)
         return cls(q, filter_name, sort, numbers[0], numbers[1], group)
 
 

@@ -12,12 +12,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from contextlib import suppress
 from datetime import UTC, datetime
 from typing import Any
 
 from aiohttp import web
-from sqlalchemy import delete, select
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.webapp.auth import WebAppAuthResult, create_webapp_auth_middleware
@@ -62,8 +61,8 @@ from src.services.webapp_wishlist import (
     WishlistValidationError,
 )
 from src.services.whois_facade import WhoisFacade
+from src.utils.database_ids import parse_id, valid_id
 from src.utils.domains import registrable_domain as get_registrable
-from src.utils.group_fields import valid_id
 from src.utils.idn import from_punycode
 from src.utils.portfolio_query import PortfolioQuery, PortfolioQueryError
 from src.utils.webapp_read_contracts import AlertsQuery, CalendarQuery
@@ -114,21 +113,18 @@ async def portfolio(request: web.Request) -> web.Response:
         return web.json_response({"error": "not found"}, status=404)
 
 
-@routes.get("/domain/{domain_id:\\d+}")
+@routes.get("/domain/{domain_id}")
 async def domain_detail(request: web.Request) -> web.Response:
     """GET /api/webapp/domain/{id} — full domain object (all tabs data in one)."""
     user: User = request[WEBAPP_USER]
-    try:
-        did = int(request.match_info["domain_id"])
-    except ValueError:
-        return web.json_response({"error": "bad id"}, status=400)
+    did = parse_id(request.match_info["domain_id"])
+    if did is None:
+        return web.json_response({"error": "not found"}, status=404)
 
     now = datetime.now(UTC)
     async with get_session() as session:
-        # Get the UD scoped to user
-        stmt = select(UserDomain).where(UserDomain.id == did, UserDomain.user_id == user.id)
-        res = await session.execute(stmt)
-        ud = res.scalar_one_or_none()
+        dom_repo = DomainRepository(session)
+        ud = await dom_repo.get_by_id(user.id, did)
         if not ud:
             return web.json_response({"error": "not found"}, status=404)
 
@@ -159,13 +155,7 @@ async def domain_detail(request: web.Request) -> web.Response:
         # (из subdomain_enum_cache) + признак «уже отслеживается».
         sub_cache = await SubdomainEnumCacheRepository(session).get(reg)
         sub_names: list[str] = list(sub_cache.subdomains or []) if sub_cache else []
-        tracked: set[str] = set()
-        if sub_names:
-            tr_stmt = select(UserDomain.domain).where(
-                UserDomain.user_id == user.id, UserDomain.domain.in_(sub_names)
-            )
-            tr_res = await session.execute(tr_stmt)
-            tracked = {row[0] for row in tr_res.all()}
+        tracked = await dom_repo.bulk_existing_for_user(user.id, sub_names)
         obj["subdomains"] = [
             {"name": n, "unicode": from_punycode(n), "tracked": n in tracked}
             for n in sub_names[:100]
@@ -215,6 +205,11 @@ async def _settings_operation(request: web.Request, operation: str) -> web.Respo
         if isinstance(auth, WebAppAuthResult)
         else ProfileIdentity()
     )
+    did = None
+    if "domain_id" in request.match_info:
+        did = parse_id(request.match_info["domain_id"])
+        if did is None:
+            return web.json_response({"error": "not_found"}, status=404)
     try:
         data = (
             await request.json() if operation in {"patch_user", "patch_domain", "toggle"} else None
@@ -230,16 +225,14 @@ async def _settings_operation(request: web.Request, operation: str) -> web.Respo
                 result = await service.get_user(user.id, identity)
             elif operation == "patch_user":
                 result = await service.patch_user(user.id, data, identity)
-            elif operation == "get_domain":
-                result = await service.get_domain(user.id, int(request.match_info["domain_id"]))
-            elif operation == "patch_domain":
-                result = await service.patch_domain(
-                    user.id, int(request.match_info["domain_id"]), data
-                )
             else:
-                result = await service.legacy_toggle(
-                    user.id, int(request.match_info["domain_id"]), data
-                )
+                assert did is not None
+                if operation == "get_domain":
+                    result = await service.get_domain(user.id, did)
+                elif operation == "patch_domain":
+                    result = await service.patch_domain(user.id, did, data)
+                else:
+                    result = await service.legacy_toggle(user.id, did, data)
             if operation in {"patch_user", "patch_domain", "toggle"}:
                 await audit(
                     level="info",
@@ -259,12 +252,12 @@ async def settings(request: web.Request) -> web.Response:
     return await _settings_operation(request, "get_user")
 
 
-@routes.get("/domain/{domain_id:\\d+}/settings")
+@routes.get("/domain/{domain_id}/settings")
 async def domain_settings(request: web.Request) -> web.Response:
     return await _settings_operation(request, "get_domain")
 
 
-@routes.patch("/domain/{domain_id:\\d+}/settings")
+@routes.patch("/domain/{domain_id}/settings")
 async def patch_domain_settings(request: web.Request) -> web.Response:
     return await _settings_operation(request, "patch_domain")
 
@@ -272,14 +265,13 @@ async def patch_domain_settings(request: web.Request) -> web.Response:
 async def _group_operation(request: web.Request, operation: str) -> web.Response:
     user: User = request[WEBAPP_USER]
     try:
-        try:
-            gid = int(request.match_info["group_id"]) if "group_id" in request.match_info else None
-            did = (
-                int(request.match_info["domain_id"]) if "domain_id" in request.match_info else None
-            )
-        except ValueError:
-            raise GroupNotFoundError("not found") from None
-        if (gid is not None and not valid_id(gid)) or (did is not None and not valid_id(did)):
+        gid = parse_id(request.match_info["group_id"]) if "group_id" in request.match_info else None
+        did = (
+            parse_id(request.match_info["domain_id"]) if "domain_id" in request.match_info else None
+        )
+        if ("group_id" in request.match_info and gid is None) or (
+            "domain_id" in request.match_info and did is None
+        ):
             raise GroupNotFoundError("not found")
         payload = None
         if operation in ("create", "patch", "attach"):
@@ -334,22 +326,22 @@ async def create_group(request: web.Request) -> web.Response:
     return await _group_operation(request, "create")
 
 
-@routes.patch("/groups/{group_id:\\d+}")
+@routes.patch("/groups/{group_id}")
 async def patch_group(request: web.Request) -> web.Response:
     return await _group_operation(request, "patch")
 
 
-@routes.delete("/groups/{group_id:\\d+}")
+@routes.delete("/groups/{group_id}")
 async def delete_group(request: web.Request) -> web.Response:
     return await _group_operation(request, "delete")
 
 
-@routes.post("/domain/{domain_id:\\d+}/groups")
+@routes.post("/domain/{domain_id}/groups")
 async def attach_domain_group(request: web.Request) -> web.Response:
     return await _group_operation(request, "attach")
 
 
-@routes.delete("/domain/{domain_id:\\d+}/groups/{group_id:\\d+}")
+@routes.delete("/domain/{domain_id}/groups/{group_id}")
 async def detach_domain_group(request: web.Request) -> web.Response:
     return await _group_operation(request, "detach")
 
@@ -413,7 +405,7 @@ async def wishlist(request: web.Request) -> web.Response:
 # --- Write actions (from TASK-0070, consolidated) ---
 
 
-@routes.post("/domain/{domain_id:\\d+}/toggle")
+@routes.post("/domain/{domain_id}/toggle")
 async def toggle_notifications(request: web.Request) -> web.Response:
     return await _settings_operation(request, "toggle")
 
@@ -464,23 +456,22 @@ async def add_domain(request: web.Request) -> web.Response:
             )
 
 
-@routes.delete("/domain/{domain_id:\\d+}")
+@routes.delete("/domain/{domain_id}")
 async def remove_domain(request: web.Request) -> web.Response:
     """DELETE /api/webapp/domain/{id} — remove from portfolio."""
     user: User = request[WEBAPP_USER]
-    try:
-        did = int(request.match_info["domain_id"])
-    except ValueError:
-        return web.json_response({"error": "bad id"}, status=400)
+    did = parse_id(request.match_info["domain_id"])
+    if did is None:
+        return web.json_response({"error": "not found or no permission"}, status=404)
     async with get_session() as session:
         dom_repo = DomainRepository(session)
-        stmt = select(UserDomain).where(UserDomain.id == did, UserDomain.user_id == user.id)
-        res = await session.execute(stmt)
-        ud = res.scalar_one_or_none()
+        ud = await dom_repo.get_by_id(user.id, did)
         if not ud:
             return web.json_response({"error": "not found or no permission"}, status=404)
         domain = ud.domain
         removed = await dom_repo.remove_by_id(user.id, did)
+        if not removed:
+            return web.json_response({"error": "not found or no permission"}, status=404)
         await audit(
             level="info",
             category="webapp",
@@ -488,20 +479,24 @@ async def remove_domain(request: web.Request) -> web.Response:
             actor=str(user.id),
             context={"domain": domain, "removed": removed},
         )
-        return web.json_response({"ok": True, "removed": did, "domain": domain})
+    return web.json_response({"ok": True, "removed": did, "domain": domain})
 
 
 @routes.post("/bulk")
 async def bulk_actions(request: web.Request) -> web.Response:
     """POST /api/webapp/bulk — массовые действия (delete/add_to_group и др). Реализовано (TASK-0081)."""
     user: User = request[WEBAPP_USER]
-    data = await request.json()
+    try:
+        data = await request.json()
+    except ValueError:
+        return web.json_response({"error": "invalid_ids"}, status=400)
+    if not isinstance(data, dict) or not isinstance(data.get("ids"), list):
+        return web.json_response({"error": "invalid_ids"}, status=400)
+    raw_ids = data["ids"]
+    if any(not valid_id(value) for value in raw_ids):
+        return web.json_response({"error": "invalid_ids"}, status=400)
+    ids: list[int] = raw_ids
     action = (data.get("action") or "").strip()
-    raw_ids = data.get("ids") or []
-    ids: list[int] = []
-    for x in raw_ids:
-        with suppress(TypeError, ValueError):
-            ids.append(int(x))
     extra = {k: v for k, v in data.items() if k not in ("action", "ids")}
 
     processed = 0
@@ -517,11 +512,7 @@ async def bulk_actions(request: web.Request) -> web.Response:
                 processed = getattr(res, "rowcount", len(ids)) or len(ids)
         elif action == "add_to_group":
             gid = extra.get("group_id")
-            try:
-                gid = int(gid) if gid is not None else None
-            except (TypeError, ValueError):
-                gid = None
-            if gid is None:
+            if not valid_id(gid):
                 return web.json_response({"error": "group_id required"}, status=400)
             grepo = GroupRepository(session)
             for did in ids:

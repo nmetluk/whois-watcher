@@ -49,11 +49,13 @@ main, CI2123backend/345frontend зелёный.
 TASK-0141 принят 2026-12-10: PR #100 / merge `168ee19` — ESLint31/15→0/0,
 обязательный lint0 CI и hook lifecycle fixes; F07 закрыт в коде main, exact-head
 CI2123backend/380frontend +3VDS smoke зелёные. Все исходные F01…F08 закрыты.
-Следующее назначение — TASK-0144 / Issue #101, Python dev security/compatibility;
-Node dev residuals отдельно в open/unassigned TASK-0145, затем комплексный
-отдельный audit0146 после tooling. Это не closure dev inventories/production-ready.
-TASK-0143 сохраняет metadata override removal, TASK-0144 — Python dev-only
-security tooling follow-up. Порядок исправлений — ACTIVE/STATE, каждый
+TASK-0144 принят 2026-12-10: PR #102 / merge `88389d8` — patched Python dev tools,
+full export6raw/4GHSA→0known на3.11/3.12, runtime pins+markers идентичны;
+exact-head CI2123backend/380frontend зелёный. Следующее назначение — TASK-0145 /
+Issue #103, Node dev security/compatibility, затем отдельный audit0146.
+Conditional pytest/AnyIO cap147 и metadata143 сохраняются; это не closure Node
+residuals/нулевой риск/production-ready.
+TASK-0143 сохраняет metadata override removal, TASK-0147 — conditional pytest/AnyIO cap cleanup. Порядок исправлений — ACTIVE/STATE, каждый
 таск назначается отдельно. Принятый аудит
 не означает исправленных findings или production-ready. Он не заменяет
 TASK-0129 для полного service-core/release и не закрывает остальные

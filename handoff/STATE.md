@@ -5,9 +5,38 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-10 · TASK-0141 / PR #100 принят и слит (168ee19), CLI done подтвердил merge. F07 закрыт в коде main; назначена TASK-0144 / Issue #101, Python dev tooling security refresh. Node0145 и будущий отдельный audit0146 open/unassigned, conditional0143 сохранён. Production не обновлялся.
+**Обновлено:** 2026-12-10 · TASK-0144 / PR #102 принят и слит (88389d8), CLI done подтвердил merge. Назначена TASK-0145 / Issue #103, Node dev security/compatibility. Audit146 и conditional143/новый147 open/unassigned. Production не обновлялся.
 
-## Текущее назначение после ESLint gate — 2026-12-10
+## Текущее назначение после Python dev refresh — 2026-12-10
+
+- Принят head `1fc0a151f539df3477d3c5046e6663253375b252`, merge
+  `88389d8f3e7adc14bb636242f02c286ace1a00b5`. Exact-head CI2123 backend/
+  380 frontend/lint0/build/PG/Redis/migrations/Ruff/Black/mypy/Handoff success.
+  Независимо frozen3.12 strict -Werror122 tests+CallSpec2 import, frozen3.11
+  strict auth15, validate143/diff прошли. Real PG/Redis execution проверен по CI,
+  local full2123 наобоих interpreters документирован исполнителем.
+  [Review](https://github.com/nmetluk/whois-watcher/pull/102#pullrequestreview-6287895926),
+  [отчёт](../docs/sessions/2026-12-10_architect-accept-task-0144.md).
+- Primary advisory/range/ecosystem/reachability проверены, full91packages/
+  6raw/4GHSA→92/0known на3.11/3.12, runtime60/0→60/0. Это scoped known-feed
+  inventory, не отсутствие рисков; build-system/hooks не приписан project audit0.
+  Independent universal runtime export pins+markers равны. Lock diff5dev+1pytokens,
+  four Python AST identical включая2old SQL migrations, SVG/TASK0090 EOF-only.
+- Black26.12.0/pytest9.1.1/asyncio1.5/cov7.1/docker3.2.6 приняты. Pytest<9.2
+  ограничен real AnyIO4.14.2 strict startup incompatibility, не suppressions.
+  Новая conditional TASK-0147 сохраняет последующее снятие cap; не назначена.
+  Единственный aiogram→aiohttp metadata mismatch143 честно сохранён, graph не
+  назван upstream-supported. Node/Python runtime/business policies не менялись.
+- Назначена только TASK-0145 / Issue103: clean main/hooks/claim/одна ветка/PR,
+  fresh full/omit-dev/primary npm matrix, supported patched dev graph и frozen
+  npm ci/lint0/tests/build на CI Node22; local reviewer Node26 не заменяет22.
+  Новые engines/runtime/overrides сначала precise scope question в GitHub.
+- Исходные F01…F08 закрыты в main, Node residuals145 ещё не закрыты. После145
+  — отдельный audit146 новой сессией, сейчас open/unassigned. Conditional143/
+  147/план19рекомендаций/общий0129 сохранены. Production/миграции/deploy не
+  выполнялись и не поручены; release/verified backup gate остаётся.
+
+## Назначение после ESLint gate — 2026-12-10 (история)
 
 - Принят head `ca1b7ac326e15d4b27cf9229846e75df4eeeeeb5`, merge
   `168ee19b1c5e58034f121fbdf7a967a0cbc7ebbd`. Exact-head CI2123 backend/

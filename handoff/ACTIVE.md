@@ -5,46 +5,55 @@
 
 ## Исполнителю
 
-Назначена **[TASK-0144 — Python dev tooling security refresh](tasks/TASK-0144-python-dev-tooling-security-refresh.md)**,
-[Issue #101](https://github.com/nmetluk/whois-watcher/issues/101).
-TASK-0141 принят и слит в PR #100, merge
-`168ee19b1c5e58034f121fbdf7a967a0cbc7ebbd`; CLI done подтвердил merge.
+Назначена **[TASK-0145 — Node dev tooling security refresh](tasks/TASK-0145-node-dev-tooling-security-refresh.md)**,
+[Issue #103](https://github.com/nmetluk/whois-watcher/issues/103).
+TASK-0144 принят и слит в PR #102, merge
+`88389d8f3e7adc14bb636242f02c286ace1a00b5`; CLI done подтвердил merge.
 
-Clean отдельная копия от свежего main, frozen dependencies/hooks/CLI claim
-TASK-0144 --owner codex; одна новая ветка
-`task/0144-python-dev-tooling-security-refresh`, один PR. Старую ветку141/
+Clean отдельная копия от свежего main, frozen Python/Node dependencies/hooks/
+CLI claim TASK-0145 --owner codex; одна новая ветка
+`task/0145-node-dev-tooling-security-refresh`, один PR. Старую ветку144/
 чужие checkout сохранить, другие задачи не брать.
 
-Scope: актуальный primary advisory/release/compatibility review Python dev
-Black/pytest/plugins/hooks; исправленные стабильные dev versions/constraints/
-uv.lock/pre-commit и необходимые test-fixture compatibility changes. Исторический
-residual6raw/4GHSA из0135 не текущая security assessment; fresh baseline/final
-full vs runtime inventory обязателен. Dev major bounds можно менять обоснованно
-в рамках назначения, не угадывая версии и не ослабляя tests/warnings/rules.
+Scope: fresh full/omit-dev npm audit + primary GHSA/upstream release/engine/
+peer metadata, patched stable compatible dev/build/tooling versions/constraints/
+package-lock и необходимые compatibility adaptations. Исторический18 affected
+nodes/omit-dev0 из0135 не текущая security assessment; сравнивать records/IDs/
+package nodes и reachability, не incidents. Никаких advisory ignores/PoC/probes.
 
-Runtime graph/pins/aiogram→aiohttp exception/продуктовые контракты/Node lock/
-новый ESLint gate сохраняются. Настоящее расширение runtime/schema/product
-scope сначала точным вопросом в Issue, независимую dev работу продолжать.
-Formatter diff отделить от поведения; target Python3.11/3.12/line100 сохранить.
-Полные разрешения/DoD/compatibility gates — в task.
+CI Node22, reviewer local Node26: фиксировать оба, support CI22 доказывать
+engine metadata/npm ci/lint0/test/build в текущем CI. Routine обоснованные dev
+major upgrades разрешены при сохранении current Node/React/browser contracts.
+Новые engine minimum/Node CI major/runtime React-fonts-icons/unsupported peer
+or override graph сначала точным вопросом в Issue; independent triage продолжать.
 
-Session/primary matrix/PR/Issue, frozen3.11+3.12/реальный PG+Redis suite,
-Ruff/Black/mypy/pre-commit, frontend lint0/test/build/full code CI→CLI submit
-→status commit→полный final SHA CI→review. Никаких advisory ignores/fake supported
-runtime graph/production/deploy/миграций/внешних или нагрузочных проверок.
-Самостоятельно merge/done и следующие задачи не выполнять.
+Сохранять lint0/rules/scope/current-state/late/unmount/pending/File/input/
+query/page/scroll/DTO и все backend/ADR047/auth/rate guards. Node refresh не
+меняет Python144/known override143/pytest cap147. Полные scope/DoD в task.
+Session/primary matrix/PR/Issue, frozen npm ci+lint0/380+tests/build/icon/full
+PG+Redis code CI→CLI submit→status commit→final SHA CI→review. Не self-merge/
+done/deploy/production/schema/migrations/внешние или нагрузочные проверки.
 
 ## Очередь после текущей приёмки
 
-Текущая0144, затем отдельная0145; после их приёмки — комплексный audit0146 в
-новой отдельной сессии, без совмещения с реализацией. TASK-0145/0146 сейчас
-open/unassigned, claim/fixes/audit не назначены. Conditional0143 сохраняется.
-Исходные F01…F08 закрыты в коде main; это не closure dependency residuals или
-production-ready. План19рекомендаций/TASK-0111…0131/общий0129 сохранены.
-Production текущими merge не обновлялся; отдельное поручение и fresh verified
-pg_dump перед deploy/migration остаются обязательны.
+Текущая0145; после её приёмки — комплексный audit0146 в новой отдельной сессии,
+без совмещения с реализацией. Audit146 сейчас open/unassigned, claim/audit не
+назначен. Conditional0143 и новый conditional0147 (pytest/AnyIO cap) сохраняются,
+тоже без claim/fixes сейчас. Исходные F01…F08 закрыты в коде main, Python dev144
+принят; это не closure Node residuals/новых risks/production-ready.
+План19рекомендаций/TASK-0111…0131/общий0129 сохранены. Production текущими merge
+не обновлялся; отдельное поручение и fresh verified pg_dump перед deploy/migration
+обязательны.
 
 ## Завершено
+
+- TASK-0144: [PR #102](https://github.com/nmetluk/whois-watcher/pull/102), merge
+  `88389d8f3e7adc14bb636242f02c286ace1a00b5`. Patched Python dev tools/primary
+  matrix/frozen compatibility, full export6raw/4GHSA→0known records на3.11/3.12,
+  universal runtime pins+markers идентичны; expected metadata143 остаётся.
+  Formatter AST/SQL/EOF-only proof, exact-head CI2123 backend/380 frontend
+  зелёный, CLI done подтвердил merge. Production не обновлялся.
+
 
 - TASK-0141: [PR #100](https://github.com/nmetluk/whois-watcher/pull/100), merge
   `168ee19b1c5e58034f121fbdf7a967a0cbc7ebbd`. ESLint31errors/15warnings→0/0,

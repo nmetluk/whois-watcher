@@ -41,8 +41,8 @@ import chunks/quotas/order/rollback, query/CSV framing/control chars, React
 StrictMode/late/unmount/pending/scroll/manual retry и реальный lint0 CI.
 Проверить что tests падают при потере существенных guards, не маскируют drift.
 
-Сверить dev/runtime inventories после144/145 и известное conditional metadata
-исключение143, не скрывать остатки/не снимать override без её отдельного gate.
+Сверить dev/runtime inventories после144/145 и известные conditional metadata
+исключение143 и pytest/AnyIO cap147, не скрывать остатки/не снимать override или cap без их отдельного gate.
 VDS/fork permissions/timeouts/ports/tmpfs и Python3.11/3.12/стандартный CLI
 workflow проверяются по коду/CI; отсутствие настоящего Windows/mobile/production
 run записать как limitation, не имитировать успешный real-world smoke.

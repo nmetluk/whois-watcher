@@ -2,11 +2,9 @@
 
 from typing import Any
 
-MAX_ID = (1 << 63) - 1
-
-
-def valid_id(value: object) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool) and 0 < value <= MAX_ID
+# Preserve imports used by existing callers; the implementation is shared with domain IDs.
+from src.utils.database_ids import MAX_ID as MAX_ID
+from src.utils.database_ids import valid_id as valid_id
 
 
 def group_fields(payload: object, *, create: bool = False) -> dict[str, Any]:

@@ -12,6 +12,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from src.db.models import UserDomain, UserDomainGroup, WhoisCache
 from src.db.repositories.base import BaseRepository
+from src.utils.database_ids import valid_id
 from src.utils.domains import (
     is_subdomain as is_domain_subdomain,
 )
@@ -19,8 +20,6 @@ from src.utils.domains import (
     registrable_domain as get_registrable_domain,
 )
 from src.utils.idn import from_punycode, to_punycode
-
-_MAX_DATABASE_ID = (1 << 63) - 1
 
 # Дефолтные значения флагов уведомлений (ADR 012).
 DEFAULT_NOTIFICATION_FLAGS: dict[str, bool] = {
@@ -63,7 +62,7 @@ class DomainRepository(BaseRepository):
     """Связь пользователь ↔ домен."""
 
     async def get_by_id(self, user_id: int, domain_id: int) -> UserDomain | None:
-        if not 1 <= domain_id <= _MAX_DATABASE_ID:
+        if not valid_id(domain_id):
             return None
         result = await self.session.execute(
             select(UserDomain)
@@ -75,7 +74,7 @@ class DomainRepository(BaseRepository):
     async def update_owned_settings(
         self, user_id: int, domain_id: int, fields: Mapping[str, object]
     ) -> bool:
-        if not fields or not 1 <= domain_id <= _MAX_DATABASE_ID:
+        if not fields or not valid_id(domain_id):
             return False
         result = await self.session.execute(
             update(UserDomain)
@@ -164,6 +163,8 @@ class DomainRepository(BaseRepository):
 
     async def remove_by_id(self, user_id: int, ud_id: int) -> bool:
         """Удаляет по PK user_domains.id (scoped). Возвращает True если удалено."""
+        if not valid_id(ud_id):
+            return False
         stmt = (
             delete(UserDomain)
             .where(UserDomain.id == ud_id, UserDomain.user_id == user_id)

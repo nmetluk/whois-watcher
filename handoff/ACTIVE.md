@@ -16,6 +16,11 @@
 inventory. Матрица применимости/решений и первичные источники обязательны;
 сохранить Python3.11/CI3.12 и все текущие контракты/регрессии. Только обычные
 локальные tests/synthetic данные, без эксплуатационных/нагрузочных сценариев.
+Resolver conflict рассмотрен: разрешён только временный aiohttp override
+>=3.14.5,<3.15 при сохранённых aiogram[redis]3.22/Redis5/ARQ0.28. Это допуск
+к дополнительным compatibility tests, не подтверждение upstream поддержки.
+Точные границы, metadata mismatch и removal-follow-up — в task/Issue #85.
+Существующий claim сохранить, интегрировать новое main обычным merge.
 Полный scope, запрещённые affected ranges, проверки и DoD — в task, не только
 в этом абзаце. Node graph только inventory; package-lock/CI и API rate limit/
 outbox/прочие findings не смешивать. Не читать production данные.

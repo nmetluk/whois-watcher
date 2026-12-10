@@ -1,7 +1,7 @@
 ---
 id: TASK-0149
 title: Telegram SDK: cleanup theme и BackButton subscriptions
-status: in_review
+status: done
 milestone: webapp-audit-followup
 adr: ""
 area: code
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/110
 created: 2026-12-11
 issue: https://github.com/nmetluk/whois-watcher/issues/109
 validated_head_sha: a9df16411ed697a5bd310cd767b1a8f4b6ea51e1
+merge_commit: 410f2ec9fd2a7e4a63bc8d41ae88f74fa897730f
 ---
 
 # TASK-0149 — lifecycle подписок Telegram SDK

@@ -59,7 +59,11 @@ TASK-0146 принят 2026-12-11: PR #106 / merge `b1dadc3`, независим
 GO для проверенного remediation scope; два low findings оформлены отдельно.
 TASK-0148 принят 2026-12-11: PR #108 / merge `105dcc4`, A146-01 закрыт в main:
 active settings Limits/lazy fallback/public factories, CI2140backend/380frontend.
-Назначена TASK-0149 / Issue #109 (cleanup SDK subscriptions), A146-02 open до merge.
+TASK-0149 принят 2026-12-11: PR #110 / merge `410f2ec`, A146-02 закрыт в main:
+owned SDK disposers/React cleanup, CI2140backend/392frontend. Оба low146 закрыты.
+Возврат к service-core очереди: назначена TASK-0113 / Issue #111, только freshness
+design phase1/draft gate до schema/product changes. Далее0114/0127/0128/отдельный
+0129; история0111/notification-clarity scope сохраняется без назначения сейчас.
 Conditional pytest/AnyIO cap147 и metadata143 сохраняются; scoped audit0 не
 означает нулевой риск или production-ready.
 TASK-0143 сохраняет metadata override removal, TASK-0147 — conditional pytest/AnyIO cap cleanup. Порядок исправлений — ACTIVE/STATE, каждый

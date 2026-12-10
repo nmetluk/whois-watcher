@@ -5,9 +5,39 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-11 · TASK-0148 / PR #108 принят и слит (105dcc4), CLI done подтвердил merge. A146-01 закрыт в коде main; A146-02 open, назначена TASK-0149 / Issue #109. Conditional143/147 open/unassigned. Production не обновлялся.
+**Обновлено:** 2026-12-11 · TASK-0149 / PR #110 принят и слит (410f2ec), CLI done подтвердил merge. A146-01/02 закрыты в коде main. Назначена TASK-0113 / Issue #111, только freshness design phase1/draft gate. Conditional143/147 open/unassigned. Production не обновлялся.
 
-## Текущее назначение после active settings Limits — 2026-12-11
+## Текущее назначение после SDK cleanup — 2026-12-11
+
+- Принят final head `ec5f552138950ada0b50ecb53afc72c512a188f3`, merge
+  `410f2ec9fd2a7e4a63bc8d41ae88f74fa897730f`, CLI done подтвердил merge.
+  [Review](https://github.com/nmetluk/whois-watcher/pull/110#pullrequestreview-6290111450),
+  [приёмка](../docs/sessions/2026-12-11_architect-accept-task-0149.md).
+- A146-02 закрыт: owned idempotent theme/BackButton disposers возвращаются
+  App effects, exact instance/callback/receiver capture/active guard до off,
+  foreign handlers сохранены. Partial/no-off/throwing methods безопасны,
+  физическое удаление без off не обещается.12 новых actual App/fetch/Set/event
+  tests +380 прежних, RUEN/native back/card/menu/tab/StrictMode/stale/remount.
+- Final exact-head CI2140backend (350.69s)/392frontend/lint0/types/build/icons/
+  PG/Redis/migrations/Ruff/Black/mypy и Handoff зелёные; actualNode22.23.5.
+  Независимо reviewer Node26 lint0/392tests/tsc/build/icon/validate146/diff прошли;
+  full local PG/Redis повторно не запускался. Runtime/locks/CI/backend/schema
+  не менялись. Mobile Telegram/production smoke не заявлен.
+- Оба low findings audit146 теперь закрыты в main. Возвращаемся к service-core
+  очереди плана, назначена только TASK-0113 / Issue111, **ФАЗА1 design gate**.
+  Field/writer/caller matrix уже имеющихся success/attempt/next/error полей,
+  truthful DTO/state/UX/timezone/privacy/parent routing; concrete schema либо
+  доказанный no-migration вариант/backfill/null/rollout/test decisions.
+- Только docs/freshness-design.md/proposed ADR/session/свой task+INDEX; никаких
+  product/schema/tests/workflows/locks/new DDL до отдельного gate approval.
+  Task claimed/PR draft/ADR proposed, без submit/in_review/done/validated SHA.
+  Фаза2 после решения в том же task/branch/PR. История0111/notification-clarity
+  остаются в плане без назначения;0114/0127/0128/общий0129 сохранены.
+- Conditional143/147 open/unassigned. Production/миграции/deploy/live network
+  probes не выполнялись и не поручены; future production требует отдельного
+  поручения и свежего verified pg_dump. GO146 не снимает release/backup gate.
+
+## Назначение после active settings Limits — 2026-12-11 (история)
 
 - Принят final head `eb8b2926149ad48fae8d339de7111cbf6dac6239`, merge
   `105dcc454fd00c8f8707e88ecaba50e2adaccc27`, CLI done подтвердил merge.

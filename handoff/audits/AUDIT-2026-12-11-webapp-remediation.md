@@ -15,7 +15,9 @@ A146-01 → [TASK-0148](../tasks/TASK-0148-settings-active-limits.md) **закр
 [PR108](https://github.com/nmetluk/whois-watcher/pull/108), merge
 `105dcc454fd00c8f8707e88ecaba50e2adaccc27`, CI2140backend/380frontend зелёный;
 A146-02 → [TASK-0149](../tasks/TASK-0149-telegram-sdk-subscription-cleanup.md)
-**open**, назначена / [Issue109](https://github.com/nmetluk/whois-watcher/issues/109). Original audited SHA/вывод/evidence ниже сохранены; последующие
+**закрыт в main**, [PR110](https://github.com/nmetluk/whois-watcher/pull/110), merge
+`410f2ec9fd2a7e4a63bc8d41ae88f74fa897730f`, CI2140backend/392frontend зелёный.
+Оба low findings исправлены; новый freshness scope0113 этим аудитом не покрывается. Original audited SHA/вывод/evidence ниже сохранены; последующие
 product SHA не объявляются проверенными автоматически. Production не обновлялся.
 
 ## Решение: GO для проверенного remediation scope

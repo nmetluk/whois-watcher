@@ -139,6 +139,36 @@ class GroupRepository(BaseRepository):
         await self.session.flush()
         return (result.rowcount or 0) > 0
 
+    async def bulk_attach(self, user_id: int, group_id: int, domain_ids: Sequence[int]) -> int:
+        """Insert scoped memberships in one batch; conflicts never inflate the count."""
+        if not valid_id(group_id) or any(not valid_id(value) for value in domain_ids):
+            raise ValueError("invalid group or domain ids")
+        if not domain_ids:
+            return 0
+        owned = (
+            select(UserDomain.id, DomainGroup.id)
+            .select_from(UserDomain)
+            .join(DomainGroup, DomainGroup.user_id == UserDomain.user_id)
+            .where(
+                UserDomain.user_id == user_id,
+                UserDomain.id.in_(domain_ids),
+                DomainGroup.id == group_id,
+                DomainGroup.user_id == user_id,
+            )
+            .order_by(UserDomain.id)
+        )
+        result = await self.session.execute(
+            pg_insert(UserDomainGroup)
+            .from_select(["user_domain_id", "group_id"], owned)
+            .on_conflict_do_nothing(
+                index_elements=[UserDomainGroup.user_domain_id, UserDomainGroup.group_id]
+            )
+            .returning(UserDomainGroup.user_domain_id)
+        )
+        changed = len(result.scalars().all())
+        await self.session.flush()
+        return changed
+
     async def detach(self, user_id: int, group_id: int, user_domain_id: int) -> bool:
         """Отвязывает домен от группы (scoped по user_id группы)."""
         grp = await self.get(user_id, group_id)

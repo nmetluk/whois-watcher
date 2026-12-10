@@ -139,7 +139,15 @@ async def test_all_invalid_path_entries_stop_before_business_session(boundary):
 @pytest.mark.parametrize("boundary", [False, True], indirect=True)
 async def test_json_ids_reject_without_coercion_or_skipping(boundary):
     client, prefix, tx, domains, groups, sql = boundary
-    payloads = [None, [], "bad", {}, {"ids": None}, {"ids": "1"}]
+    for payload, code in [
+        (None, "invalid_payload"),
+        ([], "invalid_payload"),
+        ("bad", "invalid_payload"),
+        ({}, "invalid_action"),
+    ]:
+        response = await client.post(prefix + "/bulk", json=payload)
+        assert response.status == 400 and await response.json() == {"error": code}
+    payloads = [{"action": "delete", "ids": None}, {"action": "delete", "ids": "1"}]
     payloads += [{"action": "delete", "ids": [1, value]} for value in BAD_JSON]
     payloads += [{"action": "add_to_group", "ids": [value], "group_id": 1} for value in BAD_JSON]
     for payload in payloads:

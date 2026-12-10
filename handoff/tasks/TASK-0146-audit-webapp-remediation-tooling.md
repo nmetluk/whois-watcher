@@ -1,13 +1,13 @@
 ---
 id: TASK-0146
 title: Audit WebApp remediation and tooling
-status: open
+status: claimed
 milestone: webapp-audit-followup
 adr: ""
 area: audit
 depends_on: [TASK-0134, TASK-0144, TASK-0145]
-branch: ""
-owner: ""
+branch: task/0146-audit-webapp-remediation-tooling
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-10

@@ -1,3 +1,4 @@
+import { failure, presentError, type Failure } from '../lib/api-error';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { DomainRow } from '../components/DomainRow';
@@ -20,7 +21,7 @@ export function ListScreen({ onOpenDomain, onAdd, group, onClearGroup, notice, s
   const st = state ?? local;
   const change = useCallback((value: ListState) => { if (onStateChange) onStateChange(value); else setLocal(value); }, [onStateChange]);
   const [domains, setDomains] = useState<PortfolioItem[]>([]), [groups, setGroups] = useState<Group[]>([]);
-  const [total, setTotal] = useState<number | null>(null), [loading, setLoading] = useState(true), [error, setError] = useState(false);
+  const [total, setTotal] = useState<number | null>(null), [loading, setLoading] = useState(true), [error, setError] = useState<Failure>(false);
   const requestId = useRef(0), clearRef = useRef(onClearGroup), loadedRef = useRef(onLoaded);
   clearRef.current = onClearGroup; loadedRef.current = onLoaded;
   const load = useCallback(async () => {
@@ -37,7 +38,7 @@ export function ListScreen({ onOpenDomain, onAdd, group, onClearGroup, notice, s
     } catch (e: unknown) {
       if (id !== requestId.current) return;
       if (group && (e as {status?: number})?.status === 404) clearRef.current?.(true);
-      else { setError(true); }
+      else { setError(failure(e)); }
     } finally { if (id === requestId.current) setLoading(false); }
   }, [st, group?.id, change]);
   useEffect(() => { void load(); return () => { requestId.current++; }; }, [load]);
@@ -49,7 +50,7 @@ export function ListScreen({ onOpenDomain, onAdd, group, onClearGroup, notice, s
       {group && <div className="tg-pad"><b>{currentGroup?.name || group.name}</b> {total !== null && <>· {m.groupCount}: {total}</>} <button className="pv-btn" onClick={() => onClearGroup?.()}>{m.groupRemoveFilter}</button></div>}{notice && <p role="status">{m.groupMissing}</p>}
     </div>
     {loading && <p className="tg-pad" role="status">{m.portfolioLoading}</p>}
-    {!loading && error && <div className="tg-empty2" role="alert"><b>{m.portfolioError}</b><button className="pv-btn" onClick={load}>{m.groupRetry}</button></div>}
+    {!loading && error && <div className="tg-empty2" role="alert"><b>{presentError(error,m,m.portfolioError)}</b><button className="pv-btn" onClick={load}>{m.groupRetry}</button></div>}
     {!loading && !error && !domains.length && <div className="tg-empty2"><b>{filtered ? m.portfolioNoMatches : m.portfolioEmpty}</b>{filtered ? <button className="pv-btn" onClick={() => { onClearGroup?.(); change(initialListState); }}>{m.portfolioReset}</button> : <span>{m.addDomainEmptyHelp}</span>}</div>}
     <button className="tg-fab" type="button" onClick={onAdd} aria-label={m.addDomainTitle}><Icon name="add" /></button>
     {!loading && !error && total !== null && <><nav className="tg-pad" aria-label={m.portfolioPages} style={{display:'flex', alignItems:'center', gap:12, flexWrap:'wrap'}}><button className="pv-btn" disabled={st.offset === 0} onClick={() => change({ ...st, offset: Math.max(0, st.offset - PAGE_SIZE) })}>{m.portfolioPrevious}</button><span aria-live="polite">{total ? st.offset + 1 : 0}–{Math.min(st.offset + domains.length, total)} / {total}</span><button className="pv-btn" disabled={st.offset + PAGE_SIZE >= total} onClick={() => change({ ...st, offset: st.offset + PAGE_SIZE })}>{m.portfolioNext}</button></nav>{domains.map(d => <DomainRow key={d.id} d={d} groups={groups} onOpen={onOpenDomain} />)}</>}

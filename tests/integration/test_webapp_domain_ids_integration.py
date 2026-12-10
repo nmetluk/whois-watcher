@@ -14,6 +14,7 @@ from src.bot.webapp import api, auth
 from src.config.settings import Settings
 from src.db.repositories import UserRepository
 from tests.unit.test_webapp_auth import BOT_TOKEN, _build_init_data
+from tests.webapp_helpers import admitted_limiter
 
 pytestmark = pytest.mark.arq
 
@@ -42,14 +43,18 @@ async def domain_client(bind, monkeypatch, owner, mounted):
     bot = Bot(BOT_TOKEN)
     if mounted:
         app = webhook.create_app(
-            bot=bot, dp=Dispatcher(), settings=settings, redis=create_autospec(Redis, instance=True)
+            rate_limiter=admitted_limiter(),
+            bot=bot,
+            dp=Dispatcher(),
+            settings=settings,
+            redis=create_autospec(Redis, instance=True),
         )
         app.on_startup.clear()
         app.on_shutdown.clear()
         app.on_cleanup.clear()
         prefix = "/api/webapp"
     else:
-        app = api.create_webapp_app(settings=settings)
+        app = api.create_webapp_app(rate_limiter=admitted_limiter(), settings=settings)
         prefix = ""
     signed = _build_init_data(
         {"auth_date": str(int(time.time())), "user": json.dumps({"id": owner.telegram_id})},

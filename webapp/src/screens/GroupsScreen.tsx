@@ -1,3 +1,4 @@
+import { failure, presentError, type Failure } from '../lib/api-error';
 import { useEffect, useRef, useState } from 'react';
 import { createGroup, deleteGroup, fetchGroups, groupColors, groupIcons, updateGroup } from '../lib/groups';
 import type { Group, GroupPatch } from '../lib/groups';
@@ -8,8 +9,8 @@ export function GroupsScreen({ onOpen }: { onOpen: (group: Group) => void }) {
   const m = useMessages();
   const [groups, setGroups] = useState<Group[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  const [error, setError] = useState(false);
+  const [loadError, setLoadError] = useState<Failure>(false);
+  const [error, setError] = useState<Failure>(false);
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
   const active = useRef(true);
@@ -21,7 +22,7 @@ export function GroupsScreen({ onOpen }: { onOpen: (group: Group) => void }) {
   async function load() {
     const id = ++generation.current; setLoading(true); setLoadError(false);
     try { const result = await fetchGroups(); if (active.current && generation.current === id) setGroups(result); }
-    catch { if (active.current && generation.current === id) setLoadError(true); }
+    catch (e) { if (active.current && generation.current === id) setLoadError(failure(e)); }
     finally { if (active.current && generation.current === id) setLoading(false); }
   }
   useEffect(() => { active.current = true; void load(); return () => { active.current = false; generation.current++; }; }, []);
@@ -31,7 +32,7 @@ export function GroupsScreen({ onOpen }: { onOpen: (group: Group) => void }) {
   }
   async function write(remove = false) {
     if (busy.current) return;
-    if (!remove && (!form.name.trim() || form.name.trim().length > 100)) { setInvalid(true); return; }
+    if (!remove && (!form.name.trim() || form.name.trim().length > 100)) { setError(false); setInvalid(true); return; }
     busy.current = true; setPending(true); setError(false);
     try {
       if (remove && confirm) await deleteGroup(confirm.id);
@@ -41,13 +42,13 @@ export function GroupsScreen({ onOpen }: { onOpen: (group: Group) => void }) {
         else await updateGroup(editing.id, patch);
       }
       if (active.current) { setEditing(null); setConfirm(null); await load(); }
-    } catch { if (active.current) setError(true); }
+    } catch (e) { if (active.current) setError(failure(e)); }
     finally { busy.current = false; if (active.current) setPending(false); }
   }
   return <div className="tg-pad tg-pad-b group-screen">
     <h2>{m.groupTitle}</h2>
     {loading && <p role="status">{m.groupLoading}</p>}
-    {loadError && <div role="alert">{m.groupError} <button className="pv-btn" onClick={load}>{m.groupRetry}</button></div>}
+    {loadError && <div role="alert">{presentError(loadError,m,m.groupError)} <button className="pv-btn" onClick={load}>{m.groupRetry}</button></div>}
     {!loading && !loadError && !groups.length && <p>{m.groupEmpty}</p>}
     {!loadError && groups.map(group => <section className="tg-card group-card" key={group.id}>
       <GroupTag group={group} /><p>{group.kind === 'client' ? m.groupClient : m.groupPersonal} · {m.groupCount}: {group.count}</p>
@@ -65,6 +66,6 @@ export function GroupsScreen({ onOpen }: { onOpen: (group: Group) => void }) {
       </fieldset>
     </form>}
     {confirm && <section role="dialog" aria-label={m.groupConfirm} className="tg-card group-card"><p>{m.groupConfirm}</p><b>{confirm.name}</b><div className="group-actions"><button className="pv-btn" disabled={pending} onClick={() => write(true)}>{m.groupDelete}</button><button className="pv-btn" disabled={pending} onClick={() => { setConfirm(null); setError(false); }}>{m.groupCancel}</button></div></section>}
-    {error && <p role="alert">{m.groupWriteError}</p>}
+    {error && <p role="alert">{presentError(error,m,m.groupWriteError)}</p>}
   </div>;
 }

@@ -15,6 +15,8 @@ from aiohttp.test_utils import TestClient, TestServer
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from tests.webapp_helpers import admitted_limiter
+
 if __name__ == "__main__":
     for key, value in {
         "BOT_TOKEN": "123:TEST",
@@ -241,14 +243,20 @@ async def http_samples(monkeypatch, mounted):
     bot = Bot("123:TEST")
     if mounted:
         app = webhook.create_app(
-            bot=bot, dp=Dispatcher(), settings=settings, redis=create_autospec(Redis, instance=True)
+            rate_limiter=admitted_limiter(),
+            bot=bot,
+            dp=Dispatcher(),
+            settings=settings,
+            redis=create_autospec(Redis, instance=True),
         )
         app.on_startup.clear()
         app.on_shutdown.clear()
         app.on_cleanup.clear()
         prefix = "/api/webapp"
     else:
-        app = api.create_webapp_app(settings=settings, limits=Limits())
+        app = api.create_webapp_app(
+            rate_limiter=admitted_limiter(), settings=settings, limits=Limits()
+        )
         prefix = ""
     cases = {
         "tracked": ({"limit": 2}, [(full, cache), (empty, None)], 7),

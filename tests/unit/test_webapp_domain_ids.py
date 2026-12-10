@@ -18,6 +18,7 @@ from src.config.settings import Settings
 from src.db.repositories import DomainRepository, GroupRepository
 from src.utils.database_ids import MAX_ID, parse_id, valid_id
 from tests.unit.test_webapp_settings import make_domain, make_user
+from tests.webapp_helpers import admitted_limiter
 
 BAD_PATHS = [
     "0",
@@ -98,26 +99,22 @@ async def boundary(monkeypatch, request):
     )
     bot = Bot("123:TEST")
     if mounted:
-        public_factory = api.create_webapp_app
-
-        def configured_app(*, settings, limits=None):
-            # Keep the real webhook root; configure its subapp via the public argument.
-            return public_factory(
-                settings=settings, limits=app_limits if limits is None else limits
-            )
-
-        monkeypatch.setattr(
-            api, "create_webapp_app", create_autospec(public_factory, side_effect=configured_app)
-        )
         app = webhook.create_app(
-            bot=bot, dp=Dispatcher(), settings=settings, redis=create_autospec(Redis, instance=True)
+            limits=app_limits,
+            rate_limiter=admitted_limiter(),
+            bot=bot,
+            dp=Dispatcher(),
+            settings=settings,
+            redis=create_autospec(Redis, instance=True),
         )
         app.on_startup.clear()
         app.on_shutdown.clear()
         app.on_cleanup.clear()
         prefix = "/api/webapp"
     else:
-        app = api.create_webapp_app(settings=settings, limits=app_limits)
+        app = api.create_webapp_app(
+            rate_limiter=admitted_limiter(), settings=settings, limits=app_limits
+        )
         prefix = ""
     try:
         async with TestClient(TestServer(app)) as client:

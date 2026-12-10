@@ -17,6 +17,7 @@ from redis.asyncio import Redis
 
 from src.bot import webhook
 from src.config.settings import Settings
+from tests.webapp_helpers import admitted_limiter
 
 
 @asynccontextmanager
@@ -146,7 +147,9 @@ async def test_real_inbound_root_subapp_webhook_auth_and_di(monkeypatch):
             webhook_base_url="https://local.example",
             webhook_secret="synthetic-secret",
         )
-        root = webhook.create_app(bot=bot, dp=dispatcher, settings=settings, redis=redis)
+        root = webhook.create_app(
+            rate_limiter=admitted_limiter(), bot=bot, dp=dispatcher, settings=settings, redis=redis
+        )
         async with TestClient(TestServer(root)) as c:
             assert (await c.get("/health")).status == 200
             assert (await c.get("/api/webapp/portfolio")).status == 401

@@ -1,3 +1,4 @@
+import { failure, presentError, type Failure } from '../lib/api-error';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { setSavedLanguage, useMessages } from '../locales';
@@ -15,7 +16,7 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ go, theme, setTheme }) =
   const messages = useMessages();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<Failure>(false);
   const active = useRef(true), generation = useRef(0);
   const load = useCallback(async () => {
     const id = ++generation.current; setLoading(true); setError(false);
@@ -23,7 +24,7 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ go, theme, setTheme }) =
       const value = await fetchSettings();
       if (!active.current || id !== generation.current) return;
       setProfile(value.profile); setSavedLanguage(value.language);
-    } catch { if (active.current && id === generation.current) { setError(true); setProfile(null); } }
+    } catch (e) { if (active.current && id === generation.current) { setError(failure(e)); setProfile(null); } }
     finally { if (active.current && id === generation.current) setLoading(false); }
   }, []);
   useEffect(() => { active.current = true; void load(); return () => { active.current = false; generation.current++; }; }, [load]);
@@ -34,7 +35,7 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ go, theme, setTheme }) =
   return <div className="tg-pad tg-pad-b">
     <section className="tg-card" style={{ padding: 16 }}>
       <h2>{messages.profileTitle}</h2>
-      {loading ? <p role="status">{messages.loading}</p> : error || !profile ? <><p role="alert">{messages.settingsLoadFailed}</p><button className="pv-btn" onClick={load}>{messages.retry}</button></> : <>
+      {loading ? <p role="status">{messages.loading}</p> : error || !profile ? <><p role="alert">{presentError(error,messages,messages.settingsLoadFailed)}</p><button className="pv-btn" onClick={load}>{messages.retry}</button></> : <>
         {name && <p>{name}</p>}
         {profile.username && <p>@{profile.username.replace(/^@/, '')}</p>}
         <p>{messages.domainsCountLabel}: {profile.domainsCount}</p>

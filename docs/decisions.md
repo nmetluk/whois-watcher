@@ -1879,6 +1879,28 @@ webapp; CSP; rate-limit API (переиспользовать `Limits`); пол�
   Можно отгрузить read-only (0066–0069) как первую веху, действия (0070) —
   следом.
 
+### Уточнение API admission — 2026-12-10, TASK-0142
+
+Реализован утверждённый per-user shared Redis limiter: read120/60s,
+write30/60s, общий POST add/Wishlist100/3600s, import5 файлов/86400s,
+export5/60s дополнительно к read. HEAD использует read/export, OPTIONS и
+root health/static/webhook вне user gate. Active Limits/env управляют
+budgets/окнами/timeout; подробная [policy и конфигурация](webapp-rate-limits.md).
+
+После auth/user lookup — одна bounded atomic EVAL операция до body/business
+SQL/queue. Fixed TTL от первого admitted запроса; decline не продлевает окно
+и не списывает другие budgets. Все Redis arguments/state/TTL проверяются
+до первой записи, без предположения о rollback Lua. Client заимствован у root
+через typed DI, без per-request pool/ARQ lifecycle changes. API namespace
+отделён от bot counters. Redis persistence не гарантирует durable quotas.
+
+429rate_limited с positive ceil/max Retry-After, no-store. Redis missing/down/
+timeout/bad state →503rate_limit_unavailable, fail closed, retry default5s.
+При неоднозначном результате нет handler/refund/automatic replay. Frontend
+показывает RU/EN manual retry в существующих guarded error states, сохраняя
+input/File/view; Retry-After exposed только по прежней CORS policy. HMAC/TTL/
+origin/bot throttling/schema не меняются. Production rollout не выполнялся.
+
 ## 044. DNS-отчёт — on-demand расширенный анализ всех записей (TASK-0090)
 
 **Статус:** принято (2026-06-05, по запросу владельца).

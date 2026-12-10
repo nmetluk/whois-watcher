@@ -19,6 +19,7 @@ from src.services import webapp_reads as service
 from src.utils.notification_kinds import CHANGE_TYPES, SSL_TYPES
 from src.utils.portfolio_query import PortfolioQueryError
 from src.utils.webapp_read_contracts import AlertsQuery, CalendarQuery, StatisticsDTO
+from tests.webapp_helpers import admitted_limiter
 
 NOW = datetime(2026, 12, 10, 23, 59, tzinfo=UTC)
 
@@ -133,9 +134,10 @@ async def client(lang="ru"):
 )
 async def test_production_auth_stays_required(path, repos):
     app = api.create_webapp_app(
+        rate_limiter=admitted_limiter(),
         settings=Settings(
             bot_token="123:TEST", webhook_base_url="https://example.com", webhook_secret="secret"
-        )
+        ),
     )
     async with TestClient(TestServer(app)) as c:
         r = await (c.post(path, json={"ids": [1]}) if path.endswith("/read") else c.get(path))

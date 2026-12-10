@@ -1,3 +1,4 @@
+import { failure, presentError, type Failure } from '../lib/api-error';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { fetchDomainSettings, updateDomainSettings, type DomainSettings, type DomainSettingsPatch } from '../lib/api';
 import { DOMAIN_BOOLEAN_FIELDS, parseDays, parseInteger, type DomainBooleanField } from '../lib/settings-contract';
@@ -27,6 +28,7 @@ function draftOf(data: DomainSettings) {
 
 export function DomainSettingsPanel({ domainId }: { domainId: number | string }) {
   const messages = useMessages();
+ const [rateFailure,setRateFailure]=useState<Failure>(false);
   const [data, setData] = useState<DomainSettings | null>(null);
   const [draft, setDraft] = useState<ReturnType<typeof draftOf> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -38,12 +40,12 @@ export function DomainSettingsPanel({ domainId }: { domainId: number | string })
   const submitting = useRef(false);
   const load = useCallback(async () => {
     const epoch = ++generation.current;
-    setLoading(true); setError(null); setSaved(false);
+    setLoading(true); setError(null);setRateFailure(false); setSaved(false);
     try {
       const value = await fetchDomainSettings(domainId);
       if (!active.current || epoch !== generation.current) return;
       setData(value); setDraft(draftOf(value));
-    } catch { if (active.current && epoch === generation.current) setError('load'); }
+    } catch (reason) { if (active.current && epoch === generation.current) {setRateFailure(failure(reason));setError('load');} }
     finally { if (active.current && epoch === generation.current) setLoading(false); }
   }, [domainId]);
   useEffect(() => { active.current = true; void load(); return () => { active.current = false; generation.current++; }; }, [load]);
@@ -53,7 +55,7 @@ export function DomainSettingsPanel({ domainId }: { domainId: number | string })
     if (!data || !draft || submitting.current) return;
     const epoch = generation.current;
     const patch: DomainSettingsPatch = {};
-    setSaved(false); setError(null);
+    setSaved(false); setError(null);setRateFailure(false);
     try {
       for (const field of DOMAIN_BOOLEAN_FIELDS) {
         if (draft.flags[field] !== data.settings[field]) patch[field] = draft.flags[field];
@@ -75,12 +77,12 @@ export function DomainSettingsPanel({ domainId }: { domainId: number | string })
       const confirmed = await fetchDomainSettings(domainId);
       if (!active.current || epoch !== generation.current) return;
       setData(confirmed); setDraft(draftOf(confirmed)); setSaved(true);
-    } catch (reason) { if (active.current && epoch === generation.current) setError(reason instanceof Error && reason.message === 'invalid_settings' ? 'validation' : 'save-error'); }
+    } catch (reason) { if (active.current && epoch === generation.current) {setRateFailure(failure(reason));setError(reason instanceof Error && reason.message === 'invalid_settings' ? 'validation' : 'save-error');} }
     finally { submitting.current = false; if (active.current) setPending(false); }
   }
   if (loading) return <p role="status">{messages.loading}</p>;
-  if (!data || !draft || error === 'load') return <div><p role="alert">{messages.domainSettingsLoadFailed}</p><button className="pv-btn" onClick={load}>{messages.retry}</button></div>;
-  const changed = () => { setSaved(false); setError(null); };
+  if (!data || !draft || error === 'load') return <div><p role="alert">{presentError(rateFailure,messages,messages.domainSettingsLoadFailed)}</p><button className="pv-btn" onClick={load}>{messages.retry}</button></div>;
+  const changed = () => { setSaved(false); setError(null);setRateFailure(false); };
   const toggle = (field: DomainBooleanField) => {
     setDraft({ ...draft, flags: { ...draft.flags, [field]: !draft.flags[field] } }); changed();
   };
@@ -105,7 +107,7 @@ export function DomainSettingsPanel({ domainId }: { domainId: number | string })
       <p className="tg-hint">{messages.daysHelp}</p>
       <button className="pv-btn pv-btn-primary" type="submit" disabled={JSON.stringify(draft) === JSON.stringify(draftOf(data))}>{pending ? messages.saving : messages.save}</button>
     </fieldset>
-    {error && <p role="alert">{error === 'validation' ? messages.invalidSettings : messages.settingsSaveFailed}</p>}
+    {error && <p role="alert">{presentError(rateFailure,messages,error === 'validation' ? messages.invalidSettings : messages.settingsSaveFailed)}</p>}
     {saved && <p role="status">{messages.settingsSaved}</p>}
   </form>;
 }

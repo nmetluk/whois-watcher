@@ -1,3 +1,5 @@
+import { failure, presentError, type Failure } from '../lib/api-error';
+import { useMessages } from '../locales';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* Карточка домена — порт design/webapp/v1/app/screen-domain.jsx (TASK-0087).
    Отличия от прототипа: данные из /api/webapp/domain/{id}; «Лента изменений»
@@ -49,6 +51,8 @@ const Mono: React.FC<{children:React.ReactNode; size?:number}> = ({ children, si
 );
 
 export const DomainScreen: React.FC<any> = ({ d: initial, onBack: _onBack, toast, onOpenGroup }) => {
+  const m=useMessages();
+  const [readError,setReadError]=useState<Failure>(false);
   const [tab, setTab] = useState('overview');
   const [d, setD] = useState<any>(initial);
   const [showRaw, setShowRaw] = useState(false);
@@ -57,8 +61,8 @@ export const DomainScreen: React.FC<any> = ({ d: initial, onBack: _onBack, toast
   const active = React.useRef(true);
   const reload = React.useCallback(() => {
     if (!initial?.id || initial.id < 0 || initial.isWishlist) return;
-    const request = ++generation.current;
-    fetchDomain(initial.id).then(value => { if (active.current && generation.current === request) setD(value); }).catch(() => { if (active.current && generation.current === request) toast('Не удалось обновить', 'error'); });
+    const request = ++generation.current;setReadError(false);
+    fetchDomain(initial.id).then(value => { if (active.current && generation.current === request) setD(value); }).catch((e) => { if (active.current && generation.current === request) setReadError(failure(e)); });
   }, [initial?.id, initial?.isWishlist, toast]);
   useEffect(() => { active.current = true; setD(initial); reload(); return () => { active.current = false; generation.current++; }; }, [reload]);
 
@@ -83,6 +87,7 @@ export const DomainScreen: React.FC<any> = ({ d: initial, onBack: _onBack, toast
   };
 
   return <>
+    {readError && <p role="alert">{presentError(readError,m,m.readsError)} <button className="pv-btn" onClick={reload}>{m.retry}</button></p>}
     <div className="tg-ctabs">
       {TABS.map(t => (
         <button key={t.id} className={'tg-ctab' + (tab === t.id ? ' active' : '')} onClick={() => setTab(t.id)}>
@@ -235,17 +240,23 @@ export const DomainScreen: React.FC<any> = ({ d: initial, onBack: _onBack, toast
 };
 
 const SubsTab: React.FC<any> = ({ d, toast, onTracked }) => {
+  const m=useMessages();
+  const [writeError,setWriteError]=useState<Failure>(false);
+  const epoch=React.useRef(0),pending=React.useRef(false);
+
   const subs: any[] = useMemo(() => d.subdomains || [], [d.subdomains]);
   const [busy, setBusy] = useState<string | null>(null);
+  useEffect(()=>{pending.current=false;setBusy(null);setWriteError(false);return()=>{epoch.current++;};},[d.id]);
   if (subs.length === 0) return <NoData label="Поддомены не найдены" icon="lan" hint="Поиск идёт через CT-логи crt.sh — запустите /subdomains в боте или подождите планового обхода." />;
   const track = (name: string) => {
-    setBusy(name);
+    if(pending.current)return;pending.current=true;const request=epoch.current;setBusy(name);setWriteError(false);
     addDomain(name)
-      .then(() => { toast(name + ' добавлен', 'check_circle'); onTracked(); })
-      .catch((e: any) => toast(e?.message || 'Не удалось добавить', 'error'))
-      .finally(() => setBusy(null));
+      .then(() => { if(request===epoch.current){toast(name + ' добавлен', 'check_circle'); onTracked();} })
+      .catch((e: unknown) => {if(request===epoch.current)setWriteError(failure(e));})
+      .finally(() => {if(request===epoch.current){pending.current=false;setBusy(null);}});
   };
   return <>
+    {writeError && <p role="alert">{presentError(writeError,m,m.addDomainFailed)}</p>}
     <div className="tg-card" style={{ padding: 14, display: 'flex', alignItems: 'center', gap: 12 }}>
       <div style={{ flex: 1 }}>
         <div style={{ fontSize: 13, color: 'var(--pv-fg-muted)' }}>Найдено через crt.sh</div>
@@ -261,7 +272,7 @@ const SubsTab: React.FC<any> = ({ d, toast, onTracked }) => {
           </div>
           {sub.tracked
             ? <span className="tg-pill" style={{ background: 'rgba(41,180,115,0.12)', color: 'var(--pv-green-2)' }}><Icon name="visibility" style={{ fontSize: 13 }} />слежу</span>
-            : <button className="pv-btn pv-btn-sm" disabled={busy === sub.name} onClick={() => track(sub.name)} style={{ height: 26 }}><Icon name="add" />Следить</button>}
+            : <button className="pv-btn pv-btn-sm" disabled={busy !== null} onClick={() => track(sub.name)} style={{ height: 26 }}><Icon name="add" />Следить</button>}
         </div>
       ))}
     </div>

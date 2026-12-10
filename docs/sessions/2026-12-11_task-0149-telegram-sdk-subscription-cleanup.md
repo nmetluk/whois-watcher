@@ -73,3 +73,23 @@ Production/пользовательские данные/external/load/Telegram 
 Conditional143/147 и следующие задачи не начаты. После green code CI:
 non-draft/CLI submit, отдельный status commit, полный final-SHA CI и review.
 validated_head_sha остаётся на code head. Самостоятельно merge/done/deploy нет.
+
+## Code CI и submit
+
+[PR110](https://github.com/nmetluk/whois-watcher/pull/110), code SHA
+`a9df16411ed697a5bd310cd767b1a8f4b6ea51e1`:
+[full CI48668227543](https://github.com/nmetluk/whois-watcher/actions/runs/48668227543)
+SUCCESS:2140 backend (352.76s),392 frontend, PG/Redis/migrations,
+Ruff/Black/mypy/lint0/types/build/icons. Actual CI Node22.23.5/npm10.9.9.
+[Handoff48668227593](https://github.com/nmetluk/whois-watcher/actions/runs/48668227593)
+SUCCESS. Все3 required checks exact code SHA зелёные.
+
+PR переведён в ready после code CI; CLI submit проверил code SHA и записал
+in_review/PR/session/validated_head_sha. Следующий коммит только status/evidence;
+его полный final-head CI проверяется отдельно, повторный submit ради status SHA
+не выполняется. Итоговый exact final SHA и ссылки CI публикуются в Issue109/PR
+до передачи архитектору, без дополнительного product изменения.
+
+Архитектор также подтвердил зелёный baseline main bae8430: CI48666966110,
+2140backend/380frontend, Handoff48666966082, все3checks SUCCESS. Это baseline,
+не заменяющий текущий code/final CI.

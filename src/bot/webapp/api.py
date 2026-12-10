@@ -496,7 +496,10 @@ async def bulk_actions(request: web.Request) -> web.Response:
     except ValueError:
         return web.json_response({"error": "invalid_payload"}, status=400)
     try:
-        batch = BulkRequest.parse(data, get_limits())
+        limits = request.config_dict.get(WEBAPP_LIMITS)
+        if limits is None:
+            limits = get_limits()
+        batch = BulkRequest.parse(data, limits)
     except BulkValidationError as exc:
         return web.json_response({"error": exc.code}, status=exc.status)
     try:

@@ -1,7 +1,7 @@
 ---
 id: TASK-0136
 title: WebApp bulk: фактический count и строгий payload
-status: in_review
+status: claimed
 milestone: webapp-audit-followup
 adr: ""
 area: code

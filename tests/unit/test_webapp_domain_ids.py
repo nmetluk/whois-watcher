@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.bot import webhook
 from src.bot.webapp import api
 from src.bot.webapp.dependencies import WEBAPP_USER
+from src.config.limits import Limits
 from src.config.settings import Settings
 from src.db.repositories import DomainRepository, GroupRepository
 from src.utils.database_ids import MAX_ID, parse_id, valid_id
@@ -61,7 +62,13 @@ async def test_repository_id_guards_never_execute_sql(value):
 
 @pytest.fixture
 async def boundary(monkeypatch, request):
-    mounted = request.param
+    options = request.param if isinstance(request.param, dict) else {"mounted": request.param}
+    mounted = options["mounted"]
+    app_limits = Limits(webapp_bulk_max_ids=options.get("app_cap", 200))
+    global_limits = Limits(webapp_bulk_max_ids=options.get("global_cap", 200))
+    monkeypatch.setattr(
+        api, "get_limits", create_autospec(api.get_limits, return_value=global_limits)
+    )
     user = make_user()
     domains = create_autospec(DomainRepository, instance=True)
     groups = create_autospec(GroupRepository, instance=True)
@@ -91,6 +98,17 @@ async def boundary(monkeypatch, request):
     )
     bot = Bot("123:TEST")
     if mounted:
+        public_factory = api.create_webapp_app
+
+        def configured_app(*, settings, limits=None):
+            # Keep the real webhook root; configure its subapp via the public argument.
+            return public_factory(
+                settings=settings, limits=app_limits if limits is None else limits
+            )
+
+        monkeypatch.setattr(
+            api, "create_webapp_app", create_autospec(public_factory, side_effect=configured_app)
+        )
         app = webhook.create_app(
             bot=bot, dp=Dispatcher(), settings=settings, redis=create_autospec(Redis, instance=True)
         )
@@ -99,7 +117,7 @@ async def boundary(monkeypatch, request):
         app.on_cleanup.clear()
         prefix = "/api/webapp"
     else:
-        app = api.create_webapp_app(settings=settings)
+        app = api.create_webapp_app(settings=settings, limits=app_limits)
         prefix = ""
     try:
         async with TestClient(TestServer(app)) as client:

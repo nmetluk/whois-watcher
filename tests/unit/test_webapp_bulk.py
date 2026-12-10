@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.webapp import api
+from src.bot.webapp.dependencies import WEBAPP_LIMITS, WEBAPP_USER
 from src.config.limits import Limits
 from src.services.audit import audit as audit_helper
 from src.services.webapp_bulk import BulkRequest, BulkValidationError
@@ -73,10 +74,11 @@ BAD_REQUESTS = [
 ]
 
 
-@pytest.mark.parametrize("boundary", [False, True], indirect=True)
-async def test_invalid_requests_stop_before_business_session(boundary, monkeypatch):
+@pytest.mark.parametrize(
+    "boundary", [{"mounted": False, "app_cap": 2}, {"mounted": True, "app_cap": 2}], indirect=True
+)
+async def test_invalid_requests_stop_before_business_session(boundary):
     client, prefix, tx, _, _, _ = boundary
-    monkeypatch.setattr(api, "get_limits", lambda: Limits(webapp_bulk_max_ids=2))
     for payload, code in BAD_REQUESTS:
         response = await client.post(prefix + "/bulk", json=payload)
         assert response.status == 400 and await response.json() == {"error": code}
@@ -174,6 +176,7 @@ async def test_cancellation_is_not_converted_to_503(monkeypatch):
 
     request = create_autospec(web.Request, instance=True)
     request.__getitem__.return_value = make_user()
+    request.config_dict = {WEBAPP_LIMITS: Limits()}
     request.json.return_value = {"action": "delete", "ids": [1]}
     domains = create_autospec(DomainRepository, instance=True)
     domains.bulk_remove_by_ids.side_effect = asyncio.CancelledError
@@ -217,3 +220,61 @@ async def test_batch_repository_invalid_guards_and_empty_without_sql():
     assert await groups.bulk_attach(17, 7, []) == 0
     session.execute.assert_not_awaited()
     session.flush.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    "boundary",
+    [
+        {"mounted": mounted, "app_cap": active, "global_cap": fallback}
+        for mounted in [False, True]
+        for active, fallback in [(1, 200), (200, 1)]
+    ],
+    indirect=True,
+)
+async def test_public_factory_active_bulk_limits_override_global_both_directions(boundary):
+    client, prefix, tx, domains, _, sql = boundary
+    domains.bulk_remove_by_ids.return_value = 0
+    response = await client.post(prefix + "/bulk", json={"action": "delete", "ids": [1, 2]})
+    if api.get_limits.return_value.webapp_bulk_max_ids == 200:
+        assert response.status == 413
+        assert await response.json() == {"error": "batch_too_large"}
+        tx.assert_not_called()
+        sql.execute.assert_not_awaited()
+        domains.bulk_remove_by_ids.assert_not_awaited()
+        api.audit.assert_not_awaited()
+    else:
+        assert response.status == 200
+        assert await response.json() == {
+            "ok": True,
+            "action": "delete",
+            "processed": 0,
+            "errors": [],
+        }
+        domains.bulk_remove_by_ids.assert_awaited_once_with(17, (1, 2))
+        tx.assert_called_once()
+        api.audit.assert_awaited_once()
+    api.get_limits.assert_not_called()
+
+
+async def test_bulk_global_fallback_only_without_application_limits(monkeypatch):
+    from aiohttp.test_utils import TestClient, TestServer
+
+    @web.middleware
+    async def identity(request, handler):
+        request[WEBAPP_USER] = make_user()
+        return await handler(request)
+
+    app = web.Application(middlewares=[identity])
+    app.router.add_post("/bulk", api.bulk_actions)
+    fallback = create_autospec(api.get_limits, return_value=Limits(webapp_bulk_max_ids=1))
+    monkeypatch.setattr(api, "get_limits", fallback)
+    tx, audit = create_autospec(api.get_session), create_autospec(audit_helper)
+    monkeypatch.setattr(api, "get_session", tx)
+    monkeypatch.setattr(api, "audit", audit)
+    async with TestClient(TestServer(app)) as client:
+        response = await client.post("/bulk", json={"action": "delete", "ids": [1, 2]})
+        assert response.status == 413
+        assert await response.json() == {"error": "batch_too_large"}
+    fallback.assert_called_once_with()
+    tx.assert_not_called()
+    audit.assert_not_awaited()

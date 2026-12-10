@@ -1101,3 +1101,16 @@ API rate budgets/failure policy F08 (TASK-0142) и порядок security refre
 fixes. Схему/outbox и приоритеты аудитор самостоятельно не выбирает.
 ACTIVE/план/приёмка этапа не меняются; review/merge и следующие назначения —
 за архитектором. Production/внешние системы не проверялись и не менялись.
+
+## Открытый design gate TASK-0138 — 2026-12-10
+
+Исполнитель подготовил **proposed**, не accepted
+[ADR047](../docs/decisions.md#047-durable-whois-check-intent-на-dbqueue-boundary-task-0138)
+и [конкретное schema/protocol proposal](../docs/outbox-design.md).
+Требуется архитектурное решение в Issue #95/draft PR по per-subscription intent
+без coalescing; completion=cache success/error+SQL receipt (не Telegram delivery);
+FK cancellation/retention7d/no historical backfill; epoch/lease fencing и
+минимальным worker hooks; выравниванию bot Wishlist и сохранению W при failed
+move, coverage bot download и UX/migration/test boundaries. Реализация,
+миграция и закрытие F04 ещё не выполнялись. Task остаётся claimed; очередь и
+ACTIVE не меняются. Точные ссылки PR/session/CI фиксируются при публикации.

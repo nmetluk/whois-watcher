@@ -2046,3 +2046,56 @@ relay/TCI отдавал легитимный «No entries found», парсер
   остаётся; сложность та же. Отвергнуто: владелец требует always-live.
 - **Хранить флаг is_free в схеме** — миграция ради предиката, который
   выводится из существующих полей. Не нужно.
+
+## 047. Durable WHOIS check intent на DB↔queue boundary (TASK-0138)
+
+**Статус: proposed / на архитектурном review, 2026-12-10.**
+Номер проверен на main `2c1a17e549ad000322d4782dd94ad7106fd9e1a5`: последний
+принятый ADR046. Это **не** разрешение первой миграции/реализации и не закрытие
+F04. [Task](../handoff/tasks/TASK-0138-webapp-queue-commit-boundary.md),
+[Issue #95](https://github.com/nmetluk/whois-watcher/issues/95).
+
+### Проблема и рекомендуемый вариант
+
+Subscription/cache writes и Redis enqueue не имеют общей транзакции:
+DomainService/WebApp Wishlist/bot Wishlist enqueue до get_session commit,
+bot download enqueue через create_task после commit без durable recovery.
+ARQ None означает dedup/существующий job **или result**, не доказанную работу.
+
+Предлагается одна минимальная whois_check_intents таблица, FK к конкретной
+tracked/Wishlist subscription и parent cache, stage в той же AsyncSession,
+никакого Redis до commit. Без cross-intent coalescing: разные подписки/новые
+создания имеют разные UUID, duplicate existing subscription не создаёт intent.
+Publisher на существующем ARQ worker делает bounded SKIP LOCKED claim, lease/
+epoch CAS, EVAL/job publication **после** SQL commit, затем reconciliation.
+Job ID стабилен внутри dispatch epoch; kept result/None не заменяют SQL receipt.
+
+Завершение — фактическая WHOIS-попытка с cache success **или WhoisError** и
+receipt в одной SQL transaction, не только accepted queue job. Worker skip,
+crash/timeout до receipt и Redis data loss/expiry восстанавливаются; late
+publisher/consumer fencing не затирает новый claim. После receipt Telegram
+fanout остаётся best-effort, exactly-once lookup/notification не обещается.
+
+### Конкретика для gate
+
+Полный [design](outbox-design.md) содержит DDL/constraints/indexes/FK deletion,
+полную caller matrix (включая /download, /list read-only и direct exceptions),
+DI/signatures, states/crash matrix, actual Job/None/result handling, publisher/
+consumer/retention/наблюдаемость, API/bot UX и PostgreSQL/Redis test plan.
+
+Предлагаемые совместимые решения: прежние wire statuses/counts; bot Wishlist
+выравнивается с WebApp на parent/duplicate-before-limit/новую warm проверку;
+failed move сохраняет W. API admission TASK-0142 остаётся до transaction и
+не обходится ради pending. Intent cancellation при unsubscribe/user deletion,
+parent cache RESTRICT/pinning, terminal retention7d. Нет historical backfill;
+новая гарантия начинается после cutover всех обновлённых producers.
+
+Baseline migration head прочитан командой alembic heads:
+`20261206_mute_ip_same_ns`. Новая revision/DDL не исполнялись. Будущий downgrade
+должен отказать при nonterminal backlog; rollback binary с потерей intent не
+предлагается. Production rollout требует отдельного поручения и backup gate.
+
+**На review:** completion/coverage, schema/cancellation/no-backfill,
+epoch/receipt protocol и minimal worker hooks, warm Wishlist/move semantics,
+UX/migration/test boundaries. До письменного решения в Issue/PR task claimed,
+PR draft, product/schema/tests/config/scripts/locks/workflows не меняются.

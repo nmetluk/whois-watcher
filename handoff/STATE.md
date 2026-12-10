@@ -5,9 +5,35 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-10 · TASK-0142 / PR #94 принят и слит (`b734504`), CLI done подтвердил merge. F08 закрыт в коде main; назначена TASK-0138 / Issue #95, только фаза1 ADR/schema proposal. Production не обновлялся.
+**Обновлено:** 2026-12-10 · TASK-0138 / draft PR #96 рассмотрена на design gate. Основные решения согласованы, P2 download pacing и cancellation clarification требуют docs revision. Схема/миграция/implementation пока не разрешены; F04 open, production не обновлялся.
 
-## Текущее назначение после API limiter — 2026-12-10
+## Текущее review фазы1 TASK-0138 — 2026-12-10
+
+- Проверен docs head `ebb4cf607f84639bc422c6ac35f09bb471a58450`: ровно6
+  docs/handoff files, draft/claimed/proposed/no validated_head_sha сохранены.
+  Exact-head baseline CI1991 backend/337 frontend, PostgreSQL/Redis/lint/
+  types/build/Handoff зелёные; локально handoff validate/diff check прошли.
+  [Review](https://github.com/nmetluk/whois-watcher/pull/96#pullrequestreview-6282255119),
+  [отчёт](../docs/sessions/2026-12-10_architect-review-task-0138-design.md).
+- В принципе согласованы per-subscription/no-coalescing, completion=actual
+  attempt+cache/receipt atomic commit (success или WhoisError), FK opt-out/
+  RESTRICT/retention7d/no historical backfill, epoch/lease fencing/minimal
+  hooks, все transactional bot/download paths/Wishlist alignment/failed move,
+  честный pending и opt-in503commit_unknown без request-history table.
+  TASK-0142 admission остаётся отдельно до DB, Telegram durability вне scope.
+- P2: due timestamps с offsets1s при tick5s выпускаются одновременно, outgoing
+  Job имеет только _expires. Нужен конкретный persisted batch/eligibility plan
+  и schema/transitions/healthy tick/delayed commit/restart/reconcile test matrix.
+  Это static counterexample к proposed protocol, не runtime/prod incident.
+- Cancellation при commit uncertainty после cleanup пробрасывается исходным
+  CancelledError, не превращается в обычный503/CommitUnknownError. Уточнить
+  confirmed rollback/unknown commit/known commit+publisher failure/cancellation.
+- Продолжить только docs того же draft PR/claim/branch, обычный merge main,
+  новый session/current SHA CI и повторный gate. Не submit/in_review/done,
+  не code/schema/migration. F04 не закрыт; остальная очередь/гарантии/границы
+  сохранены. Основные решения повторно обсуждать не требуется.
+
+## Назначение после API limiter — 2026-12-10 (история)
 
 - Принят head `b5893cebeaf0b48afec860e24f5352052dae096c`, merge
   `b73450457fabb8fa5f86d6c4b2a29c4692f24c4c`. Exact-head CI1991 backend/

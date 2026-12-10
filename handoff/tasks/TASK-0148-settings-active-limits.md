@@ -1,13 +1,13 @@
 ---
 id: TASK-0148
 title: Settings: использовать активные Limits приложения
-status: open
+status: claimed
 milestone: webapp-audit-followup
 adr: ""
 area: code
 depends_on: [TASK-0105, TASK-0146]
-branch: ""
-owner: ""
+branch: task/0148-settings-active-limits
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-11

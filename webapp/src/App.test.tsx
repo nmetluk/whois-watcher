@@ -126,7 +126,7 @@ it('imports a real File from the menu and downloads actual authenticated CSV byt
  const {messages:m}=await import('./locales/ru');
  vi.stubGlobal('Telegram',{WebApp:{initData:'test-init-data'}});
  vi.mocked(fetchPortfolio).mockResolvedValue(portfolioPage());vi.mocked(fetchSettings).mockResolvedValue(userSettings());
- const create=vi.fn((_blob:Blob)=> 'blob:export');vi.stubGlobal('URL',Object.assign(URL,{createObjectURL:create,revokeObjectURL:vi.fn()}));
+ const create=vi.fn<(_blob: Blob) => string>(()=> 'blob:export');vi.stubGlobal('URL',Object.assign(URL,{createObjectURL:create,revokeObjectURL:vi.fn()}));
  const click=vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>{});
  vi.stubGlobal('fetch',vi.fn(async(path,init)=>{
   expect(init.headers['X-Telegram-Init-Data']).toBe('test-init-data');

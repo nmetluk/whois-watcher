@@ -1,5 +1,6 @@
-import { failure, presentError, type Failure } from '../lib/api-error';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { presentError } from '../lib/api-error';
+import { useCallback, useState } from 'react';
+import { useRead } from '../lib/useRead';
 import { Icon } from '../components/Icon';
 import { DomainRow } from '../components/DomainRow';
 import { useMessages } from '../locales';
@@ -8,7 +9,6 @@ import { fetchGroups } from '../lib/groups';
 import { initialListState, PAGE_SIZE, PORTFOLIO_FILTERS } from '../lib/portfolio';
 import type { ListState, PortfolioSort } from '../lib/portfolio';
 import type { WebAppDomain } from '../lib/api';
-import type { PortfolioItem } from '../lib/portfolio-contract';
 import type { Group } from '../lib/groups';
 interface Props {
   onOpenDomain: (domain: WebAppDomain) => void; onAdd: () => void;
@@ -20,28 +20,23 @@ export function ListScreen({ onOpenDomain, onAdd, group, onClearGroup, notice, s
   const [local, setLocal] = useState(initialListState);
   const st = state ?? local;
   const change = useCallback((value: ListState) => { if (onStateChange) onStateChange(value); else setLocal(value); }, [onStateChange]);
-  const [domains, setDomains] = useState<PortfolioItem[]>([]), [groups, setGroups] = useState<Group[]>([]);
-  const [total, setTotal] = useState<number | null>(null), [loading, setLoading] = useState(true), [error, setError] = useState<Failure>(false);
-  const requestId = useRef(0), clearRef = useRef(onClearGroup), loadedRef = useRef(onLoaded);
-  clearRef.current = onClearGroup; loadedRef.current = onLoaded;
-  const load = useCallback(async () => {
-    const id = ++requestId.current; setLoading(true); setError(false);
-    try {
-      const [res, all] = await Promise.all([fetchPortfolio({ filter: st.filter, q: st.query, sort: st.sort, limit: PAGE_SIZE, offset: st.offset, group: group?.id }), fetchGroups()]);
-      if (id !== requestId.current) return;
-      if (group && !all.some(g => g.id === group.id)) { clearRef.current?.(true); return; }
-      if (st.offset > 0 && st.offset >= res.total) {
-        change({ ...st, offset: Math.max(0, Math.ceil(res.total / PAGE_SIZE) - 1) * PAGE_SIZE }); return;
-      }
-      setDomains(res.items); setGroups(all); setTotal(res.total);
-      loadedRef.current?.();
-    } catch (e: unknown) {
-      if (id !== requestId.current) return;
-      if (group && (e as {status?: number})?.status === 404) clearRef.current?.(true);
-      else { setError(failure(e)); }
-    } finally { if (id === requestId.current) setLoading(false); }
-  }, [st, group?.id, change]);
-  useEffect(() => { void load(); return () => { requestId.current++; }; }, [load]);
+  const groupId = group?.id;
+  const fetcher = useCallback(async () => {
+    const [res, groups] = await Promise.all([fetchPortfolio({ filter: st.filter, q: st.query, sort: st.sort, limit: PAGE_SIZE, offset: st.offset, group: groupId }), fetchGroups()]);
+    return { res, groups };
+  }, [st, groupId]);
+  const received = useCallback((value: { res: Awaited<ReturnType<typeof fetchPortfolio>>; groups: Group[] }) => {
+    if (groupId && !value.groups.some(g => g.id === groupId)) { onClearGroup?.(true); return; }
+    if (st.offset > 0 && st.offset >= value.res.total) {
+      change({ ...st, offset: Math.max(0, Math.ceil(value.res.total / PAGE_SIZE) - 1) * PAGE_SIZE }); return;
+    }
+    onLoaded?.();
+  }, [groupId, st, change, onClearGroup, onLoaded]);
+  const rejected = useCallback((reason: unknown) => {
+    if (groupId && (reason as { status?: number })?.status === 404) onClearGroup?.(true);
+  }, [groupId, onClearGroup]);
+  const { data, loading, error, retry: load } = useRead(fetcher, received, rejected);
+  const domains = data?.res.items ?? [], groups = data?.groups ?? [], total = data?.res.total ?? null;
   const currentGroup = groups.find(g => g.id === group?.id);
   const filtered = !!st.query.trim() || st.filter !== 'all' || !!group;
   return <><div className="tg-search-sticky"><div className="tg-search"><Icon name="search" /><input aria-label={m.portfolioSearch} placeholder={m.portfolioSearch} value={st.query} onChange={e => change({ ...st, query: e.target.value, offset: 0 })} /></div>

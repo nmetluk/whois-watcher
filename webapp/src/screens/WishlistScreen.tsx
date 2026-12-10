@@ -1,29 +1,23 @@
-import { failure, presentError, type Failure } from '../lib/api-error';
-import { useEffect, useRef, useState } from 'react';
+import { presentError, type Failure } from '../lib/api-error';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { addWish, fetchWishlist, removeWish } from '../lib/wishlist';
-import type { Wish, WishPage } from '../lib/wishlist';
+import type { Wish } from '../lib/wishlist';
+import { useRead } from '../lib/useRead';
 import { useMessages } from '../locales';
 
 export function WishlistScreen() {
   const m = useMessages();
-  const [page, setPage] = useState<WishPage | null>(null);
-  const [offset, setOffset] = useState(0), [retry, setRetry] = useState(0);
-  const [loading, setLoading] = useState(true), [loadError, setLoadError] = useState<Failure>(false);
+  const [offset, setOffset] = useState(0);
   const [rateFailure,setRateFailure]=useState<Failure>(false);
   const [domain, setDomain] = useState(''), [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<'added'|'already_wishlist'|null>(null);
   const [pending, setPending] = useState(false), [confirm, setConfirm] = useState<Wish | null>(null);
-  const active = useRef(true), busy = useRef(false), generation = useRef(0);
-  useEffect(() => {
-    active.current = true; const id = ++generation.current; setLoading(true); setLoadError(false);
-    fetchWishlist(offset).then(value => {
-      if (!active.current || id !== generation.current) return;
-      if (offset > 0 && !value.items.length) { setOffset(Math.max(0, offset - 50)); return; }
-      setPage(value);
-    }).catch((e) => { if (active.current && id === generation.current) setLoadError(failure(e)); })
-      .finally(() => { if (active.current && id === generation.current) setLoading(false); });
-    return () => { active.current = false; generation.current++; };
-  }, [offset, retry]);
+  const active = useRef(true), busy = useRef(false);
+  const fetcher = useCallback(() => fetchWishlist(offset), [offset]);
+  const { data: page, loading, error: loadError, retry } = useRead(fetcher, value => {
+    if (offset > 0 && !value.items.length) setOffset(Math.max(0, offset - 50));
+  });
+  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   function errorMessage() {
     if (error === 'limit_reached') return m.wishLimit;
     if (error === 'queue_unavailable') return m.wishQueue;
@@ -41,7 +35,7 @@ export function WishlistScreen() {
         const response = await addWish(domain);
         if (active.current) { setResult(response.status); setDomain(''); }
       }
-      if (active.current) { setConfirm(null); if (offset) setOffset(0); else setRetry(v => v + 1); }
+      if (active.current) { setConfirm(null); if (offset) setOffset(0); else retry(); }
     } catch (e: unknown) {
       if (active.current) { const failure = e as {status?:number;message?:string}; setRateFailure({reason:e}); setError(failure.status === 401 ? 'auth' : failure.message || 'error'); }
     } finally { busy.current = false; if (active.current) setPending(false); }
@@ -50,7 +44,7 @@ export function WishlistScreen() {
     <form className="tg-card group-form" onSubmit={event => {event.preventDefault(); void write();}}><fieldset disabled={pending}><label>{m.wishName}<input value={domain} onChange={event => {setDomain(event.target.value);setError(null);setRateFailure(false);}} autoCapitalize="none" autoCorrect="off" /></label><button className="pv-btn pv-btn-primary" type="submit">{pending ? m.wishPending : m.wishAdd}</button></fieldset></form>
     {error && <p role="alert">{presentError(rateFailure,m,errorMessage())}</p>}{result && <p role="status">{result === 'added' ? m.wishAdded : m.wishDuplicate}</p>}
     {loading && <p role="status">{m.wishLoading}</p>}
-    {loadError && <p role="alert">{presentError(loadError,m,m.wishLoadError)} <button className="pv-btn" disabled={pending} onClick={() => setRetry(v => v+1)}>{m.groupRetry}</button></p>}
+    {loadError && <p role="alert">{presentError(loadError,m,m.wishLoadError)} <button className="pv-btn" disabled={pending} onClick={() => retry()}>{m.groupRetry}</button></p>}
     {!loading && !loadError && page && <><p>{m.wishTotal}: {page.total}</p>{!page.items.length && <p>{m.wishEmpty}</p>}
       {page.items.map(item => <section key={item.id} className="tg-card group-card"><h3>{item.unicode}</h3>
         {item.isSubdomain && <p>{m.wishParent}: <b>{item.registrableDomain}</b></p>}

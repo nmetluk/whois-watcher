@@ -21,7 +21,7 @@ export function initTelegram(): { isTelegram: boolean } {
       tg.expand?.();
       tg.enableClosingConfirmation?.();
       _inited = true;
-    } catch {}
+    } catch { /* Telegram integration is optional in browser/unsupported clients. */ }
   }
   return { isTelegram: !!tg };
 }
@@ -51,7 +51,7 @@ export function setupBackButton(back: () => void, show: boolean) {
     } else {
       tg.BackButton.hide();
     }
-  } catch {}
+  } catch { /* Telegram integration is optional in browser/unsupported clients. */ }
 }
 
 export function setupMainButton(opts: { text?: string; onClick?: () => void; visible?: boolean }) {
@@ -69,7 +69,7 @@ export function setupMainButton(opts: { text?: string; onClick?: () => void; vis
       mb.onClick(opts.onClick);
     }
     mb.show();
-  } catch {}
+  } catch { /* Telegram integration is optional in browser/unsupported clients. */ }
 }
 
 export function haptic(type: 'success' | 'error' | 'warning' | 'light' | 'medium' | 'heavy' = 'success') {
@@ -80,5 +80,5 @@ export function haptic(type: 'success' | 'error' | 'warning' | 'light' | 'medium
     } else {
       tg?.HapticFeedback?.impactOccurred?.(type);
     }
-  } catch {}
+  } catch { /* Telegram integration is optional in browser/unsupported clients. */ }
 }

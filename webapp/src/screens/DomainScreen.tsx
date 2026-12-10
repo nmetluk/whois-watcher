@@ -13,7 +13,8 @@ import { Check } from '../components/Check';
 import { DomainGroupsPanel } from '../components/DomainGroupsPanel';
 import { statusOf, daysText } from '../lib/domain';
 import { DomainSettingsPanel } from '../components/DomainSettingsPanel';
-import { fetchDomain, addDomain } from '../lib/api';
+import { fetchDomain, addDomain, type WebAppDomain } from '../lib/api';
+import type { Group } from '../lib/groups';
 
 const BAD_FLAGS = ['clientHold', 'pendingDelete', 'redemptionPeriod'];
 
@@ -50,21 +51,25 @@ const Mono: React.FC<{children:React.ReactNode; size?:number}> = ({ children, si
   <span className="pv-mono" style={{ fontWeight: 400, fontSize: size }}>{children}</span>
 );
 
-export const DomainScreen: React.FC<any> = ({ d: initial, onBack: _onBack, toast, onOpenGroup }) => {
+type DomainProps = { d: WebAppDomain; onBack?: () => void; toast: (message: string, icon?: string) => void; onOpenGroup?: (group: Group) => void };
+export const DomainScreen: React.FC<DomainProps> = (props) => <DomainDetail key={props.d?.id} {...props} />;
+const DomainDetail: React.FC<DomainProps> = ({ d: initial, toast, onOpenGroup }) => {
   const m=useMessages();
   const [readError,setReadError]=useState<Failure>(false);
   const [tab, setTab] = useState('overview');
-  const [d, setD] = useState<any>(initial);
+  const [d, setD] = useState<WebAppDomain>(initial);
   const [showRaw, setShowRaw] = useState(false);
 
   const generation = React.useRef(0);
   const active = React.useRef(true);
+  const id = initial?.id, isWishlist = initial?.isWishlist;
   const reload = React.useCallback(() => {
-    if (!initial?.id || initial.id < 0 || initial.isWishlist) return;
-    const request = ++generation.current;setReadError(false);
-    fetchDomain(initial.id).then(value => { if (active.current && generation.current === request) setD(value); }).catch((e) => { if (active.current && generation.current === request) setReadError(failure(e)); });
-  }, [initial?.id, initial?.isWishlist, toast]);
-  useEffect(() => { active.current = true; setD(initial); reload(); return () => { active.current = false; generation.current++; }; }, [reload]);
+    if (!id || id < 0 || isWishlist) return;
+    const request = ++generation.current;
+    fetchDomain(id).then(value => { if (active.current && generation.current === request) setD(value); }).catch((e) => { if (active.current && generation.current === request) setReadError(failure(e)); });
+  }, [id, isWishlist]);
+  useEffect(() => { active.current = true; const epoch = generation; reload(); return () => { active.current = false; epoch.current++; }; }, [reload]);
+  const retry = () => { setReadError(false); reload(); };
 
   if (!d) return <NoData label="Домен не найден" icon="error" />;
   const s = statusOf(d);
@@ -87,12 +92,12 @@ export const DomainScreen: React.FC<any> = ({ d: initial, onBack: _onBack, toast
   };
 
   return <>
-    {readError && <p role="alert">{presentError(readError,m,m.readsError)} <button className="pv-btn" onClick={reload}>{m.retry}</button></p>}
+    {readError && <p role="alert">{presentError(readError,m,m.readsError)} <button className="pv-btn" onClick={retry}>{m.retry}</button></p>}
     <div className="tg-ctabs">
       {TABS.map(t => (
         <button key={t.id} className={'tg-ctab' + (tab === t.id ? ' active' : '')} onClick={() => setTab(t.id)}>
           <Icon name={t.icon} />{t.label}
-          {t.id === 'subs' && d.subCount > 0 && <span style={{ fontSize: 11, color: 'var(--pv-fg-subtle)' }}>{d.subCount}</span>}
+          {t.id === 'subs' && (d.subCount ?? 0) > 0 && <span style={{ fontSize: 11, color: 'var(--pv-fg-subtle)' }}>{d.subCount}</span>}
           {t.dot && <span className="tg-ctab-dot" style={{ background: t.dot }} />}
         </button>
       ))}
@@ -152,7 +157,7 @@ export const DomainScreen: React.FC<any> = ({ d: initial, onBack: _onBack, toast
         {(d.flags?.length ?? 0) > 0 && <div className="tg-card">
           <div className="tg-card-title"><Icon name="shield" />Статусы домена</div>
           <div style={{ padding: '4px 14px 14px', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {d.flags.map((f: string) => {
+            {d.flags?.map((f: string) => {
               const bad = BAD_FLAGS.includes(f);
               return <span key={f} className="tg-mini-tag" style={{ fontSize: 12, padding: '4px 10px', background: bad ? 'rgba(230,64,58,0.12)' : 'var(--pv-muted)', color: bad ? 'var(--pv-red)' : 'var(--pv-fg-body)' }}>{f}</span>;
             })}
@@ -234,7 +239,7 @@ export const DomainScreen: React.FC<any> = ({ d: initial, onBack: _onBack, toast
         )}
       </>)}
 
-      {tab === 'subs' && <SubsTab d={d} toast={toast} onTracked={reload} />}
+      {tab === 'subs' && <SubsTab key={d.id} d={d} toast={toast} onTracked={retry} />}
     </div>
   </>;
 };
@@ -246,7 +251,7 @@ const SubsTab: React.FC<any> = ({ d, toast, onTracked }) => {
 
   const subs: any[] = useMemo(() => d.subdomains || [], [d.subdomains]);
   const [busy, setBusy] = useState<string | null>(null);
-  useEffect(()=>{pending.current=false;setBusy(null);setWriteError(false);return()=>{epoch.current++;};},[d.id]);
+  useEffect(()=>{const token = epoch; return()=>{token.current++;};},[]);
   if (subs.length === 0) return <NoData label="Поддомены не найдены" icon="lan" hint="Поиск идёт через CT-логи crt.sh — запустите /subdomains в боте или подождите планового обхода." />;
   const track = (name: string) => {
     if(pending.current)return;pending.current=true;const request=epoch.current;setBusy(name);setWriteError(false);

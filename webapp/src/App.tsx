@@ -21,6 +21,8 @@ import type { WebAppDomain } from './lib/api';
 
 const TABS = [ { id: 'list', icon: 'language', label: 'tabDomains' }, { id: 'dashboard', icon: 'monitoring', label: 'tabDashboard' }, { id: 'calendar', icon: 'calendar_month', label: 'tabCalendar' }, { id: 'alerts', icon: 'notifications', label: 'tabAlerts' }, { id: 'more', icon: 'menu', label: 'tabMore' } ] as const;
 type TabId = typeof TABS[number]['id'];
+type MenuScreen = 'groups' | 'wishlist' | 'stats' | 'import' | 'settings' | 'add';
+type StackEntry = { type: 'domain'; id: number; d: WebAppDomain } | { type: MenuScreen };
 
 export default function App() {
   const messages = useMessages();
@@ -32,15 +34,15 @@ export default function App() {
   }, []);
   const [, setTheme] = useState<'light' | 'dark'>('light');
   const [listState, setListState] = useState<ListState>(initialListState);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const listScroll = useRef(0);
   const changeList = useCallback((state: ListState) => { listScroll.current = 0; setListState(state); }, []);
   const restoreListScroll = useCallback(() => { requestAnimationFrame(() => { if (bodyRef.current) bodyRef.current.scrollTop = listScroll.current; }); }, []);
   const [groupFilter, setGroupFilter] = useState<Group | null>(null);
   const [groupNotice, setGroupNotice] = useState(false);
   const [tab, setTab] = useState<TabId>('list');
-  const [stack, setStack] = useState<any[]>([]);
+  const [stack, setStack] = useState<StackEntry[]>([]);
   const [toastMsg, setToastMsg] = useState<{ msg: string; icon?: string } | null>(null);
-  const bodyRef = useRef<HTMLDivElement>(null);
   const [currentTheme, setCurrentTheme] = useState<'light' | 'dark'>('light');
 
   initTelegram();
@@ -54,11 +56,13 @@ export default function App() {
 
   useEffect(() => { setupBackButton(back, showBack); }, [showBack, back]);
 
-  const toast = useCallback((msg: string, icon = 'check_circle') => { setToastMsg({ msg, icon }); const w = window as any; clearTimeout(w.__t); w.__t = setTimeout(() => setToastMsg(null), 2200); }, []);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
+  const toast = useCallback((msg: string, icon = 'check_circle') => { setToastMsg({ msg, icon }); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToastMsg(null), 2200); }, []);
 
-  const push = (s: any) => { if (tab === 'list' && !top) listScroll.current = bodyRef.current?.scrollTop ?? 0; setStack(p => [...p, s]); if (bodyRef.current) bodyRef.current.scrollTop = 0; };
+  const push = (s: StackEntry) => { if (tab === 'list' && !top) listScroll.current = bodyRef.current?.scrollTop ?? 0; setStack(p => [...p, s]); if (bodyRef.current) bodyRef.current.scrollTop = 0; };
   const goTab = (t: TabId) => { setStack([]); setTab(t); };
-  const go = (opts: any) => { setStack([]); if (opts.tab) setTab(opts.tab); if (opts.screen) { setTab('more'); push({ type: opts.screen }); } if (opts.filter) { openList(opts.filter); } };
+  const go = (opts: { screen?: MenuScreen; tab?: TabId; filter?: PortfolioFilter }) => { setStack([]); if (opts.tab) setTab(opts.tab); if (opts.screen) { setTab('more'); push({ type: opts.screen }); } if (opts.filter) { openList(opts.filter); } };
 
   const openList = (filter: PortfolioFilter) => { setGroupFilter(null); setGroupNotice(false); changeList({ ...initialListState, filter }); goTab('list'); };
   const openGroup = (group: Group) => { changeList(initialListState); setGroupFilter(group); setGroupNotice(false); goTab('list'); };

@@ -8,8 +8,8 @@ area: infra
 depends_on: [TASK-0134, TASK-0140]
 branch: task/0141-webapp-eslint-gate
 owner: codex
-session: ""
-pr: ""
+session: docs/sessions/2026-12-10_task-0141-eslint-gate.md
+pr: https://github.com/nmetluk/whois-watcher/pull/100
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/99
 ---

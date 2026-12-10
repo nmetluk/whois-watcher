@@ -21,16 +21,19 @@ export function SettingsScreen() {
   const [saved, setSaved] = useState(false);
   const active = useRef(true);
   const submitting = useRef(false);
-  const load = useCallback(async () => {
-    setLoading(true); setError(null);setRateFailure(false);
-    try {
-      const value = await fetchSettings();
-      if (!active.current) return;
-      setData(value); setDraft(draftOf(value)); setSavedLanguage(value.language);
-    } catch (reason) { if (active.current) {setRateFailure(failure(reason));setError('load');} }
-    finally { if (active.current) setLoading(false); }
+  const generation = useRef(0);
+  const read = useCallback(() => {
+    const request = ++generation.current;
+    return fetchSettings().then(value => {
+      if (active.current && request === generation.current) { setData(value); setDraft(draftOf(value)); setSavedLanguage(value.language); }
+    }).catch(reason => {
+      if (active.current && request === generation.current) { setRateFailure(failure(reason)); setError('load'); }
+    }).finally(() => {
+      if (active.current && request === generation.current) setLoading(false);
+    });
   }, []);
-  useEffect(() => { active.current = true; void load(); return () => { active.current = false; }; }, [load]);
+  const load = () => { setLoading(true); setError(null); setRateFailure(false); return read(); };
+  useEffect(() => { active.current = true; const epoch = generation; void read(); return () => { active.current = false; epoch.current++; }; }, [read]);
 
   async function save(event: FormEvent) {
     event.preventDefault();

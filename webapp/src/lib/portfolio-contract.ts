@@ -29,13 +29,25 @@ function nullable<T>(value: unknown, read: (x: unknown) => T): T | null { return
 function displayDate(value: unknown): string { const text = str(value); if (!/^\d{2}\.\d{2}\.\d{4}$/.test(text)) bad(); const [d, m, y] = text.split('.').map(Number); const date = new Date(0); date.setUTCFullYear(y, m - 1, d); if (y < 1 || date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) bad(); return text; }
 function timestamp(value: unknown): string { const text = str(value); if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/.test(text) || !Number.isFinite(Date.parse(text))) bad(); return text; }
 // Python PortfolioQuery uses str.strip (including NEL/control separators, excluding BOM).
-const EDGE_SPACE = /^[\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$/gu;
+function stripQuery(text: string): string {
+  const space = (char: string) => {
+    const code = char.codePointAt(0)!;
+    return (code >= 9 && code <= 13) || (code >= 28 && code <= 32)
+      || code === 0x85 || code === 0xa0 || code === 0x1680
+      || (code >= 0x2000 && code <= 0x200a) || code === 0x2028
+      || code === 0x2029 || code === 0x202f || code === 0x205f || code === 0x3000;
+  };
+  let start = 0, end = text.length;
+  while (start < end && space(text[start])) start++;
+  while (end > start && space(text[end - 1])) end--;
+  return text.slice(start, end);
+}
 export function portfolioQuery(params: PortfolioRequest = {}): PortfolioQuery {
   const filter = str(params.filter ?? 'all').toLowerCase(), sort = str(params.sort ?? 'expiry').toLowerCase();
   if (!(PORTFOLIO_FILTERS as readonly string[]).includes(filter) || !['expiry', 'name', 'added', 'health'].includes(sort)) bad();
   const limit = positive(params.limit ?? 50), offset = count(params.offset ?? 0), group = params.group == null ? null : positive(params.group);
   if (limit > 200) bad();
-  return { q: str(params.q ?? '').replace(EDGE_SPACE, ''), filter: filter as PortfolioFilter, sort: sort as PortfolioSort, limit, offset, group };
+  return { q: stripQuery(str(params.q ?? '')), filter: filter as PortfolioFilter, sort: sort as PortfolioSort, limit, offset, group };
 }
 function readSsl(value: unknown): PortfolioSsl { const o = obj(value), grade = str(o.grade); if (!['A+', 'B', 'expired'].includes(grade)) bad(); return { issuer: str(o.issuer), validTo: displayDate(o.validTo), daysLeft: integer(o.daysLeft), grade: grade as PortfolioSsl['grade'], tls: nonempty(o.tls) }; }
 function readDns(value: unknown): PortfolioDns { const o = obj(value); return { a: list(o.a).map(str), aaaa: list(o.aaaa).map(str), ns: list(o.ns).map(str), provider: nullable(o.provider, str), asn: nullable(o.asn, integer), asnOrg: nullable(o.asnOrg, str), dnssec: bool(o.dnssec) }; }

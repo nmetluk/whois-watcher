@@ -2067,7 +2067,7 @@ tracked/Wishlist subscription и parent cache, stage в той же AsyncSession
 никакого Redis до commit. Без cross-intent coalescing: разные подписки/новые
 создания имеют разные UUID, duplicate existing subscription не создаёт intent.
 Publisher на существующем ARQ worker делает bounded SKIP LOCKED claim, lease/
-epoch CAS, EVAL/job publication **после** SQL commit, затем reconciliation.
+epoch CAS, ARQ job publication **после** SQL commit, затем reconciliation.
 Job ID стабилен внутри dispatch epoch; kept result/None не заменяют SQL receipt.
 
 Завершение — фактическая WHOIS-попытка с cache success **или WhoisError** и

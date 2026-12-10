@@ -2,48 +2,11 @@
   "task": "TASK-0145",
   "session_started": "2026-12-10",
   "checked_at_utc": "2026-12-10T21:00:51.174715+00:00",
-  "target_node": {
-    "version": "v22.24.0",
-    "date": "2026-12-07",
-    "files": [
-      "aix-ppc64",
-      "headers",
-      "linux-arm64",
-      "linux-armv7l",
-      "linux-ppc64le",
-      "linux-s390x",
-      "linux-x64",
-      "linux-x64-musl",
-      "osx-arm64-tar",
-      "osx-x64-pkg",
-      "osx-x64-tar",
-      "src",
-      "win-arm64-7z",
-      "win-arm64-zip",
-      "win-x64-7z",
-      "win-x64-exe",
-      "win-x64-msi",
-      "win-x64-zip",
-      "win-x86-7z",
-      "win-x86-exe",
-      "win-x86-msi",
-      "win-x86-zip"
-    ],
-    "npm": "10.9.9",
-    "v8": "12.4.254.21",
-    "uv": "1.51.0",
-    "zlib": "1.4",
-    "openssl": "3.5.10",
-    "modules": "127",
-    "lts": "Jod",
-    "security": true
-  },
   "node22_tarball_sha256": "3c50870c74752340f1413be9b5005f1b1d71dbbe8e1a890a9425568614a75b5b",
   "local_other": {
     "node": "26.0.0",
     "npm": "11.12.1"
   },
-  "target_npm": "10.9.9",
   "runtime_lock_entries_identical": [
     "react",
     "react-dom",
@@ -3364,6 +3327,7 @@
       }
     },
     "paths": {
+      "method": "npm explain; omitted-location cycle references resolved only by unique name+version in lock; actual absolute project root normalized to empty string",
       "nodes": {
         "node_modules/cross-spawn": {
           "name": "cross-spawn",
@@ -3373,9 +3337,9 @@
           "name": "eslint",
           "version": "10.4.1"
         },
-        "/private/tmp/ww-task-0145-executor/webapp": {
-          "name": null,
-          "version": null
+        "": {
+          "name": "webapp",
+          "version": "0.0.0"
         },
         "node_modules/@eslint-community/eslint-utils": {
           "name": "@eslint-community/eslint-utils",
@@ -3396,10 +3360,6 @@
         "node_modules/@typescript-eslint/type-utils": {
           "name": "@typescript-eslint/type-utils",
           "version": "8.60.1"
-        },
-        "": {
-          "name": "eslint",
-          "version": "10.4.1"
         },
         "node_modules/@eslint/js": {
           "name": "@eslint/js",
@@ -3485,66 +3445,48 @@
       "edges": [
         {
           "from": "",
-          "to": "node_modules/@babel/helper-module-transforms",
-          "type": "prod",
-          "spec": "^7.29.7"
-        },
-        {
-          "from": "",
-          "to": "node_modules/@eslint-community/eslint-utils",
-          "type": "prod",
-          "spec": "^4.8.0"
-        },
-        {
-          "from": "",
-          "to": "node_modules/update-browserslist-db",
-          "type": "prod",
-          "spec": "^1.2.3"
-        },
-        {
-          "from": "/private/tmp/ww-task-0145-executor/webapp",
           "to": "node_modules/@eslint/js",
           "type": "dev",
           "spec": "^10.0.1"
         },
         {
-          "from": "/private/tmp/ww-task-0145-executor/webapp",
+          "from": "",
           "to": "node_modules/@vitejs/plugin-react",
           "type": "dev",
           "spec": "^6.0.1"
         },
         {
-          "from": "/private/tmp/ww-task-0145-executor/webapp",
+          "from": "",
           "to": "node_modules/eslint",
           "type": "dev",
           "spec": "^10.3.0"
         },
         {
-          "from": "/private/tmp/ww-task-0145-executor/webapp",
+          "from": "",
           "to": "node_modules/eslint-plugin-react-hooks",
           "type": "dev",
           "spec": "^7.1.1"
         },
         {
-          "from": "/private/tmp/ww-task-0145-executor/webapp",
+          "from": "",
           "to": "node_modules/eslint-plugin-react-refresh",
           "type": "dev",
           "spec": "^0.5.2"
         },
         {
-          "from": "/private/tmp/ww-task-0145-executor/webapp",
+          "from": "",
           "to": "node_modules/typescript-eslint",
           "type": "dev",
           "spec": "^8.59.2"
         },
         {
-          "from": "/private/tmp/ww-task-0145-executor/webapp",
+          "from": "",
           "to": "node_modules/vite",
           "type": "dev",
           "spec": "^8.0.12"
         },
         {
-          "from": "/private/tmp/ww-task-0145-executor/webapp",
+          "from": "",
           "to": "node_modules/vitest",
           "type": "dev",
           "spec": "5.1.2"
@@ -3552,6 +3494,12 @@
         {
           "from": "node_modules/@babel/core",
           "to": "node_modules/@babel/helper-compilation-targets",
+          "type": "prod",
+          "spec": "^7.29.7"
+        },
+        {
+          "from": "node_modules/@babel/core",
+          "to": "node_modules/@babel/helper-module-transforms",
           "type": "prod",
           "spec": "^7.29.7"
         },
@@ -3674,6 +3622,18 @@
           "to": "node_modules/vite",
           "type": "peerOptional",
           "spec": "^6.0.0 || ^7.0.0 || ^8.0.0"
+        },
+        {
+          "from": "node_modules/browserslist",
+          "to": "node_modules/update-browserslist-db",
+          "type": "prod",
+          "spec": "^1.2.3"
+        },
+        {
+          "from": "node_modules/eslint",
+          "to": "node_modules/@eslint-community/eslint-utils",
+          "type": "prod",
+          "spec": "^4.8.0"
         },
         {
           "from": "node_modules/eslint",
@@ -6141,6 +6101,7 @@
       }
     },
     "paths": {
+      "method": "npm explain; omitted-location cycle references resolved only by unique name+version in lock; actual absolute project root normalized to empty string",
       "nodes": {
         "node_modules/baseline-browser-mapping": {
           "name": "baseline-browser-mapping",
@@ -6154,10 +6115,6 @@
           "name": "update-browserslist-db",
           "version": "1.4.0"
         },
-        "": {
-          "name": "eslint",
-          "version": "10.16.0"
-        },
         "node_modules/@babel/helper-compilation-targets": {
           "name": "@babel/helper-compilation-targets",
           "version": "7.29.7"
@@ -6170,9 +6127,9 @@
           "name": "eslint-plugin-react-hooks",
           "version": "7.1.1"
         },
-        "/private/tmp/ww-task-0145-executor/webapp": {
-          "name": null,
-          "version": null
+        "": {
+          "name": "webapp",
+          "version": "0.0.0"
         },
         "node_modules/@babel/helper-module-transforms": {
           "name": "@babel/helper-module-transforms",
@@ -6274,66 +6231,48 @@
       "edges": [
         {
           "from": "",
-          "to": "node_modules/@babel/helper-module-transforms",
-          "type": "prod",
-          "spec": "^7.29.7"
-        },
-        {
-          "from": "",
-          "to": "node_modules/@eslint-community/eslint-utils",
-          "type": "prod",
-          "spec": "^4.8.0"
-        },
-        {
-          "from": "",
-          "to": "node_modules/update-browserslist-db",
-          "type": "prod",
-          "spec": "^1.4.0"
-        },
-        {
-          "from": "/private/tmp/ww-task-0145-executor/webapp",
           "to": "node_modules/@eslint/js",
           "type": "dev",
           "spec": "^10.0.1"
         },
         {
-          "from": "/private/tmp/ww-task-0145-executor/webapp",
+          "from": "",
           "to": "node_modules/@vitejs/plugin-react",
           "type": "dev",
           "spec": "^6.0.1"
         },
         {
-          "from": "/private/tmp/ww-task-0145-executor/webapp",
+          "from": "",
           "to": "node_modules/eslint",
           "type": "dev",
           "spec": "^10.16.0"
         },
         {
-          "from": "/private/tmp/ww-task-0145-executor/webapp",
+          "from": "",
           "to": "node_modules/eslint-plugin-react-hooks",
           "type": "dev",
           "spec": "^7.1.1"
         },
         {
-          "from": "/private/tmp/ww-task-0145-executor/webapp",
+          "from": "",
           "to": "node_modules/eslint-plugin-react-refresh",
           "type": "dev",
           "spec": "^0.5.2"
         },
         {
-          "from": "/private/tmp/ww-task-0145-executor/webapp",
+          "from": "",
           "to": "node_modules/typescript-eslint",
           "type": "dev",
           "spec": "^8.75.0"
         },
         {
-          "from": "/private/tmp/ww-task-0145-executor/webapp",
+          "from": "",
           "to": "node_modules/vite",
           "type": "dev",
           "spec": "^8.4.2"
         },
         {
-          "from": "/private/tmp/ww-task-0145-executor/webapp",
+          "from": "",
           "to": "node_modules/vitest",
           "type": "dev",
           "spec": "5.1.2"
@@ -6341,6 +6280,12 @@
         {
           "from": "node_modules/@babel/core",
           "to": "node_modules/@babel/helper-compilation-targets",
+          "type": "prod",
+          "spec": "^7.29.7"
+        },
+        {
+          "from": "node_modules/@babel/core",
+          "to": "node_modules/@babel/helper-module-transforms",
           "type": "prod",
           "spec": "^7.29.7"
         },
@@ -6469,6 +6414,18 @@
           "to": "node_modules/baseline-browser-mapping",
           "type": "prod",
           "spec": "^2.11.37"
+        },
+        {
+          "from": "node_modules/browserslist",
+          "to": "node_modules/update-browserslist-db",
+          "type": "prod",
+          "spec": "^1.4.0"
+        },
+        {
+          "from": "node_modules/eslint",
+          "to": "node_modules/@eslint-community/eslint-utils",
+          "type": "prod",
+          "spec": "^4.8.0"
         },
         {
           "from": "node_modules/eslint",
@@ -7165,6 +7122,7 @@
   "engine_support_check": {
     "all_final_lock_engines_satisfy": [
       "22.22.2",
+      "22.23.5",
       "22.24.0"
     ],
     "method": "semver.satisfies on every lock node with engines.node; strict npm ci/peer and npm ls --all have no problems"
@@ -7173,5 +7131,52 @@
     "audit metadata dependency counts include the full graph even with omit=dev; use runtime tree/lock entries for runtime closure",
     "source/advisory metadata and ordinary bounded loopback smoke only; no PoC/load/external systems/Telegram/production",
     "session began 2026-12-10 Europe/Moscow; final report continued 2026-12-11"
-  ]
+  ],
+  "local_node22_release": {
+    "version": "v22.24.0",
+    "date": "2026-12-07",
+    "files": [
+      "aix-ppc64",
+      "headers",
+      "linux-arm64",
+      "linux-armv7l",
+      "linux-ppc64le",
+      "linux-s390x",
+      "linux-x64",
+      "linux-x64-musl",
+      "osx-arm64-tar",
+      "osx-x64-pkg",
+      "osx-x64-tar",
+      "src",
+      "win-arm64-7z",
+      "win-arm64-zip",
+      "win-x64-7z",
+      "win-x64-exe",
+      "win-x64-msi",
+      "win-x64-zip",
+      "win-x86-7z",
+      "win-x86-exe",
+      "win-x86-msi",
+      "win-x86-zip"
+    ],
+    "npm": "10.9.9",
+    "v8": "12.4.254.21",
+    "uv": "1.51.0",
+    "zlib": "1.4",
+    "openssl": "3.5.10",
+    "modules": "127",
+    "lts": "Jod",
+    "security": true
+  },
+  "node22_npm": "10.9.9",
+  "target_ci_node_major": 22,
+  "ci_code": {
+    "node": "22.23.5",
+    "npm": "10.9.9",
+    "head": "f4e547c0ecaddddee370f5a9daa7555cdd377b8f",
+    "run": "https://github.com/nmetluk/whois-watcher/actions/runs/48647453418",
+    "backend_passed": 2123,
+    "frontend_passed": 380,
+    "npm_ci_audit_known_records": 0
+  }
 }

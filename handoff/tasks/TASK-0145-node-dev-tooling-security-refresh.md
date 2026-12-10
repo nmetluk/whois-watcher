@@ -1,7 +1,7 @@
 ---
 id: TASK-0145
 title: Node dev tooling: security refresh и compatibility
-status: claimed
+status: in_review
 milestone: webapp-audit-followup
 adr: ""
 area: infra
@@ -12,6 +12,7 @@ session: docs/sessions/2026-12-11_task-0145-node-dev-tooling-security-refresh.md
 pr: https://github.com/nmetluk/whois-watcher/pull/104
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/103
+validated_head_sha: f4e547c0ecaddddee370f5a9daa7555cdd377b8f
 ---
 
 # TASK-0145 — Node dev tooling security refresh

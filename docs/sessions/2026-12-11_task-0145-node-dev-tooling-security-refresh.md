@@ -36,6 +36,9 @@ Baseline npm aggregate severity именно package entries:10moderate/7high/
 @eslint/config-array, typescript-eslint и5 @typescript-eslint packages —
 унаследованные via edges, не ещё8 disclosures. Inventory сохраняет raw via/
 source/url/range/CVE/GHSA и primary severity отдельно от aggregate npm severity.
+В compact npm explain graph циклические ссылки без location разрешаются только
+по уникальной паре name+version в lock, не принимаются за root webapp; фактический
+absolute project root нормализован в пустую location.
 
 npm omit-dev metadata по-прежнему содержит full dependency counts: их нельзя
 читать как245 runtime packages. Runtime closure —5 уникальных lock entries
@@ -90,7 +93,7 @@ scope, не доказательство отсутствия любых рис�
   argument quoting и способу использования API. Нынешний CI Linux, local macOS,
   но Windows contributors/tool callers возможны. Не выдаётся за browser/runtime
   RCE или невозможность эксплуатации вообще; применён upstream fixed range.
-- plugin-react→Babel helper-compilation-targets→browserslist→baseline mapping:
+- react-hooks→Babel core/helper-compilation-targets→browserslist→baseline mapping:
   untrusted custom stats/query/invalid input и cache growth prerequisites.
   Checked-in config не предоставляет внешний API к этим функциям, однако build
   inputs могут меняться в PR. Browser target по-прежнему es2020, не менялся вслед
@@ -189,3 +192,24 @@ VDS/fork routing/permissions/timeouts/concurrency/random ports/tmpfs/cache trust
 [PR #104](https://github.com/nmetluk/whois-watcher/pull/104). Code CI/submit/final
 SHA evidence публикуются перед архитектурным review; самостоятельно merge/done
 и следующие задачи не выполнять.
+
+## Published code CI / submit / evidence correction
+
+Code/validated head `f4e547c0ecaddddee370f5a9daa7555cdd377b8f`:
+[full CI success](https://github.com/nmetluk/whois-watcher/actions/runs/48647453418),
+[Handoff success](https://github.com/nmetluk/whois-watcher/actions/runs/48647453333).
+Реальный Linux CI Node **22.23.5**, npm **10.9.9** (existing cache/Node22 policy):
+npm ci reports0vulnerabilities, lint0, **380 tests**, tsc/build/icon gate success.
+Backend **2123 passed**, PostgreSQL/Redis/migrations/Ruff/Black/mypy зелёные.
+Local22.24 не подменяет этот CI22.23.5; engine predicate дополнительно проверен
+для22.23.5. [Issue evidence](https://github.com/nmetluk/whois-watcher/issues/103#issuecomment-7600463068).
+
+PR104 non-draft, canonical CLI submit проверил code SHA и записал in_review/
+validated_head_sha. В отдельном status/evidence commit исправлена attribution
+Browserslist→react-hooks/Babel и compaction npm explain cycle references: root
+не подставляется при отсутствующем location, пары name+version однозначно
+разрешены через lock, реальный absolute root нормализован. Raw advisory/fix
+counts и package-lock не менялись; это correction отчёта, не dependency/source
+adaptation. Полный CI конечного status SHA проверяется отдельно и публикуется
+в PR/Issue перед передачей архитектору; submit ради status SHA не повторяется.
+Самостоятельных merge/done/deploy/следующих задач нет.

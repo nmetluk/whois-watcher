@@ -208,6 +208,32 @@ post-commit create_task или компенсационного delete Redis job
 rollback: explicit retry дедуплицируется по persistent subscription, не создаёт
 новый I. Не обещать отличить commit-unknown от failed без отдельной проверки DB.
 
+### Неоднозначный DB commit — отдельный proposed error contract
+
+Рекомендуется для перечисленных writers небольшой opt-in
+`get_whois_mutation_session()` с тем же sessionmaker/repository S и обычным
+commit-on-exit, который отличает failure до commit/подтверждённый DB rollback
+от disconnect/timeout непосредственно во время commit. Не менять semantics
+остальных get_session callers. Невозможность rollback после disconnect не
+доказывает, что COMMIT не был выполнен сервером.
+
+Для неизвестного исхода вернуть503 `{"error":"commit_unknown"}`, **не**
+import_failed/«всё отменено» и не added/«проверка завершена». Новый code/локали
+явно требуют согласования этого gate: «Не удалось подтвердить сохранение;
+проверьте список или повторите действие вручную». Input/File остаются; никаких
+автоматических mutation retries или выдуманного import summary. Бот показывает
+тот же смысл без ложного success/rollback. При фактическом commit I существует
+и восстанавливается независимо от ответа; explicit retry использует прежние
+unique subscriptions/actual-created flag, поэтому не создаёт второй I.
+
+Не добавлять request-history/idempotency-log таблицу и не реконструировать
+исходные batch counters по текущему содержимому портфеля: это не доказательство
+исхода именно того batch. Confirmed DB failure по-прежнему rollback/import_failed;
+known durable commit + publisher failure — обычный stored pending, не этот code.
+Cancellation в commit-фазе также считается неизвестным исходом для вызывающего,
+если подтверждение не получено; при оборванном HTTP соединении ответ доставить
+нельзя, но server logs/последующий retry не должны объявлять «ничего не сохранено».
+
 ## 5. Publisher protocol / leases / реальные Job и None
 
 Publisher — новая bounded ARQ cron function, зарегистрирована в существующем
@@ -316,6 +342,7 @@ It cannot delete other subscribers' I or recreate removed subscriptions.
 | Boundary | Durable state / recovery |
 |---|---|
 | DB validation/flush/commit failure | T/W/C/I rollback; ни один publisher не видит I; import без successful counters |
+| DB commit reply disconnect/timeout | Typed commit_unknown, без утверждения rollback/success; если DB committed, I recovered; explicit retry дедуплицируется |
 | Commit success, producer dies до HTTP/message | I ready; tick/startup discovers; user explicit duplicate retry не создаёт второе I |
 | API admission Redis missing/down | TASK-0142 даёт503rate_limit_unavailable **до** business transaction; T/W/I отсутствуют. Это не publisher outage |
 | DI отсутствует до записи | Controlled queue_unavailable/no writes; не притворяться configured pending |
@@ -342,6 +369,7 @@ Wire statuses сохраняются, новые DTO поля **не предл�
 | Новая Wishlist subscription (в том числе warm) |201added: сохранён; фоновая проверка запрошена, completion не утверждается |
 | Wishlist duplicate |200already_wishlist без I; independent tracked membership не меняется |
 | Import | прежние added/added_pending/already_tracked/invalid/limit/duplicate counters; imported=sum трёх success, без обещания completed checks |
+| DB commit outcome неизвестен |503commit_unknown, RU/EN неопределённость/проверить список/explicit retry, без success counters |
 | Required DI/DB failure до durable commit |503 существующего controlled error class, rollback; input/File сохранён |
 | API rate admission429/503 | прежние typed codes/Retry-After/manual retry/state guards TASK-0142; outbox не обходит limiter |
 
@@ -410,6 +438,7 @@ limiter budgets, VDS/workflows/locks/icon assets и production orchestration.
 | Будущий deterministic test | Обязательное доказательство |
 |---|---|
 | Writer real PostgreSQL, commit+новый Session | T/W/I атомарны, FK/constraints/unique; warm/cold/duplicate/quota/IDN/PSL, concurrent same subscription |
+| Commit outcome unknown | Потерять ответ после реального COMMIT: rows/I существуют в новом Session, UI commit_unknown не rollback; retry не дублирует I. Отдельно confirmed rollback |
 | WebApp/bot/download/track_all import barriers | Первый stage успешен, второй DB fail→нет I/T/W из batch и нет Redis job; сохранить notes/flags/groups/independent Wishlist |
 | Publisher видимость | Barrier до writer commit: claim пуст; после commit принимает именно I; commit failure не публикуется |
 | Настоящий ARQ Job | enqueue returns Job, проверить job.info function/args, запуск consumer через настоящий Worker, SQL receipt из новой Session |

@@ -2097,5 +2097,6 @@ Baseline migration head прочитан командой alembic heads:
 
 **На review:** completion/coverage, schema/cancellation/no-backfill,
 epoch/receipt protocol и minimal worker hooks, warm Wishlist/move semantics,
-UX/migration/test boundaries. До письменного решения в Issue/PR task claimed,
+UX/migration/test boundaries и явный proposed commit_unknown contract
+(не fake rollback при потере ответа COMMIT). До письменного решения в Issue/PR task claimed,
 PR draft, product/schema/tests/config/scripts/locks/workflows не меняются.

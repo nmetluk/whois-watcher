@@ -64,7 +64,9 @@ production не выполнялись. `uv run --frozen alembic heads` (не up
    не удаляет Wishlist. Original DNS/SSL/email и subscription identity сохранены.
 5. Прежние statuses/import counters и честный pending UX. API admission503 до
    business write не меняется; publisher failure после commit — иной слой.
-   Дальнейшие touch list/migration/rollout/downgrade и deterministic test matrix
+   Неизвестный DB commit outcome предлагается отличать code commit_unknown и
+   честным RU/EN сообщением от confirmed rollback/publisher outage; новый code
+   требует этого gate, не реализован. Дальнейшие touch list/migration/rollout/downgrade и deterministic test matrix
    заданы конкретно, без схемы history/outbox для уведомлений.
 
 Все решения остаются proposed; открытые вопросы/ссылка добавлены в STATE без

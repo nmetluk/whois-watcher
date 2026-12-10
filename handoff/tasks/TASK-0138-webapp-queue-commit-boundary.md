@@ -218,3 +218,79 @@ deploy/self-merge и следующие задачи в первой фазе н
 CI с baseline migrations на synthetic DB допустим. Новые dev/CI
 миграции разрешаются только отдельным gate decision; будущий production
 deploy/migration всегда требует свежего проверенного pg_dump по AGENTS.md.
+
+
+## Архитектурный gate review фазы1 — 2026-12-10
+
+Рассмотрен [draft PR #96](https://github.com/nmetluk/whois-watcher/pull/96),
+docs head `ebb4cf607f84639bc422c6ac35f09bb471a58450`.
+[Решение/inline P2](https://github.com/nmetluk/whois-watcher/pull/96#pullrequestreview-6282255119),
+[отчёт](../../docs/sessions/2026-12-10_architect-review-task-0138-design.md).
+Основное направление согласовано, но **конкретный schema/protocol gate ещё
+не пройден**. Следующее действие — только docs revision того же draft PR.
+Существующие claim/ветку/PR сохранить, нового claim не делать; обычный merge
+свежего main. Task claimed, ADR proposed, submit/in_review/done пока нет.
+
+### Решения по пяти группам
+
+1. Per-subscription intent без cross-intent coalescing согласован. Completion
+   = actual WHOIS attempt success ИЛИ persisted WhoisError + cache/SQL receipt
+   в одной transaction; lock skip/Job/None/result не completion. Повтор lookup
+   допустим, fresh success/Telegram durability/exactly-once не обещаются.
+2. FK cancellation на unsubscribe/user erasure, parent RESTRICT/pinning,
+   terminal retention7d и отсутствие historical backfill согласованы. Явно
+   сохранить cutover-only ограничение старых NULL next_check_at; не добавлять
+   историческую catch-up миграцию молча.
+3. Epoch/token CAS/leases, stable per-epoch job IDs и reconciliation actual
+   Job/None/kept results, минимальные receipt/compare-delete hooks согласованы
+   как направление. Точные DDL/transitions обновить с учётом pacing P2 ниже;
+   полная схема ещё не разрешена для реализации/первой migration.
+4. Coverage всех transactional callers включая bot download обязателен.
+   Actual INSERT RETURNING IDs, bot Wishlist parent/duplicate-before-limit/
+   warm recheck и сохранение W при failed move согласованы. Direct exceptions
+   должны остаться явно недолговечными, без расширения subsystem/history.
+5. Прежние statuses/counters/честный pending UX согласованы. Opt-in
+   commit_unknown503 для неизвестного исхода DB COMMIT согласован: не fake
+   rollback/success, explicit retry через persistent subscription uniqueness,
+   без request-history table/реконструкции старых batch counters. Общий
+   get_session остальных callers не переписывать. TASK-0142 admission503
+   до business transaction не обходить. Additive migration/drain-safe
+   downgrade plan в целом согласован, но новая revision только после
+   повторного gate по конкретной исправленной схеме/протоколу.
+
+### Обязательная P2-корректировка download pacing
+
+В draft строка bot download сохраняет pacing1s только через persisted
+next_attempt_at=DB time+index*1s. Но publisher выбирает все due до LIMIT20
+каждые5s и публикует с concurrency4, без разнесённых ARQ eligibility scores.
+Например короткий commit на t+0.2, первый tick на t+5: offsets0…5s уже due,
+несколько разных parents становятся eligible одновременно. Долгий writer
+commit усиливает схлопывание. Нынешний _enqueue_checks_with_delay запускается
+после commit и использует _defer_by=index*1s.
+
+Нужен **один конкретный durable batch/eligibility protocol**: план первичного
+разнесения jobs после commit/наблюдения committed batch, достаточная persisted
+identity/позиция/anchor отдельно от mutable lease/retry next_attempt_at,
+однозначные concurrent publisher/restart/reconcile правила. Показать точные
+DDL/constraints/transitions, временную диаграмму для healthy5s tick и delayed
+commit и будущий deterministic test matrix. Не память/sleep/create_task.
+Это не новый глобальный лимит фактических lookup/новый SLA и не требование
+устранить весь overdue catch-up после остановки worker: сохранить объявленный
+первичный download defer contract. Конкретный вариант и изменение схемы снова
+на review до migration/code, не начинать implementation под видом уточнения.
+
+### Cancellation clarification
+
+Для disconnect/контролируемого timeout в commit-фазе commit_unknown допустим.
+Но CancelledError после необходимого cleanup должен пробрасываться как
+cancellation: не оборачивать его в обычный CommitUnknownError/не возвращать503,
+подавляя отмену. При неизвестном commit outcome допустим sanitized diagnostic
+context; оборванному запросу response не обещается. Разделить confirmed
+rollback, ambiguous commit, known commit+publisher failure и cancellation
+до/во время commit в протоколе и future tests. Никакого automatic replay.
+
+Новый review-fix session/docs + handoff/links/diff/hooks/current head full CI,
+ссылка в Issue95 и передача на повторный gate. Новых runnable tests/experiments/
+product changes/миграций в этой фазе по-прежнему нет. Baseline CI1991/337
+сохраняется. PR не мержится как готовая задача, F04 остаётся open. Production/
+external/load/deploy/self-merge и следующие задачи не назначены.

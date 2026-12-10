@@ -5,12 +5,21 @@
 
 ## Исполнителю
 
-Назначена **[TASK-0138 — DB↔queue boundary](tasks/TASK-0138-webapp-queue-commit-boundary.md)**,
-[Issue #95](https://github.com/nmetluk/whois-watcher/issues/95), **только фаза1:
-конкретный ADR/schema proposal до product changes**. TASK-0142 принят.
-Clean актуальный main/hooks/new claim --owner codex, отдельная ветка
-`task/0138-webapp-queue-commit-boundary`, один draft PR для всей задачи.
-Предыдущую ветку limiter/чужие checkout сохранить.
+Продолжается **[TASK-0138 — DB↔queue boundary](tasks/TASK-0138-webapp-queue-commit-boundary.md)**,
+[Issue #95](https://github.com/nmetluk/whois-watcher/issues/95), **фаза1 docs
+revision** в существующем [draft PR #96](https://github.com/nmetluk/whois-watcher/pull/96).
+Существующие claim/ветку `task/0138-webapp-queue-commit-boundary` сохранить;
+новый claim/ветку/PR не создавать. Интегрировать свежий main обычным merge.
+Task claimed в PR, ADR047 proposed, submit/in_review/done пока нет.
+
+[Design gate review](https://github.com/nmetluk/whois-watcher/pull/96#pullrequestreview-6282255119)
+согласовал основные пять групп решений, но конкретную схему/миграцию ещё не
+разрешил. Исправить P2: next_attempt_at=t+index*1s + tick5s/concurrency4
+схлопывает download pacing в пакет одновременно eligible jobs. Нужен один
+конкретный durable batch/eligibility plan с DDL/transitions/restart/test matrix.
+Также явно сохранить CancelledError как cancellation при commit uncertainty.
+Повторный gate review до любых product/schema changes; полный контракт ниже
+в task. Это не разрешение начать implementation.
 
 Целевая durable intent + eventual at-least-once гарантия уже утверждена.
 Сейчас подготовить proposed ADR047/design/session: полный caller inventory,

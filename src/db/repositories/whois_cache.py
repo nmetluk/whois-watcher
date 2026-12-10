@@ -22,6 +22,17 @@ class WhoisCacheRepository(BaseRepository):
         result = await self.session.get(WhoisCache, domain)
         return result
 
+    async def warm_targets(self, domains: Sequence[str]) -> set[str]:
+        """Same expiry-present policy as single add, including stale cached expiry."""
+        if not domains:
+            return set()
+        rows = await self.session.scalars(
+            select(WhoisCache.domain).where(
+                WhoisCache.domain.in_(domains), WhoisCache.expires_at.is_not(None)
+            )
+        )
+        return set(rows)
+
     async def cold_targets(self, domains: Sequence[str]) -> set[str]:
         """Existing ambiguous/cold rows, queried once for a download batch."""
         if not domains:

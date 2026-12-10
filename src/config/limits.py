@@ -29,6 +29,8 @@ class Limits(BaseSettings):
         extra="ignore",
     )
 
+    webapp_import_chunk_size: int = Field(200, ge=1, le=1000)
+
     whois_intent_diagnostics_seconds: int = Field(60, ge=1)
     whois_intent_health_repeat_seconds: int = Field(300, ge=1)
     whois_intent_health_failure_threshold: int = Field(10, ge=1)

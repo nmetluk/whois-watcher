@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, or_, select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from src.config.limits import Limits
 from src.db.models import UserDomain, WhoisCheckDownloadBatch, WhoisCheckIntent, Wishlist
@@ -152,11 +154,7 @@ class WhoisIntentRepository(BaseRepository):
         batch: WhoisCheckDownloadBatch | None = None,
         ordinal: int | None = None,
     ) -> UUID:
-        if subscription.id is None or subscription.id < 1:
-            raise ValueError("persisted subscription required")
-        parent = registrable_domain(subscription.domain)
-        if parent != subscription.registrable_domain:
-            raise ValueError("invalid subscription parent")
+        parent = self._subscription_parent(subscription)
         intent = WhoisCheckIntent(
             id=uuid4(),
             target_domain=parent,
@@ -170,6 +168,41 @@ class WhoisIntentRepository(BaseRepository):
         self.session.add(intent)
         await self.session.flush()
         return intent.id
+
+    @staticmethod
+    def _subscription_parent(subscription: UserDomain | Wishlist) -> str:
+        if subscription.id is None or subscription.id < 1:
+            raise ValueError("persisted subscription required")
+        parent = registrable_domain(subscription.domain)
+        if parent != subscription.registrable_domain:
+            raise ValueError("invalid subscription parent")
+        return parent
+
+    async def stage_tracked_many(
+        self, rows: Sequence[UserDomain], source: IntentSource
+    ) -> list[UUID]:
+        """Stage one intent per actual-created tracked subscription, no per-row flush.
+
+        Caller bounds chunk size and owns this session/transaction. Download's
+        header/ordinal protocol continues through its existing separate entrypoint.
+        """
+        if not rows:
+            return []
+        if source in ("bot_download", "webapp_wishlist", "bot_wishlist_add"):
+            raise ValueError("invalid tracked batch source")
+        values = [
+            {
+                "id": uuid4(),
+                "tracked_id": row.id,
+                "target_domain": self._subscription_parent(row),
+                "source": source,
+            }
+            for row in rows
+        ]
+        result = await self.session.scalars(
+            pg_insert(WhoisCheckIntent).values(values).returning(WhoisCheckIntent.id)
+        )
+        return list(result)
 
     async def stage_download(self, rows: list[UserDomain]) -> None:
         if not rows:

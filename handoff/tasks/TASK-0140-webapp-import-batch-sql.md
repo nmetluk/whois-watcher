@@ -1,17 +1,18 @@
 ---
 id: TASK-0140
 title: WebApp import: пакетные SQL операции
-status: open
+status: in_review
 milestone: webapp-audit-followup
 adr: ""
 area: code
 depends_on: [TASK-0134, TASK-0138]
-branch: ""
-owner: ""
-session: ""
-pr: ""
+branch: task/0140-webapp-import-batch-sql
+owner: codex
+session: docs/sessions/2026-12-10_task-0140-import-batch-sql.md
+pr: https://github.com/nmetluk/whois-watcher/pull/98
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/97
+validated_head_sha: 26bdf3b53545da2d23cf3fe27d099bf8abce8dab
 ---
 
 # TASK-0140 — WebApp import: пакетные SQL операции

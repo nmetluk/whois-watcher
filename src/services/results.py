@@ -71,6 +71,14 @@ class AddDomainResult:
     extra: dict[str, Any] = field(default_factory=dict)
 
 
+@dataclass(frozen=True, slots=True)
+class BatchAddResult:
+    """One input outcome, without loading display-only WHOIS data for import."""
+
+    normalized_domain: str
+    status: AddStatus
+
+
 # ---------------------------------------------------------------------------
 # DomainService.remove_for_user
 # ---------------------------------------------------------------------------

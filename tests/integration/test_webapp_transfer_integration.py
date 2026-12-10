@@ -105,7 +105,7 @@ async def test_import_export_committed_owner_rollback_and_roundtrip(real_db_sess
             )
             assert body["imported"] == 3 and body["total"] == 5
             queue.enqueue_job.assert_not_awaited()
-            original_stage = WhoisIntentRepository.stage_created
+            original_stage = WhoisIntentRepository.stage_tracked_many
             calls = 0
 
             async def fail_second(repository, *args, **kwargs):
@@ -117,7 +117,8 @@ async def test_import_export_committed_owner_rollback_and_roundtrip(real_db_sess
                 return result
 
             with monkeypatch.context() as scoped:
-                scoped.setattr(WhoisIntentRepository, "stage_created", fail_second)
+                scoped.setattr(WhoisIntentRepository, "stage_tracked_many", fail_second)
+                scoped.setattr(caps, "webapp_import_chunk_size", 1)
                 failed = await c.post(
                     "/import", json={"text": "first-rollback.com\nsecond-rollback.com"}
                 )

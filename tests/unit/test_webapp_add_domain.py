@@ -20,6 +20,7 @@ from src.db.models import User, UserDomain, WhoisCache
 from src.db.repositories import DomainRepository, WhoisCacheRepository
 from src.db.repositories.whois_intents import WhoisIntentRepository
 from src.services.results import AddStatus
+from src.utils.domains import registrable_domain
 from tests.webapp_helpers import admitted_limiter
 
 
@@ -29,8 +30,16 @@ def repositories(monkeypatch: pytest.MonkeyPatch):
     domain.count_by_user.return_value = 0
     domain.get_for_user.return_value = None
     domain.add_created.side_effect = lambda uid, name: UserDomain(id=1, user_id=uid, domain=name)
+    domain.bulk_existing_for_user.side_effect = lambda uid, names: {
+        name for name in names if domain.get_for_user.return_value is not None
+    }
+    domain.bulk_add_created.side_effect = lambda uid, names: [
+        UserDomain(id=i + 1, user_id=uid, domain=name, registrable_domain=registrable_domain(name))
+        for i, name in enumerate(names)
+    ]
     cache = create_autospec(WhoisCacheRepository, instance=True)
     cache.get.return_value = None
+    cache.warm_targets.return_value = set()
     queue = create_autospec(ArqRedis, instance=True)
 
     @asynccontextmanager
@@ -171,8 +180,8 @@ async def test_import_counts_added_pending_as_success(repositories):
         result = await response.json()
         assert result["imported"] == 2
         assert result["errors"] == []
-    assert domain.add_created.await_count == 2
-    assert api.WhoisIntentRepository.return_value.stage_created.await_count == 2
+    domain.bulk_add_created.assert_awaited_once_with(17, ["example.com", "example.net"])
+    api.WhoisIntentRepository.return_value.stage_tracked_many.assert_awaited_once()
     queue.enqueue_job.assert_not_awaited()
 
 

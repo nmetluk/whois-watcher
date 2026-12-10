@@ -23,7 +23,8 @@ from src.db.models import User, UserDomain, WhoisCache
 from src.db.repositories import DomainRepository, WhoisCacheRepository
 from src.db.repositories.whois_intents import WhoisIntentRepository
 from src.services import csv_io
-from src.services.results import AddDomainResult
+from src.services.results import BatchAddResult
+from src.utils.domains import registrable_domain
 from tests.webapp_helpers import admitted_limiter
 
 
@@ -51,6 +52,8 @@ def store(monkeypatch):
             id=len(rows) + 1,
             user_id=uid,
             domain=name,
+            registrable_domain=registrable_domain(name),
+            is_subdomain=name != registrable_domain(name),
             added_at=datetime.now(UTC),
             notify_expiry=True,
             notify_ns_change=False,
@@ -63,7 +66,25 @@ def store(monkeypatch):
         cache_rows.setdefault(name, WhoisCache(domain=name))
         return cache_rows[name]
 
+    async def bulk_add(uid, names):
+        return [
+            await add(uid, name) for name in names if name not in rows or rows[name].user_id != uid
+        ]
+
+    async def bulk_ensure(names):
+        for name in names:
+            await ensure(name)
+        return list(names)
+
     domains.add_created.side_effect = add
+    domains.bulk_add_created.side_effect = bulk_add
+    domains.bulk_existing_for_user.side_effect = lambda uid, names: {
+        name for name in names if name in rows and rows[name].user_id == uid
+    }
+    caches.bulk_ensure.side_effect = bulk_ensure
+    caches.warm_targets.side_effect = lambda names: {
+        name for name in names if name in cache_rows and cache_rows[name].expires_at is not None
+    }
     caches.get.side_effect = lambda name: cache_rows.get(name)
     caches.upsert.side_effect = ensure
     domains.iter_all_with_whois.side_effect = lambda uid: [
@@ -220,6 +241,7 @@ async def test_strict_json(store, payload):
             )
         ).status == 400
     store[0].add_created.assert_not_awaited()
+    store[0].bulk_add_created.assert_not_awaited()
 
 
 @pytest.mark.parametrize("kind", ["multipart", "json"])
@@ -251,28 +273,30 @@ async def test_record_cap_no_truncation_or_writes(store):
         )
         assert response.status == 413 and (await response.json())["error"] == "too_many_records"
     store[0].add_created.assert_not_awaited()
+    store[0].bulk_add_created.assert_not_awaited()
     store[3].enqueue_job.assert_not_awaited()
 
 
 @pytest.mark.parametrize("failure", ["intent", "db"])
 async def test_unexpected_error_rolls_back_whole_batch(store, failure):
-    domains, _, session, queue, rows, cache_rows, _ = store
+    domains, _, session, queue, rows, cache_rows, caps = store
+    caps[0] = Limits(max_domains_per_user=3, webapp_import_chunk_size=1)
     await domains.add_created(17, "existing.com")
     if failure == "intent":
-        api.WhoisIntentRepository.return_value.stage_created.side_effect = [
+        api.WhoisIntentRepository.return_value.stage_tracked_many.side_effect = [
             None,
             RuntimeError("SECRET SQL / credential"),
         ]
     else:
-        original = domains.add_created.side_effect
+        original = domains.bulk_add_created.side_effect
 
-        async def broken(uid, name):
-            await original(uid, name)
-            if name == "second.com":
+        async def broken(uid, names):
+            created = await original(uid, names)
+            if "second.com" in names:
                 raise RuntimeError("SECRET SQL / credential")
-            return rows[name]
+            return created
 
-        domains.add_created.side_effect = broken
+        domains.bulk_add_created.side_effect = broken
     async with client_for(queue) as c:
         response = await c.post("/api/webapp/import", json={"text": "first.com\nsecond.com"})
         assert response.status == 503
@@ -299,13 +323,12 @@ async def test_missing_queue_and_invalid_transport_no_writes(store):
             )
         ).status == 400
     store[0].add_created.assert_not_awaited()
+    store[0].bulk_add_created.assert_not_awaited()
 
 
 async def test_domain_service_invalid_status_is_counted(store, monkeypatch):
     service = create_autospec(api.DomainService, instance=True)
-    service.add_for_user.return_value = AddDomainResult(
-        status="invalid_domain", normalized_domain="example.com"
-    )
+    service.add_many_for_user.return_value = [BatchAddResult("example.com", "invalid_domain")]
     monkeypatch.setattr(
         api, "DomainService", create_autospec(api.DomainService, return_value=service)
     )
@@ -396,6 +419,7 @@ async def test_production_root_export_import_does_not_create_domain_from_note(st
     original.note = "memo" + separator + "unexpected.example.com"
     queue.enqueue_job.reset_mock()
     domains.add_created.reset_mock()
+    domains.bulk_add_created.reset_mock()
     async with client_for(queue) as c:
         response = await c.get("/api/webapp/export")
         assert response.status == 200
@@ -420,6 +444,7 @@ async def test_production_root_export_import_does_not_create_domain_from_note(st
     assert set(rows) == {"original.example.com"}
     assert original.note == "memo" + separator + "unexpected.example.com"
     domains.add_created.assert_not_awaited()
+    domains.bulk_add_created.assert_not_awaited()
     queue.enqueue_job.assert_not_awaited()
 
 
@@ -443,4 +468,4 @@ async def test_small_compressed_json_preserves_decoded_byte_cap_on_production_ro
         bad = await post("example.net\nx")
         assert bad.status == 413 and await bad.json() == {"error": "file_too_large"}
     assert list(rows) == ["example.com"]
-    domains.add_created.assert_awaited_once_with(17, "example.com")
+    domains.bulk_add_created.assert_awaited_once_with(17, ["example.com"])

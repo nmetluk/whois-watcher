@@ -1,0 +1,505 @@
+{
+  "tracked": {
+    "request": {
+      "limit": 2
+    },
+    "response": {
+      "items": [
+        {
+          "id": 7,
+          "name": "xn--e1afmkfd.xn--p1ai",
+          "unicode": "пример.рф",
+          "noData": false,
+          "isWishlist": false,
+          "registered": "10.12.2025",
+          "expires": "20.12.2026",
+          "updated": "09.12.2026",
+          "daysLeft": 10,
+          "registrar": "Fixture Registrar",
+          "registrarHost": null,
+          "flags": [
+            "clientHold"
+          ],
+          "ssl": {
+            "issuer": "Fixture CA",
+            "validTo": "30.12.2026",
+            "daysLeft": 20,
+            "grade": "A+",
+            "tls": "TLS 1.2"
+          },
+          "dns": {
+            "a": [
+              "192.0.2.1"
+            ],
+            "aaaa": [],
+            "ns": [
+              "ns.example.com"
+            ],
+            "provider": null,
+            "asn": 64512,
+            "asnOrg": null,
+            "dnssec": false
+          },
+          "email": {
+            "mx": "mx.example.com",
+            "hasMX": true,
+            "spf": true,
+            "dkim": true,
+            "dmarc": "reject"
+          },
+          "subCount": 3,
+          "groups": [
+            11
+          ],
+          "health": 46,
+          "notify": {
+            "expiry": true,
+            "ns": false,
+            "registrar": true,
+            "status": true
+          },
+          "cost": 0,
+          "addedAt": "10.12.2026",
+          "lastCheck": "10.12.2026"
+        },
+        {
+          "id": 8,
+          "name": "empty.example.com",
+          "unicode": "empty.example.com",
+          "noData": true,
+          "isWishlist": false,
+          "registered": null,
+          "expires": null,
+          "updated": null,
+          "daysLeft": null,
+          "registrar": null,
+          "registrarHost": null,
+          "flags": [],
+          "ssl": null,
+          "dns": null,
+          "email": null,
+          "subCount": 0,
+          "groups": [],
+          "health": 0,
+          "notify": {
+            "expiry": false,
+            "ns": false,
+            "registrar": true,
+            "status": false
+          },
+          "cost": 0,
+          "addedAt": "10.12.2026",
+          "lastCheck": "недавно"
+        }
+      ],
+      "total": 7,
+      "limit": 2,
+      "offset": 0,
+      "filter": "all",
+      "sort": "expiry",
+      "q": ""
+    }
+  },
+  "tracked_group": {
+    "request": {
+      "group": 11,
+      "q": " пример.рф ",
+      "sort": "health",
+      "limit": 2,
+      "offset": 2
+    },
+    "response": {
+      "items": [
+        {
+          "id": 7,
+          "name": "xn--e1afmkfd.xn--p1ai",
+          "unicode": "пример.рф",
+          "noData": false,
+          "isWishlist": false,
+          "registered": "10.12.2025",
+          "expires": "20.12.2026",
+          "updated": "09.12.2026",
+          "daysLeft": 10,
+          "registrar": "Fixture Registrar",
+          "registrarHost": null,
+          "flags": [
+            "clientHold"
+          ],
+          "ssl": {
+            "issuer": "Fixture CA",
+            "validTo": "30.12.2026",
+            "daysLeft": 20,
+            "grade": "A+",
+            "tls": "TLS 1.2"
+          },
+          "dns": {
+            "a": [
+              "192.0.2.1"
+            ],
+            "aaaa": [],
+            "ns": [
+              "ns.example.com"
+            ],
+            "provider": null,
+            "asn": 64512,
+            "asnOrg": null,
+            "dnssec": false
+          },
+          "email": {
+            "mx": "mx.example.com",
+            "hasMX": true,
+            "spf": true,
+            "dkim": true,
+            "dmarc": "reject"
+          },
+          "subCount": 3,
+          "groups": [
+            11
+          ],
+          "health": 46,
+          "notify": {
+            "expiry": true,
+            "ns": false,
+            "registrar": true,
+            "status": true
+          },
+          "cost": 0,
+          "addedAt": "10.12.2026",
+          "lastCheck": "10.12.2026"
+        }
+      ],
+      "total": 3,
+      "limit": 2,
+      "offset": 2,
+      "filter": "all",
+      "sort": "health",
+      "q": "пример.рф"
+    }
+  },
+  "wish_legacy": {
+    "request": {
+      "filter": "wish"
+    },
+    "response": {
+      "items": [
+        {
+          "id": -9,
+          "name": "denic.example.de",
+          "unicode": "denic.example.de",
+          "registrableDomain": "example.de",
+          "isSubdomain": true,
+          "isWishlist": true,
+          "isRegistered": null,
+          "noData": false,
+          "registered": null,
+          "expires": null,
+          "updated": null,
+          "daysLeft": null,
+          "registrar": null,
+          "flags": [
+            "connect"
+          ],
+          "lastCheck": "2026-12-10T12:00:00+00:00",
+          "lookupError": false,
+          "addedAt": "2026-12-10T12:00:00+00:00",
+          "groups": [],
+          "ssl": null,
+          "dns": null,
+          "email": null,
+          "subCount": 0,
+          "notify": {
+            "expiry": false,
+            "ns": false,
+            "registrar": false,
+            "status": false
+          },
+          "health": 0,
+          "cost": 0
+        },
+        {
+          "id": -10,
+          "name": "xn--e1afmkfd.xn--p1ai",
+          "unicode": "пример.рф",
+          "registrableDomain": "xn--e1afmkfd.xn--p1ai",
+          "isSubdomain": false,
+          "isWishlist": true,
+          "isRegistered": null,
+          "noData": true,
+          "registered": null,
+          "expires": null,
+          "updated": null,
+          "daysLeft": null,
+          "registrar": null,
+          "flags": [],
+          "lastCheck": null,
+          "lookupError": false,
+          "addedAt": "2026-12-10T12:00:00+00:00",
+          "groups": [],
+          "ssl": null,
+          "dns": null,
+          "email": null,
+          "subCount": 0,
+          "notify": {
+            "expiry": false,
+            "ns": false,
+            "registrar": false,
+            "status": false
+          },
+          "health": 0,
+          "cost": 0
+        },
+        {
+          "id": -11,
+          "name": "reg.example.com",
+          "unicode": "reg.example.com",
+          "registrableDomain": "example.com",
+          "isSubdomain": true,
+          "isWishlist": true,
+          "isRegistered": true,
+          "noData": false,
+          "registered": "2025-12-10T12:00:00+00:00",
+          "expires": "2026-12-20T12:00:00+00:00",
+          "updated": "2026-12-09T12:00:00+00:00",
+          "daysLeft": 10,
+          "registrar": "Fixture Registrar",
+          "flags": [
+            "clientHold"
+          ],
+          "lastCheck": "2026-12-10T12:00:00+00:00",
+          "lookupError": false,
+          "addedAt": "2026-12-10T12:00:00+00:00",
+          "groups": [],
+          "ssl": null,
+          "dns": null,
+          "email": null,
+          "subCount": 0,
+          "notify": {
+            "expiry": false,
+            "ns": false,
+            "registrar": false,
+            "status": false
+          },
+          "health": 0,
+          "cost": 0
+        },
+        {
+          "id": -12,
+          "name": "error.example.com",
+          "unicode": "error.example.com",
+          "registrableDomain": "example.com",
+          "isSubdomain": true,
+          "isWishlist": true,
+          "isRegistered": null,
+          "noData": true,
+          "registered": null,
+          "expires": null,
+          "updated": null,
+          "daysLeft": null,
+          "registrar": null,
+          "flags": [],
+          "lastCheck": "2026-12-10T12:00:00+00:00",
+          "lookupError": true,
+          "addedAt": "2026-12-10T12:00:00+00:00",
+          "groups": [],
+          "ssl": null,
+          "dns": null,
+          "email": null,
+          "subCount": 0,
+          "notify": {
+            "expiry": false,
+            "ns": false,
+            "registrar": false,
+            "status": false
+          },
+          "health": 0,
+          "cost": 0
+        }
+      ],
+      "total": 4,
+      "limit": 50,
+      "offset": 0
+    }
+  },
+  "wish_group": {
+    "request": {
+      "filter": "wish",
+      "group": 11,
+      "sort": "name",
+      "q": " example ",
+      "limit": 2,
+      "offset": 2
+    },
+    "response": {
+      "items": [
+        {
+          "id": -11,
+          "name": "reg.example.com",
+          "unicode": "reg.example.com",
+          "registrableDomain": "example.com",
+          "isSubdomain": true,
+          "isWishlist": true,
+          "isRegistered": true,
+          "noData": false,
+          "registered": "2025-12-10T12:00:00+00:00",
+          "expires": "2026-12-20T12:00:00+00:00",
+          "updated": "2026-12-09T12:00:00+00:00",
+          "daysLeft": 10,
+          "registrar": "Fixture Registrar",
+          "flags": [
+            "clientHold"
+          ],
+          "lastCheck": "2026-12-10T12:00:00+00:00",
+          "lookupError": false,
+          "addedAt": "2026-12-10T12:00:00+00:00",
+          "groups": [],
+          "ssl": null,
+          "dns": null,
+          "email": null,
+          "subCount": 0,
+          "notify": {
+            "expiry": false,
+            "ns": false,
+            "registrar": false,
+            "status": false
+          },
+          "health": 0,
+          "cost": 0
+        },
+        {
+          "id": -12,
+          "name": "error.example.com",
+          "unicode": "error.example.com",
+          "registrableDomain": "example.com",
+          "isSubdomain": true,
+          "isWishlist": true,
+          "isRegistered": null,
+          "noData": true,
+          "registered": null,
+          "expires": null,
+          "updated": null,
+          "daysLeft": null,
+          "registrar": null,
+          "flags": [],
+          "lastCheck": "2026-12-10T12:00:00+00:00",
+          "lookupError": true,
+          "addedAt": "2026-12-10T12:00:00+00:00",
+          "groups": [],
+          "ssl": null,
+          "dns": null,
+          "email": null,
+          "subCount": 0,
+          "notify": {
+            "expiry": false,
+            "ns": false,
+            "registrar": false,
+            "status": false
+          },
+          "health": 0,
+          "cost": 0
+        }
+      ],
+      "total": 4,
+      "limit": 2,
+      "offset": 2,
+      "filter": "wish",
+      "sort": "name",
+      "q": "example"
+    }
+  },
+  "ssl_whitespace": {
+    "request": {},
+    "response": {
+      "items": [
+        {
+          "id": 7,
+          "name": "xn--e1afmkfd.xn--p1ai",
+          "unicode": "пример.рф",
+          "noData": false,
+          "isWishlist": false,
+          "registered": "10.12.2025",
+          "expires": "20.12.2026",
+          "updated": "09.12.2026",
+          "daysLeft": 10,
+          "registrar": "Fixture Registrar",
+          "registrarHost": null,
+          "flags": [
+            "clientHold"
+          ],
+          "ssl": {
+            "issuer": " ",
+            "validTo": "30.07.2026",
+            "daysLeft": -133,
+            "grade": "expired",
+            "tls": "TLS 1.2"
+          },
+          "dns": {
+            "a": [
+              "192.0.2.1"
+            ],
+            "aaaa": [],
+            "ns": [
+              "ns.example.com"
+            ],
+            "provider": null,
+            "asn": 64512,
+            "asnOrg": null,
+            "dnssec": false
+          },
+          "email": {
+            "mx": "mx.example.com",
+            "hasMX": true,
+            "spf": true,
+            "dkim": true,
+            "dmarc": "reject"
+          },
+          "subCount": 3,
+          "groups": [
+            11
+          ],
+          "health": 24,
+          "notify": {
+            "expiry": true,
+            "ns": false,
+            "registrar": true,
+            "status": true
+          },
+          "cost": 0,
+          "addedAt": "10.12.2026",
+          "lastCheck": "10.12.2026"
+        }
+      ],
+      "total": 1,
+      "limit": 50,
+      "offset": 0,
+      "filter": "all",
+      "sort": "expiry",
+      "q": ""
+    }
+  },
+  "empty": {
+    "request": {},
+    "response": {
+      "items": [],
+      "total": 0,
+      "limit": 50,
+      "offset": 0,
+      "filter": "all",
+      "sort": "expiry",
+      "q": ""
+    }
+  },
+  "past_last": {
+    "request": {
+      "offset": 50
+    },
+    "response": {
+      "items": [],
+      "total": 50,
+      "limit": 50,
+      "offset": 50,
+      "filter": "all",
+      "sort": "expiry",
+      "q": ""
+    }
+  }
+}

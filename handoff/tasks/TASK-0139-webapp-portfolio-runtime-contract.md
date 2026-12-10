@@ -1,17 +1,18 @@
 ---
 id: TASK-0139
 title: WebApp: runtime contract портфеля
-status: open
+status: in_review
 milestone: webapp-audit-followup
 adr: ""
 area: code
 depends_on: [TASK-0134]
-branch: ""
-owner: ""
-session: ""
-pr: ""
+branch: task/0139-webapp-portfolio-runtime-contract
+owner: codex
+session: docs/sessions/2026-12-10_task-0139-ssl-issuer-review-fix.md
+pr: https://github.com/nmetluk/whois-watcher/pull/92
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/91
+validated_head_sha: a7f45d46410b7740e049fcaa14b405ee0f3105de
 ---
 
 # TASK-0139 — WebApp: runtime contract портфеля

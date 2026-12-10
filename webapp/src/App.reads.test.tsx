@@ -1,3 +1,4 @@
+import { portfolioWire, requestFromUrl } from './test/portfolio';
 import {beforeEach,afterEach,expect,it,vi} from 'vitest';
 import {act,fireEvent,render,screen,waitFor} from '@testing-library/react';
 import App from './App';
@@ -16,7 +17,7 @@ beforeEach(()=>{
   const path=url.pathname.split('/').pop(),offset=Number(url.searchParams.get('offset')??0);
   if(path==='settings')return json({...userSettings(),language,profile:{...userSettings().profile,domainsCount:total,wishlistCount:wishes}});
   if(path==='groups')return json({groups:[]});
-  if(path==='portfolio')return json({items:[],total:0});
+  if(path==='portfolio')return json(portfolioWire([],0,requestFromUrl(url)));
   if(path==='statistics'||path==='dashboard')return json(statistics(total,wishes));
   if(path==='calendar')return json(calendar(url.searchParams.get('month')!,url.searchParams.get('day'),offset));
   if(path==='alerts')return json(journal((url.searchParams.get('filter')??'all') as 'all',offset));

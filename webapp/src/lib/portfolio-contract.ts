@@ -37,7 +37,7 @@ export function portfolioQuery(params: PortfolioRequest = {}): PortfolioQuery {
   if (limit > 200) bad();
   return { q: str(params.q ?? '').replace(EDGE_SPACE, ''), filter: filter as PortfolioFilter, sort: sort as PortfolioSort, limit, offset, group };
 }
-function readSsl(value: unknown): PortfolioSsl { const o = obj(value), grade = str(o.grade); if (!['A+', 'B', 'expired'].includes(grade)) bad(); return { issuer: nonempty(o.issuer), validTo: displayDate(o.validTo), daysLeft: integer(o.daysLeft), grade: grade as PortfolioSsl['grade'], tls: nonempty(o.tls) }; }
+function readSsl(value: unknown): PortfolioSsl { const o = obj(value), grade = str(o.grade); if (!['A+', 'B', 'expired'].includes(grade)) bad(); return { issuer: str(o.issuer), validTo: displayDate(o.validTo), daysLeft: integer(o.daysLeft), grade: grade as PortfolioSsl['grade'], tls: nonempty(o.tls) }; }
 function readDns(value: unknown): PortfolioDns { const o = obj(value); return { a: list(o.a).map(str), aaaa: list(o.aaaa).map(str), ns: list(o.ns).map(str), provider: nullable(o.provider, str), asn: nullable(o.asn, integer), asnOrg: nullable(o.asnOrg, str), dnssec: bool(o.dnssec) }; }
 function readEmail(value: unknown): PortfolioEmail { const o = obj(value); return { mx: nullable(o.mx, str), hasMX: bool(o.hasMX), spf: bool(o.spf), dkim: bool(o.dkim), dmarc: nullable(o.dmarc, str) }; }
 export function readPortfolioItem(value: unknown, wishlist: boolean): PortfolioItem {

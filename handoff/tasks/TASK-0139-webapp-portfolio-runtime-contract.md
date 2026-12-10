@@ -1,7 +1,7 @@
 ---
 id: TASK-0139
 title: WebApp: runtime contract портфеля
-status: in_review
+status: claimed
 milestone: webapp-audit-followup
 adr: ""
 area: code

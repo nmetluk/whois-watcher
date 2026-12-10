@@ -42,7 +42,9 @@ from src.db.models import (
 from src.db.repositories import GroupRepository, WishlistRepository
 from src.db.repositories.webapp_portfolio import WebAppPortfolioRepository
 from src.services import webapp_portfolio, webapp_wishlist
+from src.ssl.client import _parse_x509
 from src.whois.parser import parse_whois_text
+from tests.unit.test_ssl_client import _generate_self_signed
 
 NOW = datetime(2026, 12, 10, 12, tzinfo=UTC)
 ROOT = Path(__file__).resolve().parents[2]
@@ -191,6 +193,20 @@ async def http_samples(monkeypatch, mounted):
         },
         {full.registrable_domain: 3},
     )
+    parsed_ssl = _parse_x509(
+        full.domain, _generate_self_signed(common_name=" ", issuer_org="Test CA")
+    )
+    assert parsed_ssl.has_certificate is True
+    assert parsed_ssl.issuer_cn == " " and parsed_ssl.issuer_o == "Test CA"
+    ssl_caches = repo.caches.return_value[0]
+    ordinary_ssl = ssl_caches[full.domain]
+    whitespace_ssl = SSLCache(
+        domain=parsed_ssl.domain,
+        has_certificate=parsed_ssl.has_certificate,
+        not_after=parsed_ssl.not_after,
+        issuer_cn=parsed_ssl.issuer_cn,
+        issuer_o=parsed_ssl.issuer_o,
+    )
     groups.get.return_value = DomainGroup(id=11, user_id=17, name="Fixture group", kind="personal")
     groups.groups_by_user_domain_ids.return_value = {7: [11]}
     monkeypatch.setattr(
@@ -260,6 +276,7 @@ async def http_samples(monkeypatch, mounted):
             wishes[2:],
             4,
         ),
+        "ssl_whitespace": ({}, [(full, cache)], 1),
         "empty": ({}, [], 0),
         "past_last": ({"offset": 50}, [], 50),
     }
@@ -267,6 +284,9 @@ async def http_samples(monkeypatch, mounted):
     try:
         async with TestClient(TestServer(app)) as client:
             for key, (query, rows, total) in cases.items():
+                ssl_caches[full.domain] = (
+                    whitespace_ssl if key == "ssl_whitespace" else ordinary_ssl
+                )
                 repo.page.return_value = (rows, total)
                 repo.wishlist_page.return_value = (rows, total)
                 wishlist.list_with_whois.return_value = (rows, total)

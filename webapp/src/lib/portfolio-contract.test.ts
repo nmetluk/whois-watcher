@@ -61,11 +61,30 @@ it.each(mutations.map((mutate,index)=>({mutate,index})))('rejects the whole page
   vi.stubGlobal('fetch',vi.fn().mockResolvedValue(bytes({...portfolioWire(),items:[item],total:1})));
   await expect(fetchPortfolio()).rejects.toThrow('invalid_response');
 });
+it.each(['registrableDomain','isSubdomain','isRegistered','lookupError'])('rejects missing Wishlist field %s in an otherwise valid wish page',key=>{
+  const query=portfolioQuery({filter:'wish'});
+  const valid=wishlistItem();
+  expect(readPortfolio(portfolioWire([valid],1,{filter:'wish'}),query).items).toEqual([valid]);
+  const item:Record<string,unknown>={...valid};delete item[key];
+  expect(()=>readPortfolio(portfolioWire([item as typeof valid],1,{filter:'wish'}),query)).toThrow('invalid_response');
+});
+it('preserves actual parsed whitespace SSL issuer through HTTP fixture and fetch',async()=>{
+  const sample=portfolioFixtures.ssl_whitespace;
+  const response=sample.response as {items:Array<{ssl:{issuer:string}}>};
+  expect(response.items[0].ssl.issuer).toBe(' ');
+  const control=structuredClone(response);control.items[0].ssl.issuer='Test CA';
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValue(bytes(control)));
+  expect((await fetchPortfolio(sample.request)).items[0].ssl?.issuer).toBe('Test CA');
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValue(bytes(response)));
+  expect((await fetchPortfolio(sample.request)).items[0].ssl?.issuer).toBe(' ');
+});
+it.each([undefined,null,1,false,{}])('rejects absent or non-string SSL issuer %s',async issuer=>{
+  const sample=structuredClone(portfolioFixtures.ssl_whitespace.response) as {items:Array<{ssl:Record<string,unknown>}>};
+  if(issuer===undefined)delete sample.items[0].ssl.issuer;else sample.items[0].ssl.issuer=issuer;
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValue(bytes(sample)));
+  await expect(fetchPortfolio()).rejects.toThrow('invalid_response');
+});
 it('requires Wishlist-specific fields/sign and rejects mode mixing',()=>{
-  for(const key of ['registrableDomain','isSubdomain','isRegistered','lookupError']){
-    const item:Record<string,unknown>={...wishlistItem()};delete item[key];
-    expect(()=>readPortfolio({...portfolioWire(),items:[item],total:1},portfolioQuery({filter:'wish'}))).toThrow('invalid_response');
-  }
   for(const patch of [{id:9},{id:-Number.MAX_SAFE_INTEGER-1},{isRegistered:0},{isSubdomain:null},{lookupError:'false'},{groups:[1]},{ssl:{}},{addedAt:'10.12.2026'}]){
     const item={...wishlistItem(),...patch};expect(()=>readPortfolio({...portfolioWire([],0,{filter:'wish'}),items:[item],total:1},portfolioQuery({filter:'wish'}))).toThrow('invalid_response');
   }

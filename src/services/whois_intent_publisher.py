@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-import logging
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
@@ -14,7 +14,20 @@ from src.config.limits import Limits
 from src.db.repositories.whois_intents import Publication, WhoisIntentRepository
 from src.db.session import get_session
 
-logger = logging.getLogger(__name__)
+
+@dataclass(slots=True)
+class TickProgress:
+    confirmed: int = 0
+    superseded: int = 0
+    errors: dict[str, int] = field(default_factory=dict)
+
+    def record(self, outcome: str) -> None:
+        if outcome == "confirmed":
+            self.confirmed += 1
+        elif outcome == "superseded":
+            self.superseded += 1
+        else:
+            self.errors[outcome] = self.errors.get(outcome, 0) + 1
 
 
 async def _observe(
@@ -45,7 +58,7 @@ async def _observe(
     return "live" if status.value in {"queued", "deferred", "in_progress"} else "invalid"
 
 
-async def publish_one(queue: ArqRedis, publication: Publication, limits: Limits) -> None:
+async def publish_one(queue: ArqRedis, publication: Publication, limits: Limits) -> str:
     try:
         async with asyncio.timeout(limits.whois_intent_operation_timeout_seconds):
             observation = await _observe(queue, publication) if publication.reconcile else None
@@ -66,25 +79,31 @@ async def publish_one(queue: ArqRedis, publication: Publication, limits: Limits)
         async with get_session() as session:
             repository = WhoisIntentRepository(session)
             if observation == "live":
-                await repository.published(publication, limits)
+                changed = await repository.published(publication, limits)
+                outcome = "confirmed" if changed else "superseded"
             else:
                 code = {
                     "missing": "job_missing",
                     "terminal": "job_terminal_without_receipt",
                     "invalid": "invalid_job",
                 }[observation]
-                await repository.retry(publication, limits, code, retire=True)
+                changed = await repository.retry(publication, limits, code, retire=True)
+                outcome = code if changed else "superseded"
     except Exception:
         # An unknown network outcome must not trigger immediate replay or compensation.
-        logger.warning("whois_intent_publication_unavailable")
         async with get_session() as session:
-            await WhoisIntentRepository(session).retry(
+            changed = await WhoisIntentRepository(session).retry(
                 publication, limits, "publication_unknown", retire=False
             )
+        return "publication_unknown" if changed else "superseded"
+    return outcome
 
 
-async def publish_tick(queue: ArqRedis, limits: Limits) -> int:
+async def publish_tick(
+    queue: ArqRedis, limits: Limits, *, progress: TickProgress | None = None
+) -> int:
     total = 0
+    progress = progress if progress is not None else TickProgress()
     half = (limits.whois_intent_batch_size + 1) // 2
     async with get_session() as session:
         ordinary = await WhoisIntentRepository(session).claim_general(half, limits)
@@ -92,7 +111,7 @@ async def publish_tick(queue: ArqRedis, limits: Limits) -> int:
 
     async def bounded(publication: Publication) -> None:
         async with semaphore:
-            await publish_one(queue, publication, limits)
+            progress.record(await publish_one(queue, publication, limits))
 
     await asyncio.gather(*(bounded(item) for item in ordinary))
     total += len(ordinary)

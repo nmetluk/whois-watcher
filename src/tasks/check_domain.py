@@ -17,7 +17,7 @@
    ``next_check_at`` через ``calculate_next_check``. Сравниваем со старыми
    через ``compute_diff`` и enqueue ``send_change_notice`` подписчикам.
 5. После успешной записи — если в Redis есть ``pending_add_followup:<domain>``
-   c user_id'ами, шлём им followup-сообщение (это путь после ``/add`` нового
+   с original hints, проверяем текущую subscription и шлём followup (это путь после ``/add`` нового
    домена).
 6. В ``finally`` снимаем флаг ``check_in_progress``.
 """
@@ -37,9 +37,13 @@ from src.db.models import UserDomain, WhoisCache
 from src.db.repositories import DomainRepository, UserRepository, WhoisCacheRepository
 from src.db.repositories.whois_intents import Receipt, WhoisIntentRepository
 from src.db.session import get_session
+from src.locales import t
 from src.observability import bind_log_context, clear_log_context
 from src.services.formatters import format_whois_response
+from src.services.pending_followups import followup_key, parse_hint
 from src.services.whois_facade import _cache_to_data
+from src.utils.domains import registrable_domain
+from src.utils.idn import from_punycode
 from src.whois.client import lookup_domain
 from src.whois.diff import WhoisDiff, compute_diff
 from src.whois.scheduler import calculate_next_check, calculate_retry_after_failure
@@ -81,7 +85,7 @@ def _in_progress_key(domain: str) -> str:
 
 
 def _pending_followup_key(domain: str) -> str:
-    return f"pending_add_followup:{domain}"
+    return followup_key(domain)
 
 
 async def check_domain(ctx: dict[str, Any], domain: str, *, receipt: Receipt | None = None) -> None:
@@ -342,35 +346,57 @@ async def _flush_pending_followups(
     ctx: dict[str, Any],
     bot: Bot,
 ) -> None:
-    """Шлёт followup-сообщения тем, кто только что добавил неизвестный домен.
+    """Drain transient original hints; recheck current ownership before each send.
 
-    Множество user_id хранится в Redis set ``pending_add_followup:<domain>``,
-    кладётся туда ``DomainService.add_for_user`` при ``added_pending``.
-    После рассылки набор удаляется.
+    Legacy integer members identify only the key's domain, never guessed children.
+    Existing direct original-domain keys remain readable when that domain is flushed.
     """
     redis: AsyncRedis[str] = ctx["sync_redis"]
     key = _pending_followup_key(domain)
-    user_ids_raw = await redis.smembers(key)
-    if not user_ids_raw:
-        return
-
-    await redis.delete(key)
-    parsed_ids: list[int] = []
-    for raw in user_ids_raw:
-        try:
-            parsed_ids.append(int(raw))
-        except (TypeError, ValueError):
-            continue
-    async with get_session() as session:
-        user_repo = UserRepository(session)
-        users = await user_repo.get_by_ids(parsed_ids)
-
-    for user in users:
-        try:
-            text = format_whois_response(data, lang=user.language)
-            await bot.send_message(chat_id=user.telegram_id, text=text)
-        except Exception:
-            logger.exception("Failed to send followup to %s for %s", user.id, domain)
+    try:
+        members = await redis.smembers(key)
+        if not members:
+            return
+        # Remove exactly this snapshot: concurrent later SADDs are not deleted wholesale.
+        await redis.srem(key, *members)
+        hints = {hint for raw in members if (hint := parse_hint(raw, domain)) is not None}
+        async with get_session() as session:
+            users = {
+                u.id: u
+                for u in await UserRepository(session).get_by_ids(
+                    sorted({hint.user_id for hint in hints})
+                )
+            }
+        for hint in sorted(hints, key=lambda value: (value.user_id, value.original)):
+            user = users.get(hint.user_id)
+            if user is None:
+                continue
+            async with get_session() as session:
+                subscription = await DomainRepository(session).get_for_user(
+                    hint.user_id, hint.original
+                )
+            if subscription is None or subscription.registrable_domain != registrable_domain(
+                domain
+            ):
+                continue
+            try:
+                body = format_whois_response(data, lang=user.language)
+                if hint.original != data.domain:
+                    body = (
+                        t(
+                            "commands.whois.subdomain_banner",
+                            user.language,
+                            subdomain=from_punycode(hint.original),
+                            parent=from_punycode(data.domain),
+                        )
+                        + "\n\n"
+                        + body
+                    )
+                await bot.send_message(chat_id=user.telegram_id, text=body)
+            except Exception:
+                logger.warning("optional_followup_delivery_unavailable")
+    except Exception:
+        logger.warning("optional_followup_unavailable")
 
 
 # ---------------------------------------------------------------------------

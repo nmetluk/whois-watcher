@@ -378,6 +378,42 @@ terminal drop. После10 последовательных ошибок агр
 Metrics: active count/oldest age по индексу, attempts/error classes, publisher
 last successful tick. Operational repair остаётся видимым, не unlimited admission.
 
+#### Ops implementation после code review4677f83
+
+[Review P2-2](https://github.com/nmetluk/whois-watcher/pull/96#pullrequestreview-6284049717)
+реализуется без новой SQL-схемы. Repository snapshot агрегирует active state/
+error counts, oldest age, attempts/max attempts и retained completed/latest
+receipt. Ordinary/published work использует predicate partial due index;
+unconfirmed download tail — materialized active batch set и per-batch index
+range, отдельно от terminal history. Возвращаются только bounded агрегаты,
+не строки/домены/UUID. Terminal progress ограничен текущей retention и так
+помечен, не выдаётся за all-time delivery counter.
+
+Publisher сохраняет совместимый returned attempted-claims count, но ops его
+не использует как success. Отдельный TickProgress считает confirmed только
+после live Job/validated None + успешного SQL publish CAS и commit; CAS0 —
+superseded, missing/terminal/invalid/unknown — stable error class. Last successful
+publish tick обновляется только при confirmed>0 и отсутствии ошибок tick,
+не по claims, idle poll или факту Redis Job без SQL acknowledgement.
+
+Error streak — число failed observations по агрегированным classes до clean
+confirmed progress (или свежего empty snapshot). Пустые backoff ticks не
+инкрементируют/не сбрасывают его. После10 ошибок один aggregated degraded
+warning, не alert на каждую строку; clean recovery сбрасывает streak и даёт
+info. SQL snapshot по умолчанию раз60s и при progress/errors, не более одного
+snapshot на tick. Periodic aggregate info — раз60s, repeated degraded warning
+— не чаще300s. Дополнительный диагностический backlog threshold требует
+одновременно count>=1000 и age>=3600s; это ops warning, не новый lookup SLA.
+Все интервалы/пороги — positive Limits/env.
+
+Shared Redis `ops:whois_intents` — disposable telemetry JSON с24h TTL:
+WATCH/one transaction без retry loop; существующий hourly ops report читает
+только whitelist scalar/error aggregates, sample time и last successful tick.
+При Redis outage используется process-local aggregate log с тем же cooldown;
+после restart/удаления telemetry diagnostics могут начать новую streak, SQL
+intent recovery от неё не зависит. Это не новая durable delivery/history
+таблица, не источник publication/recovery решений и не production probe.
+
 ### 5.1. Durable initial download eligibility — исправление P2
 
 Замена `next_attempt_at=t+ordinal*1s` отвергнута: это discovery/backoff timestamp,
@@ -750,3 +786,17 @@ pending/opt-in commit_unknown и прежний API admission сохранены
 До письменного решения в Issue/PR: task **claimed**, PR **draft**, ADR **proposed**,
 F04 **open**. Не выполнять submit/in_review/done, migration/product implementation
 или deploy; остальные задачи не брать.
+
+
+## Review correction: transient original followup identity
+
+[Code review P2-1](https://github.com/nmetluk/whois-watcher/pull/96#pullrequestreview-6284049717):
+регистрация add/_track использует parent key и отдельный `v1:user_id:original`
+member для каждого normalised FQDN. Legacy integer member по-прежнему означает
+только domain его ключа; отсутствующие original identities не угадываются.
+Reader принимает и legacy original-domain key при direct original flush.
+Перед каждым send — scoped current UserDomain lookup (user+original+parent),
+не только User lookup. Карточка поддомена содержит real RU/EN original banner
+и явно подписанные WHOIS данные родителя. Отписанные/foreign пары не получают
+followup. Hint storage/send остаются best-effort после durable commit; новая
+notification durability/history/таблица не добавляются.

@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from typing import Literal
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
 
 from src.config.limits import Limits
 from src.db.models import UserDomain, WhoisCheckDownloadBatch, WhoisCheckIntent, Wishlist
@@ -53,11 +53,96 @@ class Receipt:
     domain: str
 
 
+# Each branch follows an existing partial/indexed work set. Initial download tail
+# is intentionally separate: it is excluded from ix_whois_intents_due.
+SNAPSHOT_SQL = """
+WITH active_batches AS MATERIALIZED (
+    SELECT id FROM whois_check_download_batches WHERE next_ordinal < initial_count
+), active_work AS (
+    SELECT state, created_at, attempts, last_error_code FROM whois_check_intents
+    WHERE state IN ('ready','publishing','awaiting_ack','running')
+      AND (source<>'bot_download' OR initial_eligible_at IS NOT NULL)
+    UNION ALL
+    SELECT i.state, i.created_at, i.attempts, i.last_error_code
+    FROM active_batches b CROSS JOIN LATERAL (
+        SELECT state, created_at, attempts, last_error_code FROM whois_check_intents
+        WHERE download_batch_id=b.id AND source='bot_download'
+          AND initial_eligible_at IS NULL
+          AND state IN ('ready','publishing','awaiting_ack','running')
+        OFFSET 0
+    ) i
+)
+SELECT state, last_error_code, count(*) AS count, min(created_at) AS oldest,
+       sum(attempts) AS attempts, max(attempts) AS max_attempts
+FROM active_work GROUP BY state,last_error_code
+"""
+
+
+@dataclass(frozen=True, slots=True)
+class IntentSnapshot:
+    active_count: int
+    oldest_age_seconds: int
+    attempts: int
+    max_attempts: int
+    states: dict[str, int]
+    errors: dict[str, int]
+    retained_completed: int
+    last_completed_at: datetime | None
+
+    def payload(self) -> dict[str, object]:
+        return {
+            "active_count": self.active_count,
+            "oldest_age_seconds": self.oldest_age_seconds,
+            "attempts": self.attempts,
+            "max_attempts": self.max_attempts,
+            "states": self.states,
+            "errors": self.errors,
+            "retained_completed": self.retained_completed,
+            "last_completed_at": (
+                self.last_completed_at.isoformat() if self.last_completed_at else None
+            ),
+        }
+
+
 class WhoisIntentRepository(BaseRepository):
     async def clock(self) -> datetime:
         value = (await self.session.execute(select(func.clock_timestamp()))).scalar_one()
         assert isinstance(value, datetime)
         return value
+
+    async def snapshot(self) -> IntentSnapshot:
+        """Aggregate bounded state/error classes over indexed active work, not history rows."""
+        now = await self.clock()
+        rows = (await self.session.execute(text(SNAPSHOT_SQL))).mappings().all()
+        states: dict[str, int] = {}
+        errors: dict[str, int] = {}
+        oldest: datetime | None = None
+        attempts = maximum = count = 0
+        for row in rows:
+            count += int(row["count"])
+            states[row["state"]] = states.get(row["state"], 0) + int(row["count"])
+            if row["last_error_code"] is not None:
+                errors[row["last_error_code"]] = errors.get(row["last_error_code"], 0) + int(
+                    row["count"]
+                )
+            oldest = min(oldest, row["oldest"]) if oldest is not None else row["oldest"]
+            attempts += int(row["attempts"])
+            maximum = max(maximum, int(row["max_attempts"]))
+        completed, last_completed = (
+            await self.session.execute(
+                text(
+                    """
+            SELECT count(*) FILTER (WHERE state='completed') AS count,
+                   max(finished_at) FILTER (WHERE state='completed') AS latest
+            FROM whois_check_intents WHERE state IN ('completed','canceled')
+        """
+                )
+            )
+        ).one()
+        age = max(0, int((now - oldest).total_seconds())) if oldest is not None else 0
+        return IntentSnapshot(
+            count, age, attempts, maximum, states, errors, int(completed), last_completed
+        )
 
     async def stage_created(
         self,

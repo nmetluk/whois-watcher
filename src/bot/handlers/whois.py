@@ -47,6 +47,7 @@ from src.services.formatters import (
     format_whois_response,
 )
 from src.services.formatters_full import build_full_text_from_cache_row
+from src.services.pending_followups import register_pending_followup
 from src.services.whois_facade import WhoisFacade
 from src.utils.domains import is_public_suffix_only, is_subdomain, registrable_domain
 from src.utils.formatting import format_date
@@ -515,17 +516,8 @@ async def _register_pending_followup(
     domain: str,
     user_id: int,
 ) -> None:
-    """Кладёт user_id в set ``pending_add_followup:<domain>`` с TTL 10 минут.
-
-    ARQ-задача ``check_domain`` после успешной проверки прочитает set и
-    отправит карточку WHOIS этим пользователям.
-    """
-    try:
-        key = f"pending_add_followup:{registrable_domain(domain)}"
-        await redis.sadd(key, str(user_id))
-        await redis.expire(key, 600)
-    except Exception:
-        logger.warning("optional_followup_unavailable_after_commit")
+    """Compatibility entrypoint for callers of the transient followup helper."""
+    await register_pending_followup(redis, domain, user_id)
 
 
 # ---------------------------------------------------------------------------

@@ -29,6 +29,12 @@ class Limits(BaseSettings):
         extra="ignore",
     )
 
+    whois_intent_diagnostics_seconds: int = Field(60, ge=1)
+    whois_intent_health_repeat_seconds: int = Field(300, ge=1)
+    whois_intent_health_failure_threshold: int = Field(10, ge=1)
+    whois_intent_health_backlog_count: int = Field(1000, ge=1)
+    whois_intent_health_backlog_age_seconds: int = Field(3600, ge=1)
+    whois_intent_health_state_ttl_seconds: int = Field(86400, ge=600)
     whois_intent_batch_size: int = Field(20, ge=1, le=100)
     whois_intent_concurrency: int = Field(4, ge=1, le=20)
     whois_intent_operation_timeout_seconds: float = Field(2, gt=0, allow_inf_nan=False)

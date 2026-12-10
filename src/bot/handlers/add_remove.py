@@ -1,7 +1,7 @@
 """Хэндлеры ``/add`` и ``/rmv`` — добавление и удаление доменов.
 
-При ``added_pending`` (домен ещё не в кэше) кладём user_id в Redis-set
-``pending_add_followup:<domain>``. ARQ-задача ``check_domain`` после успешной
+При ``added_pending`` сохраняем transient user/original hint в Redis-set
+``pending_add_followup:<parent>``. ARQ-задача ``check_domain`` после успешной
 проверки пришлёт пользователю followup-карточку.
 """
 
@@ -27,16 +27,14 @@ from src.db.session import get_session
 from src.locales import t
 from src.services.domains import DomainService
 from src.services.formatters import format_add_success
+from src.services.pending_followups import register_pending_followup
 from src.services.whois_facade import WhoisFacade
-from src.utils.domains import is_public_suffix_only, registrable_domain
+from src.utils.domains import is_public_suffix_only
 from src.utils.idn import from_punycode
 
 logger = logging.getLogger(__name__)
 
 router = Router(name="add_remove")
-
-
-_PENDING_FOLLOWUP_TTL = 600
 
 
 @router.message(Command("add"))
@@ -97,13 +95,7 @@ async def cmd_add(
             )
         )
     elif result.status == "added_pending":
-        # Регистрируем followup для followup'а после фоновой проверки.
-        key = f"pending_add_followup:{registrable_domain(result.normalized_domain)}"
-        try:
-            await redis.sadd(key, str(user.id))
-            await redis.expire(key, _PENDING_FOLLOWUP_TTL)
-        except Exception:
-            logger.warning("optional_followup_unavailable_after_commit")
+        await register_pending_followup(redis, result.normalized_domain, user.id)
         await message.answer(t("commands.add.success_no_data", lang, domain=display))
     elif result.status == "already_tracked":
         await message.answer(t("commands.add.already_tracked", lang, domain=display))

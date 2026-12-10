@@ -7,12 +7,26 @@ from uuid import UUID
 
 from src.db.repositories.whois_intents import WhoisIntentRepository
 from src.db.session import get_session
-from src.services.whois_intent_publisher import publish_tick
+from src.services.whois_intent_health import WhoisIntentHealth
+from src.services.whois_intent_publisher import TickProgress, publish_tick
 from src.tasks.check_domain import check_domain
 
 
 async def publish_whois_intents(ctx: dict[str, Any]) -> None:
-    await publish_tick(ctx["redis"], ctx["limits"])
+    progress = TickProgress()
+    health = ctx.get("whois_intent_health")
+    if not isinstance(health, WhoisIntentHealth):
+        health = WhoisIntentHealth(ctx["limits"])
+        ctx["whois_intent_health"] = health
+    try:
+        await publish_tick(ctx["redis"], ctx["limits"], progress=progress)
+    except Exception:
+        progress.errors["tick_unavailable"] = 1
+        await health.observe(ctx["sync_redis"], progress)
+        raise
+    else:
+        await health.observe(ctx["sync_redis"], progress)
+    # Source cancellation skips reporting; it remains cancellation.
 
 
 async def cleanup_whois_intents(ctx: dict[str, Any]) -> None:

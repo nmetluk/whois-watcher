@@ -1,13 +1,13 @@
 ---
 id: TASK-0142
 title: WebApp API: серверные rate limits по ADR 043
-status: open
+status: claimed
 milestone: webapp-audit-followup
 adr: ""
 area: code
 depends_on: [TASK-0134, TASK-0139]
-branch: ""
-owner: ""
+branch: task/0142-webapp-api-rate-limits
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-10

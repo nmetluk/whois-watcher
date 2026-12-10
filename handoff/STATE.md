@@ -5,9 +5,36 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-10 · TASK-0140 / PR #98 принят и слит (bfb589e), CLI done подтвердил merge. F06 закрыт в коде main; назначена TASK-0141 / Issue #99, ESLint code/hooks fixes + обязательный CI gate. Node dev residuals отдельно в open/unassigned TASK-0145. Production не обновлялся.
+**Обновлено:** 2026-12-10 · TASK-0141 / PR #100 принят и слит (168ee19), CLI done подтвердил merge. F07 закрыт в коде main; назначена TASK-0144 / Issue #101, Python dev tooling security refresh. Node0145 и будущий отдельный audit0146 open/unassigned, conditional0143 сохранён. Production не обновлялся.
 
-## Текущее назначение после batch import SQL — 2026-12-10
+## Текущее назначение после ESLint gate — 2026-12-10
+
+- Принят head `ca1b7ac326e15d4b27cf9229846e75df4eeeeeb5`, merge
+  `168ee19b1c5e58034f121fbdf7a967a0cbc7ebbd`. Exact-head CI2123 backend/
+  380 frontend/lint0/build/PG/Redis/migrations, Handoff и все3VDS smoke success.
+  Независимо локально lint0/все380 frontend/build, validate142/diff прошли.
+  [Review](https://github.com/nmetluk/whois-watcher/pull/100#pullrequestreview-6287035090),
+  [отчёт](../docs/sessions/2026-12-10_architect-accept-task-0141.md).
+- F07 закрыт: текущие rules/severity/full source-test coverage сохранены,
+  disables/ignores не расширены; typed stack/props, current fetcher+revision/
+  Promise cleanup/latest callbacks, keyed domain forms, event resets и timer
+  cleanup сохраняют behavior/StrictMode/late/unmount/pending/query/page/scroll.
+  Query strip сохраняет29 Python whitespace/control/BOM/internal-char cases.
+- Теперь исходные F01…F08 закрыты в коде main. Это не отсутствие новых findings/
+  closure dev inventories/production-ready; runtime metadata exception0143,
+  Python dev0144 и Node dev0145 сохраняются. Production не обновлён.
+- Назначена только TASK-0144 / Issue101: clean main/hooks/claim/одна ветка/PR,
+  fresh primary advisories/release metadata, compatible patched dev tools и
+  воспроизводимые Python3.11/3.12/PG/Redis/hooks/lint0 gates. Обоснованные dev
+  bounds/plugins/fixtures/formatter-only changes разрешены, runtime graph и
+  product policies не менять; точные scope questions в GitHub.
+- Новый TASK-0146 создан CLI как будущий комплексный audit remediation/tooling
+  по AGENTS.md после0144/0145, в новой отдельной сессии. Сейчас open/unassigned,
+  не claim/не audit/не реализация. Затем план19рекомендаций/общий0129 сохранён.
+  VDS/forks/timeouts/ports/tmpfs/assets/auth/rate/ADR047 и release/backup gate
+  остаются. Миграции/deploy/production/следующие задачи не назначены.
+
+## Назначение после batch import SQL — 2026-12-10 (история)
 
 - Принят head `03eba2e56e5a55be9472b5c1e2c7b6d63b53d7c4`, merge
   `bfb589ec92750b6930388c495200591fbdf7958b`. Exact-head CI2123 backend/

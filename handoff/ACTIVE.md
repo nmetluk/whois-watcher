@@ -5,46 +5,53 @@
 
 ## Исполнителю
 
-Назначена **[TASK-0141 — восстановить ESLint gate](tasks/TASK-0141-webapp-eslint-gate.md)**,
-[Issue #99](https://github.com/nmetluk/whois-watcher/issues/99).
-TASK-0140 принят и слит в PR #98, merge
-`bfb589ec92750b6930388c495200591fbdf7958b`; CLI done подтвердил merge.
+Назначена **[TASK-0144 — Python dev tooling security refresh](tasks/TASK-0144-python-dev-tooling-security-refresh.md)**,
+[Issue #101](https://github.com/nmetluk/whois-watcher/issues/101).
+TASK-0141 принят и слит в PR #100, merge
+`168ee19b1c5e58034f121fbdf7a967a0cbc7ebbd`; CLI done подтвердил merge.
 
-Clean отдельная копия от свежего main, frozen dependencies/hooks и CLI claim
-TASK-0141 --owner codex; одна новая ветка `task/0141-webapp-eslint-gate`, один PR.
-Старую задачу140 и чужие checkout сохранить, другие задачи не брать.
+Clean отдельная копия от свежего main, frozen dependencies/hooks/CLI claim
+TASK-0144 --owner codex; одна новая ветка
+`task/0144-python-dev-tooling-security-refresh`, один PR. Старую ветку141/
+чужие checkout сохранить, другие задачи не брать.
 
-Свежий baseline после140: npm run lint —31 errors/15 warnings. Исправить
-существующие typed code/hooks/реальные lint findings, довести errors/warnings
-до0 и добавить обязательный npm run lint с --max-warnings=0 в существующий
-WebApp CI. Сохранить npm test/build, routing VDS/forks/permissions/timeouts/
-random ports/tmpfs; не ослаблять правила/coverage и не скрывать warnings.
+Scope: актуальный primary advisory/release/compatibility review Python dev
+Black/pytest/plugins/hooks; исправленные стабильные dev versions/constraints/
+uv.lock/pre-commit и необходимые test-fixture compatibility changes. Исторический
+residual6raw/4GHSA из0135 не текущая security assessment; fresh baseline/final
+full vs runtime inventory обязателен. Dev major bounds можно менять обоснованно
+в рамках назначения, не угадывая версии и не ослабляя tests/warnings/rules.
 
-Hooks fixes сохраняют saved language, current-state/input/File/pending/manual
-retry, portfolio query/page/card-back/scroll, late responses/unmount guards.
-Runtime portfolio validation (включая control chars) не ослаблять ради lint.
-Новые App/component regressions — для реально затронутого поведения, через
-настоящие locales/fetch boundaries; не mirror-тесты YAML или стиля кода.
-Полные scope/DoD/baseline rules в task.
+Runtime graph/pins/aiogram→aiohttp exception/продуктовые контракты/Node lock/
+новый ESLint gate сохраняются. Настоящее расширение runtime/schema/product
+scope сначала точным вопросом в Issue, независимую dev работу продолжать.
+Formatter diff отделить от поведения; target Python3.11/3.12/line100 сохранить.
+Полные разрешения/DoD/compatibility gates — в task.
 
-Product/backend/schema/migrations/UX redesign/lockfile dependency refresh не
-назначены. Node dev advisory refresh вынесен в open/unassigned TASK-0145;
-закрытие lint не означает закрытие dependency residuals. Python dev0144 и
-conditional override0143 сохраняются. Значимые departures сначала в GitHub.
-
-Session/PR/Issue, lint0/test/build/full PG+Redis code CI→CLI submit→status commit
-→полный CI конечного SHA→review. Самостоятельно done/merge/production/deploy/
-внешние или нагрузочные проверки и следующие задачи не выполнять.
+Session/primary matrix/PR/Issue, frozen3.11+3.12/реальный PG+Redis suite,
+Ruff/Black/mypy/pre-commit, frontend lint0/test/build/full code CI→CLI submit
+→status commit→полный final SHA CI→review. Никаких advisory ignores/fake supported
+runtime graph/production/deploy/миграций/внешних или нагрузочных проверок.
+Самостоятельно merge/done и следующие задачи не выполнять.
 
 ## Очередь после текущей приёмки
 
-Текущая0141; затем0144 и отдельная0145 после нового назначения. TASK-0145 только
-open backlog, не claim/не реализация сейчас. Conditional0143 сохраняется.
-F01/F02/F03/F04/F05/F06/F08 закрыты в коде main, F07 open. План19рекомендаций/
-TASK-0111…0131/общий0129 сохранены. Production текущими merge не обновлялся;
-отдельное поручение и fresh verified pg_dump перед deploy/migration обязательны.
+Текущая0144, затем отдельная0145; после их приёмки — комплексный audit0146 в
+новой отдельной сессии, без совмещения с реализацией. TASK-0145/0146 сейчас
+open/unassigned, claim/fixes/audit не назначены. Conditional0143 сохраняется.
+Исходные F01…F08 закрыты в коде main; это не closure dependency residuals или
+production-ready. План19рекомендаций/TASK-0111…0131/общий0129 сохранены.
+Production текущими merge не обновлялся; отдельное поручение и fresh verified
+pg_dump перед deploy/migration остаются обязательны.
 
 ## Завершено
+
+- TASK-0141: [PR #100](https://github.com/nmetluk/whois-watcher/pull/100), merge
+  `168ee19b1c5e58034f121fbdf7a967a0cbc7ebbd`. ESLint31errors/15warnings→0/0,
+  обязательный lint0 CI, hook lifecycle/current state/typed validation guards
+  сохранены. Exact-head CI2123 backend/380 frontend +3VDS smoke зелёные,
+  CLI done подтвердил merge. F07 закрыт в коде main, production не обновлён.
+
 
 - TASK-0140: [PR #98](https://github.com/nmetluk/whois-watcher/pull/98), merge
   `bfb589ec92750b6930388c495200591fbdf7958b`. Typed bounded import SQL/actual

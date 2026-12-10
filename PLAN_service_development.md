@@ -45,9 +45,13 @@ identity и diagnostics P2 закрыты до merge. F04 закрыт в код
 CI2095backend/345frontend зелёный.
 TASK-0140 принят 2026-12-10: PR #98 / merge `bfb589e` — typed bounded batch SQL,
 actual IDs/input order/quota/atomic T-C-I, cold10rows90→7 SQL; F06 закрыт в коде
-main, CI2123backend/345frontend зелёный. Следующее назначение — TASK-0141 /
-Issue #99, ESLint code/CI gate; F07 открыт. Node dev security residuals отдельно
-в open/unassigned TASK-0145, lint-приёмка их не закрывает.
+main, CI2123backend/345frontend зелёный.
+TASK-0141 принят 2026-12-10: PR #100 / merge `168ee19` — ESLint31/15→0/0,
+обязательный lint0 CI и hook lifecycle fixes; F07 закрыт в коде main, exact-head
+CI2123backend/380frontend +3VDS smoke зелёные. Все исходные F01…F08 закрыты.
+Следующее назначение — TASK-0144 / Issue #101, Python dev security/compatibility;
+Node dev residuals отдельно в open/unassigned TASK-0145, затем комплексный
+отдельный audit0146 после tooling. Это не closure dev inventories/production-ready.
 TASK-0143 сохраняет metadata override removal, TASK-0144 — Python dev-only
 security tooling follow-up. Порядок исправлений — ACTIVE/STATE, каждый
 таск назначается отдельно. Принятый аудит

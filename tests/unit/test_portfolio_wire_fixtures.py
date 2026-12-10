@@ -88,7 +88,7 @@ def samples():
         status=["clientHold"],
     )
     parsed = parse_whois_text(
-        (ROOT / "tests/fixtures/whois/example_de.txt").read_text(), "example.de"
+        (ROOT / "tests/fixtures/whois/example_de.txt").read_text(encoding="utf-8"), "example.de"
     )
     assert parsed.is_registered is True and parsed.expires_at is None and parsed.registrar is None
     denic = WhoisCache(
@@ -280,7 +280,9 @@ async def http_samples(monkeypatch, mounted):
 
 @pytest.mark.parametrize("mounted", [False, True])
 async def test_canonical_http_producers_match_shared_frontend_fixture(monkeypatch, mounted):
-    assert await http_samples(monkeypatch, mounted) == json.loads(FIXTURE.read_text())
+    assert await http_samples(monkeypatch, mounted) == json.loads(
+        FIXTURE.read_text(encoding="utf-8")
+    )
 
 
 if __name__ == "__main__":
@@ -290,4 +292,4 @@ if __name__ == "__main__":
         raise SystemExit("Use --write to regenerate synthetic HTTP producer fixtures")
     with pytest.MonkeyPatch.context() as patch:
         generated = asyncio.run(http_samples(patch, False))
-    FIXTURE.write_text(json.dumps(generated, ensure_ascii=False, indent=2) + "\n")
+    FIXTURE.write_text(json.dumps(generated, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

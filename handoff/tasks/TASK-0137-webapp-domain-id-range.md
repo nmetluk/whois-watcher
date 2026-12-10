@@ -1,13 +1,13 @@
 ---
 id: TASK-0137
 title: WebApp: единая валидация диапазона domain ID
-status: open
+status: claimed
 milestone: webapp-audit-followup
 adr: ""
 area: code
 depends_on: [TASK-0134, TASK-0135]
-branch: ""
-owner: ""
+branch: task/0137-webapp-domain-id-range
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-10

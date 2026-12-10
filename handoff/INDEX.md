@@ -31,8 +31,8 @@
 | TASK-0131 | open | audit | — | audit | Аудит новых мониторингов и интеграций | — |
 | TASK-0143 | open | webapp-audit-followup | — | code | Remove temporary aiohttp override after upstream compatibility | — |
 | TASK-0147 | open | webapp-audit-followup | — | infra | Remove pytest <9.2 AnyIO compatibility cap | — |
-| TASK-0148 | open | webapp-audit-followup | — | code | Settings: использовать активные Limits приложения | — |
 | TASK-0149 | open | webapp-audit-followup | — | code | Telegram SDK: cleanup theme и BackButton subscriptions | — |
+| TASK-0148 | in_review | webapp-audit-followup | — | code | Settings: использовать активные Limits приложения | task/0148-settings-active-limits |
 | TASK-0001 | done | v0.8.1 | 034 | code | Багфикс wishlist ↔ tracked (авто-промоут) | task/0001-wishlist-tracked-fix |
 | TASK-0002 | done | v0.9.0 | 035 | code | PSL — зависимость tldextract + src/utils/domains.py | task/0002-psl-utils-domains |
 | TASK-0003 | done | v0.9.0 | 035 | code | Схема user_domains (registrable_domain, is_subdomain) + WHOIS-джойны | task/0003-subdomain-schema-whois-joins |

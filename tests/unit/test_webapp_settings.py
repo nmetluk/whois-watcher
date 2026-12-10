@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from unittest.mock import create_autospec
+from unittest.mock import call, create_autospec
 
 import pytest
 from aiohttp import web
@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.webapp import api
 from src.bot.webapp.auth import WebAppAuthResult
-from src.bot.webapp.dependencies import WEBAPP_AUTH, WEBAPP_USER
+from src.bot.webapp.dependencies import WEBAPP_AUTH, WEBAPP_LIMITS, WEBAPP_USER
 from src.config.limits import Limits
 from src.db.models import User, UserDomain
 from src.db.repositories import DomainRepository, UserRepository, WishlistRepository
@@ -26,6 +26,7 @@ from src.services.webapp_settings import (
     user_settings_dto,
 )
 from tests.webapp_helpers import admitted_limiter
+from tests.webapp_rate_helpers import signed_client
 
 
 def make_user() -> User:
@@ -101,7 +102,6 @@ def store(monkeypatch: pytest.MonkeyPatch):
         ("WishlistRepository", WishlistRepository, wishlist),
     ]:
         monkeypatch.setattr(api, name, create_autospec(cls, return_value=result))
-    monkeypatch.setattr(api, "get_limits", lambda: Limits(max_subdomain_check_interval_days=100))
     monkeypatch.setattr(api, "audit", create_autospec(api.audit))
     return user, domain, users, domains, wishlist
 
@@ -111,6 +111,8 @@ async def client_for(
     identity: WebAppAuthResult | None = WebAppAuthResult(
         telegram_id=1700, first_name="Actual", last_name="Owner"
     ),
+    *,
+    with_limits: bool = True,
 ) -> AsyncIterator[TestClient]:
     @web.middleware
     async def user_middleware(request, handler):
@@ -119,6 +121,8 @@ async def client_for(
         return await handler(request)
 
     root = web.Application(middlewares=[user_middleware])
+    if with_limits:
+        root[WEBAPP_LIMITS] = Limits(max_subdomain_check_interval_days=100)
     root.add_routes(api.routes)
     async with TestClient(TestServer(root)) as client:
         yield client
@@ -425,3 +429,241 @@ def test_domain_whitelist_covers_existing_notification_schema():
         or column.name in {"is_muted", "mute_ip_same_ns", "subdomain_check_interval_override"}
     }
     assert expected == DOMAIN_BOOLEAN_FIELDS | DOMAIN_OVERRIDE_FIELDS
+
+
+SETTINGS_WRITES = [
+    ("PATCH", "/settings", "subdomainIntervalDays"),
+    ("POST", "/settings", "subdomainIntervalDays"),
+    ("PATCH", "/domain/23/settings", "subdomain_check_interval_override"),
+]
+
+
+@pytest.mark.parametrize("mounted", [False, True])
+@pytest.mark.parametrize("method,path,key", SETTINGS_WRITES)
+async def test_public_settings_reject_active_cap_before_update_and_audit(
+    store, monkeypatch, mounted, method, path, key
+):
+    user, domain, users, domains, _ = store
+    session_factory = api.get_session
+    limiter = admitted_limiter()
+    active = Limits(max_subdomain_check_interval_days=3)
+    async with signed_client(monkeypatch, mounted, limits=active, limiter=limiter, user_id=17) as (
+        client,
+        prefix,
+        headers,
+        auth_users,
+        _,
+        _,
+        audit,
+    ):
+        store[0].telegram_id = 1017
+        auth_users.get_by_telegram_id.return_value = store[0]
+        monkeypatch.setattr(api, "get_session", session_factory)
+        global_getter = create_autospec(
+            api.get_limits, return_value=Limits(max_subdomain_check_interval_days=100)
+        )
+        monkeypatch.setattr(api, "get_limits", global_getter)
+        response = await client.request(method, prefix + path, headers=headers, json={key: 4})
+        body = await response.json()
+        assert response.status == 400, body
+        assert body == {"error": "invalid_settings"}
+        users.update_settings.assert_not_awaited()
+        domains.update_owned_settings.assert_not_awaited()
+        domains.toggle_notifications.assert_not_awaited()
+        audit.assert_not_awaited()
+        assert user.subdomain_check_interval_days == 7
+        assert domain.subdomain_check_interval_override is None
+        # Reads report active policy without silently clamping already saved values.
+        for read in ("/settings", "/domain/23/settings"):
+            dto = await (await client.get(prefix + read, headers=headers)).json()
+            assert dto["limits"]["maxSubdomainIntervalDays"] == 3
+            if read == "/settings":
+                assert dto["subdomainIntervalDays"] == 7
+            else:
+                assert dto["settings"]["subdomain_check_interval_override"] is None
+                assert dto["effective"]["subdomain_check_interval_days"] == 7
+        assert user.subdomain_check_interval_days == 7
+        assert domain.subdomain_check_interval_override is None
+        for value in (1, 3):
+            response = await client.request(
+                method, prefix + path, headers=headers, json={key: value}
+            )
+            assert response.status == 200
+            assert (await response.json())["limits"]["maxSubdomainIntervalDays"] == 3
+        global_getter.assert_not_called()
+        assert limiter.admit.await_count == 5
+
+
+@pytest.mark.parametrize("mounted", [False, True])
+@pytest.mark.parametrize("method,path,key", SETTINGS_WRITES)
+async def test_public_settings_accept_active_cap_above_global_and_return_boundary(
+    store, monkeypatch, mounted, method, path, key
+):
+    session_factory = api.get_session
+    active = Limits(max_subdomain_check_interval_days=100)
+    async with signed_client(
+        monkeypatch, mounted, limits=active, limiter=admitted_limiter(), user_id=17
+    ) as (client, prefix, headers, auth_users, _, _, audit):
+        store[0].telegram_id = 1017
+        auth_users.get_by_telegram_id.return_value = store[0]
+        monkeypatch.setattr(api, "get_session", session_factory)
+        global_getter = create_autospec(
+            api.get_limits, return_value=Limits(max_subdomain_check_interval_days=3)
+        )
+        monkeypatch.setattr(api, "get_limits", global_getter)
+        for value in (4, 100):
+            response = await client.request(
+                method, prefix + path, headers=headers, json={key: value}
+            )
+            assert response.status == 200, await response.text()
+            dto = await response.json()
+            assert dto["limits"]["maxSubdomainIntervalDays"] == 100
+            if path == "/settings":
+                assert dto["subdomainIntervalDays"] == value
+            else:
+                assert dto["settings"][key] == value
+                assert dto["effective"]["subdomain_check_interval_days"] == value
+            read = await (await client.get(prefix + path, headers=headers)).json()
+            assert read == dto
+        assert audit.await_count == 2
+        global_getter.assert_not_called()
+
+
+@pytest.mark.parametrize("mounted", [False, True])
+async def test_public_settings_never_eagerly_read_global_for_alias_null_false_toggle(
+    store, monkeypatch, mounted
+):
+    user, domain, users, domains, _ = store
+    session_factory = api.get_session
+    async with signed_client(
+        monkeypatch,
+        mounted,
+        limits=Limits(max_subdomain_check_interval_days=3),
+        limiter=admitted_limiter(),
+        user_id=17,
+    ) as (client, prefix, headers, auth_users, _, _, audit):
+        store[0].telegram_id = 1017
+        auth_users.get_by_telegram_id.return_value = store[0]
+        monkeypatch.setattr(api, "get_session", session_factory)
+        global_getter = create_autospec(
+            api.get_limits, side_effect=AssertionError("active config must not evaluate global")
+        )
+        monkeypatch.setattr(api, "get_limits", global_getter)
+        domain.subdomain_check_interval_override = 8
+        response = await client.get(prefix + "/domain/23/settings", headers=headers)
+        assert response.status == 200
+        dto = await response.json()
+        assert dto["limits"]["maxSubdomainIntervalDays"] == 3
+        assert dto["settings"]["subdomain_check_interval_override"] == 8
+        assert dto["effective"]["subdomain_check_interval_days"] == 8
+        assert domain.subdomain_check_interval_override == 8
+        response = await client.post(
+            prefix + "/settings",
+            headers=headers,
+            json={
+                "language": "en",
+                "notify_days": [1, 7],
+                "notify_at_hour": 0,
+                "subdomainIntervalDays": 3,
+            },
+        )
+        assert response.status == 200
+        dto = await response.json()
+        assert (dto["language"], dto["notifyDays"], dto["notifyHour"]) == ("en", [7, 1], 0)
+        assert dto["limits"]["maxSubdomainIntervalDays"] == 3
+        for override in (2, None):
+            response = await client.patch(
+                prefix + "/domain/23/settings",
+                headers=headers,
+                json={"track_dns": False, "subdomain_check_interval_override": override},
+            )
+            assert response.status == 200
+            dto = await response.json()
+            assert dto["settings"]["track_dns"] is False
+            assert dto["settings"]["notify_expiry"] is True
+            assert dto["settings"]["subdomain_check_interval_override"] == override
+            assert dto["effective"]["subdomain_check_interval_days"] == (override or 3)
+            assert dto["effective"]["notify_days"] == [7, 1]
+            assert dto["limits"]["maxSubdomainIntervalDays"] == 3
+        response = await client.post(
+            prefix + "/domain/23/toggle", headers=headers, json={"key": "expiry", "enabled": False}
+        )
+        assert response.status == 200
+        assert (await response.json())["enabled"] is False
+        assert domain.notify_expiry is False
+        updates, audits = users.update_settings.await_count, audit.await_count
+        response = await client.patch(
+            prefix + "/settings",
+            headers=headers,
+            json={"language": "ru", "subdomainIntervalDays": 4},
+        )
+        assert response.status == 400
+        assert user.language == "en"  # Invalid partial patch cannot write the other field.
+        assert users.update_settings.await_count == updates
+        assert audit.await_count == audits
+        for path in ("/domain/24/settings", "/domain/999/settings"):
+            response = await client.get(prefix + path, headers=headers)
+            assert response.status == 404
+        assert domains.update_owned_settings.await_args_list == [
+            call(17, 23, {"track_dns": False, "subdomain_check_interval_override": 2}),
+            call(17, 23, {"track_dns": False, "subdomain_check_interval_override": None}),
+            call(17, 23, {"notify_expiry": False}),
+        ]
+        assert domain.is_muted is True
+        domains.get_by_id.assert_any_await(17, 24)
+        domains.get_by_id.assert_any_await(17, 999)
+        global_getter.assert_not_called()
+
+
+async def test_settings_global_fallback_only_for_app_without_active_config(store, monkeypatch):
+    global_getter = create_autospec(
+        api.get_limits, return_value=Limits(max_subdomain_check_interval_days=3)
+    )
+    monkeypatch.setattr(api, "get_limits", global_getter)
+    async with client_for(with_limits=False) as client:
+        global_getter.assert_not_called()
+        for path in ("/settings", "/domain/23/settings"):
+            response = await client.get(path)
+            assert response.status == 200
+            assert (await response.json())["limits"]["maxSubdomainIntervalDays"] == 3
+        response = await client.patch("/settings", json={"subdomainIntervalDays": 4})
+        assert response.status == 400
+        store[2].update_settings.assert_not_awaited()
+        api.audit.assert_not_awaited()
+    assert global_getter.call_count == 3
+
+
+@pytest.mark.parametrize("mounted", [False, True])
+async def test_public_settings_auth_admission_before_business_or_limits(
+    store, monkeypatch, mounted
+):
+    from src.services.webapp_rate_limits import Admission, RateLimitUnavailableError
+
+    limiter = admitted_limiter()
+    limiter.admit.side_effect = [Admission(retry_after=2), RateLimitUnavailableError()]
+    async with signed_client(
+        monkeypatch,
+        mounted,
+        limits=Limits(max_subdomain_check_interval_days=3),
+        limiter=limiter,
+        user_id=17,
+    ) as (client, prefix, headers, _, business, _, audit):
+        global_getter = create_autospec(
+            api.get_limits, side_effect=AssertionError("handler not admitted")
+        )
+        monkeypatch.setattr(api, "get_limits", global_getter)
+        response = await client.patch(prefix + "/settings", json={"subdomainIntervalDays": 1})
+        assert response.status == 401
+        limiter.admit.assert_not_awaited()
+        for path, status in (("/settings", 429), ("/domain/23/settings", 503)):
+            response = await client.patch(
+                prefix + path, headers=headers, json={"subdomainIntervalDays": 1}
+            )
+            assert response.status == status
+            assert int(response.headers["Retry-After"]) > 0
+        business.assert_not_called()
+        store[2].get_by_id.assert_not_awaited()
+        store[2].update_settings.assert_not_awaited()
+        store[3].update_owned_settings.assert_not_awaited()
+        audit.assert_not_awaited()
+        global_getter.assert_not_called()

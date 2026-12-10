@@ -1,7 +1,7 @@
 ---
 id: TASK-0141
 title: WebApp: восстановить ESLint gate
-status: claimed
+status: in_review
 milestone: webapp-audit-followup
 adr: ""
 area: infra
@@ -12,6 +12,7 @@ session: docs/sessions/2026-12-10_task-0141-eslint-gate.md
 pr: https://github.com/nmetluk/whois-watcher/pull/100
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/99
+validated_head_sha: 2ade94346dc33cf06153bb36a84a3bd9a26f754b
 ---
 
 # TASK-0141 — WebApp: восстановить ESLint gate

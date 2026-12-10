@@ -93,3 +93,22 @@ Production/external/load/Telegram-network/mobile probes и deploy не выпо�
 Архитектурных вопросов или scope departures нет. Один PR, code CI→CLI submit→
 отдельный status commit→full final-SHA CI→архитектурное review; не merge/done и
 не следующая задача.
+
+## Code CI и submit
+
+[PR #100](https://github.com/nmetluk/whois-watcher/pull/100), code/validated head
+`2ade94346dc33cf06153bb36a84a3bd9a26f754b`:
+[полный CI success](https://github.com/nmetluk/whois-watcher/actions/runs/48626748264)
+— **2123 backend / 380 frontend**, обязательный lint0, tsc/build/icon check,
+Ruff/Black/mypy и реальные PostgreSQL/Redis/migration checks.
+[Handoff success](https://github.com/nmetluk/whois-watcher/actions/runs/48626748218),
+[VDS smoke всех трёх runner success](https://github.com/nmetluk/whois-watcher/actions/runs/48626748053).
+[Issue evidence](https://github.com/nmetluk/whois-watcher/issues/99#issuecomment-7597622493).
+Links/diff/mandatory changed-file hooks прошли; рабочая ветка опубликована.
+
+PR non-draft, canonical CLI submit проверил code SHA и записал in_review/
+validated_head_sha. Отдельный status/evidence commit сохраняет эту привязку;
+полный CI его конечного SHA и все дополнительные checks проверяются отдельно,
+ссылки/результат публикуются в PR/Issue перед передачей архитектору. Submit не
+повторяется ради SHA коммита статуса. F07 остаётся open до приёмки кода;
+самостоятельных merge/done/deploy/следующих задач нет.

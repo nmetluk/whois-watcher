@@ -1,13 +1,13 @@
 ---
 id: TASK-0141
 title: WebApp: восстановить ESLint gate
-status: open
+status: claimed
 milestone: webapp-audit-followup
 adr: ""
 area: infra
 depends_on: [TASK-0134, TASK-0140]
-branch: ""
-owner: ""
+branch: task/0141-webapp-eslint-gate
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-10

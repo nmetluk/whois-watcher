@@ -1,17 +1,18 @@
 ---
 id: TASK-0142
 title: WebApp API: серверные rate limits по ADR 043
-status: claimed
+status: in_review
 milestone: webapp-audit-followup
 adr: ""
 area: code
 depends_on: [TASK-0134, TASK-0139]
 branch: task/0142-webapp-api-rate-limits
 owner: codex
-session: ""
-pr: ""
+session: docs/sessions/2026-12-10_task-0142-webapp-api-rate-limits.md
+pr: https://github.com/nmetluk/whois-watcher/pull/94
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/93
+validated_head_sha: 84b8be232af836f8ef435cc53368490b65fe84b3
 ---
 
 # TASK-0142 — WebApp API: серверные rate limits по ADR 043

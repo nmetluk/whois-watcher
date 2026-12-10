@@ -167,3 +167,18 @@ Telegram-network/mobile проверки, deploy/PR merge/следующие з�
 Новая схема/outbox/rate perimeter/auth optimization/import performance не
 проектировались. Архитектурных вопросов по утверждённому контракту нет.
 Опубликованный code CI/submit/final exact SHA evidence фиксируется после push.
+
+## Опубликованный CI и submit
+
+[PR #94](https://github.com/nmetluk/whois-watcher/pull/94), code head
+`84b8be232af836f8ef435cc53368490b65fe84b3`.
+[Полный code CI](https://github.com/nmetluk/whois-watcher/actions/runs/48557463533)
+success:1991 backend tests (251.74s),337 frontend tests/build,lint/types;
+[Handoff](https://github.com/nmetluk/whois-watcher/actions/runs/48557463603) success.
+CLI submit проверил PR/session/все checks именно этого head и записал
+in_review/validated_head_sha. Следующий отдельный status commit должен
+пройти полный CI; его SHA/checks передаются в PR/сессию архитектора без
+повторного submit ради SHA коммита статуса.
+
+Hooks коммита зелёные. Собственные temporary PostgreSQL/Redis остановлены
+после проверок, чужие checkout/сервисы сохранены. Merge/deploy не выполнялись.

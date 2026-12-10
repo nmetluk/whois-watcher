@@ -1,13 +1,13 @@
 ---
 id: TASK-0138
 title: WebApp: согласовать DB и queue commit boundary
-status: open
+status: claimed
 milestone: webapp-audit-followup
-adr: "047"
+adr: 047
 area: code
 depends_on: [TASK-0134, TASK-0142]
-branch: ""
-owner: ""
+branch: task/0138-webapp-queue-commit-boundary
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-10

@@ -95,3 +95,19 @@ workflows/VDS, assets, auth/HMAC/TTL/CORS, rate policy не изменены.
 архитектурных вопросов по этой реализации нет. До полного зелёного code CI
 задача claimed, PR draft; затем стандартные ready/submit/status commit/final
 exact-SHA checks. Результаты CI будут закреплены ниже при handoff.
+
+## Сдача после зелёного code CI
+
+Code head **`d27fffeaa7473667925a51ecd00b8f3c32941244`**:
+[полный CI](https://github.com/nmetluk/whois-watcher/actions/runs/48588924600)
+и [Handoff](https://github.com/nmetluk/whois-watcher/actions/runs/48588924722) — success.
+Полный GitHub pytest: **2048 passed**; frontend: **345 passed**, build зелёный;
+PostgreSQL/Redis, Ruff/Black/mypy входят в этот CI. Последняя проверка именно
+опубликованного кода на Python3.11: **61 passed** transport/FSM/ARQ/intent.
+
+PR #96 переведён в ready после этих checks. CLI submit подтвердил published
+session/PR/зелёный code head и записал `validated_head_sha=d27fffe...`,
+статус **in_review**. Этот отдельный status/evidence commit требует полного
+CI нового SHA; submit ради SHA коммита статуса не повторяется. Финальные SHA/
+checks закрепляются в [Issue95](https://github.com/nmetluk/whois-watcher/issues/95)
+и PR после проверки, перед передачей архитектору. Self-merge/done/deploy нет.

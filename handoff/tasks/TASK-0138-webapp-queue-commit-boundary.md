@@ -1,7 +1,7 @@
 ---
 id: TASK-0138
 title: WebApp: согласовать DB и queue commit boundary
-status: claimed
+status: in_review
 milestone: webapp-audit-followup
 adr: 047
 area: code
@@ -12,6 +12,7 @@ session: docs/sessions/2026-12-10_task-0138-durable-intent-implementation.md
 pr: https://github.com/nmetluk/whois-watcher/pull/96
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/95
+validated_head_sha: d27fffeaa7473667925a51ecd00b8f3c32941244
 ---
 
 # TASK-0138 — WebApp: согласовать DB и queue commit boundary

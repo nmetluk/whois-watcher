@@ -1,7 +1,7 @@
 ---
 id: TASK-0136
 title: WebApp bulk: фактический count и строгий payload
-status: in_review
+status: done
 milestone: webapp-audit-followup
 adr: ""
 area: code
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/90
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/89
 validated_head_sha: 2bcbaff512d4ebca65b78c200884fac6e7001f56
+merge_commit: 604ce32f3fe3cea81da92781c1c510c7bbe61a23
 ---
 
 # TASK-0136 — WebApp bulk: фактический count и строгий payload

@@ -5,48 +5,45 @@
 
 ## Исполнителю
 
-Назначена **[TASK-0136 — фактические bulk counts и атомарность](tasks/TASK-0136-webapp-bulk-actual-count.md)**,
-[Issue #89](https://github.com/nmetluk/whois-watcher/issues/89).
-TASK-0137 принят. TASK-0136 возвращена после review в существующий
-[PR #90](https://github.com/nmetluk/whois-watcher/pull/90), ветка
-`task/0136-webapp-bulk-actual-count`. Новый claim/ветку/PR не создавать;
-интегрировать актуальный main обычным merge, перейти in_review → claimed
-через CLI. Предыдущие ветки и чужие checkout сохранить.
+Назначена **[TASK-0139 — runtime contract портфеля](tasks/TASK-0139-webapp-portfolio-runtime-contract.md)**,
+[Issue #91](https://github.com/nmetluk/whois-watcher/issues/91).
+TASK-0136 принят. Clean актуальный main/hooks, новый claim --owner codex,
+ветка `task/0139-webapp-portfolio-runtime-contract`, один новый PR.
+Предыдущую ветку bulk и чужие checkout сохранить.
 
-Исправить один P2: bulk handler игнорирует Limits, переданный public app
-factory, и читает global get_limits(). При active cap1/global200 запрос
-из двух ID получает200 и открывает business session вместо413. Использовать
-WEBAPP_LIMITS через request.config_dict; HTTP regressions обоих направлений
-различия active/global cap на standalone/mounted entry forms, без business
-session/audit при413. Полный review и требования — в TASK-0136 и
-[review](https://github.com/nmetluk/whois-watcher/pull/90#pullrequestreview-6278470511).
-TASK-0139 и следующие задачи пока не назначаются.
+Typed runtime reader на настоящей fetchPortfolio boundary: malformed200
+становится RU/EN error/retry, не empty/fake counts. Явные tracked/Wishlist
+DTO и page/query contracts по реальным producers. У legacy portfolio wish
+без group нет filter/sort/q echo — только для этой ветки явно поддержать
+отсутствие; tracked echo обязательно. Сохранить cache null/DENIC unknown,
+negative Wishlist IDs, request state/page correction/back/scroll/late guards.
+Canonical producer/HTTP fixtures + реальные fetch/App regression tests.
+Полный контракт и DoD — в task, этот абзац их не заменяет.
 
-POST /bulk получает строгий payload/action/ID/group контракт, raw cap200,
-dedup и явный empty no-op. Processed считает фактические scoped изменения,
-без zero fallback/foreign leaks; batch repository queries, одна business
-transaction и rollback/контролируемый отказ при DB error. Success audit после
-commit, typed bulk helper/response validation без нового экрана. Полный scope/
-statuses/тесты — в task, этот абзац их не заменяет. Сохранить single group
-attach/detach semantics и caches/Wishlist/foreign/FK invariants.
-
-Lock/override/RequestKey/ID и все0104–0110/auth/transport/FSM/ARQ guards
-сохраняются. Только обычные synthetic локальные tests. Production/schema/
-миграции/deploy/workflows/VDS/Node lock/auth policy не меняются.
-Новый session + submit + CI конечного SHA на review. Самостоятельного merge/
-deploy и следующих задач нет.
+Lock/override/RequestKey/ID/bulk/active Limits и все0104–0110/auth/transport/
+FSM/ARQ guards сохраняются. Только обычные synthetic локальные tests.
+Production/schema/migrations/deploy/workflows/VDS/Node lock/icon assets/
+auth policy не меняются. Новый session + code CI/submit/status commit/
+CI конечного SHA на review. Самостоятельного merge/deploy и следующих
+задач нет.
 
 ## Очередь после текущей приёмки
 
-Предварительно: 0139→0142→0138→0140→0141→0144, каждое назначение отдельно.
+Предварительно: 0142→0138→0140→0141→0144, каждое назначение отдельно.
 TASK-0143 — снятие metadata exception по условиям upstream; не скрывать.
-F01/F03 закрыты в коде main; F02/F04–F08 остаются open. TASK-0144 отдельно
-сохраняет Python dev-only advisories, решения F04/F08 в TASK-0138/0142.
-Старый план 19 рекомендаций/TASK-0111…0131 и общий audit0129 сохранены.
-Fix-then-go не означает production-ready: release/backup gate остаётся,
-production текущими merge не обновлялся.
+F01/F02/F03 закрыты в коде main; F04–F08 остаются open, F05 — текущая0139.
+TASK-0144 сохраняет Python dev-only advisories, решения F04/F08 —
+TASK-0138/0142. Старый план19рекомендаций/TASK-0111…0131 и общий audit0129
+сохранены. Fix-then-go не означает production-ready: release/backup gate
+остаётся, production текущими merge не обновлялся.
 
 ## Завершено
+
+- TASK-0136: [PR #90](https://github.com/nmetluk/whois-watcher/pull/90), merge
+  `604ce32f3fe3cea81da92781c1c510c7bbe61a23`. F02 закрыт в коде main:
+  strict bulk contract, scoped actual counts/batch queries/atomic rollback,
+  post-commit audit/typed client. P2 active app Limits исправлен до merge.
+  Exact-head CI1924 backend +153 frontend зелёный, CLI done подтвердил merge.
 
 - TASK-0137: [PR #88](https://github.com/nmetluk/whois-watcher/pull/88), merge
   `1d7d6f92c239921f8a47bf3d8e972ebcff4ba693`. F03 закрыт в коде main:
@@ -94,7 +91,7 @@ production текущими merge не обновлялся.
 
 ## Архитектору
 
-Принять TASK-0136 по фактическим committed counts/rollback/ownership и
-payload/cap/client contracts на точном CI. Затем следующее отдельное
-назначение. Не терять TASK-0143/0144; перед TASK-0138 конкретный ADR/schema
+Принять TASK-0139 по actual producer/HTTP DTO, runtime validation и
+реальным fetch/App error/retry/state guards на точном CI. Затем отдельное
+назначение0142. Не терять TASK-0143/0144; перед TASK-0138 конкретный ADR/schema
 остаётся на review. После полного service-core/release — общий TASK-0129.

@@ -5,9 +5,31 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-10 · TASK-0136 / PR #90 возвращена на точечную доработку: один P2 в active app bulk limit. PR открыт, merge не выполнялся. TASK-0137 принят; production не обновлялся.
+**Обновлено:** 2026-12-10 · TASK-0136 / PR #90 принят и слит (`604ce32`), CLI done подтвердил merge. F02 закрыт в коде main; назначена TASK-0139 / Issue #91. Production не обновлялся.
 
-## Текущее ревью TASK-0136 — 2026-12-10
+## Текущее назначение после bulk — 2026-12-10
+
+- Принят head `df7fb2b062c71ed3ae10b51ab92a8f26dd444144`, merge
+  `604ce32f3fe3cea81da92781c1c510c7bbe61a23`. P2 active app cap закрыт;
+  lazy fallback и пять новых regressions приняты. Exact-head CI1924 backend/
+  153 frontend, PostgreSQL/Redis/lint/types/build/handoff зелёные. Независимо
+  локально37 bulk/ID и7 frontend tests прошли. Отчёт:
+  [architect acceptance](../docs/sessions/2026-12-10_architect-accept-task-0136.md).
+- F02 закрыт: strict payload/cap/dedup/empty, actual committed counts,
+  scoped bounded batch queries/ownership, rollback/controlled503,
+  post-commit best-effort audit и typed client без новой UI-фичи.
+- Единственное новое назначение — TASK-0139 / Issue #91, clean актуальный
+  main/hooks/new claim/branch/PR. Typed runtime portfolio boundary по
+  настоящим tracked/Wishlist DTO, page/query validation и RU/EN error/retry
+  вместо ложного empty/count0. Legacy wish без group не возвращает query
+  echo: явное узкое исключение; wire API не меняется. State/scroll/late и
+  canonical producer/HTTP/fetch/App regressions — в task.
+- F01/F02/F03 закрыты в main, F04–F08 open. Очередь после139:
+  142→138→140→141→144. TASK-0143 conditional upstream removal и TASK-0144
+  dev advisories open; план19рекомендаций/общий0129 сохраняются. Locks/
+  override/RequestKey/auth/bulk/VDS/schema сохранены; production не обновлён.
+
+## Первое ревью TASK-0136 — 2026-12-10 (история, исправлено до merge)
 
 - Проверен head `9b70eadbd7d73ad4399339fdfa0bded96735eb9b` PR #90.
   Exact-head CI/Handoff зелёные:1919 backend и153 frontend. Независимо

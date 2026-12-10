@@ -30,7 +30,10 @@ TASK-0135 принят 2026-12-10: PR #86 / merge `f6ea519` — patched Python
 runtime/compatibility и shared RequestKey, F01 закрыт в коде main.
 TASK-0137 принят 2026-12-10: PR #88 / merge `1d7d6f9` — общий domain ID
 parser/guard и scoped detail/delete, F03 закрыт в коде main.
-Следующее назначение — TASK-0136 / Issue #89; остальные audit findings открыты.
+TASK-0136 принят 2026-12-10: PR #90 / merge `604ce32` — strict bulk contract,
+scoped actual counts/atomic rollback/post-commit audit; active app cap P2
+исправлен до merge. F02 закрыт в коде main.
+Следующее назначение — TASK-0139 / Issue #91; F04–F08 открыты.
 TASK-0143 сохраняет metadata override removal, TASK-0144 — Python dev-only
 security tooling follow-up. Порядок исправлений — ACTIVE/STATE, каждый
 таск назначается отдельно. Принятый аудит

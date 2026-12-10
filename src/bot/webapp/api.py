@@ -227,12 +227,15 @@ async def _settings_operation(request: web.Request, operation: str) -> web.Respo
         data = (
             await request.json() if operation in {"patch_user", "patch_domain", "toggle"} else None
         )
+        limits = request.config_dict.get(WEBAPP_LIMITS)
+        if limits is None:
+            limits = get_limits()
         async with get_session() as session:
             service = WebAppSettingsService(
                 UserRepository(session),
                 DomainRepository(session),
                 WishlistRepository(session),
-                get_limits(),
+                limits,
             )
             if operation == "get_user":
                 result = await service.get_user(user.id, identity)

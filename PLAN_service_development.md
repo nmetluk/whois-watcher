@@ -24,10 +24,14 @@ TASK-0109 принят 2026-12-10: PR #80 / merge `221023b` — серверна
 TASK-0110 принят 2026-12-10: PR #82 / merge `582f824` — глобальные агрегаты,
 StatsScreen, согласованные Calendar/Alerts read-сценарии без fake read-state.
 Код включён в main; production deploy этими merge не выполнялся.
-Следующее назначение — TASK-0134 / Issue #83, отдельный комплексный аудит
-завершённого WebApp 0104–0110 по AGENTS.md. Это промежуточный audit gate;
-он не заменяет TASK-0129 для полного service-core/release и не закрывает
-остальные рекомендации. Очередь в handoff/ACTIVE.md.
+TASK-0134 принят 2026-12-10: PR #84 / merge `4de7754`, независимый аудит
+завершённого WebApp 0104–0110 по AGENTS.md, заключение fix-then-go.
+Восемь follow-up TASK-0135…0142 остаются open; первое назначение —
+TASK-0135 / Issue #85 (Python runtime security refresh). Дальнейший порядок
+исправлений — в ACTIVE/STATE, каждое назначение отдельное. Принятый аудит
+не означает исправленных findings или production-ready. Он не заменяет
+TASK-0129 для полного service-core/release и не закрывает остальные
+рекомендации. Очередь в handoff/ACTIVE.md.
 
 Предварительный шаг выполнен: PR #62–65 сверены и слиты в main после
 зелёного CI, их изменения уже применялись в production: запуск/безопасная раздача WebApp, IP/NS фильтр, обработка

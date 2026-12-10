@@ -1,7 +1,7 @@
 ---
 id: TASK-0134
 title: Аудит: WebApp 0104–0110
-status: in_review
+status: done
 milestone: webapp-core-audit
 adr: ""
 area: audit
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/84
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/83
 validated_head_sha: 25bce65d84100dcab698b24a08dede36b4d079de
+merge_commit: 4de7754767fcf2b60b68be77e601daa3e30b180b
 ---
 
 # TASK-0134 — отдельный комплексный аудит WebApp 0104–0110

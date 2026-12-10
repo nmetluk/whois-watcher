@@ -1,39 +1,44 @@
 # Текущее назначение
 
 **Обновлено: 2026-12-10.** Архитектор ведёт постановку/review/merge,
-исполнитель и аудитор работают отдельно. GitHub — источник правды.
+исполнитель работает отдельно. GitHub — источник правды.
 
-## Аудитору отдельной свежей сессии
+## Исполнителю
 
-Назначена **[TASK-0134 — аудит WebApp 0104–0110](tasks/TASK-0134-audit-webapp-0104-0110.md)**,
-[Issue #83](https://github.com/nmetluk/whois-watcher/issues/83).
-Основание — обязательный отдельный аудит после крупного раздела в AGENTS.md.
-TASK-0104–0110 приняты в main; новая сессия отличается от автора реализации.
-Предыдущая аудиторская сессия прервалась с системным флагом возможного
-киберриска. Владелец поручил новый запуск; границы уточнены в task.
-Claim уже опубликован (`50399fc`): продолжить существующую ветку
-`task/0134-audit-webapp-0104-0110` в собственном clone, без повторного claim.
-Интегрировать актуальный main обычным merge, один audit-only PR (ещё не открыт).
-Черновики сохранить и перепроверить, старые экспериментальные scripts не запускать.
+Назначена **[TASK-0135 — Python runtime security refresh](tasks/TASK-0135-runtime-dependencies-transport-caps.md)**,
+[Issue #85](https://github.com/nmetluk/whois-watcher/issues/85).
+Аудит TASK-0134 принят, findings 0135…0142 остаются open. Новое исполнение
+передаётся сессии исполнителя, не продолжается в аудит-ветке.
+Чистый актуальный main, hooks, новый claim --owner codex; ожидаемая ветка
+`task/0135-runtime-dependencies-transport-caps`, один новый PR.
 
-Проверить security/ownership/auth/privacy, architecture/async/anti-drift,
-SQL/large portfolio, реальные contracts/UX/tests, dependencies/supply chain,
-cross-platform/docs/CI. Ссылки на код/обычные regression tests и точный audited SHA обязательны.
-Отчёт — handoff/audits, каждый подтверждённый finding — open task или связь
-с существующим. Реализацию fixes не начинать. Полный scope/DoD — в task.
-Следующие фичи (включая TASK-0111) и общий аудит TASK-0129 пока не назначены;
-весь принятый план сохранён. История old/new, freshness и ICS не объявляются
-реализованными. Не читать production данные, не менять код продукта,
-workflows/lockfiles/schema/auth/CORS/TTL и секреты, не выполнять deploy.
+Обновить совместимый Python runtime lock и проверить весь runtime advisory
+inventory. Матрица применимости/решений и первичные источники обязательны;
+сохранить Python3.11/CI3.12 и все текущие контракты/регрессии. Только обычные
+локальные tests/synthetic данные, без эксплуатационных/нагрузочных сценариев.
+Полный scope, запрещённые affected ranges, проверки и DoD — в task, не только
+в этом абзаце. Node graph только inventory; package-lock/CI и API rate limit/
+outbox/прочие findings не смешивать. Не читать production данные.
 
-Scope продолжения — review своего кода, обычные локальные тесты и сверка
-advisories/lockfiles. Демонстрации эксплуатации/истощения ресурсов и внешние
-проверки не поручены. Полный текст и пути сохранённых drafts — в task.
-Результат — audit + session + submit + CI финального SHA на review.
-Самостоятельного merge/deploy нет. Архитектор определит очередь по аудиту.
-Сессии автора TASK-0110 новое исполнение сейчас не поручено.
+Результат — session/triage + submit + CI конечного SHA на review.
+Самостоятельного merge/deploy/миграций и следующих задач нет.
+
+## Очередь после текущей приёмки
+
+Предварительный порядок: 0137 → 0136 → 0139 → 0142 → 0138 → 0140 → 0141.
+Это не назначение всех задач сразу. Следующий task выдаёт архитектор после
+review; low F06/F07 не скрываются и остаются в плане. Политики F04/F08
+зафиксированы в TASK-0138/0142, конкретный outbox ADR/schema ещё на review.
+Прежний план 19 рекомендаций/TASK-0111…0131 и общий audit TASK-0129 сохранены.
+Fix-then-go не означает production-ready: новые releases требуют отдельной
+приёмки исправлений и прежнего backup/release gate. Deploy не поручен.
 
 ## Завершено
+
+- TASK-0134: [PR #84](https://github.com/nmetluk/whois-watcher/pull/84), merge
+  `4de7754767fcf2b60b68be77e601daa3e30b180b`. Аудит принят как fix-then-go:
+  F01 high, F02–F05/F08 medium, F06/F07 low; findings ещё не исправлены.
+  1857 backend +146 frontend exact-head CI зелёные; product tree не менялся.
 
 - TASK-0110: [PR #82](https://github.com/nmetluk/whois-watcher/pull/82), merge
   `582f824f95bb5a290d76e678baf94961e8cbe259`. Агрегаты/статистика и read
@@ -65,7 +70,8 @@ advisories/lockfiles. Демонстрации эксплуатации/исто
 
 ## Архитектору
 
-Принять audit PR TASK-0134 по evidence и текущему SHA/CI. Затем назначить
-исправления подтверждённых блокеров или продолжение принятого плана.
-После полного service-core/release остаётся отдельный TASK-0129 с его
-собственными зависимостями. Не терять оставшиеся рекомендации.
+Принять TASK-0135 по final lock/advisory matrix/compatibility и точному CI.
+Затем назначать остальные audit fixes по evidence, перед TASK-0138 рассмотреть
+его ADR/schema без молчаливой смены контракта. Findings закрывать по реальным
+PR/проверкам, не по done самого аудита. После полного service-core/release
+остаётся TASK-0129 с его собственными зависимостями.

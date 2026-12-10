@@ -5,9 +5,34 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-10 · TASK-0110 принята, PR #82 слит (`582f824`), done подтверждён через GitHub. Следующая — TASK-0134 / Issue #83: отдельный комплексный аудит WebApp 0104–0110.
+**Обновлено:** 2026-12-10 · TASK-0134 / PR #84 принят и слит (`4de7754`), done подтверждён GitHub. Аудит fix-then-go, восемь findings остаются open. Назначена TASK-0135 / Issue #85.
 
-## Перезапуск TASK-0134 — 2026-12-10
+## Актуальное назначение после аудита — 2026-12-10
+
+- Принят audit-only head `83bffb54a0dfae41dade4b259839158453a15341`,
+  reviewed product SHA `693bec09`, merge `4de7754767fcf2b60b68be77e601daa3e30b180b`.
+  Заключение fix-then-go: 1 high, 5 medium, 2 low. Это приёмка отчёта, а не
+  закрытие F01–F08. Подтверждён exact-head CI1857 backend/146 frontend,
+  локально182 целевых unit и ESLint31errors/13warnings. Продукт не менялся.
+  Отчёт: `docs/sessions/2026-12-10_architect-accept-task-0134.md`.
+- Единственное новое назначение — TASK-0135 / Issue #85, новый claim/main/
+  branch/PR: совместимые Python runtime updates и полный triage runtime
+  inventory, обычные tests, без Node/CI/схемы/API-policy/deploy расширения.
+- Предварительная очередь после135: 0137→0136→0139→0142→0138→0140→0141,
+  каждое назначение отдельно после review. Low findings сохраняются.
+  Принятый план 19 рекомендаций/TASK-0111…0131 и общий аудит0129 остаются.
+- F04: согласован durable intent/eventual at-least-once, publish после DB
+  commit + recovery/idempotency; конкретный outbox ADR/schema на review
+  перед миграцией в TASK-0138. Mock None не доказывает созданную Redis job;
+  реальные queue/worker/crash tests требуются будущей реализации.
+- F08: budgets/read-write-import и Redis fail-closed policy согласованы
+  в TASK-0142; код/policy production сейчас не меняются. Точные значения и
+  accounting/failure semantics — в task. Исторические вопросы ниже решены
+  этими постановками; детали реализации ещё подлежат review.
+- Production/deploy/миграции/external probes/mobile Telegram не выполнялись.
+  Done audit не разрешает выпуск до приёмки необходимых исправлений.
+
+## Перезапуск TASK-0134 — 2026-12-10 (история)
 
 Владелец сообщил о завершении аудиторской сессии сообщением безопасности
 и поручил новую сессию. Read-thread подтвердил status failed и сообщение
@@ -19,7 +44,7 @@ review кода и обычные локальные tests/advisory checks; бе
 Новая сессия продолжает ту же ветку без claim, читает drafts как непроверенные
 материалы и не запускает старые scripts. Продукт/production не менялись.
 
-## Актуальное назначение — 2026-12-10
+## Приёмка TASK-0110 и назначение аудита — 2026-12-10 (история)
 
 - TASK-0110 / PR #82 принят на `36d5e883ba18d621500e40c0a91980f9414a836d`:
   full-portfolio aggregates/health/distribution/top5, StatsScreen, UTC Calendar
@@ -882,7 +907,7 @@ TASK-0133 на усиление CLI. Обсуждение — [Issue #68](https:
 Отчёт: `docs/sessions/2026-12-08_architect-handoff.md`.
 
 
-## Вопросы аудита TASK-0134 — 2026-12-10
+## Вопросы аудита TASK-0134 — 2026-12-10 (решения выше и в TASK-0138/0142)
 
 Новая отдельная сессия возобновила существующий claim, интегрировала main
 `693bec09` обычным merge и подготовила audit-only результаты:

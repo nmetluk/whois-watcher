@@ -1,13 +1,13 @@
 ---
 id: TASK-0113
 title: Свежесть данных отдельно для WHOIS/DNS/SSL/email
-status: open
+status: claimed
 milestone: service-core
 adr: ""
 area: code
 depends_on: [TASK-0104, TASK-0149]
-branch: ""
-owner: ""
+branch: task/0113-per-subsystem-freshness
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-08

@@ -1,7 +1,7 @@
 ---
 id: TASK-0137
 title: WebApp: единая валидация диапазона domain ID
-status: in_review
+status: done
 milestone: webapp-audit-followup
 adr: ""
 area: code
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/88
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/87
 validated_head_sha: 85648b1e1f87181b473b1b3d3e83297364b5693f
+merge_commit: 1d7d6f92c239921f8a47bf3d8e972ebcff4ba693
 ---
 
 # TASK-0137 — WebApp: единая валидация диапазона domain ID

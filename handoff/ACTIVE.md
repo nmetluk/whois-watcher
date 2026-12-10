@@ -5,38 +5,42 @@
 
 ## Исполнителю
 
-Назначена **[TASK-0137 — единая валидация domain ID](tasks/TASK-0137-webapp-domain-id-range.md)**,
-[Issue #87](https://github.com/nmetluk/whois-watcher/issues/87).
-TASK-0135 принят, новая baseline включает fixed runtime/shared RequestKey и
-известный ограниченный aiohttp override. Чистый актуальный main, hooks,
-новый claim --owner codex; ожидаемая ветка `task/0137-webapp-domain-id-range`,
-один новый PR. Прежнюю ветку зависимостей/чужие checkout сохранить.
+Назначена **[TASK-0136 — фактические bulk counts и атомарность](tasks/TASK-0136-webapp-bulk-actual-count.md)**,
+[Issue #89](https://github.com/nmetluk/whois-watcher/issues/89).
+TASK-0137 принят. Чистый актуальный main/hooks, новый claim --owner codex,
+ветка `task/0136-webapp-bulk-actual-count`, один новый PR. Предыдущую ветку
+ID guard/чужие checkout сохранить.
 
-Устранить bigint bind500 до domain/cache SQL через общий parser/validator
-и scoped repository guards всех domain paths; минимальная JSON ID проверка
-bulk, без полного F02 redesign. GET detail/DELETE/subdomain membership SQL
-перенести из этих handlers с сохранением DTO/ownership/commit/caches/Wishlist.
-Точные statuses/ranges/проверки/границы — в task, этот абзац их не заменяет.
-Сохранить runtime lock/override, typed RequestKey, transport/FSM/ARQ и все
-0104–0110 guards. Только обычные synthetic локальные tests. Production,
-схема/миграции/deploy/auth policy/workflows/VDS/Node lock не меняются.
+POST /bulk получает строгий payload/action/ID/group контракт, raw cap200,
+dedup и явный empty no-op. Processed считает фактические scoped изменения,
+без zero fallback/foreign leaks; batch repository queries, одна business
+transaction и rollback/контролируемый отказ при DB error. Success audit после
+commit, typed bulk helper/response validation без нового экрана. Полный scope/
+statuses/тесты — в task, этот абзац их не заменяет. Сохранить single group
+attach/detach semantics и caches/Wishlist/foreign/FK invariants.
 
-Результат — новый session + submit + CI конечного SHA на review.
-Самостоятельного merge/deploy и следующих задач нет.
+Lock/override/RequestKey/ID и все0104–0110/auth/transport/FSM/ARQ guards
+сохраняются. Только обычные synthetic локальные tests. Production/schema/
+миграции/deploy/workflows/VDS/Node lock/auth policy не меняются.
+Новый session + submit + CI конечного SHA на review. Самостоятельного merge/
+deploy и следующих задач нет.
 
 ## Очередь после текущей приёмки
 
-Предварительно: 0136→0139→0142→0138→0140→0141→0144, каждое назначение
-отдельно после review. TASK-0143 — снятие временного metadata exception при
-совместимом upstream graph; пересматривать по её критериям, не скрывать.
-F01 закрыт в коде main, остальные F02–F08 остаются open. TASK-0144 отдельно
-сохраняет Python dev-only Black/pytest advisories после runtime refresh.
-Решения F04/F08 в TASK-0138/0142, конкретный outbox ADR/schema ещё на review.
+Предварительно: 0139→0142→0138→0140→0141→0144, каждое назначение отдельно.
+TASK-0143 — снятие metadata exception по условиям upstream; не скрывать.
+F01/F03 закрыты в коде main; F02/F04–F08 остаются open. TASK-0144 отдельно
+сохраняет Python dev-only advisories, решения F04/F08 в TASK-0138/0142.
 Старый план 19 рекомендаций/TASK-0111…0131 и общий audit0129 сохранены.
 Fix-then-go не означает production-ready: release/backup gate остаётся,
 production текущими merge не обновлялся.
 
 ## Завершено
+
+- TASK-0137: [PR #88](https://github.com/nmetluk/whois-watcher/pull/88), merge
+  `1d7d6f92c239921f8a47bf3d8e972ebcff4ba693`. F03 закрыт в коде main:
+  ID parser/guards, scoped detail/delete, committed deletion/ownership.
+  Exact-head CI1891 backend +146 frontend зелёный. F02 bulk count не менялся.
 
 - TASK-0135: [PR #86](https://github.com/nmetluk/whois-watcher/pull/86), merge
   `f6ea519cbd4538fa77df93556ea10bee298a61a8`. F01 устранён в main runtime:
@@ -79,7 +83,7 @@ production текущими merge не обновлялся.
 
 ## Архитектору
 
-Принять TASK-0137 по HTTP/PostgreSQL boundaries/ownership и точному CI,
-затем выдать следующее отдельное назначение. Не закрывать F02 по ID guard,
-не терять TASK-0143/0144. Перед TASK-0138 рассмотреть конкретный ADR/schema.
-После полного service-core/release остаётся TASK-0129 со своими зависимостями.
+Принять TASK-0136 по фактическим committed counts/rollback/ownership и
+payload/cap/client contracts на точном CI. Затем следующее отдельное
+назначение. Не терять TASK-0143/0144; перед TASK-0138 конкретный ADR/schema
+остаётся на review. После полного service-core/release — общий TASK-0129.

@@ -5,9 +5,29 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-10 · TASK-0135 / PR #86 принят и слит (`f6ea519`), done подтверждён GitHub. F01 устранён в main runtime; назначена TASK-0137 / Issue #87. Production не обновлялся.
+**Обновлено:** 2026-12-10 · TASK-0137 / PR #88 принят и слит (`1d7d6f9`), done подтверждён GitHub. F03 закрыт в коде main; назначена TASK-0136 / Issue #89. Production не обновлялся.
 
-## Текущее состояние после runtime refresh — 2026-12-10
+## Текущее назначение после ID guard — 2026-12-10
+
+- Принят head `a598d439e63b5bde2a05cb052c26cd2a85985a28`, merge
+  `1d7d6f92c239921f8a47bf3d8e972ebcff4ba693`. Exact-head CI1891 backend/
+  146 frontend, PostgreSQL boundaries/ownership/deletion и lint/types/build/
+  handoff зелёные. Независимо локально296 целевых tests3.12 и36 tests3.11.
+  Отчёт: docs/sessions/2026-12-10_architect-accept-task-0137.md.
+- F03 закрыт: общий ASCII/positive-bigint parser/guard без business SQL на
+  invalid ID, scoped detail/DELETE/subdomain query, commit/False/error
+  handling. F02 fallback и bulk transaction redesign не менялись.
+- Назначена только TASK-0136 / Issue #89, clean main/new claim/branch/PR:
+  strict bulk payload/cap/dedup/empty/no-op, actual processed, scoped batch
+  queries/одна transaction/rollback и truthful audit/client response.
+- F01/F03 закрыты в main, F02/F04–F08 открыты. Очередь после136:
+  139→142→138→140→141→144. TASK-0143 conditional upstream removal,
+  TASK-0144 Python dev advisories open; прежний план/общий0129 сохраняются.
+- Frozen runtime/Node locks/override/RequestKey/auth/HMAC/TTL/CORS/schema/
+  workflows/VDS не менялись. Миграций/production deploy/mobile/external/
+  нагрузочных проверок нет. Приёмки ниже — история, code merge не deploy.
+
+## Приёмка runtime refresh — 2026-12-10 (история)
 
 - Принят head620794cf4b7c89ab3de9bf8e862a5dc968b66a25, merge
   f6ea519cbd4538fa77df93556ea10bee298a61a8. CI1865 backend/146 frontend,

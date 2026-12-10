@@ -24,6 +24,7 @@ from src.db.repositories import (
     WhoisCacheRepository,
     WishlistRepository,
 )
+from src.db.repositories.whois_intents import WhoisIntentRepository
 from src.services.webapp_wishlist import WebAppWishlistService
 
 pytestmark = pytest.mark.arq
@@ -73,6 +74,7 @@ async def test_wishlist_http_commits_independence_rollback_and_pages(real_db_ses
             yield c
 
     monkeypatch.setattr(api, "get_session", transaction)
+    monkeypatch.setattr(api, "get_whois_mutation_session", transaction)
     monkeypatch.setattr(api, "get_limits", lambda: Limits(max_domains_per_user=300))
     try:
         async with client(queue) as c:
@@ -96,16 +98,27 @@ async def test_wishlist_http_commits_independence_rollback_and_pages(real_db_ses
             )
         async with client(queue) as c:
             assert (await c.post("/wishlist", json={"domain": "sub.wish-parent.com"})).status == 201
-            queue.enqueue_job.assert_awaited_with("check_domain", "wish-parent.com")
+            queue.enqueue_job.assert_not_awaited()
+            async with transaction() as fresh:
+                from src.db.models import WhoisCheckIntent
+
+                intent = await fresh.scalar(
+                    select(WhoisCheckIntent)
+                    .join(Wishlist, WhoisCheckIntent.wishlist_id == Wishlist.id)
+                    .where(Wishlist.user_id == uid, Wishlist.domain == "sub.wish-parent.com")
+                )
+                assert intent.target_domain == "wish-parent.com"
         async with client(None) as c:
             assert (await c.post("/wishlist", json={"domain": "missing-queue.com"})).status == 503
             assert (await c.post("/wishlist", json={"domain": "wish-owned.com"})).status == 200
         queue.enqueue_job.side_effect = RuntimeError("test queue down")
         async with client(queue) as c:
-            assert (await c.post("/wishlist", json={"domain": "failed-queue.com"})).status == 503
+            assert (await c.post("/wishlist", json={"domain": "failed-queue.com"})).status == 201
+            queue.enqueue_job.assert_not_awaited()
         queue.enqueue_job.side_effect = None
         async with transaction() as fresh:
-            for name in ["missing-queue.com", "failed-queue.com"]:
+            assert await WishlistRepository(fresh).exists(uid, "failed-queue.com")
+            for name in ["missing-queue.com"]:
                 assert not await WishlistRepository(fresh).exists(uid, name)
                 assert await WhoisCacheRepository(fresh).get(name) is None
             assert (await WhoisCacheRepository(fresh).get("wish-parent.com")).registrar == "Warm"
@@ -117,6 +130,7 @@ async def test_wishlist_http_commits_independence_rollback_and_pages(real_db_ses
                     WhoisCacheRepository(fresh),
                     Limits(max_domains_per_user=300),
                     queue,
+                    intents=WhoisIntentRepository(fresh),
                 ).add(uid, {"domain": "race-wish.com"})
 
         results = await asyncio.gather(concurrent_add(), concurrent_add())

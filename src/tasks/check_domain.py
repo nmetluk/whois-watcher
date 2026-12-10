@@ -17,7 +17,7 @@
    ``next_check_at`` через ``calculate_next_check``. Сравниваем со старыми
    через ``compute_diff`` и enqueue ``send_change_notice`` подписчикам.
 5. После успешной записи — если в Redis есть ``pending_add_followup:<domain>``
-   c user_id'ами, шлём им followup-сообщение (это путь после ``/add`` нового
+   с original hints, проверяем текущую subscription и шлём followup (это путь после ``/add`` нового
    домена).
 6. В ``finally`` снимаем флаг ``check_in_progress``.
 """
@@ -28,16 +28,22 @@ import logging
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from uuid import uuid4
 
 from aiogram import Bot
 from redis.asyncio import Redis as AsyncRedis
 
 from src.db.models import UserDomain, WhoisCache
 from src.db.repositories import DomainRepository, UserRepository, WhoisCacheRepository
+from src.db.repositories.whois_intents import Receipt, WhoisIntentRepository
 from src.db.session import get_session
+from src.locales import t
 from src.observability import bind_log_context, clear_log_context
 from src.services.formatters import format_whois_response
+from src.services.pending_followups import followup_key, parse_hint
 from src.services.whois_facade import _cache_to_data
+from src.utils.domains import registrable_domain
+from src.utils.idn import from_punycode
 from src.whois.client import lookup_domain
 from src.whois.diff import WhoisDiff, compute_diff
 from src.whois.scheduler import calculate_next_check, calculate_retry_after_failure
@@ -79,10 +85,10 @@ def _in_progress_key(domain: str) -> str:
 
 
 def _pending_followup_key(domain: str) -> str:
-    return f"pending_add_followup:{domain}"
+    return followup_key(domain)
 
 
-async def check_domain(ctx: dict[str, Any], domain: str) -> None:
+async def check_domain(ctx: dict[str, Any], domain: str, *, receipt: Receipt | None = None) -> None:
     """ARQ-задача: проверить один домен и обновить кэш."""
     redis: AsyncRedis[str] = ctx["sync_redis"]
     bot: Bot = ctx["bot"]
@@ -92,8 +98,9 @@ async def check_domain(ctx: dict[str, Any], domain: str) -> None:
     bind_log_context(domain=domain)
     try:
         # 1. Защита от параллельных проверок одного домена.
+        lock_token = uuid4().hex
         acquired = await redis.set(
-            _in_progress_key(domain), "1", ex=_IN_PROGRESS_TTL_SECONDS, nx=True
+            _in_progress_key(domain), lock_token, ex=_IN_PROGRESS_TTL_SECONDS, nx=True
         )
         if not acquired:
             logger.debug("check_domain skipped (already in progress): %s", domain)
@@ -108,12 +115,17 @@ async def check_domain(ctx: dict[str, Any], domain: str) -> None:
             result = await lookup_domain(domain)
 
             if isinstance(result, WhoisError):
-                await _handle_failure(domain, result, ctx)
+                await _handle_failure(domain, result, ctx, receipt=receipt)
                 return
 
-            await _handle_success(domain, result, old_data, ctx, bot)
+            await _handle_success(domain, result, old_data, ctx, bot, receipt=receipt)
         finally:
-            await redis.delete(_in_progress_key(domain))
+            await redis.eval(  # type: ignore[no-untyped-call]
+                "if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) else return 0 end",
+                1,
+                _in_progress_key(domain),
+                lock_token,
+            )
     finally:
         clear_log_context()
 
@@ -129,6 +141,8 @@ async def _handle_success(
     old_data: WhoisData | None,
     ctx: dict[str, Any],
     bot: Bot,
+    *,
+    receipt: Receipt | None = None,
 ) -> None:
     """UPSERT в кэш, diff, постановка уведомлений, followup, wishlist-trigger."""
     now = datetime.now(tz=UTC)
@@ -177,7 +191,13 @@ async def _handle_success(
 
     async with get_session() as session:
         cache_repo = WhoisCacheRepository(session)
+        intents = WhoisIntentRepository(session)
+        current = await intents.lock_receipt(receipt) if receipt is not None else None
+        if receipt is not None and current is None:
+            return
         await cache_repo.upsert(domain, **fields)
+        if current is not None:
+            await intents.complete(current, success=True)
 
     diff = compute_diff(old_data, new_data)
     # old_data.is_registered=False означает, что в кэше была placeholder-запись
@@ -326,35 +346,57 @@ async def _flush_pending_followups(
     ctx: dict[str, Any],
     bot: Bot,
 ) -> None:
-    """Шлёт followup-сообщения тем, кто только что добавил неизвестный домен.
+    """Drain transient original hints; recheck current ownership before each send.
 
-    Множество user_id хранится в Redis set ``pending_add_followup:<domain>``,
-    кладётся туда ``DomainService.add_for_user`` при ``added_pending``.
-    После рассылки набор удаляется.
+    Legacy integer members identify only the key's domain, never guessed children.
+    Existing direct original-domain keys remain readable when that domain is flushed.
     """
     redis: AsyncRedis[str] = ctx["sync_redis"]
     key = _pending_followup_key(domain)
-    user_ids_raw = await redis.smembers(key)
-    if not user_ids_raw:
-        return
-
-    await redis.delete(key)
-    parsed_ids: list[int] = []
-    for raw in user_ids_raw:
-        try:
-            parsed_ids.append(int(raw))
-        except (TypeError, ValueError):
-            continue
-    async with get_session() as session:
-        user_repo = UserRepository(session)
-        users = await user_repo.get_by_ids(parsed_ids)
-
-    for user in users:
-        try:
-            text = format_whois_response(data, lang=user.language)
-            await bot.send_message(chat_id=user.telegram_id, text=text)
-        except Exception:
-            logger.exception("Failed to send followup to %s for %s", user.id, domain)
+    try:
+        members = await redis.smembers(key)
+        if not members:
+            return
+        # Remove exactly this snapshot: concurrent later SADDs are not deleted wholesale.
+        await redis.srem(key, *members)
+        hints = {hint for raw in members if (hint := parse_hint(raw, domain)) is not None}
+        async with get_session() as session:
+            users = {
+                u.id: u
+                for u in await UserRepository(session).get_by_ids(
+                    sorted({hint.user_id for hint in hints})
+                )
+            }
+        for hint in sorted(hints, key=lambda value: (value.user_id, value.original)):
+            user = users.get(hint.user_id)
+            if user is None:
+                continue
+            async with get_session() as session:
+                subscription = await DomainRepository(session).get_for_user(
+                    hint.user_id, hint.original
+                )
+            if subscription is None or subscription.registrable_domain != registrable_domain(
+                domain
+            ):
+                continue
+            try:
+                body = format_whois_response(data, lang=user.language)
+                if hint.original != data.domain:
+                    body = (
+                        t(
+                            "commands.whois.subdomain_banner",
+                            user.language,
+                            subdomain=from_punycode(hint.original),
+                            parent=from_punycode(data.domain),
+                        )
+                        + "\n\n"
+                        + body
+                    )
+                await bot.send_message(chat_id=user.telegram_id, text=body)
+            except Exception:
+                logger.warning("optional_followup_delivery_unavailable")
+    except Exception:
+        logger.warning("optional_followup_unavailable")
 
 
 # ---------------------------------------------------------------------------
@@ -366,6 +408,8 @@ async def _handle_failure(
     domain: str,
     error: WhoisError,
     ctx: dict[str, Any],
+    *,
+    receipt: Receipt | None = None,
 ) -> None:
     """UPDATE fail_count + next_check_at; при долгих проблемах — notify."""
     from arq import ArqRedis
@@ -376,6 +420,10 @@ async def _handle_failure(
 
     async with get_session() as session:
         cache_repo = WhoisCacheRepository(session)
+        intents = WhoisIntentRepository(session)
+        current = await intents.lock_receipt(receipt) if receipt is not None else None
+        if receipt is not None and current is None:
+            return
         existing = await cache_repo.get(domain)
         fail_count = (existing.fail_count if existing is not None else 0) + 1
         next_check = calculate_retry_after_failure(fail_count, now=now)
@@ -384,6 +432,8 @@ async def _handle_failure(
             error.message,
             next_check_at=next_check,
         )
+        if current is not None:
+            await intents.complete(current, success=False)
 
     if existing is not None and _should_notify_problem(existing, fail_count, now, limits):
         async with get_session() as session:

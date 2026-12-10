@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, create_autospec, patch
 
 import pytest
 from aiogram.types import Message
@@ -15,6 +15,9 @@ from aiogram.types import Message
 from src.bot.handlers import download as download_handler
 from src.bot.states import DownloadStates
 from src.config.limits import Limits
+from src.db.models import UserDomain
+from src.db.repositories import DomainRepository, WhoisCacheRepository
+from src.db.repositories.whois_intents import WhoisIntentRepository
 
 
 def _message_mock() -> MagicMock:
@@ -195,88 +198,62 @@ class TestOnConfirmAdd:
         state.clear.assert_called_once()
         query.message.answer.assert_called_once()
 
-    async def test_full_path_inserts_and_increments_counter(self) -> None:
+    @pytest.mark.parametrize("cap", [2, 100])
+    async def test_actual_created_rows_stage_in_order_without_enqueue(self, cap):
         query = AsyncMock()
         query.message = _message_mock()
         state = AsyncMock()
-        state.get_data.return_value = {"new_domains": ["example.com", "example.org"]}
-        arq_redis = AsyncMock()
+        state.get_data.return_value = {
+            "new_domains": ["a.example.com", "b.example.com", "warm.org"]
+        }
         redis = AsyncMock()
         redis.incr.return_value = 1
-        limits = Limits()
-
-        with (
-            patch.object(download_handler, "get_session") as gs,
-            patch.object(download_handler, "DomainRepository") as dr_cls,
-            patch.object(download_handler, "WhoisCacheRepository") as wr_cls,
-            patch.object(
-                download_handler,
-                "_enqueue_checks_with_delay",
-                AsyncMock(return_value=None),
-            ) as enqueue_mock,
-        ):
-            gs.return_value = _async_cm(MagicMock())
-            dr_cls.return_value.count_by_user = AsyncMock(return_value=0)
-            dr_cls.return_value.bulk_add = AsyncMock(return_value=2)
-            wr_cls.return_value.bulk_ensure = AsyncMock(return_value=["example.com", "example.org"])
-
-            await download_handler.on_confirm_add(
-                query=query,
-                state=state,
-                user=_user(),
-                lang="ru",
-                arq_redis=arq_redis,
-                redis=redis,
-                limits=limits,
+        queue = AsyncMock()
+        domains = create_autospec(DomainRepository, instance=True)
+        domains.count_by_user.return_value = 0
+        domains.bulk_existing_for_user.return_value = set()
+        rows = [
+            UserDomain(id=2, user_id=1, domain="b.example.com", registrable_domain="example.com"),
+            UserDomain(id=1, user_id=1, domain="a.example.com", registrable_domain="example.com"),
+        ]
+        if cap > 2:
+            rows.append(
+                UserDomain(id=3, user_id=1, domain="warm.org", registrable_domain="warm.org")
             )
-
-        state.clear.assert_called_once()
-        # Дневной счётчик инкрементнут
-        redis.incr.assert_called_once()
-        # Сообщение об успехе
-        query.message.answer.assert_called_once()
-        # Постановка проверок в очередь
-        enqueue_mock.assert_called_once()
-
-    async def test_limit_exceeded_message(self) -> None:
-        query = AsyncMock()
-        query.message = _message_mock()
-        state = AsyncMock()
-        state.get_data.return_value = {"new_domains": ["example.com", "example.org", "example.net"]}
-        arq_redis = AsyncMock()
-        redis = AsyncMock()
-        redis.incr.return_value = 1
-        limits = Limits(max_domains_per_user=2)
-
+        domains.bulk_add_created.return_value = rows
+        caches = create_autospec(WhoisCacheRepository, instance=True)
+        caches.cold_targets.return_value = {"example.com"}
+        intents = create_autospec(WhoisIntentRepository, instance=True)
         with (
-            patch.object(download_handler, "get_session") as gs,
-            patch.object(download_handler, "DomainRepository") as dr_cls,
-            patch.object(download_handler, "WhoisCacheRepository") as wr_cls,
             patch.object(
-                download_handler,
-                "_enqueue_checks_with_delay",
-                AsyncMock(return_value=None),
+                download_handler, "get_whois_mutation_session", return_value=_async_cm(MagicMock())
             ),
+            patch.object(download_handler, "DomainRepository", return_value=domains),
+            patch.object(download_handler, "WhoisCacheRepository", return_value=caches),
+            patch.object(download_handler, "WhoisIntentRepository", return_value=intents),
         ):
-            gs.return_value = _async_cm(MagicMock())
-            # current=0 → free_slots=2, добавится 2 из 3
-            dr_cls.return_value.count_by_user = AsyncMock(return_value=0)
-            dr_cls.return_value.bulk_add = AsyncMock(return_value=2)
-            wr_cls.return_value.bulk_ensure = AsyncMock(return_value=["example.com", "example.org"])
-
             await download_handler.on_confirm_add(
                 query=query,
                 state=state,
                 user=_user(),
                 lang="ru",
-                arq_redis=arq_redis,
+                arq_redis=queue,
                 redis=redis,
-                limits=limits,
+                limits=Limits(max_domains_per_user=cap),
             )
-
-        # Сообщение должно содержать «limit_exceeded»-вариант (просто проверяем,
-        # что вызвалось — конкретный текст из локали).
-        query.message.answer.assert_called_once()
+        staged = intents.stage_download.await_args.args[0]
+        assert [row.id for row in staged] == [1, 2]
+        assert (
+            domains.bulk_add_created.await_args.args[1]
+            == ["a.example.com", "b.example.com", "warm.org"][:cap]
+        )
+        caches.bulk_ensure.assert_awaited_once_with(
+            ["example.com"] + (["warm.org"] if cap > 2 else [])
+        )
+        queue.enqueue_job.assert_not_awaited()
+        state.clear.assert_awaited_once()
+        redis.incr.assert_awaited_once()
+        query.message.answer.assert_awaited_once()
 
 
 # ---------------------------------------------------------------------------

@@ -10,7 +10,7 @@ from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import CursorResult
 
-from src.db.models import UserDomain, WhoisCache, Wishlist
+from src.db.models import UserDomain, WhoisCache, WhoisCheckIntent, Wishlist
 from src.db.repositories.base import BaseRepository
 
 
@@ -21,6 +21,17 @@ class WhoisCacheRepository(BaseRepository):
         """Возвращает запись кэша или ``None``."""
         result = await self.session.get(WhoisCache, domain)
         return result
+
+    async def cold_targets(self, domains: Sequence[str]) -> set[str]:
+        """Existing ambiguous/cold rows, queried once for a download batch."""
+        if not domains:
+            return set()
+        rows = await self.session.scalars(
+            select(WhoisCache.domain).where(
+                WhoisCache.domain.in_(domains), WhoisCache.expires_at.is_(None)
+            )
+        )
+        return set(rows)
 
     async def upsert(self, domain: str, /, **fields: Any) -> WhoisCache:
         """UPSERT через PostgreSQL ON CONFLICT (domain) DO UPDATE.
@@ -103,7 +114,12 @@ class WhoisCacheRepository(BaseRepository):
         wished = (
             select(Wishlist.id).where(Wishlist.registrable_domain == WhoisCache.domain).exists()
         )
-        stmt = delete(WhoisCache).where(~tracked, ~wished)
+        pinned = (
+            select(WhoisCheckIntent.id)
+            .where(WhoisCheckIntent.target_domain == WhoisCache.domain)
+            .exists()
+        )
+        stmt = delete(WhoisCache).where(~tracked, ~wished, ~pinned)
         result = cast(CursorResult[Any], await self.session.execute(stmt))
         return result.rowcount or 0
 

@@ -23,7 +23,7 @@ export const messages: { [K in keyof typeof russian]: typeof russian[K] } = {
   domainPlaceholder: 'example.com',
   addingDomain: 'Adding…',
   domainAdded: '{domain} added to your portfolio.',
-  domainAddedPending: '{domain} added. The first check is queued.',
+  domainAddedPending: '{domain} saved. The first WHOIS check is pending in the background.',
   domainAlreadyTracked: '{domain} is already in your portfolio.',
   invalidDomain: 'Enter a domain such as example.com, without a URL path.',
   domainLimitReached: 'Your domain limit has been reached. Remove an unused domain and try again.',

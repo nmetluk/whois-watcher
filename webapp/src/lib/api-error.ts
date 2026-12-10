@@ -13,6 +13,7 @@ export const failure = (reason: unknown): Failure => ({reason});
 export function presentError(value: unknown, messages: ReturnType<typeof getMessages>, fallback: string): string {
   const reason = value && typeof value === 'object' && 'reason' in value ? value.reason : value;
   if (!(reason instanceof ApiError)) return fallback;
+  if (reason.status === 503 && reason.code === 'commit_unknown') return messages.commitUnknown;
   if (!((reason.status === 429 && reason.code === 'rate_limited') || (reason.status === 503 && reason.code === 'rate_limit_unavailable'))) return fallback;
   const text = reason.code === 'rate_limited' ? messages.rateLimited : messages.rateUnavailable;
   return text + ' ' + (reason.retryAfter === null ? messages.rateRetry : messages.rateWait.replace('{seconds}', String(reason.retryAfter)));

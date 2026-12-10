@@ -10,7 +10,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import CursorResult
 
-from src.db.models import WhoisCache, Wishlist
+from src.db.models import User, WhoisCache, Wishlist
 from src.db.repositories.base import BaseRepository
 from src.utils.domains import registrable_domain
 from src.utils.idn import normalize_domain
@@ -18,6 +18,9 @@ from src.utils.idn import normalize_domain
 
 class WishlistRepository(BaseRepository):
     """CRUD по таблице ``wishlist``."""
+
+    async def lock_owner(self, user_id: int) -> None:
+        await self.session.execute(select(User.id).where(User.id == user_id).with_for_update())
 
     async def add(self, user_id: int, domain: str) -> Wishlist | None:
         """Добавляет домен в wishlist (UPSERT ON CONFLICT DO NOTHING).

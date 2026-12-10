@@ -29,3 +29,11 @@ it('handles malformed error JSON/body without inventing success',async()=>{
   await expect(requestResponse('/export')).rejects.toMatchObject({status:503,code:'HTTP 503',retryAfter:null});
  }
 });
+it.each([['ru',ru],['en',en]] as const)('preserves ambiguous commit code and localized outcome in %s',async(_lang,m)=>{
+ vi.stubGlobal('fetch',vi.fn().mockResolvedValue(new Response(JSON.stringify({error:'commit_unknown'}),{status:503})));
+ let reason:unknown;try{await requestResponse('/add',{method:'POST',body:'{}'});}catch(error){reason=error;}
+ expect(reason).toMatchObject({status:503,code:'commit_unknown'});
+ expect(presentError({reason},m,'fallback')).toBe(m.commitUnknown);
+ expect(presentError(new ApiError(400,'commit_unknown',null),m,'fallback')).toBe('fallback');
+ expect(fetch).toHaveBeenCalledTimes(1);
+});

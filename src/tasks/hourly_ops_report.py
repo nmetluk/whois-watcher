@@ -25,6 +25,7 @@ from src.config.limits import get_limits
 from src.config.settings import get_settings
 from src.db.session import get_session
 from src.services.alerts import AlertService
+from src.services.whois_intent_health import HEALTH_KEY, ops_summary
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +88,12 @@ async def hourly_ops_report(ctx: dict[str, Any]) -> None:
         f"+домены {stats['new_domains']} · ошибки {stats['errors']} | "
         f"💾 бекап {bstat}"
     )
+
+    try:
+        intent_summary = ops_summary(await redis.get(HEALTH_KEY))
+    except Exception:
+        intent_summary = "WHOIS intents: unavailable"
+    body += "\n" + intent_summary
 
     alerts = AlertService(bot=bot, redis=redis, settings=settings, limits=get_limits())
     await alerts.send_ops(body)

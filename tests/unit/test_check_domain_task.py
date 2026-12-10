@@ -134,7 +134,10 @@ class TestSuccessfulFetch:
 
             await check_domain(ctx, "example.com")
 
-        sync_redis.delete.assert_called_with("check_in_progress:example.com")
+        args = sync_redis.eval.await_args.args
+        assert args[1:3] == (1, "check_in_progress:example.com")
+        assert args[3] == sync_redis.set.await_args.args[1]
+        assert len(args[3]) == 32
 
 
 class TestFailedFetch:

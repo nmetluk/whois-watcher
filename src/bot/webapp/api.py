@@ -17,6 +17,7 @@ from typing import Any
 
 from aiohttp import web
 from redis.asyncio import Redis
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.webapp.auth import WebAppAuthResult, create_webapp_auth_middleware
@@ -34,6 +35,7 @@ from src.bot.webapp.uploads import ImportRequestError, import_transport_limit, r
 from src.config.limits import Limits, get_limits
 from src.config.settings import Settings
 from src.db.models import User
+from src.db.mutation_session import CommitOutcomeUnknownError, get_whois_mutation_session
 from src.db.repositories import (
     DomainRepository,
     GroupRepository,
@@ -43,11 +45,12 @@ from src.db.repositories import (
     WishlistRepository,
 )
 from src.db.repositories.webapp_portfolio import WebAppPortfolioRepository
+from src.db.repositories.whois_intents import WhoisIntentRepository
 from src.db.session import get_session
 from src.services import webapp_reads
 from src.services.audit import audit
 from src.services.csv_io import generate_user_csv, parse_domain_file
-from src.services.domains import DomainService
+from src.services.domains import DomainService, WhoisIntentConfigurationError
 from src.services.webapp_bulk import (
     BulkNotFoundError,
     BulkRequest,
@@ -376,12 +379,14 @@ async def _wishlist_operation(
             if operation == "list"
             else PortfolioQuery()
         )
-        async with get_session() as session:
+        context = get_whois_mutation_session if operation == "add" else get_session
+        async with context() as session:
             service = WebAppWishlistService(
                 WishlistRepository(session),
                 WhoisCacheRepository(session),
-                get_limits(),
+                request.config_dict.get(WEBAPP_LIMITS, get_limits()),
                 request.config_dict.get(WEBAPP_ARQ_REDIS),
+                intents=WhoisIntentRepository(session),
             )
             if operation == "list" and query.group is not None:
                 result = await portfolio_page(session, user.id, query, datetime.now(UTC))
@@ -393,7 +398,7 @@ async def _wishlist_operation(
                 result = await service.add(user.id, payload)
             else:
                 result = await service.remove(user.id, request.match_info["domain"])
-        # Session committed before reporting success. Queue errors escaped it for rollback.
+        # Subscription and intent committed before reporting stored success.
         return web.json_response(result, status=201 if result.get("status") == "added" else 200)
     except GroupNotFoundError:
         return web.json_response({"error": "not found"}, status=404)
@@ -403,6 +408,10 @@ async def _wishlist_operation(
         )
     except WishlistLimitError:
         return web.json_response({"error": "limit_reached"}, status=409)
+    except CommitOutcomeUnknownError:
+        return web.json_response({"error": "commit_unknown"}, status=503)
+    except SQLAlchemyError:
+        return web.json_response({"error": "write_failed"}, status=503)
     except WishlistQueueError:
         return web.json_response({"error": "queue_unavailable"}, status=503)
 
@@ -435,35 +444,46 @@ async def add_domain(request: web.Request) -> web.Response:
     if arq_redis is None:
         return web.json_response({"error": "queue_unavailable"}, status=503)
 
-    limits = get_limits()
-    async with get_session() as session:
-        dom_repo = DomainRepository(session)
-        cache_repo = WhoisCacheRepository(session)
-        facade = WhoisFacade(cache_repo, arq_redis, limits)
-        service = DomainService(
-            domain_repo=dom_repo, cache_repo=cache_repo, facade=facade, limits=limits
+    limits = request.config_dict.get(WEBAPP_LIMITS, get_limits())
+    try:
+        async with get_whois_mutation_session() as session:
+            dom_repo = DomainRepository(session)
+            cache_repo = WhoisCacheRepository(session)
+            facade = WhoisFacade(cache_repo, arq_redis, limits)
+            service = DomainService(
+                domain_repo=dom_repo,
+                cache_repo=cache_repo,
+                facade=facade,
+                limits=limits,
+                intents=WhoisIntentRepository(session),
+                source="webapp_add",
+            )
+            result = await service.add_for_user(
+                user_id=user.id,
+                notify_days=user.notify_days or [30, 7, 1],
+                domain_input=domain_input,
+            )
+    except CommitOutcomeUnknownError:
+        return web.json_response({"error": "commit_unknown"}, status=503)
+    except WhoisIntentConfigurationError:
+        return web.json_response({"error": "queue_unavailable"}, status=503)
+    except SQLAlchemyError:
+        return web.json_response({"error": "write_failed"}, status=503)
+    if result.status in _ADD_SUCCESS_STATUSES:
+        await audit(
+            level="info",
+            category="webapp",
+            message="domain added via webapp",
+            actor=str(user.id),
+            context={"domain": result.normalized_domain, "status": result.status},
         )
-        result = await service.add_for_user(
-            user_id=user.id,
-            notify_days=user.notify_days or [30, 7, 1],
-            domain_input=domain_input,
+        return web.json_response(
+            {"ok": True, "domain": result.normalized_domain, "status": result.status},
+            status=200 if result.status == "already_tracked" else 201,
         )
-        if result.status in _ADD_SUCCESS_STATUSES:
-            await audit(
-                level="info",
-                category="webapp",
-                message="domain added via webapp",
-                actor=str(user.id),
-                context={"domain": result.normalized_domain, "status": result.status},
-            )
-            return web.json_response(
-                {"ok": True, "domain": result.normalized_domain, "status": result.status},
-                status=200 if result.status == "already_tracked" else 201,
-            )
-        else:
-            return web.json_response(
-                {"error": result.status}, status=409 if result.status == "limit_reached" else 400
-            )
+    return web.json_response(
+        {"error": result.status}, status=409 if result.status == "limit_reached" else 400
+    )
 
 
 @routes.delete("/domain/{domain_id}")
@@ -572,7 +592,7 @@ async def import_domains(request: web.Request) -> web.Response:
         queue = request.config_dict.get(WEBAPP_ARQ_REDIS)
         if queue is None:
             raise ImportRequestError("queue_unavailable", 503)
-        async with get_session() as session:
+        async with get_whois_mutation_session() as session:
             domains = DomainRepository(session)
             cache = WhoisCacheRepository(session)
             service = DomainService(
@@ -580,11 +600,15 @@ async def import_domains(request: web.Request) -> web.Response:
                 cache_repo=cache,
                 facade=WhoisFacade(cache, queue, limits),
                 limits=limits,
+                intents=WhoisIntentRepository(session),
+                source="webapp_import",
             )
             summary = await import_portfolio(service, user, parsed)
         return web.json_response(summary)
     except ImportRequestError as exc:
         return web.json_response({"error": exc.code}, status=exc.status)
+    except CommitOutcomeUnknownError:
+        return web.json_response({"error": "commit_unknown"}, status=503)
     except Exception:
         logger.error("webapp import failed")
         return web.json_response({"error": "import_failed"}, status=503)

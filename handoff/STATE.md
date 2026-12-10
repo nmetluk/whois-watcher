@@ -1179,3 +1179,31 @@ API rate budgets/failure policy F08 (TASK-0142) и порядок security refre
 fixes. Схему/outbox и приоритеты аудитор самостоятельно не выбирает.
 ACTIVE/план/приёмка этапа не меняются; review/merge и следующие назначения —
 за архитектором. Production/внешние системы не проверялись и не менялись.
+
+## Открытый design gate TASK-0138 — 2026-12-10
+
+Исполнитель подготовил **proposed**, не accepted
+[ADR047](../docs/decisions.md#047-durable-whois-check-intent-на-dbqueue-boundary-task-0138)
+и [конкретное schema/protocol proposal](../docs/outbox-design.md).
+Требуется архитектурное решение в Issue #95/draft PR по per-subscription intent
+без coalescing; completion=cache success/error+SQL receipt (не Telegram delivery);
+FK cancellation/retention7d/no historical backfill; epoch/lease fencing и
+минимальным worker hooks; выравниванию bot Wishlist и сохранению W при failed
+move, coverage bot download и UX/migration/test boundaries, включая proposed
+commit_unknown response при потере подтверждения DB commit. Реализация,
+миграция и закрытие F04 ещё не выполнялись. Task остаётся claimed; очередь и
+ACTIVE не меняются. [Draft PR #96](https://github.com/nmetluk/whois-watcher/pull/96),
+[session](../docs/sessions/2026-12-10_task-0138-outbox-design-phase1.md);
+CI точного head публикуется в PR/Issue #95. Submit/in_review/done не выполнялись.
+
+## Proposal revision TASK-0138 после gate review — 2026-12-10
+
+[Design5.1](../docs/outbox-design.md) и
+[review-fix session](../docs/sessions/2026-12-10_task-0138-pacing-design-revision.md)
+предлагают concrete durable batch header/ordinal/eligibility cursor и serial
+initial download publication с ARQ defer отдельно от lease/retry timestamps.
+Есть DDL/transitions/healthy5s/long commit/restart/reconcile future matrix;
+CancelledError сохраняет cancellation после cleanup, не ordinary503.
+Пять основных направлений уже согласованы; повторный gate нужен только по
+исправленной concrete schema/protocol/cancellation. PR96 draft/task claimed/
+ADR047 proposed/F04 open; product changes/новая migration не разрешены.

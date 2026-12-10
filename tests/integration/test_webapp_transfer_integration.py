@@ -25,6 +25,7 @@ from src.db.repositories import (
     WhoisCacheRepository,
     WishlistRepository,
 )
+from src.db.repositories.whois_intents import WhoisIntentRepository
 from src.services import csv_io
 
 pytestmark = pytest.mark.arq
@@ -81,6 +82,7 @@ async def test_import_export_committed_owner_rollback_and_roundtrip(real_db_sess
             yield c
 
     monkeypatch.setattr(api, "get_session", transaction)
+    monkeypatch.setattr(api, "get_whois_mutation_session", transaction)
     monkeypatch.setattr(csv_io, "get_session", transaction)
     try:
         async with client(owner) as c:
@@ -102,16 +104,25 @@ async def test_import_export_committed_owner_rollback_and_roundtrip(real_db_sess
                 and body["duplicates_in_file"] == 1
             )
             assert body["imported"] == 3 and body["total"] == 5
-            assert [call.args for call in queue.enqueue_job.call_args_list] == [
-                ("check_domain", "example.com"),
-                ("check_domain", "xn--e1afmkfd.xn--p1ai"),
-            ]
-            queue.enqueue_job.side_effect = [None, RuntimeError("test queue down, must not leak")]
-            failed = await c.post(
-                "/import", json={"text": "first-rollback.com\nsecond-rollback.com"}
-            )
+            queue.enqueue_job.assert_not_awaited()
+            original_stage = WhoisIntentRepository.stage_created
+            calls = 0
+
+            async def fail_second(repository, *args, **kwargs):
+                nonlocal calls
+                calls += 1
+                result = await original_stage(repository, *args, **kwargs)
+                if calls == 2:
+                    raise RuntimeError("test SQL failure, must not leak")
+                return result
+
+            with monkeypatch.context() as scoped:
+                scoped.setattr(WhoisIntentRepository, "stage_created", fail_second)
+                failed = await c.post(
+                    "/import", json={"text": "first-rollback.com\nsecond-rollback.com"}
+                )
             assert failed.status == 503 and await failed.json() == {"error": "import_failed"}
-            queue.enqueue_job.side_effect = None
+            queue.enqueue_job.assert_not_awaited()
         async with transaction() as fresh:
             saved = await DomainRepository(fresh).get_by_id(uid, did)
             assert (
@@ -212,6 +223,7 @@ async def test_committed_csv_cell_separators_never_create_wishlist_or_tracked_do
         return await handler(request)
 
     monkeypatch.setattr(api, "get_session", transaction)
+    monkeypatch.setattr(api, "get_whois_mutation_session", transaction)
     monkeypatch.setattr(csv_io, "get_session", transaction)
     app = web.Application(middlewares=[identity])
     app[WEBAPP_ARQ_REDIS] = queue

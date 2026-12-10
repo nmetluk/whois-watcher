@@ -40,6 +40,7 @@ async def signed_client(
     monkeypatch.setattr(auth, "get_session", session)
     monkeypatch.setattr(auth, "UserRepository", create_autospec(UserRepository, return_value=users))
     monkeypatch.setattr(api, "get_session", business)
+    monkeypatch.setattr(api, "get_whois_mutation_session", business)
     monkeypatch.setattr(api, "audit", audit)
     settings = Settings(bot_token=BOT_TOKEN, webapp_origin="https://app.example")
     bot = Bot(BOT_TOKEN)

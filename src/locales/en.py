@@ -49,6 +49,8 @@ WHOIS_STATUSES: dict[str, tuple[StatusSeverity, str, str | None]] = {
 
 
 LOCALE: dict[str, str] = {
+    "errors.commit_unknown": "The save outcome is unknown. Check /list and /wishlist before retrying manually: the data may already be saved.",
+    "errors.write_unavailable": "Could not save your changes. Please retry manually later.",
     # ------------------------------------------------------------------
     # /start, /help, /cancel
     # ------------------------------------------------------------------
@@ -332,7 +334,7 @@ LOCALE: dict[str, str] = {
     "commands.add.success_no_data": (
         "✅ {domain} is now being tracked\n"
         "\n"
-        "Fetching WHOIS data, I'll send the result in a minute."
+        "Subscription saved. The WHOIS check is pending in the background."
     ),
     "commands.add.promoted_from_wishlist": "✅ {domain} moved from wishlist to regular tracking",
     "commands.add.already_tracked": "ℹ️ {domain} is already in your list",
@@ -566,7 +568,7 @@ LOCALE: dict[str, str] = {
     "download.cancel_button": "❌ Cancel",
     "download.success": (
         "✅ Added {count} domains.\n"
-        "Data is being fetched in the background, check /list in a few minutes."
+        "Subscriptions saved. Missing WHOIS data is pending a background check."
     ),
     "download.limit_exceeded": (
         "⚠️ Only {fits} of {requested} fit — your limit is {limit} domains.\n"
@@ -615,7 +617,7 @@ LOCALE: dict[str, str] = {
     ),
     "commands.download.done": (
         "✅ Added {count} domains.\n"
-        "Data is being fetched in the background, check /list in a few minutes."
+        "Subscriptions saved. Missing WHOIS data is pending a background check."
     ),
     # ------------------------------------------------------------------
     # Notifications (Stage 5)

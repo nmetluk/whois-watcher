@@ -16,6 +16,7 @@ from src.config.limits import Limits
 from src.config.settings import Settings
 from src.db.models import User, WhoisCache, Wishlist
 from src.db.repositories import WhoisCacheRepository, WishlistRepository
+from src.db.repositories.whois_intents import WhoisIntentRepository
 from src.services.webapp_wishlist import wishlist_dto
 from src.utils.domains import registrable_domain
 from tests.webapp_helpers import admitted_limiter
@@ -81,6 +82,11 @@ def store(monkeypatch):
             raise
 
     monkeypatch.setattr(api, "get_session", transaction)
+    monkeypatch.setattr(api, "get_whois_mutation_session", transaction)
+    intents = create_autospec(WhoisIntentRepository, instance=True)
+    monkeypatch.setattr(
+        api, "WhoisIntentRepository", create_autospec(WhoisIntentRepository, return_value=intents)
+    )
     monkeypatch.setattr(
         api, "WishlistRepository", create_autospec(WishlistRepository, return_value=repo)
     )
@@ -115,7 +121,9 @@ async def test_http_lifecycle_and_shared_portfolio_dto(store):
         name = "www.xn--e1afmkfd.xn--p1ai"
         assert await response.json() == {"ok": True, "domain": name, "status": "added"}
         cache.upsert.assert_awaited_once_with("xn--e1afmkfd.xn--p1ai")
-        queue.enqueue_job.assert_awaited_once_with("check_domain", "xn--e1afmkfd.xn--p1ai")
+        queue.enqueue_job.assert_not_awaited()
+        staged = api.WhoisIntentRepository.return_value.stage_created.await_args
+        assert staged.args[0].registrable_domain == "xn--e1afmkfd.xn--p1ai"
         body = await (await c.get("/wishlist")).json()
         assert body["total"] == 1 and body["items"][0]["isRegistered"] is None
         assert body["items"][0]["id"] < 0 and body["items"][0]["isSubdomain"] is True
@@ -153,17 +161,21 @@ async def test_limit_no_writes(store, count):
 
 
 @pytest.mark.parametrize("missing", [True, False])
-async def test_queue_failure_rolls_back(store, missing):
-    if not missing:
-        store[3].enqueue_job.side_effect = RuntimeError("test queue down")
+async def test_missing_dependency_rolls_back_but_publisher_outage_is_stored(store, missing):
+    store[3].enqueue_job.side_effect = RuntimeError("publisher unavailable")
     async with client_for(None if missing else store[3]) as c:
         response = await c.post("/wishlist", json={"domain": "sub.example.com"})
-        assert response.status == 503 and (await response.json())["error"] == "queue_unavailable"
-    assert not store[4] and not store[5]
-    store[2].rollback.assert_awaited_once()
-    if missing:
-        store[0].add.assert_not_awaited()
-        store[1].upsert.assert_not_awaited()
+        assert response.status == (503 if missing else 201)
+        if missing:
+            assert (await response.json())["error"] == "queue_unavailable"
+            assert not store[4] and not store[5]
+            store[2].rollback.assert_awaited_once()
+        else:
+            assert (await response.json())["status"] == "added"
+            assert store[4] and store[5]
+            api.WhoisIntentRepository.return_value.stage_created.assert_awaited_once()
+            store[2].commit.assert_awaited_once()
+    store[3].enqueue_job.assert_not_awaited()
 
 
 async def test_warm_cache_still_enqueues_and_conflict_is_duplicate(store):
@@ -172,7 +184,8 @@ async def test_warm_cache_still_enqueues_and_conflict_is_duplicate(store):
     async with client_for(store[3]) as c:
         assert (await c.post("/wishlist", json={"domain": "sub.example.com"})).status == 201
         assert store[5]["example.com"].registrar == "Existing"
-        store[3].enqueue_job.assert_awaited_once_with("check_domain", "example.com")
+        store[3].enqueue_job.assert_not_awaited()
+        api.WhoisIntentRepository.return_value.stage_created.assert_awaited_once()
         store[7][0] = True
         store[3].enqueue_job.reset_mock()
         response = await c.post("/wishlist", json={"domain": "race.example.com"})

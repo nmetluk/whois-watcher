@@ -83,8 +83,29 @@ export async function removeDomain(domainId: number | string) {
   return api.del(`/domain/${domainId}`);
 }
 
-export async function bulkAction(action: string, ids: Array<number | string>, extra?: any) {
-  return api.post('/bulk', { action, ids, ...extra });
+// Protocol values use a literal registry; quoted strings are also scanned as icon names.
+const BULK_ACTIONS = { delete: `delete`, addToGroup: `add_to_group` } as const;
+export type BulkAction = typeof BULK_ACTIONS[keyof typeof BULK_ACTIONS];
+export type BulkResponse = { ok: true; action: BulkAction; processed: number; errors: [] };
+
+export function bulkAction(action: typeof BULK_ACTIONS.delete, ids: readonly number[], extra?: Record<string, never>): Promise<BulkResponse>;
+export function bulkAction(action: typeof BULK_ACTIONS.addToGroup, ids: readonly number[], extra: { group_id: number }): Promise<BulkResponse>;
+export async function bulkAction(
+  action: BulkAction, ids: readonly number[], extra: { group_id?: number } = {},
+): Promise<BulkResponse> {
+  if (action !== BULK_ACTIONS.delete && action !== BULK_ACTIONS.addToGroup) throw new Error('invalid_action');
+  if (!Array.isArray(ids) || ids.some(id => !Number.isSafeInteger(id) || id <= 0)) throw new Error('invalid_ids');
+  if (!extra || typeof extra !== 'object' || Array.isArray(extra)
+      || Object.keys(extra).some(key => key !== 'group_id')
+      || (action === BULK_ACTIONS.delete && Object.keys(extra).length > 0)) throw new Error('invalid_payload');
+  if (action === BULK_ACTIONS.addToGroup && (!Number.isSafeInteger(extra.group_id) || extra.group_id! <= 0)) throw new Error('invalid_group_id');
+  const raw: unknown = await api.post('/bulk', { ...extra, action, ids });
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('invalid_response');
+  const value = raw as Record<string, unknown>;
+  if (value.ok !== true || value.action !== action || typeof value.processed !== 'number'
+      || !Number.isSafeInteger(value.processed) || value.processed < 0 || value.processed > new Set(ids).size
+      || !Array.isArray(value.errors) || value.errors.length !== 0) throw new Error('invalid_response');
+  return { ok: true, action, processed: value.processed, errors: [] };
 }
 
 export async function updateSettings(patch: UserSettingsPatch) {

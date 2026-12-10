@@ -1,17 +1,18 @@
 ---
 id: TASK-0136
 title: WebApp bulk: фактический count и строгий payload
-status: open
+status: in_review
 milestone: webapp-audit-followup
 adr: ""
 area: code
 depends_on: [TASK-0134, TASK-0137]
-branch: ""
-owner: ""
-session: ""
-pr: ""
+branch: task/0136-webapp-bulk-actual-count
+owner: codex
+session: docs/sessions/2026-12-10_task-0136-active-bulk-limits.md
+pr: https://github.com/nmetluk/whois-watcher/pull/90
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/89
+validated_head_sha: 2bcbaff512d4ebca65b78c200884fac6e7001f56
 ---
 
 # TASK-0136 — WebApp bulk: фактический count и строгий payload

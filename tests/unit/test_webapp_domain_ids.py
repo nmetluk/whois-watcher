@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.bot import webhook
 from src.bot.webapp import api
 from src.bot.webapp.dependencies import WEBAPP_USER
+from src.config.limits import Limits
 from src.config.settings import Settings
 from src.db.repositories import DomainRepository, GroupRepository
 from src.utils.database_ids import MAX_ID, parse_id, valid_id
@@ -61,7 +62,13 @@ async def test_repository_id_guards_never_execute_sql(value):
 
 @pytest.fixture
 async def boundary(monkeypatch, request):
-    mounted = request.param
+    options = request.param if isinstance(request.param, dict) else {"mounted": request.param}
+    mounted = options["mounted"]
+    app_limits = Limits(webapp_bulk_max_ids=options.get("app_cap", 200))
+    global_limits = Limits(webapp_bulk_max_ids=options.get("global_cap", 200))
+    monkeypatch.setattr(
+        api, "get_limits", create_autospec(api.get_limits, return_value=global_limits)
+    )
     user = make_user()
     domains = create_autospec(DomainRepository, instance=True)
     groups = create_autospec(GroupRepository, instance=True)
@@ -91,6 +98,17 @@ async def boundary(monkeypatch, request):
     )
     bot = Bot("123:TEST")
     if mounted:
+        public_factory = api.create_webapp_app
+
+        def configured_app(*, settings, limits=None):
+            # Keep the real webhook root; configure its subapp via the public argument.
+            return public_factory(
+                settings=settings, limits=app_limits if limits is None else limits
+            )
+
+        monkeypatch.setattr(
+            api, "create_webapp_app", create_autospec(public_factory, side_effect=configured_app)
+        )
         app = webhook.create_app(
             bot=bot, dp=Dispatcher(), settings=settings, redis=create_autospec(Redis, instance=True)
         )
@@ -99,7 +117,7 @@ async def boundary(monkeypatch, request):
         app.on_cleanup.clear()
         prefix = "/api/webapp"
     else:
-        app = api.create_webapp_app(settings=settings)
+        app = api.create_webapp_app(settings=settings, limits=app_limits)
         prefix = ""
     try:
         async with TestClient(TestServer(app)) as client:
@@ -139,7 +157,15 @@ async def test_all_invalid_path_entries_stop_before_business_session(boundary):
 @pytest.mark.parametrize("boundary", [False, True], indirect=True)
 async def test_json_ids_reject_without_coercion_or_skipping(boundary):
     client, prefix, tx, domains, groups, sql = boundary
-    payloads = [None, [], "bad", {}, {"ids": None}, {"ids": "1"}]
+    for payload, code in [
+        (None, "invalid_payload"),
+        ([], "invalid_payload"),
+        ("bad", "invalid_payload"),
+        ({}, "invalid_action"),
+    ]:
+        response = await client.post(prefix + "/bulk", json=payload)
+        assert response.status == 400 and await response.json() == {"error": code}
+    payloads = [{"action": "delete", "ids": None}, {"action": "delete", "ids": "1"}]
     payloads += [{"action": "delete", "ids": [1, value]} for value in BAD_JSON]
     payloads += [{"action": "add_to_group", "ids": [value], "group_id": 1} for value in BAD_JSON]
     for payload in payloads:

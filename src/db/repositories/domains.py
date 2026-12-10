@@ -173,6 +173,21 @@ class DomainRepository(BaseRepository):
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none() is not None
 
+    async def bulk_remove_by_ids(self, user_id: int, domain_ids: Sequence[int]) -> int:
+        """Delete only owned rows, counting actual RETURNING results, including zero."""
+        if any(not valid_id(value) for value in domain_ids):
+            raise ValueError("invalid domain ids")
+        if not domain_ids:
+            return 0
+        result = await self.session.execute(
+            delete(UserDomain)
+            .where(UserDomain.user_id == user_id, UserDomain.id.in_(domain_ids))
+            .returning(UserDomain.id)
+        )
+        changed = len(result.scalars().all())
+        await self.session.flush()
+        return changed
+
     async def exists(self, user_id: int, domain: str) -> bool:
         """True, если домен уже отслеживается пользователем."""
         stmt = select(UserDomain.id).where(

@@ -16,7 +16,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 from aiohttp import web
-from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.webapp.auth import WebAppAuthResult, create_webapp_auth_middleware
@@ -30,7 +29,7 @@ from src.bot.webapp.dependencies import (
 from src.bot.webapp.uploads import ImportRequestError, import_transport_limit, read_import_content
 from src.config.limits import Limits, get_limits
 from src.config.settings import Settings
-from src.db.models import User, UserDomain
+from src.db.models import User
 from src.db.repositories import (
     DomainRepository,
     GroupRepository,
@@ -45,6 +44,12 @@ from src.services import webapp_reads
 from src.services.audit import audit
 from src.services.csv_io import generate_user_csv, parse_domain_file
 from src.services.domains import DomainService
+from src.services.webapp_bulk import (
+    BulkNotFoundError,
+    BulkRequest,
+    BulkValidationError,
+    WebAppBulkService,
+)
 from src.services.webapp_groups import GroupNotFoundError, WebAppGroupsService
 from src.services.webapp_portfolio import _shape_domain, portfolio_page
 from src.services.webapp_settings import (
@@ -489,51 +494,37 @@ async def bulk_actions(request: web.Request) -> web.Response:
     try:
         data = await request.json()
     except ValueError:
-        return web.json_response({"error": "invalid_ids"}, status=400)
-    if not isinstance(data, dict) or not isinstance(data.get("ids"), list):
-        return web.json_response({"error": "invalid_ids"}, status=400)
-    raw_ids = data["ids"]
-    if any(not valid_id(value) for value in raw_ids):
-        return web.json_response({"error": "invalid_ids"}, status=400)
-    ids: list[int] = raw_ids
-    action = (data.get("action") or "").strip()
-    extra = {k: v for k, v in data.items() if k not in ("action", "ids")}
+        return web.json_response({"error": "invalid_payload"}, status=400)
+    try:
+        limits = request.config_dict.get(WEBAPP_LIMITS)
+        if limits is None:
+            limits = get_limits()
+        batch = BulkRequest.parse(data, limits)
+    except BulkValidationError as exc:
+        return web.json_response({"error": exc.code}, status=exc.status)
+    try:
+        async with get_session() as session:
+            service = WebAppBulkService(DomainRepository(session), GroupRepository(session))
+            processed = await service.execute(user.id, batch)
+    except BulkNotFoundError:
+        return web.json_response({"error": "not_found"}, status=404)
+    except Exception:
+        logger.error("bulk action failed")
+        return web.json_response({"error": "bulk_failed"}, status=503)
 
-    processed = 0
-    errors: list[str] = []
-
-    async with get_session() as session:
-        if action == "delete":
-            if ids:
-                stmt = delete(UserDomain).where(
-                    UserDomain.id.in_(ids), UserDomain.user_id == user.id
-                )
-                res = await session.execute(stmt)
-                processed = getattr(res, "rowcount", len(ids)) or len(ids)
-        elif action == "add_to_group":
-            gid = extra.get("group_id")
-            if not valid_id(gid):
-                return web.json_response({"error": "group_id required"}, status=400)
-            grepo = GroupRepository(session)
-            for did in ids:
-                try:
-                    attached = await grepo.attach(user.id, gid, did)
-                    if attached:
-                        processed += 1
-                except Exception as e:
-                    errors.append(f"{did}:{e}")
-        else:
-            return web.json_response({"error": f"unsupported action: {action}"}, status=400)
-
-    await audit(
-        level="info",
-        category="webapp",
-        message="bulk action",
-        actor=str(user.id),
-        context={"action": action, "processed": processed, "count": len(ids)},
-    )
+    # The business commit has completed. Audit failure cannot undo that fact.
+    try:
+        await audit(
+            level="info",
+            category="webapp",
+            message="bulk action",
+            actor=str(user.id),
+            context={"action": batch.action, "processed": processed, "requested": batch.requested},
+        )
+    except Exception:
+        logger.warning("bulk audit failed")
     return web.json_response(
-        {"ok": True, "action": action, "processed": processed, "errors": errors[:5]}
+        {"ok": True, "action": batch.action, "processed": processed, "errors": []}
     )
 
 

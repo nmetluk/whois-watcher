@@ -29,6 +29,8 @@ class Limits(BaseSettings):
         extra="ignore",
     )
 
+    webapp_bulk_max_ids: int = Field(200, ge=1)
+
     webapp_search_max_chars: int = Field(512, ge=1)
 
     webapp_import_max_bytes: int = Field(5 * 1024 * 1024, ge=1)

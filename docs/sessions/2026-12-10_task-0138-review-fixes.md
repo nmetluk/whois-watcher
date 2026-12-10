@@ -97,3 +97,21 @@ reviewed head4677f83), workflows/VDS/assets/auth/HMAC/TTL/CORS/API rate policy
 До code CI задача claimed; после зелёного CI — повторный submit, отдельный status
 commit/full final-SHA CI и повторное review. Self-merge/done/deploy/следующие
 задачи не выполняются.
+
+## Повторная сдача после полного code CI
+
+Финальный code head **`ae830f142133220bd5037830252429017aa9ab99`**:
+[полный CI](https://github.com/nmetluk/whois-watcher/actions/runs/48600794621)
+и [Handoff](https://github.com/nmetluk/whois-watcher/actions/runs/48600794668) —
+success. **2095 backend / 345 frontend passed**, PG/Redis/migration round-trip,
+lint/types/build зелёные. Local2094 выше предшествовал отдельному новому
+production-renderer case; этот case включён в полный code CI2095. Renderer+
+real Redis diagnostics также отдельно прошли по17 на3.11/3.12.
+
+PR96 после этих checks переведён в ready. Повторный CLI submit проверил
+published session/PR/CI и записал in_review, `validated_head_sha=ae830f1...`.
+Далее отдельный status/evidence commit и full exact-head CI нового SHA;
+submit ради SHA статуса не повторяется. Финальные SHA/checks закрепляются
+в Issue95/PR после проверки и передаются архитектору. Собственные temporary
+PG/Redis остановлены, файлы и чужие/предыдущие checkout сохранены. F04 open;
+merge/done/production/deploy не выполнялись.

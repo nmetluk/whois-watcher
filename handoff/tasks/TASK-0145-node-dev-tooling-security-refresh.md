@@ -1,13 +1,13 @@
 ---
 id: TASK-0145
 title: Node dev tooling: security refresh и compatibility
-status: open
+status: claimed
 milestone: webapp-audit-followup
 adr: ""
 area: infra
 depends_on: [TASK-0135, TASK-0141, TASK-0144]
-branch: ""
-owner: ""
+branch: task/0145-node-dev-tooling-security-refresh
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-10

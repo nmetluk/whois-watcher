@@ -6,43 +6,40 @@
 ## Исполнителю
 
 Продолжается **[TASK-0138 — DB↔queue boundary](tasks/TASK-0138-webapp-queue-commit-boundary.md)**,
-[Issue #95](https://github.com/nmetluk/whois-watcher/issues/95), **фаза 2:
-реализация согласованного дизайна** в существующих claim/ветке
-`task/0138-webapp-queue-commit-boundary`/[PR #96](https://github.com/nmetluk/whois-watcher/pull/96).
-Новый claim/ветку/PR не создавать. Интегрировать свежий main обычным merge;
-предыдущие и чужие checkout сохранить.
+[Issue #95](https://github.com/nmetluk/whois-watcher/issues/95), исправления
+review в существующей ветке `task/0138-webapp-queue-commit-boundary`/
+[PR #96](https://github.com/nmetluk/whois-watcher/pull/96). Новый claim/ветку/PR
+не создавать. Интегрировать свежий main обычным merge, затем существующий task
+перевести CLI in_review→claimed для доработок; предыдущие/чужие checkout сохранить.
 
-[Повторный gate review](https://github.com/nmetluk/whois-watcher/pull/96#pullrequestreview-6282855725)
-согласовал конкретный ADR047/design head
-`8b13e381ce12b621b8f6a2efc9067ddfa45b80b8`: две additive таблицы intent/download
-header, serial initial batch slots/_defer_until/epoch fencing, atomic cache+
-SQL receipt и исходный CancelledError после cleanup. Старые ограничения
-«только docs» относятся к завершённой фазе 1; теперь разрешена реализация
-по полному назначению фазы 2 в конце task. F04 остаётся open до приёмки кода.
+[Code review head4677f83](https://github.com/nmetluk/whois-watcher/pull/96#pullrequestreview-6284049717)
+вернул два P2 до merge:
 
-Разрешены product changes по caller matrix/touch list, одна additive Alembic
-revision от актуального head, выполнение новой схемы на собственных временных
-dev/CI PostgreSQL, bounded synthetic PostgreSQL/Redis/ARQ regressions, RU/EN
-pending/commit_unknown UI и bot paths. ADR047 отметить accepted-design со
-ссылкой на gate; это не принятие готового механизма. Actual Job/None/kept
-result, crash/restart/CAS, download initial eligibility/cursor/holes/TTL,
-cache+receipt atomicity и commit cancellation — обязательные test gates.
+1. Parent followup registry теряет original FQDN: два pending add поддоменов
+   одного parent/user дают одну карточку родителя. Сохранить original identity,
+   текущее владение subscription и compatibility transient registry; real
+   RU/EN registration→flush regressions, включая IDN/multiple/unsubscribe.
+2. Согласованные backlog active count/oldest age/progress/error classes и
+   bounded aggregated ops health из design5 отсутствуют. Реализовать минимальную
+   repository-owned indexed диагностику и meaningful bounded tests, без
+   per-row spam/domain payload/производственных проверок. Если нужна новая
+   схема/существенный отход от design — точный вопрос в Issue до такой правки.
 
-Сохранить admission TASK-0142 до business transaction; publisher outage после
-commit даёт stored pending, не rollback503. Общий get_session остальных callers
-не переписывать. Не добавлять history, coalescing, historical backfill или
-Telegram delivery guarantee. При существенном отклонении от согласованной
-схемы/протокола сначала вопрос в GitHub, не молчаливый redesign.
+Полное уточнение/evidence — в последнем разделе task и
+[отчёте](../docs/sessions/2026-12-10_architect-review-task-0138-implementation.md).
+Согласованный ADR047/schema/phase2 остаётся разрешённым, заново design gate
+не проходить. Новых tables/history/notification outbox/global lookup SLA,
+coalescing/backfill, другой очереди или задач не добавлять.
 
-Task остаётся claimed, PR draft во время работы. Перед сдачей: session,
-релевантные проверки и полный зелёный CI кода; затем non-draft/CLI submit,
-отдельный status commit и полный CI конечного SHA, передача на review.
-Самостоятельно merge/done/deploy и следующие задачи не выполнять.
+После исправлений: новый session/PR description/Issue, целевые проверки и
+полный зелёный code CI; CLI submit, отдельный status commit, полный CI точного
+конечного SHA, затем повторное архитектурное review. F04 остаётся open до
+приёмки реализации. Самостоятельно done/merge/deploy и следующие задачи не выполнять.
 
 Locks/override/RequestKey/auth/bulk/portfolio/rate/VDS/assets и прежние guards
 сохраняются. Production/external/load/Telegram-network/production migration/
 deploy не назначены. Production потребует отдельного поручения и свежего
-проверенного pg_dump по AGENTS.md; текущая dev/CI migration этого не заменяет.
+проверенного pg_dump по AGENTS.md; текущие dev/CI tests этого не заменяют.
 
 ## Очередь после текущей приёмки
 

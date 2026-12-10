@@ -384,3 +384,46 @@ Production/deploy/production migration не назначены. Для буду�
 dev/CI migration не отменяет этот gate. History0111/coalescing/historical
 catch-up/Telegram outbox, import perf0140/lint0141/dev0144/override0143,
 SSL/DNS/email redesign, auth/rate policy, VDS/workflows/lock/assets вне scope.
+
+
+## Code review фазы 2 — 2026-12-10, исправления до merge
+
+[Review PR #96](https://github.com/nmetluk/whois-watcher/pull/96#pullrequestreview-6284049717)
+на конечном head `4677f83b84110b21b611823e4a2355745be5fc05`,
+[отчёт/evidence](../../docs/sessions/2026-12-10_architect-review-task-0138-implementation.md).
+Exact-head полный CI2048 backend/345 frontend зелёный; независимо 116 backend
+и все345 frontend/build прошли. До merge нужно закрыть два P2 ниже.
+Schema/ADR047 design остаётся согласованным, нового design gate нет; F04 open.
+
+1. **Original FQDN/ownership pending followup.** В cmd_add и _track ключ Redis
+   теперь parent, но member только user_id. _flush_pending_followups получает
+   parent WhoisData, не original subscription: sub.example.com и
+   other.example.com одного user → две pending replies, registry parent={1},
+   одна карточка example.com без original names. Воспроизведено offline actual
+   registration/flush/real formatter с spec/autospec и synthetic service result,
+   не реальной сетью/production. Design8 явно сохраняет original display и
+   ownership. Сохранить отдельные original identities/compatibility прежнего
+   transient registry, проверять текущую subscription перед send и отображать
+   original FQDN при parent WHOIS. Не добавлять notification outbox/схему.
+   Нужны regressions actual registration→flush с настоящими RU/EN formatter:
+   несколько subdomains одного parent/user, IDN, unsubscribed/foreign ownership,
+   обычный parent/legacy registry и ошибка hint после commit без false failure.
+2. **Backlog/ops observability по design5.** Не реализованы active count/oldest
+   age, attempts/error classes/publisher last successful tick/агрегированный
+   ops health после повторных ошибок. Сейчас per-RPC exception warning, а
+   missing/terminal/invalid retirement без ops сигнала. Durable SQL rows сами
+   по себе не диагностика зависшего pending. Реализовать минимальный indexed
+   repository-owned snapshot и bounded aggregated health/progress reporting
+   по согласованному design, без per-row spam/секретов/domain payload, ручных
+   production проверок и false successful tick по числу attempted claims.
+   Tests: normal progress, repeated publication/reconcile failures, backlog
+   age/count, recovery/error streak reset и отсутствие alert на каждую строку.
+   Если требуется новая schema/существенный отход от дизайна — сначала точный
+   вопрос в Issue, не молчаливое расширение таблиц/нового monitoring subsystem.
+
+Продолжить ту же ветку/PR/claim: обычный merge main, CLI in_review→claimed
+для доработок; нового claim/ветки/PR нет. Новый session/PR body/Issue evidence,
+целевые regressions и полный code CI → CLI submit → отдельный status commit
+→ полный CI конечного SHA → повторное review. Прежние protocol/transaction/
+CAS/SQL receipt/migration/rate/auth/locks/override/VDS/assets guards сохраняются.
+Самостоятельно merge/done/production/deploy и следующие задачи не выполнять.

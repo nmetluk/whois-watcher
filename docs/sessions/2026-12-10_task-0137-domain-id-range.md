@@ -106,3 +106,24 @@ DENIC/64-byte callbacks/Unicode CSV и transport/FSM/ARQ regressions сохра�
 TASK-0144 dev residuals остаётся open; dependency security refresh не повторялся.
 Production данные/сервисы, deploy/merge и следующие задачи не затрагивались.
 Новых архитектурных вопросов по контракту нет.
+
+## Опубликованный CI и submit
+
+[PR #88](https://github.com/nmetluk/whois-watcher/pull/88), code head
+`85648b1e1f87181b473b1b3d3e83297364b5693f`.
+[Полный CI](https://github.com/nmetluk/whois-watcher/actions/runs/48519887732) — success:
+1891 backend tests (212.09s),146 frontend tests/build, Ruff/Black/mypy,
+настоящие PostgreSQL/Redis contracts.
+[Handoff](https://github.com/nmetluk/whois-watcher/actions/runs/48519887785) — success.
+CLI submit проверил опубликованный head, PR/report и все checks, установил
+in_review/validated_head_sha code head. Следующий отдельный status commit
+должен пройти весь CI заново; exact final SHA/checks передаются в PR/сессию
+архитектора. Повторный submit ради SHA коммита статуса не выполняется.
+
+Hooks файлов коммита зелёные. Python3.11.15/3.12.13; lock SHA256
+`ba4ea27172b8e3680327a89c823dcba809ee36a241d2471eedd95642103fb71d`
+совпадает с принятой baseline. Source get_by_id/update/remove signatures
+сохранены; grep callers и оставшегося SQL подтвердил, что в API только
+отложенный bulk SQL TASK-0136, detail/DELETE/subdomain query вынесены.
+Собственные временные PostgreSQL/Redis остановлены после проверок;
+чужие checkout/сервисы, production и предыдущая task-ветка сохранены.

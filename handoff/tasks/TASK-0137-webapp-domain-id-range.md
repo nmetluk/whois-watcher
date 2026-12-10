@@ -1,17 +1,18 @@
 ---
 id: TASK-0137
 title: WebApp: единая валидация диапазона domain ID
-status: claimed
+status: in_review
 milestone: webapp-audit-followup
 adr: ""
 area: code
 depends_on: [TASK-0134, TASK-0135]
 branch: task/0137-webapp-domain-id-range
 owner: codex
-session: ""
-pr: ""
+session: docs/sessions/2026-12-10_task-0137-domain-id-range.md
+pr: https://github.com/nmetluk/whois-watcher/pull/88
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/87
+validated_head_sha: 85648b1e1f87181b473b1b3d3e83297364b5693f
 ---
 
 # TASK-0137 — WebApp: единая валидация диапазона domain ID

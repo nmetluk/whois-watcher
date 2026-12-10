@@ -26,9 +26,12 @@ StatsScreen, согласованные Calendar/Alerts read-сценарии б
 Код включён в main; production deploy этими merge не выполнялся.
 TASK-0134 принят 2026-12-10: PR #84 / merge `4de7754`, независимый аудит
 завершённого WebApp 0104–0110 по AGENTS.md, заключение fix-then-go.
-Восемь follow-up TASK-0135…0142 остаются open; первое назначение —
-TASK-0135 / Issue #85 (Python runtime security refresh). Дальнейший порядок
-исправлений — в ACTIVE/STATE, каждое назначение отдельное. Принятый аудит
+TASK-0135 принят 2026-12-10: PR #86 / merge `f6ea519` — patched Python
+runtime/compatibility и shared RequestKey, F01 закрыт в коде main.
+Следующее назначение — TASK-0137 / Issue #87; прочие audit findings открыты.
+TASK-0143 сохраняет metadata override removal, TASK-0144 — Python dev-only
+security tooling follow-up. Порядок исправлений — ACTIVE/STATE, каждый
+таск назначается отдельно. Принятый аудит
 не означает исправленных findings или production-ready. Он не заменяет
 TASK-0129 для полного service-core/release и не закрывает остальные
 рекомендации. Очередь в handoff/ACTIVE.md.

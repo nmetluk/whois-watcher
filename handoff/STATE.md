@@ -5,9 +5,32 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-10 · TASK-0134 / PR #84 принят и слит (`4de7754`), done подтверждён GitHub. Аудит fix-then-go, восемь findings остаются open. Назначена TASK-0135 / Issue #85.
+**Обновлено:** 2026-12-10 · TASK-0135 / PR #86 принят и слит (`f6ea519`), done подтверждён GitHub. F01 устранён в main runtime; назначена TASK-0137 / Issue #87. Production не обновлялся.
 
-## RequestKey adaptation TASK-0135 — 2026-12-10
+## Текущее состояние после runtime refresh — 2026-12-10
+
+- Принят head620794cf4b7c89ab3de9bf8e862a5dc968b66a25, merge
+  f6ea519cbd4538fa77df93556ea10bee298a61a8. CI1865 backend/146 frontend,
+  real Redis FSM/ARQ/client/webhook/signed gates зелёные. Runtime frozen audit
+  0known records на обоих supported Python по session, независимо повторён
+  audit3.12(60packages/0records), по82целевых tests на3.11/3.12 плюс отдельные
+  fresh signed2/2 и mounted-first1/1. Локальный реальный Redis не повторялся.
+  Отчёт: docs/sessions/2026-12-10_architect-accept-task-0135.md.
+- F01 закрыт в коде main, не в production. Aiohttp3.14.5/cryptography51.0.1/
+  dnspython2.9.2 и patched transitives; aiogram[redis]3.22/Redis5/ARQ0.28
+  сохранены. Единственный согласованный metadata mismatch aiogram→aiohttp
+  остаётся честным исключением, graph не upstream-supported. TASK-0143 open
+  на снятие override. Full/dev6raw/4GHSA Black/pytest — TASK-0144 open,
+  Node18affected nodes — TASK-0141/отдельный review; записи не ignored.
+- Единственное новое назначение — TASK-0137 / Issue #87, новый clean main/
+  claim/branch/PR: общий domain ID guard, scoped repositories/HTTP boundaries,
+  сохраняя новую runtime/RequestKey baseline. F02 bulk count не входит.
+- Предварительная очередь после137:136→139→142→138→140→141→144. Каждая
+  выдаётся отдельно, TASK-0143 пересматривается по условиям upstream.
+  Остальные F02–F08 остаются open; прежний план19рекомендаций и общий0129
+  сохраняются. Code merge не означает production deploy/release-ready.
+
+## RequestKey adaptation TASK-0135 — 2026-12-10 (реализовано в PR #86)
 
 Compatibility gate исполнителя выявил NotAppKeyWarning на первых строковых
 request user/webapp_auth, в strict warnings=error даёт500/401. Публичный
@@ -20,7 +43,7 @@ HMAC/TTL/user load/JSON/middleware order. Подписываемый user payloa
 Python3.11/3.12 с прежними strict warnings, остальные gates сохраняются.
 Продукт в архитектурной сессии не менялся; точный контракт — в TASK-0135.
 
-## Resolver decision TASK-0135 — 2026-12-10
+## Resolver decision TASK-0135 — 2026-12-10 (реализовано, follow-up TASK-0143)
 
 Исполнитель воспроизвёл конфликт fixed aiohttp / aiogram[redis] / ARQ.
 Первичные metadata проверены архитектором. Выбран вариант1: явный временный
@@ -32,7 +55,7 @@ Redis/ARQ/pydantic overrides и удаление extra не разрешены. 
 обязательный open removal-follow-up — в TASK-0135. Существующая ветка/claim
 сохраняются. Продукт/production этим архитектурным решением не менялись.
 
-## Актуальное назначение после аудита — 2026-12-10
+## Первое назначение после аудита — 2026-12-10 (история)
 
 - Принят audit-only head `83bffb54a0dfae41dade4b259839158453a15341`,
   reviewed product SHA `693bec09`, merge `4de7754767fcf2b60b68be77e601daa3e30b180b`.

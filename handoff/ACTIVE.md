@@ -5,43 +5,44 @@
 
 ## Исполнителю
 
-Назначена **[TASK-0135 — Python runtime security refresh](tasks/TASK-0135-runtime-dependencies-transport-caps.md)**,
-[Issue #85](https://github.com/nmetluk/whois-watcher/issues/85).
-Аудит TASK-0134 принят, findings 0135…0142 остаются open. Новое исполнение
-передаётся сессии исполнителя, не продолжается в аудит-ветке.
-Чистый актуальный main, hooks, новый claim --owner codex; ожидаемая ветка
-`task/0135-runtime-dependencies-transport-caps`, один новый PR.
+Назначена **[TASK-0137 — единая валидация domain ID](tasks/TASK-0137-webapp-domain-id-range.md)**,
+[Issue #87](https://github.com/nmetluk/whois-watcher/issues/87).
+TASK-0135 принят, новая baseline включает fixed runtime/shared RequestKey и
+известный ограниченный aiohttp override. Чистый актуальный main, hooks,
+новый claim --owner codex; ожидаемая ветка `task/0137-webapp-domain-id-range`,
+один новый PR. Прежнюю ветку зависимостей/чужие checkout сохранить.
 
-Обновить совместимый Python runtime lock и проверить весь runtime advisory
-inventory. Матрица применимости/решений и первичные источники обязательны;
-сохранить Python3.11/CI3.12 и все текущие контракты/регрессии. Только обычные
-локальные tests/synthetic данные, без эксплуатационных/нагрузочных сценариев.
-Resolver conflict рассмотрен: разрешён только временный aiohttp override
->=3.14.5,<3.15 при сохранённых aiogram[redis]3.22/Redis5/ARQ0.28. Это допуск
-к дополнительным compatibility tests, не подтверждение upstream поддержки.
-Точные границы, metadata mismatch и removal-follow-up — в task/Issue #85.
-Существующий claim сохранить, интегрировать новое main обычным merge.
-Дополнительно разрешена механическая миграция только User/auth-result request
-context на общие typed RequestKey, без смены auth/JSON semantics; все readers/
-fixtures и first-signed-request strict-warnings gates — по разделу task.
-Полный scope, запрещённые affected ranges, проверки и DoD — в task, не только
-в этом абзаце. Node graph только inventory; package-lock/CI и API rate limit/
-outbox/прочие findings не смешивать. Не читать production данные.
+Устранить bigint bind500 до domain/cache SQL через общий parser/validator
+и scoped repository guards всех domain paths; минимальная JSON ID проверка
+bulk, без полного F02 redesign. GET detail/DELETE/subdomain membership SQL
+перенести из этих handlers с сохранением DTO/ownership/commit/caches/Wishlist.
+Точные statuses/ranges/проверки/границы — в task, этот абзац их не заменяет.
+Сохранить runtime lock/override, typed RequestKey, transport/FSM/ARQ и все
+0104–0110 guards. Только обычные synthetic локальные tests. Production,
+схема/миграции/deploy/auth policy/workflows/VDS/Node lock не меняются.
 
-Результат — session/triage + submit + CI конечного SHA на review.
-Самостоятельного merge/deploy/миграций и следующих задач нет.
+Результат — новый session + submit + CI конечного SHA на review.
+Самостоятельного merge/deploy и следующих задач нет.
 
 ## Очередь после текущей приёмки
 
-Предварительный порядок: 0137 → 0136 → 0139 → 0142 → 0138 → 0140 → 0141.
-Это не назначение всех задач сразу. Следующий task выдаёт архитектор после
-review; low F06/F07 не скрываются и остаются в плане. Политики F04/F08
-зафиксированы в TASK-0138/0142, конкретный outbox ADR/schema ещё на review.
-Прежний план 19 рекомендаций/TASK-0111…0131 и общий audit TASK-0129 сохранены.
-Fix-then-go не означает production-ready: новые releases требуют отдельной
-приёмки исправлений и прежнего backup/release gate. Deploy не поручен.
+Предварительно: 0136→0139→0142→0138→0140→0141→0144, каждое назначение
+отдельно после review. TASK-0143 — снятие временного metadata exception при
+совместимом upstream graph; пересматривать по её критериям, не скрывать.
+F01 закрыт в коде main, остальные F02–F08 остаются open. TASK-0144 отдельно
+сохраняет Python dev-only Black/pytest advisories после runtime refresh.
+Решения F04/F08 в TASK-0138/0142, конкретный outbox ADR/schema ещё на review.
+Старый план 19 рекомендаций/TASK-0111…0131 и общий audit0129 сохранены.
+Fix-then-go не означает production-ready: release/backup gate остаётся,
+production текущими merge не обновлялся.
 
 ## Завершено
+
+- TASK-0135: [PR #86](https://github.com/nmetluk/whois-watcher/pull/86), merge
+  `f6ea519cbd4538fa77df93556ea10bee298a61a8`. F01 устранён в main runtime:
+  audit0known records, совместимость/RequestKey gate приняты. Exact-head
+  CI1865 backend +146 frontend зелёный. Metadata exception остаётся явным,
+  TASK-0143 open; dev-only residuals — TASK-0144, production не обновлялся.
 
 - TASK-0134: [PR #84](https://github.com/nmetluk/whois-watcher/pull/84), merge
   `4de7754767fcf2b60b68be77e601daa3e30b180b`. Аудит принят как fix-then-go:
@@ -78,8 +79,7 @@ Fix-then-go не означает production-ready: новые releases треб
 
 ## Архитектору
 
-Принять TASK-0135 по final lock/advisory matrix/compatibility и точному CI.
-Затем назначать остальные audit fixes по evidence, перед TASK-0138 рассмотреть
-его ADR/schema без молчаливой смены контракта. Findings закрывать по реальным
-PR/проверкам, не по done самого аудита. После полного service-core/release
-остаётся TASK-0129 с его собственными зависимостями.
+Принять TASK-0137 по HTTP/PostgreSQL boundaries/ownership и точному CI,
+затем выдать следующее отдельное назначение. Не закрывать F02 по ID guard,
+не терять TASK-0143/0144. Перед TASK-0138 рассмотреть конкретный ADR/schema.
+После полного service-core/release остаётся TASK-0129 со своими зависимостями.

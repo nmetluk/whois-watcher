@@ -3,7 +3,7 @@
 ## Активный план — 2026-12-10
 
 Все 19 рекомендаций владельцем приняты: [план развития](PLAN_service_development.md),
-задачи TASK-0104–0131. TASK-0104–0110 приняты в main; аудит TASK-0134 принят с fix-then-go. Следующий шаг — TASK-0135, runtime security refresh.
+задачи TASK-0104–0131. TASK-0104–0110 приняты в main; аудит TASK-0134 принят с fix-then-go. TASK-0135 принят; следующий шаг — TASK-0137, domain ID guard.
 Актуальные статусы: [handoff/INDEX.md](handoff/INDEX.md).
 Ниже сохранён исторический roadmap релизов; его старые checkbox не заменяют
 актуальные состояния handoff и нового плана.
@@ -13,7 +13,7 @@
 план следующих версий.
 
 Актуальное назначение между сессиями — [handoff/ACTIVE.md](handoff/ACTIVE.md).
-TASK-0133 и TASK-0104–0110 приняты; текущее назначение — TASK-0135 / Issue #85.
+TASK-0133 и TASK-0104–0110 приняты; текущее назначение — TASK-0137 / Issue #87.
 [Принятый план развития](PLAN_service_development.md) и TASK-0104…0131
 опубликованы в main; PR #66 с add-flow, #72 с настройками, #74 с группами
 и #76 с Wishlist, #78 с импортом/экспортом, #80 с пагинацией/поиском слиты
@@ -22,7 +22,8 @@ TASK-0133 и TASK-0104–0110 приняты; текущее назначени�
 не обновлялся.
 
 Аудит [TASK-0134 / PR #84](https://github.com/nmetluk/whois-watcher/pull/84)
-принят; findings TASK-0135…0142 открыты. Их очередь и решения F04/F08 —
+принят; F01 закрыт через TASK-0135/PR #86, остальные findings открыты.
+TASK-0143/0144 сохраняют metadata и dev-tooling follow-up. Очередь/F04/F08 —
 в ACTIVE/STATE/task-файлах. Приёмка отчёта не закрывает исправления.
 
 ## Released

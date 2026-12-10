@@ -1,7 +1,7 @@
 ---
 id: TASK-0135
 title: Runtime dependencies: security refresh и transport review
-status: in_review
+status: done
 milestone: webapp-audit-followup
 adr: ""
 area: code
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/86
 created: 2026-12-10
 issue: https://github.com/nmetluk/whois-watcher/issues/85
 validated_head_sha: de33e93b557437a96bd611ec913b5f6c22ddcd7f
+merge_commit: f6ea519cbd4538fa77df93556ea10bee298a61a8
 ---
 
 # TASK-0135 — Runtime dependencies: security refresh и transport review

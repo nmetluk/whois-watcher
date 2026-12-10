@@ -7,9 +7,20 @@
 
 Назначена **[TASK-0136 — фактические bulk counts и атомарность](tasks/TASK-0136-webapp-bulk-actual-count.md)**,
 [Issue #89](https://github.com/nmetluk/whois-watcher/issues/89).
-TASK-0137 принят. Чистый актуальный main/hooks, новый claim --owner codex,
-ветка `task/0136-webapp-bulk-actual-count`, один новый PR. Предыдущую ветку
-ID guard/чужие checkout сохранить.
+TASK-0137 принят. TASK-0136 возвращена после review в существующий
+[PR #90](https://github.com/nmetluk/whois-watcher/pull/90), ветка
+`task/0136-webapp-bulk-actual-count`. Новый claim/ветку/PR не создавать;
+интегрировать актуальный main обычным merge, перейти in_review → claimed
+через CLI. Предыдущие ветки и чужие checkout сохранить.
+
+Исправить один P2: bulk handler игнорирует Limits, переданный public app
+factory, и читает global get_limits(). При active cap1/global200 запрос
+из двух ID получает200 и открывает business session вместо413. Использовать
+WEBAPP_LIMITS через request.config_dict; HTTP regressions обоих направлений
+различия active/global cap на standalone/mounted entry forms, без business
+session/audit при413. Полный review и требования — в TASK-0136 и
+[review](https://github.com/nmetluk/whois-watcher/pull/90#pullrequestreview-6278470511).
+TASK-0139 и следующие задачи пока не назначаются.
 
 POST /bulk получает строгий payload/action/ID/group контракт, raw cap200,
 dedup и явный empty no-op. Processed считает фактические scoped изменения,

@@ -5,9 +5,26 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-10 · TASK-0137 / PR #88 принят и слит (`1d7d6f9`), done подтверждён GitHub. F03 закрыт в коде main; назначена TASK-0136 / Issue #89. Production не обновлялся.
+**Обновлено:** 2026-12-10 · TASK-0136 / PR #90 возвращена на точечную доработку: один P2 в active app bulk limit. PR открыт, merge не выполнялся. TASK-0137 принят; production не обновлялся.
 
-## Текущее назначение после ID guard — 2026-12-10
+## Текущее ревью TASK-0136 — 2026-12-10
+
+- Проверен head `9b70eadbd7d73ad4399339fdfa0bded96735eb9b` PR #90.
+  Exact-head CI/Handoff зелёные:1919 backend и153 frontend. Независимо
+  локально32 bulk/ID unit tests и7 frontend bulk tests прошли.
+- Один P2 воспроизведён обычным localhost HTTP через standalone/mounted
+  public app factories: injected Limits cap1, global cap200, два ID →200
+  и business session вместо413 до SQL. Handler берёт global get_limits(),
+  игнорируя WEBAPP_LIMITS. Нужен active app config и regressions обоих
+  направлений различия caps. Остальной reviewed bulk scope замечаний
+  не вызвал; приёмки/merge нет. F02 остаётся open до приёмки.
+- [Review](https://github.com/nmetluk/whois-watcher/pull/90#pullrequestreview-6278470511)
+  и [отчёт](../docs/sessions/2026-12-10_architect-review-task-0136.md).
+  Продолжить тот же task/branch/PR, CLI in_review → claimed, обычный merge
+  main, новый session/code CI/submit/status commit/final checks. Нового
+  claim/PR и TASK-0139 нет. Остальная очередь и границы сохраняются.
+
+## Назначение после ID guard — 2026-12-10 (история)
 
 - Принят head `a598d439e63b5bde2a05cb052c26cd2a85985a28`, merge
   `1d7d6f92c239921f8a47bf3d8e972ebcff4ba693`. Exact-head CI1891 backend/

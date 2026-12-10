@@ -62,7 +62,10 @@ last-success timestamps. Новых monitoring subsystem/health endpoints/histor
 нет; telemetry не участвует в intent recovery/SQL receipt. После утраты Redis
 telemetry streak может начаться заново; это не утрата durable intent. Domain,
 UUID, note, секреты и exception payload не попадают в diagnostics. Per-RPC
-warning полностью удалён, не заменён новым per-row alert.
+warning полностью удалён, не заменён новым per-row alert. Health использует
+structlog: существующий stdlib bridge не переносит extra fields в JSON.
+Отдельный fresh-process production-renderer regression подтверждает наличие
+агрегатов в настоящем JSON и отсутствие private exception/domain payload.
 
 [Реальные PG/Redis tests](../../tests/integration/test_whois_intent_diagnostics.py):
 active tail/count/age/states/error/attempts/completion и EXPLAIN existing index
@@ -83,6 +86,7 @@ production migration, внешние WHOIS/Telegram/network/load probes не в�
 - Ruff/Black/mypy strict: **189 source files**, все прошли.
 - Полный Python3.12 frozen backend: **2094 passed** (129.31s), real PG/Redis,
   migration round-trip и все принятые guards. Финальный точный code SHA CI — ниже.
+- Production renderer + real Redis diagnostics: **17 passed** на3.12 и3.11.
 - Handoff validate141, changed-file hooks и diff whitespace прошли;
   protected schema/locks/workflows/assets diff относительно4677f83 пуст.
 

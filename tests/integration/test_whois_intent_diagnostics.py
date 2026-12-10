@@ -1,10 +1,12 @@
 """Indexed PostgreSQL snapshot and bounded real Redis shared ops reporting."""
 
 import json
+import logging
 from datetime import UTC, datetime, timedelta
 from unittest.mock import create_autospec
 
 import pytest
+import structlog
 from redis.asyncio import Redis
 from sqlalchemy import text, update
 
@@ -23,7 +25,15 @@ pytestmark = pytest.mark.arq
 
 
 @pytest.fixture
-async def diagnostics(protocol):
+async def diagnostics(protocol, monkeypatch):
+    # Real structlog→stdlib sink keeps caplog records inspectable without
+    # replacing global application logging or swallowing structured fields.
+    sink = structlog.wrap_logger(
+        logging.getLogger(health.__name__),
+        processors=[structlog.stdlib.render_to_log_kwargs],
+        wrapper_class=structlog.stdlib.BoundLogger,
+    )
+    monkeypatch.setattr(health, "logger", sink)
     tx, user, queue, cfg = protocol
     redis = Redis(connection_pool=queue.connection_pool, decode_responses=True)
     await redis.delete(health.HEALTH_KEY)

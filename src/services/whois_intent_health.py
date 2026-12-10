@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import asyncio
 import json
-import logging
 import math
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
+import structlog
 from redis.asyncio import Redis
 
 from src.config.limits import Limits
@@ -21,7 +21,7 @@ from src.db.repositories.whois_intents import IntentSnapshot, WhoisIntentReposit
 from src.db.session import get_session
 from src.services.whois_intent_publisher import TickProgress
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger(__name__)
 HEALTH_KEY = "ops:whois_intents"
 
 
@@ -175,7 +175,7 @@ class WhoisIntentHealth:
                 "tick_errors": progress.errors,
             }
             log = logger.warning if event == "whois_intent_health_degraded" else logger.info
-            log(event, extra={"whois_intents": details})
+            log(event, whois_intents=details)
 
 
 def ops_summary(raw: str | bytes | None) -> str:

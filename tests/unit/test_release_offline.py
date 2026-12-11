@@ -27,5 +27,7 @@ async def test_offline_whois_boundary_keeps_typed_data_and_rejects_nonfixture_na
     result = await lookup("owned.example.com", limits=Limits())
     assert result.domain == "owned.example.com" and result.is_registered
     assert result.expires_at is not None and result.expires_at.utcoffset() is not None
+    parent = await lookup("example.com", limits=Limits())
+    assert parent.domain == "example.com" and parent.is_registered
     with pytest.raises(AssertionError, match="unplanned offline WHOIS domain"):
         await lookup("external.invalid")

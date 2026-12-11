@@ -425,6 +425,7 @@ def main() -> int:
                 "pytest",
                 "tests/release",
                 "-v",
+                "-x",
                 "-rP",
                 "--basetemp",
                 env["WW_RELEASE_TEST_ROOT"],

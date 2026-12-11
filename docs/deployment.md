@@ -991,3 +991,91 @@ PostgreSQL и Redis (для ARQ-очереди). Это значит:
 - Scheduler должен быть **один** — иначе cron-задачи дублируются.
 
 Подробнее — [ADR 009](decisions.md#009-три-независимых-процесса).
+
+## Paired release control (ADR049, TASK-0114)
+
+Статус механизма и фактически выполненные проверки см. в
+[design](release-design.md) и
+[implementation session](sessions/2026-12-11_task-0114-release-implementation.md).
+Публикация этого интерфейса не разрешает production bootstrap/adoption/deploy.
+Прежние команды в документе описывают историческую установку; для managed
+release wrappers `deploy.sh`/`deploy_webapp.py` делегируют `scripts/release.py`
+и не выполняют отдельную backend/static выкатку.
+
+Control — Python stdlib на Windows/macOS/Linux; native artifact rehearsal и agent
+требуют Linux. Реальный Windows запуск отдельно не заявляется. Требуются заранее
+проверенные Docker/Compose и Buildx remote OCI builder. Shipping CLI ничего не
+устанавливает. CI-only pinned RootlessKit/BuildKit bootstrap не является
+инструкцией установки на сервер. Поддерживаемый runtime adapter — только
+`docker-containerd-platform-manifest-v1`: direct platform manifest как actual
+Docker/container Image ID, отдельные config/слои и bounded streaming readback.
+Classic store, неизвестный descriptor или multi-platform archive дают отказ.
+
+Оператор сначала отдельно согласует установку protected agent/Nginx gate и
+private inventory ранее managed пары. Неизвестный старый image/static/schema
+означает UNMANAGED/HOLD; CLI не придумывает previous identity и не содержит
+скрытого adopt/bootstrap. До первой такой установки нужен независимо сделанный
+свежий ручной `pg_dump`, проверенный по правилам этого документа. Нельзя считать
+ещё не установленный agent способом получить этот первый backup.
+
+После отдельного разрешения managed release путь имеет следующие формы команд
+(полные параметры также проверяются `--help`; JSON stdout сохраняет оператор).
+PRIVATE — защищённый каталог вне git с plan/receipt/backup/profile:
+
+```text
+python scripts/release.py prepare --source-sha FULL_SHA --output BUNDLE --platform linux/amd64 --builder EXPLICIT_BUILDER --previous PREVIOUS_BUNDLE --contract-evidence REVIEWED_CONTRACT
+python scripts/release.py verify-artifact --bundle BUNDLE --sandbox-profile SYNTHETIC.json
+python scripts/release.py plan --target-profile PRIVATE/target.json --bundle BUNDLE --verification PRIVATE/verification.json
+python scripts/release.py preflight --target-profile PRIVATE/target.json --bundle BUNDLE --verification PRIVATE/verification.json
+python scripts/release.py backup --target-profile PRIVATE/target.json --plan PRIVATE/plan.json --output /absolute/private/manual.dump --run RUN_UUID --ack manual
+python scripts/release.py apply --target-profile PRIVATE/target.json --bundle BUNDLE --verification PRIVATE/verification.json --plan PRIVATE/plan.json --backup PRIVATE/backup.json --ack maintenance
+python scripts/release.py status --target-profile PRIVATE/target.json --run RUN_UUID
+python scripts/release.py recover --target-profile PRIVATE/target.json --run RUN_UUID
+python scripts/release.py resume --target-profile PRIVATE/target.json --run RUN_UUID --expect-state OBSERVED --ack reviewed
+python scripts/release.py rollback-app --target-profile PRIVATE/target.json --run RUN_UUID --to PREVIOUS_RELEASE_ID --ack reviewed
+```
+
+SYNTHETIC.json имеет только `format: 1` и `previous_bundle` с абсолютным путём к
+предыдущему sealed bundle. Verifier сам создаёт новое временное окружение; он не
+принимает адрес существующего target. Verification связывает фактически
+проверенные image/platform/source/control/schema/role/static identities. Отдельно
+apply/resume/rollback требуют merged approved source и точные зелёные checks.
+Нельзя подменять source CI artifact receipt или пересобирать bundle на target.
+
+Target profile — private closed JSON по `scripts/release_lib/profile.py`, без
+паролей. Agent path/source/hash заранее согласованы. Source DB credentials
+остаются в existing Compose environment; manifest/receipt/log их не содержат.
+Public/private probes доступны только через loopback/unix на target; публичного
+header/query bypass и нового readiness endpoint нет. Четыре `WW_RELEASE_*`
+поля генерируются совместно override; обычная dev-конфигурация их не требует.
+
+Backup — отдельное ручное действие. Custom dump должен иметь rc0, ненулевой
+размер, streamed hash, непустой `pg_restore --list` и receipt с фактической
+DB identity/head/previous release/plan/run. Возраст от completion не более3600s,
+проверяется снова под lock и перед переходами. TOC не доказывает restore или
+нулевой RPO: записи после snapshot могут отсутствовать в backup. Renewal для того
+же run не заменяет исходный pre-migration snapshot; передайте новый receipt через
+`resume --renewal PRIVATE/renewal.json` после проверки observed state.
+
+Timeout/потеря SSH/прерывание — UNKNOWN, не разрешение повторить apply. Сохраните
+известный RUN_UUID, прочитайте status/recover; живые PID/start/child блокируют
+перехват. Противоречивые/missing evidence, неполный artifact, неизвестный schema
+или index оставляют HOLD. Не удаляйте lock, не меняйте JSON вручную и не
+повторяйте migration. Explicit resume выполняется только после reviewed evidence.
+Контроллер не прекращает target migration ради исчезнувшего клиента.
+
+Cutover закрывает persistent gate, останавливает bot и оба реальных ARQ
+cron/consumer процесса, подтверждает exit, выполняет identified schema operation,
+затем writers→bot→static→bounded checks→gate open. Это cleanup/drain с сохранением
+ADR047 intents/leases/cursor, а не обещание закончить все jobs перед остановкой.
+Readiness подтверждает actual image/PID/start/nonce/schema и раздельные renewed
+heartbeat keys; running container сам по себе недостаточен. Старые hashed assets
+сохраняются. Нет автоматического prune/DB downgrade/restore.
+
+Совместимый app/static rollback касается незавершённого run и только предыдущей
+sealed пары; expanded schema остаётся. При старом freshness writer persistent
+048 taint переживает runs. Перед повторным включением новых readers/writers
+нужны остановка старых, fresh backup и подтверждённая metadata-only invalidation
+четырёх result codes/email attempt; snapshots и остальные clocks сохраняются.
+Restore0127, browser/e2e0128 и независимый audit0129 — отдельные задачи. Настоящие
+production/mobile/Telegram-network проверки этим CI не подтверждаются.

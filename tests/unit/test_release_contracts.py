@@ -167,3 +167,25 @@ def test_bundle_small_metadata_cap_with_valid_public_reader_control(tmp_path, mo
     (artifact.root / member).write_bytes(b"x" * 4097)
     with pytest.raises(ReleaseError, match="bundle_json_cap"):
         reader.Bundle.open(artifact.root)
+
+
+def test_compatibility_cannot_drop_an_older_still_reachable_frontend(tmp_path):
+    from dataclasses import replace
+
+    from scripts.release_lib.contracts import Frontend
+
+    artifact = bundle(tmp_path)
+    payload = artifact.manifest.payload
+    oldest = Frontend("b" * 40, digest(b"old-index"), "webapp-v1", "reviewed-old-contract")
+    previous = replace(payload, retained=(*payload.retained, oldest))
+    previous.validate()
+    candidate = replace(payload, retained=previous.retained)
+    candidate.validate()
+    candidate.retains(previous)
+    # Current/N-1 contract is present; only the older reachable contract is lost.
+    with pytest.raises(ReleaseError, match="retained_contract_missing"):
+        payload.retains(previous)
+    with pytest.raises(ReleaseError, match="retained_contract_missing"):
+        replace(
+            candidate, retained=(*payload.retained, replace(oldest, evidence="unreviewed"))
+        ).retains(previous)

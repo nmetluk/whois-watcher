@@ -5,6 +5,7 @@ No existing Target/profile is accepted here; shipping agent never calls this mod
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import select
@@ -61,6 +62,7 @@ class OwnedSandbox:
         self.run_ids: set[str] = set()
         self.recorded: dict[str, str] = {}
         self.started = False
+        self.seeded: dict | None = None
 
     def command(self, args: list[str], timeout: int = 120) -> bytes:
         result = subprocess.run(args, check=True, capture_output=True, timeout=timeout)
@@ -140,6 +142,10 @@ class OwnedSandbox:
                 self.control / "tests/release/offline_entry.py", self.root / "entry/main.py"
             )
             (self.root / "entry/main.py").chmod(0o644)
+            shutil.copyfile(
+                self.control / "tests/release/continuity.py", self.root / "entry/continuity.py"
+            )
+            (self.root / "entry/continuity.py").chmod(0o644)
             config = self._configuration()
             self.config.write_bytes(canonical(config))
             self._save()
@@ -218,7 +224,10 @@ class OwnedSandbox:
                 "pull_policy": "never",
                 "command": ["python", "/controlled/main.py", role],
                 "environment": environment,
-                "volumes": [str(self.root / "entry/main.py") + ":/controlled/main.py:ro"],
+                "volumes": [
+                    str(self.root / "entry/main.py") + ":/controlled/main.py:ro",
+                    str(self.root / "entry/continuity.py") + ":/controlled/continuity.py:ro",
+                ],
                 "mem_limit": "384m",
                 "cpus": 0.25,
             }
@@ -357,7 +366,12 @@ class OwnedSandbox:
         if pid == 0:
             try:
                 action()
-            except BaseException:
+            except BaseException as exc:
+                from scripts.release_lib.contracts import ReleaseError
+                from scripts.release_lib.state import atomic
+
+                code = str(exc) if isinstance(exc, ReleaseError) else type(exc).__name__
+                atomic(self.root / "actor-outcome.json", {"code": code})
                 os._exit(74)
             os._exit(0)
         fd = os.pidfd_open(pid)
@@ -366,7 +380,11 @@ class OwnedSandbox:
             while time.monotonic() < until:
                 observed, status = os.waitpid(pid, os.WNOHANG)
                 if observed:
-                    return os.waitstatus_to_exitcode(status)
+                    result = os.waitstatus_to_exitcode(status)
+                    if result == 74:
+                        code = json.loads((self.root / "actor-outcome.json").read_bytes())["code"]
+                        require(False, "synthetic_actor_failed:" + code)
+                    return result
                 time.sleep(0.1)
             raise TimeoutError("synthetic_actor_deadline")
         finally:
@@ -384,17 +402,29 @@ class OwnedSandbox:
                     os.waitpid(pid, 0)
             os.close(fd)
 
-    def cutover_after_lost_schema_ack(self, bundle: Bundle):
+    def continuity(self, mode: str) -> dict:
+        from scripts.release_lib.native import Native
+
+        require(mode in ("seed", "snapshot", "consume"), "synthetic_fixture_mode")
+        adapter = Native(self.profile(), self.store())
+        identity = adapter.one("bot")["Id"]
+        raw = self.command(
+            ["docker", "exec", identity, "python", "/controlled/continuity.py", mode], 30
+        ).decode()
+        lines = [
+            line.removeprefix("OWNED_CONTINUITY:")
+            for line in raw.splitlines()
+            if line.startswith("OWNED_CONTINUITY:")
+        ]
+        require(len(lines) == 1, "synthetic_fixture_response")
+        return json.loads(lines[0])
+
+    def rehearsal_plan(self, bundle: Bundle):
         from scripts.release_lib.contracts import (
             Deadlines,
-            ImageProof,
             Plan,
-            RoleProof,
             digest,
-            load_json,
         )
-        from scripts.release_lib.engine import Engine
-        from scripts.release_lib.gates import SourceGate
         from scripts.release_lib.native import Native
         from scripts.release_lib.runtime import engine as observed_engine
 
@@ -411,6 +441,10 @@ class OwnedSandbox:
         )
         adapter = Native(self.profile(), self.store())
         adapter.preflight(bundle)
+        if self.seeded is None:
+            self.seeded = self.continuity("seed")
+            # Fixture simulates old-writer metadata taint, not an old release.
+            adapter.store.update_current(dataclasses.replace(adapter.store.current(), tainted=True))
         self.remember(bundle)  # Pending load identity is durable before effects.
         run_id = uuid.uuid4().hex
         self.run_ids.add(run_id)
@@ -431,6 +465,51 @@ class OwnedSandbox:
             observed_engine(),
         )
         snapshot = adapter.backup(plan, self.root / ("manual-" + run_id + ".dump"), run_id)
+        return adapter, plan, snapshot
+
+    def rollback_after_lost_static_ack(self, bundle: Bundle) -> None:
+        from scripts.release_lib.engine import Engine
+        from scripts.release_lib.gates import SourceGate
+        from scripts.release_lib.native import Native
+
+        adapter, plan, snapshot = self.rehearsal_plan(bundle)
+
+        class LostStaticAck(Native):
+            def execute(self, action: Action, run: Run, artifact: Bundle) -> None:
+                super().execute(action, run, artifact)
+                if action == "static":
+                    os._exit(72)
+
+        def interrupted() -> None:
+            operations = LostStaticAck(adapter.target, adapter.store)
+            controller = Engine(adapter.store, operations, SourceGate())
+            controller.drive(controller._begin(plan, snapshot, bundle), bundle)
+
+        require(self._actor(interrupted) == 72, "synthetic_static_ack_fixture")
+        controller = Engine(adapter.store, adapter, SourceGate())
+        run = adapter.store.read(snapshot.run)
+        before = canonical(run.data())
+        require(controller.recover(run, bundle) == "ENTRY_ACTIVE", "synthetic_static_recovery")
+        require(canonical(adapter.store.read(run.id).data()) == before, "recover_wrote_journal")
+        completed = controller._rollback(run, bundle, self.previous.manifest.release)
+        require(completed.state == "ROLLED_BACK", "synthetic_rollback")
+        require(
+            adapter.store.current().release == self.previous.manifest.release
+            and adapter.store.current().active_run is None,
+            "synthetic_rollback",
+        )
+        adapter.role_proofs(self.previous)
+        assert self.seeded is not None
+        assert_continuity(self.seeded, self.continuity("snapshot"))
+
+    def cutover_after_lost_schema_ack(self, bundle: Bundle):
+        from scripts.release_lib.contracts import ImageProof, RoleProof, load_json
+        from scripts.release_lib.engine import Engine
+        from scripts.release_lib.gates import SourceGate
+        from scripts.release_lib.native import Native
+
+        adapter, plan, snapshot = self.rehearsal_plan(bundle)
+        run_id = snapshot.run
 
         class LostAck(Native):
             def execute(self, action: Action, run: Run, artifact: Bundle) -> None:
@@ -465,6 +544,13 @@ class OwnedSandbox:
         require(schema_child.read_bytes() == child_before, "schema_operation_repeated")
         image = ImageProof.read(load_json(adapter.store.runs / (run_id + "-image-proof.json")))
         roles: tuple[RoleProof, ...] = adapter.role_proofs(bundle)
+        assert self.seeded is not None
+        assert_continuity(self.seeded, self.continuity("snapshot"))
+        consumed = self.continuity("consume")
+        require(
+            consumed.get("epoch") == 7 and consumed.get("stale_delivery_ignored") is True,
+            "synthetic_post_restart_receipt",
+        )
         return completed, image, roles, adapter.metadata()
 
     def profile(self) -> Target:
@@ -509,3 +595,13 @@ class OwnedSandbox:
             self.temporary.cleanup()
         else:
             shutil.rmtree(self.root)
+
+
+def assert_continuity(before: dict, after: dict) -> None:
+    expected = json.loads(json.dumps(before))
+    for table in ("whois_cache", "ssl_cache", "dns_cache", "email_intel_cache"):
+        require(len(expected[table]) == 1, "synthetic_fixture_rows")
+        expected[table][0]["last_result_code"] = None
+        if table == "email_intel_cache":
+            expected[table][0]["last_attempt_at"] = None
+    require(expected == after, "synthetic_continuity_changed")

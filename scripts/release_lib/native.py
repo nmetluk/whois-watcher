@@ -705,6 +705,7 @@ class Native:
             current.target == self.target.id and current.active_run is None, "unfinished_current"
         )
         previous = Bundle.open(self.store.root / "bundles" / current.release[7:])
+        bundle.manifest.payload.retains(previous.manifest.payload)
         attest(
             previous.oci,
             previous.manifest.payload.source,

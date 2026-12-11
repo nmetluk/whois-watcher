@@ -18,6 +18,7 @@ from scripts.release_lib.contracts import (
     Manifest,
     Plan,
     Record,
+    ReleaseError,
     Verification,
     canonical,
     digest,
@@ -26,6 +27,12 @@ from scripts.release_lib.contracts import (
     unique,
 )
 from scripts.release_lib.profile import Target
+
+
+class OperationUnknownError(ReleaseError):
+    def __init__(self, run: str, code: str) -> None:
+        super().__init__(code)
+        self.run = run
 
 
 @dataclasses.dataclass(frozen=True)
@@ -244,7 +251,7 @@ def rpc(request: Request, root: Path, bundle: Bundle | None = None, timeout: int
             process.stdin.close()
         require(isinstance(first, dict) and process.wait(timeout=10) == 0, "agent_failed")
         return first
-    except BaseException:
+    except BaseException as exc:
         if process.poll() is None:
             process.terminate()
             try:
@@ -252,7 +259,16 @@ def rpc(request: Request, root: Path, bundle: Bundle | None = None, timeout: int
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait(timeout=5)
-        # Never retry; caller already knows the chosen UUID for status/recover.
+        # Preserve the UUID in the machine error. Killing this observer is not
+        # evidence that a target operation was canceled or rolled back.
+        body = request.body
+        run = body.backup.run if isinstance(body, Applying) else None
+        if isinstance(body, Dumping | Resuming | Reverting):
+            run = body.run
+        if run is not None and isinstance(exc, Exception):
+            code = "observer_timeout" if unknown.is_set() else "transport_outcome_unknown"
+            raise OperationUnknownError(run, code) from exc
+        # Source cancellation remains cancellation, with no automatic replay.
         raise
     finally:
         timer.cancel()

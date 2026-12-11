@@ -239,6 +239,16 @@ apply/resume/rollback-app are explicit mutations; no retry on failed/unknown SSH
 response. No ordinary process startup calls migrations. Thin old script wrappers
 may delegate only after phase2 approval; they may not bypass gates or pull main.
 
+The phase2 sandbox profile is a closed object containing only `format: 1` and
+`previous_bundle`: an absolute local path to a complete earlier sealed bundle.
+It cannot contain a Target, SSH destination, Compose project, state directory or
+production alias. The verifier allocates a fresh Linux PostgreSQL/Redis/Nginx
+project and temporary paths itself. The candidate must retain the previous
+frontend contract and be a distinct compatible release. The receipt is returned
+only after actual OCI/readback, running roles/schema/static and interrupted
+schema-ack recovery checks, followed by owned-resource cleanup. A cleanup error
+prevents receipt output. Source approval for shipping remains a separate gate.
+
 Remote control uses system OpenSSH with host-key verification/BatchMode, fixed
 agent command and bounded versioned stdin JSON/binary framing; not interpolated
 manifest paths or shell command strings. Target host/account/agent path are an

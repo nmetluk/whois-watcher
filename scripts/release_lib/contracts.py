@@ -295,6 +295,9 @@ class Payload(Record):
     def index(self) -> str:
         return next(f.sha256 for f in self.files if f.path == "index.html")
 
+    def retains(self, previous: Payload) -> None:
+        require(set(previous.retained) <= set(self.retained), "retained_contract_missing")
+
 
 ADAPTER = "docker-containerd-platform-manifest-v1"
 

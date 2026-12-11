@@ -324,3 +324,35 @@ def test_current_pointer_failure_preserves_run_and_immutable_manifest(tmp_path, 
     completed = Engine(store, ops, source).resume(run, artifact, "PREPARED")
     assert completed.state == "ACTIVE" and store.current().active_run is None
     assert not (store.root / "lock").exists()
+
+
+@pytest.mark.parametrize("pointer_cleared", [False, True])
+def test_terminal_cutover_recovery_checks_live_tuple_without_replaying_actions(
+    tmp_path, monkeypatch, pointer_cleared
+):
+    artifact, store, plan, proof, snapshot, ops, source = controls(tmp_path, monkeypatch)
+    controller = Engine(store, ops, source)
+    run = controller.begin(plan, proof, snapshot, artifact)
+    # Crash after ACTIVE was durable, possibly after the current pointer was cleared.
+    run = store.advance(run, "ACTIVE", action=None, reset_confirmed=True)
+    store.update_current(
+        replace(
+            store.current(),
+            release=artifact.manifest.release,
+            active_run=None if pointer_cleared else run.id,
+        )
+    )
+    state.process_identity.return_value = "boot:2"
+    journal = store.path(run.id).read_bytes()
+    ops.confirmed.return_value = False
+    with pytest.raises(ReleaseError, match="outcome_unknown"):
+        controller.recover(run, artifact)
+    assert store.path(run.id).read_bytes() == journal
+    ops.confirmed.return_value = True
+    assert controller.recover(run, artifact) == "ACTIVE"
+    completed = controller.resume(run, artifact, "ACTIVE")
+    assert completed.state == "ACTIVE"
+    ops.execute.assert_not_called()
+    assert store.current().active_run is None
+    assert not (store.root / "lock").exists()
+    assert {call.args[0] for call in ops.confirmed.call_args_list} >= {"smoke", "gate_off"}

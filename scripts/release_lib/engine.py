@@ -177,14 +177,29 @@ class Engine:
         require(current.active_run in (None, run.id), "current_run")
         if current.active_run is None:
             require(
-                run.state == "PREPARED"
+                run.state in ("PREPARED", "ACTIVE", "ROLLED_BACK")
                 and run.action is None
-                and current.release == run.plan.previous
-                and current.inventory == run.plan.inventory,
+                and current.release
+                == (run.plan.release if run.state == "ACTIVE" else run.plan.previous)
+                and current.inventory
+                == (run.plan.inventory if run.state == "PREPARED" else self.ops.inventory()),
                 "current_run",
             )
         if run.action is None:
-            require(run.state not in ("HOLD", "ACTIVE", "ROLLED_BACK"), "manual_recovery_required")
+            if run.state in ("ACTIVE", "ROLLED_BACK"):
+                if run.state == "ACTIVE":
+                    require(
+                        self.ops.confirmed("smoke", run, bundle)
+                        and self.ops.confirmed("gate_off", run, bundle),
+                        "outcome_unknown",
+                    )
+                else:
+                    previous_bundle = Bundle.open(
+                        self.store.root / "bundles" / run.plan.previous[7:]
+                    )
+                    require(self.ops.confirmed("rollback", run, previous_bundle), "outcome_unknown")
+                return run.state
+            require(run.state != "HOLD", "manual_recovery_required")
             if run.state == "PREPARED":
                 require(self.ops.inventory() == run.plan.inventory, "inventory_changed")
                 return run.state
@@ -274,6 +289,14 @@ class Engine:
         previous = Bundle.open(self.store.root / "bundles" / previous_id[7:])
         for source in dict.fromkeys((previous.manifest.payload.source, run.plan.control_source)):
             self.source.shipping(source)
+        return self._rollback(run, bundle, previous_id)
+
+    def _rollback(self, run: Run, bundle: Bundle, previous_id: str) -> Run:
+        # Shared fresh-sandbox mechanics; the public shipping entry above always
+        # checks merged source authorization. No request/profile can select this.
+        require(run.state not in ("ACTIVE", "ROLLED_BACK"), "rollback_requires_unfinished_run")
+        require(previous_id == run.plan.previous, "rollback_identity")
+        previous = Bundle.open(self.store.root / "bundles" / previous_id[7:])
         self.store.assert_recoverable(run)
         require(self.ops.children_stopped(run), "child_alive")
         self._backup(run, bundle.manifest.payload.schema_head)

@@ -409,3 +409,110 @@ def test_runtime_staging_preserves_exact_source_bytes_and_paths(tmp_path):
     assert after == before
     with pytest.raises(ReleaseError, match="runtime_context_exists"):
         runtime_context(source)
+
+
+def test_verifier_profile_cannot_address_an_existing_target_or_allocate_before_validation(
+    tmp_path, monkeypatch
+):
+    from scripts.release_lib import sandbox
+
+    allocation = create_autospec(sandbox.OwnedSandbox)
+    monkeypatch.setattr(sandbox, "OwnedSandbox", allocation)
+    for value in (
+        {"format": 1, "previous_bundle": "relative"},
+        {"format": 1, "previous_bundle": str(tmp_path), "target": "production"},
+        {"format": 1, "previous_bundle": None},
+        {"format": 1, "previous_bundle": str(tmp_path), "ssh": "host"},
+    ):
+        with pytest.raises((ReleaseError, ValueError, TypeError)):
+            sandbox.SandboxSpec.read(value)
+    artifact = bundle(tmp_path)
+    spec = sandbox.SandboxSpec.read({"format": 1, "previous_bundle": str(artifact.root)})
+    with pytest.raises(ReleaseError, match="synthetic_distinct_pair"):
+        sandbox.verify_artifact(artifact, tmp_path, spec)
+    allocation.assert_not_called()
+
+
+@pytest.mark.parametrize("changed", ["lease", "cursor", "observation", "snapshot"])
+def test_rehearsal_continuity_rejects_nonmetadata_changes_with_valid_reset_control(changed):
+    from copy import deepcopy
+
+    from scripts.release_lib.owned import assert_continuity
+
+    before = {
+        "whois_check_intents": [{"id": "owned", "lease_token": "original", "dispatch_epoch": 7}],
+        "whois_check_download_batches": [{"next_ordinal": 1, "anchor_ordinal": 0}],
+        "whois_cache": [{"last_result_code": "ok", "fetched_at": "recorded", "registrar": "kept"}],
+        "ssl_cache": [{"last_result_code": "ok"}],
+        "dns_cache": [{"last_result_code": "ok"}],
+        "email_intel_cache": [{"last_result_code": "ok", "last_attempt_at": "recorded"}],
+    }
+    reset = deepcopy(before)
+    for key in ("whois_cache", "ssl_cache", "dns_cache", "email_intel_cache"):
+        reset[key][0]["last_result_code"] = None
+    reset["email_intel_cache"][0]["last_attempt_at"] = None
+    assert_continuity(before, reset)
+    if changed == "lease":
+        reset["whois_check_intents"][0]["lease_token"] = "replacement"
+    elif changed == "cursor":
+        reset["whois_check_download_batches"][0]["next_ordinal"] = 0
+    elif changed == "observation":
+        reset["whois_cache"][0]["fetched_at"] = "invented"
+    else:
+        reset["whois_cache"][0]["registrar"] = "lost"
+    with pytest.raises(ReleaseError, match="synthetic_continuity_changed"):
+        assert_continuity(before, reset)
+
+
+def test_real_observer_disconnect_keeps_target_work_and_reports_uuid_without_replay(
+    tmp_path, monkeypatch
+):
+    import sys
+
+    from scripts.release_lib import transport
+
+    run = "1" * 32
+    profile = target(tmp_path)
+    request = transport.Request(
+        1, "resume", profile, transport.Resuming("reviewed", run, "STAGED", None)
+    )
+    root = tmp_path / "remote"
+    root.mkdir()
+    started, completed = root / "started", root / "completed"
+    server = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            "import time,sys;from pathlib import Path;p=Path(sys.argv[1]);"
+            "p.joinpath('started').touch();time.sleep(.4);p.joinpath('completed').touch()",
+            str(root),
+        ]
+    )
+    try:
+        command = create_autospec(
+            transport.argv,
+            return_value=[
+                sys.executable,
+                "-c",
+                "import sys,time;sys.stdin.buffer.readline();time.sleep(5)",
+            ],
+        )
+        monkeypatch.setattr(transport, "argv", command)
+        with pytest.raises(transport.OperationUnknownError, match="observer_timeout") as outcome:
+            transport.rpc(request, tmp_path, timeout=0.1)
+        assert outcome.value.run == run
+        command.assert_called_once()
+        assert server.wait(timeout=3) == 0
+        assert started.is_file() and completed.is_file()
+        # The same real framed stdout boundary also accepts a valid positive.
+        command.return_value = [
+            sys.executable,
+            "-c",
+            'import sys;sys.stdin.buffer.readline();print(\'{"state":"ACTIVE"}\',flush=True)',
+        ]
+        assert transport.rpc(request, tmp_path, timeout=2) == {"state": "ACTIVE"}
+        assert command.call_count == 2
+    finally:
+        if server.poll() is None:
+            server.terminate()
+            server.wait(timeout=3)

@@ -25,6 +25,7 @@ from scripts.release_lib.transport import (
     Applying,
     Dumping,
     Observing,
+    OperationUnknownError,
     Planning,
     Request,
     Resuming,
@@ -47,6 +48,7 @@ def parser() -> argparse.ArgumentParser:
     build.add_argument("--contract-evidence", required=True)
     verify = commands.add_parser("verify-artifact")
     verify.add_argument("--bundle", type=Path, required=True)
+    verify.add_argument("--sandbox-profile", type=Path, required=True)
     for name in (
         "plan",
         "preflight",
@@ -97,9 +99,11 @@ def main(argv: list[str] | None = None) -> int:
         )
         value = {"release": bundle.manifest.release, "bundle": str(bundle.root)}
     elif args.operation == "verify-artifact":
-        from scripts.release_lib.sandbox import verify_artifact
+        from scripts.release_lib.sandbox import SandboxSpec, verify_artifact
 
-        value = verify_artifact(Bundle.open(args.bundle), ROOT).data()
+        value = verify_artifact(
+            Bundle.open(args.bundle), ROOT, SandboxSpec.read(load_json(args.sandbox_profile))
+        ).data()
     else:
         target = Target.read(load_json(args.target_profile))
         bundle = None
@@ -148,6 +152,9 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
+    except OperationUnknownError as exc:
+        sys.stdout.write(json.dumps({"error": str(exc), "state": "UNKNOWN", "run": exc.run}) + "\n")
+        raise SystemExit(1) from None
     except ReleaseError as exc:
         sys.stdout.write(json.dumps({"error": str(exc), "state": "UNKNOWN"}) + "\n")
         raise SystemExit(1) from None

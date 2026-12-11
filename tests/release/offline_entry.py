@@ -67,7 +67,7 @@ def create_bot(token: str) -> Bot:
 
 
 async def lookup(domain: str, *, limits: Limits | None = None) -> WhoisData:
-    if not domain.endswith(".example.com"):
+    if domain != "example.com" and not domain.endswith(".example.com"):
         raise AssertionError("unplanned offline WHOIS domain")
     return WhoisData(
         domain=domain,

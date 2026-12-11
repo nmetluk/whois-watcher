@@ -38,6 +38,13 @@ bounded independent daemon readback/Compose observed ID proof. No circular
 payload identity/OR fallback/CI-only bypass. Full scope/controls в task; native
 успех/acceptance пока не заявлены.
 
+Q114-04: одобрены только native Release contract40min hard/35min controller,
+другие jobs/resources/operation deadlines прежние. Nominal reserve не путать
+с actual cleanup margin после setup. First app defect отдельно исправить,
+fail-fast/full matrix/no weakening сохранить. Отдельно C1 P2: убрать historical
+network cleanup по time/name/version без exact own record (review6295570289),
+unknown оставить/report, не rm; текущий exact-owned cleanup сохранить.
+
 ## Очередь и границы
 
 Текущая только0114 phase2. Conditional143/147 open/unassigned;0127/0128 и

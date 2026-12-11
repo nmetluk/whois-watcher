@@ -91,3 +91,41 @@ def test_expanded_stream_cap_applies_before_metadata_allocation():
     with pytest.raises(ValueError, match="tool_archive_expansion"):
         reader.read(3)
     assert body.tell() == 3
+
+
+def test_historical_cleanup_requires_the_one_known_job_metadata_window():
+    from scripts.ci_release_cleanup import historical_candidate
+
+    owner = "ww-release-" + "a" * 32
+    valid = {
+        "id": "b" * 64,
+        "name": owner + "_default",
+        "containers": 0,
+        "driver": "bridge",
+        "scope": "local",
+        "internal": False,
+        "attachable": False,
+        "created": "2026-12-11T05:00:21.123456789Z",
+        "labels": {
+            "com.docker.compose.project": owner,
+            "com.docker.compose.network": "default",
+            "com.docker.compose.version": "5.8.1",
+        },
+    }
+    assert historical_candidate(valid) == owner
+    for field, value in (
+        ("created", "2026-12-11T05:10:21Z"),
+        ("containers", 1),
+        ("name", "foreign_default"),
+        ("driver", "overlay"),
+        ("internal", True),
+    ):
+        assert historical_candidate({**valid, field: value}) is None
+    for field in (
+        "com.docker.compose.project",
+        "com.docker.compose.version",
+        "com.docker.compose.network",
+    ):
+        assert (
+            historical_candidate({**valid, "labels": {**valid["labels"], field: "foreign"}}) is None
+        )

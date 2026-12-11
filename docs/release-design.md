@@ -258,6 +258,9 @@ and the journal-confirmed schema: old head before SCHEMA_READY, expected new hea
 afterwards. It must not pretend a post-migration dump has the old schema; an
 unexpected head always means HOLD. No auto-refresh dump or --force bypass.
 TOC validation is **not a restore/data-integrity proof**;0127 remains required.
+The dump is a consistent snapshot while the old service may still accept writes;
+subsequent committed writes are not promised recoverable from that dump. There
+is no zero-RPO guarantee or automatic restoration of post-snapshot changes.
 
 First target mutation (including image import/staging, gate/config/service or
 agent replacement) is after a verified fresh backup. Lock/private journal are
@@ -289,6 +292,17 @@ checks are repeated after transport; no trusting just compressed archive size.
 | WRITERS_READY → BACKEND_READY | Start bot of the same identity, verify startup complete, dependencies/schema/private identity/liveness. Existing startup Telegram actions are normal lifecycle, not smoke or lossless Telegram delivery proof. Gate still closed. |
 | BACKEND_READY → ENTRY_ACTIVE | Verify all assets/hash/MIME expectations and old asset retention, atomically replace index with exact prepared bytes. fsync file/parent. Preserve prior entry snapshot. |
 | ENTRY_ACTIVE → VERIFYING → ACTIVE | All §6 checks succeed as one release tuple. Persist observed image/schema/index evidence, then remove ingress gate as final mutation; verify normal public auth/static behavior. Persist ACTIVE only after final post-gate checks. Failure → HOLD; no success for partial result. |
+
+Agent service-start argv must disable implicit Compose behavior. With the
+approved base/release files already validated, use `docker compose ... up -d
+--no-deps --no-build --pull never worker scheduler`, then separately the same
+flags for bot. Do not let worker's current depends_on start bot early, recreate
+PostgreSQL/Redis or build/pull another image. Agent passes tokens as an argv list;
+the ellipsis here represents validated fixed file arguments, not shell text.
+Migration container reuses approved bot environment/network privately (no ports),
+sealed image and explicit Alembic command, never bot/worker entry startup.
+Future coordination tests assert these flags, actual start order, unchanged data
+service IDs/volumes and absence of implicit dependency creation.
 
 Maintenance is a target ingress control, not new per-user rate policy or fake
 stored pending. API503 uses a generic release-unavailable response/manual retry;

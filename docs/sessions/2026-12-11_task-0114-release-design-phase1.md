@@ -84,3 +84,10 @@ Product/scripts/config/workflows/locks/assets/tests/schema remain byte-identical
 to inspected main. Frozen environment installed only for existing hooks/CLI.
 The final docs head/automatic baseline run URLs/counts belong to the single
 canonical Issue113 gate comment; no proposed release protocol test was executed.
+
+
+Final source-backed refinement: service start explicitly uses no-deps/no-build/
+pull-never to prevent Compose's current worker→bot dependency from bypassing the
+writer-first order or recreating data services. Manual live dump has an explicit
+post-snapshot-write/RPO limitation. These are documentation only; baseline CI is
+rechecked for the resulting exact docs head before the one canonical gate comment.

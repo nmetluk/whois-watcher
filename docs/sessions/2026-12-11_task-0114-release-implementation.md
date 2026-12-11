@@ -482,3 +482,48 @@ including cold chart at0.25 and all deadlines/global2CPU/other guards. Resource
 change is NOT implemented; no source or protocol relaxation. Sameclaimed/draft,
 no ready/submit/validated SHA/done/deploy/production/next task. Dependent native
 rerun waits for explicit architectural decision, not a local inference of permission.
+
+## Q114-08 approved implementation and controls
+
+[Decision](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7627849802)
+main4b57f92 ordinary-merged in69a95f5; canonical approval retained above dated Q8
+question history, claimed owner/session/PR retained and INDEX regenerated/validate146.
+The approval corrects the earlier aggregate claim:1.90CPU steady, existing backup
+overlap2.15 configured CPU. Runner-unit2CPU/6G/2048 unchanged is not proof Docker
+containers share a host-wide2CPU hard ceiling. No runtime ancestry evidence claimed.
+
+Fresh own runtime3roles0.40 each; all separately-created helpers explicit0.25 via
+closed own-only adapter/config selection bound to persisted allocation+unchanged
+compiled config. Same sealed override validation; normal Native shipping helper
+composition is unchanged. Actual dispatch paths backup, schema/migration/reset,
+baseline and chart all select helper config; lost-ack actors retain bound adapter.
+No helper count/concurrency/cgroup/public flag/manifest bypass. Actual observed
+runtime/helper caps checked and fixed metadata records phase/running IDs/quotas/
+overlap. Exec observations remain in their parent quota, not separate0.25 budgets.
+
+Meaningful controls: actual generated3role0.40 and helper0.25/data-proxy equality;
+every closed helper operation and real dispatch entry; unknown/external/unconfirmed/
+changed/public/symlink context, tampered helper/sealed override rejection before
+child; independent actual metadata valid/negative controls and existing backup
+2.15 overlap accounting. Mutations runtime0.40→0.25 and helper0.25→0.40 each fail
+the corresponding exact numeric assertion; source restored/own pyc cleared.
+Local release/chart scope280pass19.88s3.12 /280pass18.26s3.11 before final binding
+strengthening; Ruff/Black396/mypy198/validate146 pass. Full current increment native
+and code CI pending. No new product worker/probe/chart/timeout/cache/import change.
+
+Local Mac shared volume has about391MiB free. No large allocations, disk-filling
+test, shared cleanup or local Docker startup performed; backup dispatch unit test
+uses a controlled positive disk-usage provider, no real dump. Complete PG/Redis/
+migration/native proof remains CI-owned; local own PG/Redis stay stopped at this
+checkpoint, data retained. This environment limitation does not justify relaxing
+the shipping disk-space guard or claiming full local/CI success. Historical db6a
+UNKNOWN cleanup remains separate. Claimed/draft, no ready/submit/validated SHA/
+done/deploy/production/next task until complete full green CI.
+
+Published code snapshot A `0a3c84b07356ca097023fc0774c120a679675704` contains Q8
+closed runtime/helper split, Q6 probe and Q7 lazy charts. Following docs snapshot B
+is the genuine HEAD to rehearse against HEAD^; no source mount replacement or
+old-image patch. Final67 targeted controls pass2.55s3.12 after binding/metadata
+strengthening; all-files hooks/Ruff/Black396/mypy198/validate146/83relative targets/
+diff pass. Full current-code CI/native pending; runtime/helper caps and actual
+phase overlap must be observed there before any ready/submit claim.

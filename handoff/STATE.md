@@ -5,9 +5,29 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-11 · TASK-0114 design gate принят, назначена фаза2
+**Обновлено:** 2026-12-12 · TASK-0114 design gate принят, назначена фаза2
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
+
+## Q114-10 — CI-only window hard50/work45 approved (2026-12-12)
+
+- [Question](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7635366693),
+  actual277806e/native150284344892:1failed/4passed2021.98s, НЕ controller timeout.
+  Worker+scheduler renewed readiness85.927s и bot initial72.662s returned; first
+  seed/backup/schema/reset/static lost-ack/recover reached. Public rollback smoke
+  failed401JSON без no-store, не auth/HMAC defect. Full native/rollback не verified.
+- Approved ONLY ci.yml release-contract timeout40→50 и ci_release.py work_budget
+  default35*60→45*60, corresponding comments/docs. Q4 values historical; другие
+  jobs/per-operation/resource/protocol/runner/daemon/production limits прежние.
+- Work33m57.858623s left62.141377s in35min, second mandatory scenario not started.
+  Comparison не future lower bound/SLA;50/45 не fix HTTP или guaranteed pass.
+  Nominal5min gap не minimum; record actual lifecycle/cleanup outcomes. Historical
+  db6a UNKNOWN остаётся отдельно. Owned fixture documented map+always source fix
+  ac8ac863 in scope, no strict smoke/product auth weakening; native green pending.
+- [Архитекторский отчёт](../docs/sessions/2026-12-12_architect-q114-10-ci-window.md).
+  Source/components/genuine pair/BOTH loss/recovery/rollback/047/048/full native/
+  code/final CI/review ещё нужны. Same claim/draft PR114, no submit до full codeCI,
+  no accepted implementation/done/merge/deploy/next task.
 
 ## Q114-09 — managed resident inspection approved (2026-12-11)
 

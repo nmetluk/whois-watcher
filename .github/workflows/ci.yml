@@ -135,6 +135,11 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 2
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
       - uses: astral-sh/setup-uv@v8.1.0
         with:
           enable-cache: true

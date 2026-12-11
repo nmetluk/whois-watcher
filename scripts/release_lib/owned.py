@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import uuid
@@ -25,6 +26,7 @@ from scripts.release_lib.transport import agent_hash
 
 class OwnedSandbox:
     def __init__(self, root: Path, previous: Bundle) -> None:
+        require(sys.platform == "linux", "sandbox_linux_only")
         self.control = root
         self.previous = previous
         allocation_root = os.getenv("WW_RELEASE_TARGET_ROOT")
@@ -104,6 +106,13 @@ class OwnedSandbox:
     def __enter__(self):
         try:
             self._save()
+            context, host = os.getenv("DOCKER_CONTEXT"), os.getenv("DOCKER_HOST")
+            if context or not host:
+                args = ["docker", "context", "inspect", *([context] if context else [])]
+                host = json.loads(
+                    self.command([*args, "--format", "{{json .Endpoints.docker.Host}}"])
+                )
+            require(isinstance(host, str) and host.startswith("unix://"), "sandbox_local_daemon")
             self.load(self.previous)
             # Public base images are resolved once; actual immutable IDs are recorded.
             for role, image in (
@@ -229,7 +238,7 @@ class OwnedSandbox:
         (self.root / "gate.conf").write_text(include)
         static = """
         location = /app/ {
-            root /www; index index.html;
+            root /www; try_files /app/index.html =404;
             add_header Cache-Control no-cache always;
             add_header Content-Security-Policy "default-src 'self'" always;
         }

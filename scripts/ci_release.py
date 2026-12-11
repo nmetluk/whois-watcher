@@ -257,6 +257,8 @@ def builder(root: Path, env: dict[str, str]) -> Iterator[dict[str, str]]:
             from ci_release_ownership import descendants
 
             tracked = descendants(process.pid)
+            if len(tracked) < 2:
+                raise ValueError("rootless_descendants_unobserved")
             yield dict(env, WW_RELEASE_BUILDER=name)
         finally:
             from ci_release_ownership import alive, close, descendants, stop

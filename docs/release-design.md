@@ -158,6 +158,18 @@ known loaded content instead of repeating import. Actual engine version/API/buil
 store observations are recorded; a changed engine must have matching real artifact
 verification evidence, not a provisioner-pin assumption. Native create is not
 running readiness, which still requires the complete role/schema/static tuple.
+The unreleased verification record requires typed observed bot/worker/scheduler
+proofs: distinct container IDs, actual immutable image identity, release/source/
+payload/schema/profile, PID/start/nonce and separate renewed native ARQ keys.
+Required observed DB identity and compiled schema fingerprint bind that tuple;
+missing/mismatched role/schema evidence cannot be replaced by a result-name list.
+These observations are final receipts, never payload/build labels, avoiding a
+circular identity. The dedicated artifact CI checkout uses exact PR head (plus
+its parent for the later baseline fixture), while ordinary integration CI retains
+its existing merge checkout. Source authorization remains separate and refreshed
+for shipping. The artifact verifier allocates a fresh local Linux sandbox; it
+accepts no existing deployment Target alias. Windows/macOS control parsing and
+SSH remain portable; native role verification itself needs Linux.
 
 The full inventory includes index.html itself, payload lists exact files, and
 schema fingerprint covers sorted tracked migrations/** plus alembic.ini bytes.

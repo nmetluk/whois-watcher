@@ -10,18 +10,21 @@ from pathlib import Path
 from scripts.release_lib.bundle import Bundle, file_hash, schema_history, tree
 from scripts.release_lib.contracts import (
     ADAPTER,
+    Database,
     EngineObservation,
     Frontend,
     History,
     ImageProof,
     Manifest,
     Payload,
+    RoleProof,
     RuntimeIdentity,
     Toolchain,
     Verification,
     canonical,
     digest,
 )
+from scripts.release_lib.schema import PROFILE_DIGEST
 
 SOURCE = "a" * 40
 
@@ -195,4 +198,28 @@ def receipt(artifact: Bundle):
             digest(b"unit-readback"),
             10240,
         ),
+        tuple(
+            RoleProof(
+                role,
+                digit * 64,
+                m.runtime_identity,
+                m.release,
+                m.payload.identity,
+                SOURCE,
+                m.payload.schema_head,
+                m.payload.profile,
+                number + 10,
+                "00000000-0000-0000-0000-000000000000:1",
+                digit * 32,
+                None if role == "bot" else f"ww:release:{m.release}:{role}:{digit * 32}",
+                None if role == "bot" else 1000,
+                role != "bot",
+                True,
+            )
+            for number, (role, digit) in enumerate(
+                (("bot", "1"), ("worker", "2"), ("scheduler", "3"))
+            )
+        ),
+        Database("123456", "synthetic", m.payload.schema_head),
+        PROFILE_DIGEST,
     )

@@ -17,6 +17,7 @@ from scripts.release_lib.contracts import (
     Backup,
     Database,
     Plan,
+    RoleProof,
     canonical,
     digest,
     require,
@@ -570,6 +571,9 @@ class Native:
                 )
             first = second
         return tuple({**v, "heartbeat_renewed": renew and v["role"] != "bot"} for v in first)
+
+    def role_proofs(self, bundle: Bundle, timeout: int = 120) -> tuple[RoleProof, ...]:
+        return tuple(RoleProof.read(value) for value in self._readiness(ROLES, bundle, timeout))
 
     def confirmed(self, action: Action, run: Run, bundle: Bundle) -> bool:
         require(observed_engine() == run.plan.engine, "unverified_engine")

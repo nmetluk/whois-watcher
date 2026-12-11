@@ -128,3 +128,29 @@ def test_inventory_symlink_case_and_size_are_not_ignored(tmp_path):
     (good.root / "frontend/assets/link.js").symlink_to("app.js")
     with pytest.raises(ReleaseError, match="unsafe_file"):
         tree(good.root / "frontend")
+
+
+@pytest.mark.parametrize("bad", ["missing_roles", "duplicate_container", "role_source", "schema"])
+def test_verified_receipt_binds_actual_roles_and_schema_with_valid_control(tmp_path, bad):
+    from scripts.release_lib.contracts import Verification
+    from tests.release_helpers import bundle, receipt, wire
+
+    artifact = bundle(tmp_path)
+    observed = wire(receipt(artifact))
+    Verification.read(observed).matches(artifact.manifest, artifact.manifest.payload.source)
+    if bad == "missing_roles":
+        del observed["roles"]
+        code = "record_fields"
+    elif bad == "duplicate_container":
+        observed["roles"][1]["container"] = observed["roles"][0]["container"]
+        code = "verification_roles"
+    elif bad == "role_source":
+        observed["roles"][1]["source"] = "f" * 40
+        code = "verification_role_binding"
+    else:
+        observed["database"]["head"] = "other_schema"
+        for role in observed["roles"]:
+            role["schema"] = "other_schema"
+        code = "verification_schema"
+    with pytest.raises(ReleaseError, match=code):
+        Verification.read(observed).matches(artifact.manifest, artifact.manifest.payload.source)

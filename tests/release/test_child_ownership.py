@@ -2,6 +2,7 @@
 
 import json
 import os
+import select
 import subprocess
 import sys
 from unittest.mock import create_autospec
@@ -88,11 +89,28 @@ def test_observer_timeout_preserves_child_and_unknown_result(tmp_path):
 def test_ci_pidfd_cleanup_tracks_own_descendant_without_pid_reuse_signal():
     from scripts.ci_release_ownership import alive, close, descendants, stop
 
-    source = "import subprocess,sys,time; p=subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)']); print(p.pid,flush=True); time.sleep(30)"
+    source = """
+import subprocess,sys,time,threading
+def worker():
+    p=subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)'])
+    print(p.pid,flush=True)
+    time.sleep(30)
+thread=threading.Thread(target=worker)
+thread.start()
+thread.join()
+"""
     parent = subprocess.Popen([sys.executable, "-c", source], stdout=subprocess.PIPE, text=True)
     tracked = []
     try:
+        assert select.select([parent.stdout], [], [], 5)[0]
         child = int(parent.stdout.readline())
+        from pathlib import Path
+
+        # Positive control: this child belongs to a non-leader thread.
+        assert (
+            str(child)
+            not in Path(f"/proc/{parent.pid}/task/{parent.pid}/children").read_text().split()
+        )
         tracked = descendants(parent.pid)
         assert len(tracked) == 1 and tracked[0].pid == child
         assert alive(tracked) == tracked

@@ -2,8 +2,12 @@
 
 import json
 import os
+import re
+import select
 import shutil
+import signal
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -16,7 +20,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def test_owned_network_guard_rejects_mismatch_and_removes_only_exact_allocation():
+def test_guardian_after_controller_cancel_removes_only_exact_allocation():
     owner = os.environ["WW_RELEASE_JOB_UUID"]
     root = Path(os.environ["WW_RELEASE_TARGET_ROOT"]) / ("sandbox-" + owner)
     root.mkdir(mode=0o700)
@@ -27,24 +31,35 @@ def test_owned_network_guard_rejects_mismatch_and_removes_only_exact_allocation(
     def run(*args):
         return subprocess.run(list(args), check=True, capture_output=True, timeout=30).stdout
 
-    identity = (
-        run(
-            "docker",
-            "network",
-            "create",
-            "--internal",
-            "--label",
-            "ww.release.sandbox=" + owner,
-            "--label",
-            "com.docker.compose.project=" + project,
-            "--label",
-            "com.docker.compose.network=owned",
-            project + "_owned",
-        )
-        .decode()
-        .strip()
+    # Controller exits by signal with no cleanup/finally; journal survives it.
+    source = """
+import subprocess,sys
+owner,project=sys.argv[1:]
+value=subprocess.check_output(['docker','network','create','--internal','--label','ww.release.sandbox='+owner,'--label','com.docker.compose.project='+project,'--label','com.docker.compose.network=owned',project+'_owned'],timeout=30)
+print(value.decode().strip(),flush=True)
+sys.stdin.buffer.read(1)
+"""
+    environment = {
+        key: value
+        for key, value in os.environ.items()
+        if key in ("PATH", "DOCKER_HOST", "DOCKER_CONFIG", "RUNNER_TRACKING_ID")
+    }
+    controller = subprocess.Popen(
+        [sys.executable, "-c", source, owner, project],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=environment,
     )
+    fd = os.pidfd_open(controller.pid)
+    identity = None
     try:
+        assert select.select([controller.stdout], [], [], 45)[0]
+        identity = controller.stdout.readline(128).decode().strip()
+        assert re.fullmatch(r"[0-9a-f]{64}", identity)
+        signal.pidfd_send_signal(fd, signal.SIGTERM)
+        assert controller.wait(timeout=5) == -signal.SIGTERM
+        assert (root / "allocation.json").exists()
         observed = json.loads(run("docker", "network", "inspect", identity))[0]
         assert observed["Id"] == identity and observed["Name"] == project + "_owned"
         with pytest.raises(ReleaseError, match="sandbox_registry_binding"):
@@ -59,6 +74,13 @@ def test_owned_network_guard_rejects_mismatch_and_removes_only_exact_allocation(
         identity = None
         reconcile(root, owner)  # Idempotent exact-owner cleanup, not mutation replay.
     finally:
+        if controller.poll() is None:
+            signal.pidfd_send_signal(fd, signal.SIGTERM)
+            controller.wait(timeout=5)
+        os.close(fd)
+        controller.stdin.close()
+        controller.stdout.close()
+        controller.stderr.close()
         if identity is not None:
             observed = json.loads(run("docker", "network", "inspect", identity))[0]
             assert observed["Id"] == identity and observed["Labels"]["ww.release.sandbox"] == owner

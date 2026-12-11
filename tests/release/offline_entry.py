@@ -21,6 +21,7 @@ from aiogram.methods.base import TelegramMethod, TelegramType
 from aiogram.types import Chat, Message, User, WebhookInfo
 
 from src.bot import app
+from src.config.limits import Limits
 from src.whois.types import WhoisData
 
 
@@ -65,7 +66,7 @@ def create_bot(token: str) -> Bot:
     )
 
 
-async def lookup(domain: str) -> WhoisData:
+async def lookup(domain: str, *, limits: Limits | None = None) -> WhoisData:
     if not domain.endswith(".example.com"):
         raise AssertionError("unplanned offline WHOIS domain")
     return WhoisData(
@@ -80,12 +81,15 @@ def main() -> None:
     role = sys.argv[1]
     if role not in ("bot", "worker", "scheduler"):
         raise ValueError("offline role")
-    app.create_bot = create_autospec(app.create_bot, side_effect=create_bot)
+    original_create_bot = app.create_bot
+    app.create_bot = create_autospec(original_create_bot, side_effect=create_bot)
     client = importlib.import_module("src.whois.client")
     client.lookup_domain = create_autospec(client.lookup_domain, side_effect=lookup)
     # Patch the task's imported transport before ARQ captures real task functions.
     task = importlib.import_module("src.tasks.check_domain")
     task.lookup_domain = create_autospec(task.lookup_domain, side_effect=lookup)
+    configuration = importlib.import_module("src.tasks.arq_config")
+    configuration.create_bot = create_autospec(original_create_bot, side_effect=create_bot)
     sys.argv = ["src.main" if role == "bot" else "src.worker"]
     if role == "scheduler":
         sys.argv.append("--scheduler")

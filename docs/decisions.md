@@ -2265,3 +2265,11 @@ actual engine/API/build/store and EOF/exit/deadline/cancellation are verified.
 Payload/build-info/OCI labels/front may embed adapter NAME, never the ID that
 depends on their own bytes. No OR/config/tag/archive/engine fallback, no production
 authorization and no claim that tiny create proves running role readiness.
+
+
+ADR049 implementation clarification (unreleased format1; acceptance pending):
+final verification carries required typed observed role/container/runtime/PID/
+nonce/native-heartbeat and DB/profile proofs, not only named results. Source CI
+and fresh-target artifact rehearsal remain independent; no shipping test/skip
+flag, automatic install or production alias is introduced. See the role/schema
+receipt section of [release design](release-design.md#q114-03-runtime-proof).

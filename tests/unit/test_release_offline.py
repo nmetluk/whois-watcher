@@ -3,6 +3,7 @@
 import pytest
 from aiogram.types import User
 
+from src.config.limits import Limits
 from tests.release.offline_entry import create_bot, lookup
 
 
@@ -23,7 +24,7 @@ async def test_offline_session_keeps_real_bot_models_and_closes_without_network(
 
 
 async def test_offline_whois_boundary_keeps_typed_data_and_rejects_nonfixture_names():
-    result = await lookup("owned.example.com")
+    result = await lookup("owned.example.com", limits=Limits())
     assert result.domain == "owned.example.com" and result.is_registered
     assert result.expires_at is not None and result.expires_at.utcoffset() is not None
     with pytest.raises(AssertionError, match="unplanned offline WHOIS domain"):

@@ -399,6 +399,50 @@ class Manifest(Record):
 
 
 @dataclasses.dataclass(frozen=True)
+class RoleProof(Record):
+    role: Literal["bot", "worker", "scheduler"]
+    container: str
+    runtime_identity: RuntimeIdentity = dataclasses.field(metadata={"wire": "runtimeIdentity"})
+    release: str
+    payload: str
+    source: str
+    schema: str
+    profile: Literal["ww-intents1-freshness1"]
+    pid: int
+    start: str
+    nonce: str
+    health_key: str | None
+    ttl: int | None
+    heartbeat_renewed: bool
+    ready: bool
+
+    def validate(self) -> None:
+        require(bool(HEX.fullmatch(self.container)), "role_container")
+        for value in (self.release, self.payload):
+            hash_value(value)
+        source_sha(self.source)
+        require(self.ready is True and self.pid > 0 and bool(self.schema), "role_readiness")
+        require(
+            bool(re.fullmatch(r"[0-9a-f-]{36}:[0-9]+", self.start))
+            and bool(re.fullmatch(r"[0-9a-f]{32}", self.nonce)),
+            "role_process",
+        )
+        if self.role == "bot":
+            require(
+                self.health_key is None and self.ttl is None and not self.heartbeat_renewed,
+                "role_heartbeat",
+            )
+        else:
+            require(
+                self.health_key == f"ww:release:{self.release}:{self.role}:{self.nonce}"
+                and self.ttl is not None
+                and 0 < self.ttl <= 6000
+                and self.heartbeat_renewed,
+                "role_heartbeat",
+            )
+
+
+@dataclasses.dataclass(frozen=True)
 class Verification(Record):
     format: Literal[1]
     release: str
@@ -413,6 +457,9 @@ class Verification(Record):
     results: tuple[str, ...]
     runtime_identity: RuntimeIdentity = dataclasses.field(metadata={"wire": "runtimeIdentity"})
     image_proof: ImageProof
+    roles: tuple[RoleProof, ...]
+    database: Database
+    schema_profile: str
 
     def validate(self) -> None:
         for value in (self.release, self.payload, self.archive, self.index):
@@ -424,6 +471,32 @@ class Verification(Record):
             "verification_results",
         )
         require(bool(self.target), "verification_target")
+        from scripts.release_lib.schema import PROFILE_DIGEST
+
+        require(self.schema_profile == PROFILE_DIGEST, "verification_schema")
+        require(
+            tuple(role.role for role in self.roles) == ("bot", "worker", "scheduler"),
+            "verification_roles",
+        )
+        require(len({role.container for role in self.roles}) == 3, "verification_roles")
+        require(
+            len({role.health_key for role in self.roles if role.role != "bot"}) == 2,
+            "verification_roles",
+        )
+        for role in self.roles:
+            role.validate()
+            require(
+                role.runtime_identity == self.runtime_identity
+                and (role.release, role.payload, role.source, role.profile, role.schema)
+                == (
+                    self.release,
+                    self.payload,
+                    self.image_proof.source,
+                    self.profile,
+                    self.database.head,
+                ),
+                "verification_role_binding",
+            )
         require(
             self.runtime_identity == self.image_proof.runtime_identity
             and self.image_proof.archive == self.archive
@@ -433,6 +506,7 @@ class Verification(Record):
         )
 
     def matches(self, manifest: Manifest, control: str) -> None:
+        require(self.database.head == manifest.payload.schema_head, "verification_schema")
         require(
             self.runtime_identity == manifest.runtime_identity
             and self.image_proof.config == manifest.image_config

@@ -39,10 +39,18 @@ def descendants(parent: int) -> list[Owned]:
             before = identity(pid)
             if before is None or before[1] != start:
                 continue
+            children = set()
             try:
-                children = Path(f"/proc/{pid}/task/{pid}/children").read_text().split()
+                threads = list(Path(f"/proc/{pid}/task").iterdir())
             except FileNotFoundError:
                 continue
+            if len(threads) > 256:
+                raise ValueError("owned_thread_cap")
+            for thread in threads:
+                try:
+                    children.update((thread / "children").read_text().split())
+                except FileNotFoundError:
+                    continue
             for child in children:
                 child_pid = int(child)
                 if child_pid in seen:

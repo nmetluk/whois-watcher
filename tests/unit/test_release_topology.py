@@ -294,3 +294,56 @@ def test_actual_topology_positive_and_single_invalid_observation(change, code):
         members[1]["NetworkSettings"]["Networks"]["default"] = {"NetworkID": "e" * 64}
     with pytest.raises(ReleaseError, match=code):
         topology(OWNER, PROJECT, records, networks, members, nginx)
+
+
+def test_owned_capture_reuses_scoped_retired_oneoff_filter(tmp_path, monkeypatch):
+    from scripts.release_lib import native
+    from scripts.release_lib.state import Store
+    from tests.release_helpers import bundle
+    from tests.unit.test_release_portable import target
+
+    artifact = bundle(tmp_path)
+    store = Store(tmp_path / "private")
+    root = store.root / "bundles" / artifact.manifest.release[7:]
+    root.parent.mkdir()
+    artifact.stage(root)
+    profile = target(tmp_path)
+    items = []
+    for index in range(3):
+        items.append(
+            {
+                "Id": str(index + 1) * 64,
+                "Image": artifact.manifest.runtime_identity.id,
+                "State": {"Running": index == 0},
+                "Config": {
+                    "Labels": {
+                        "com.docker.compose.project": profile.project,
+                        "com.docker.compose.service": "bot",
+                        "com.docker.compose.oneoff": "False" if index == 0 else "True",
+                        "ww.release.sandbox": OWNER,
+                        "ww.release.id": artifact.manifest.release,
+                    }
+                },
+            }
+        )
+
+    def reply(args, timeout=30):
+        if "ps" in args:
+            return "\n".join(i["Id"] for i in items).encode()
+        return json.dumps([i for i in items if i["Id"] in args[2:]]).encode()
+
+    monkeypatch.setattr(native, "readonly", create_autospec(native.readonly, side_effect=reply))
+    sandbox = object.__new__(OwnedSandbox)
+    sandbox.owner, sandbox.project, sandbox.root = OWNER, profile.project, tmp_path
+    sandbox.base, sandbox.recorded = ["docker", "compose"], {}
+    monkeypatch.setattr(sandbox, "profile", create_autospec(sandbox.profile, return_value=profile))
+    monkeypatch.setattr(sandbox, "command", create_autospec(sandbox.command, side_effect=reply))
+    sandbox._capture(("bot",))
+    assert sandbox.recorded == {items[0]["Id"]: "bot"}
+    items[1]["State"]["Running"] = True
+    with pytest.raises(ReleaseError, match="oneoff_writer_alive"):
+        sandbox._capture(("bot",))
+    items[1]["State"]["Running"] = False
+    items[1]["Image"] = "sha256:" + "f" * 64
+    with pytest.raises(ReleaseError, match="oneoff_image"):
+        sandbox._capture(("bot",))

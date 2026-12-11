@@ -321,9 +321,18 @@ class OwnedSandbox:
 
     def _capture(self, services: tuple[str, ...]) -> None:
         for role in services:
-            raw = self.command([*self.base, "ps", "--all", "--quiet", role]).decode().split()
-            require(len(raw) == 1, "sandbox_container_count")
-            value = json.loads(self.command(["docker", "inspect", raw[0]]))[0]
+            if role in ("bot", "worker", "scheduler"):
+                from scripts.release_lib.native import Native
+
+                # Same scoped sealed-image/retired-oneoff checks as shipping. Live
+                # or unrecognised helpers still block; --all is not role cardinality.
+                values = Native(self.profile(), self.store()).containers(role)
+            else:
+                raw = self.command([*self.base, "ps", "--all", "--quiet", role]).decode().split()
+                require(len(raw) <= 16, "sandbox_container_count")
+                values = json.loads(self.command(["docker", "inspect", *raw])) if raw else []
+            require(len(values) == 1, "sandbox_container_count")
+            value = values[0]
             require(
                 value["Config"]["Labels"].get("ww.release.sandbox") == self.owner
                 and value["Config"]["Labels"].get("com.docker.compose.project") == self.project

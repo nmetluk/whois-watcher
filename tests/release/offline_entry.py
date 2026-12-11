@@ -84,9 +84,11 @@ def main() -> None:
     original_create_bot = app.create_bot
     app.create_bot = create_autospec(original_create_bot, side_effect=create_bot)
     client = importlib.import_module("src.whois.client")
+    # Resolve imported aliases BEFORE either real callable is replaced. Importing
+    # the task after the first patch would try to spec an already mocked alias.
+    task = importlib.import_module("src.tasks.check_domain")
     client.lookup_domain = create_autospec(client.lookup_domain, side_effect=lookup)
     # Patch the task's imported transport before ARQ captures real task functions.
-    task = importlib.import_module("src.tasks.check_domain")
     task.lookup_domain = create_autospec(task.lookup_domain, side_effect=lookup)
     configuration = importlib.import_module("src.tasks.arq_config")
     configuration.create_bot = create_autospec(original_create_bot, side_effect=create_bot)

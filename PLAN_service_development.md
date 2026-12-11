@@ -64,8 +64,9 @@ owned SDK disposers/React cleanup, CI2140backend/392frontend. Оба low146 за
 TASK-0113 принят 2026-12-11: PR112 / merge `764889e`, все R113-01/02/03
 исправлены;5nullable metadata fields/narrow writers/typed readonly RUEN/TZ/asOf,
 bounded card/read guards. Exact-head CI2241backend/417frontend зелёный.
-Назначена TASK-0114 / Issue113, только фаза1 ADR/deployment contract до
-реализации: paired release identity/backup/cutover/smoke/rollback. Далее0127/
+TASK-0114 / Issue113 / draft PR114: design gate15b7bce принят (D1–D6/refinements),
+назначена phase2 той же branch: paired release identity/backup/cutover/smoke/
+rollback. Implementation ещё не принята/не merged/done. Далее0127/
 0128/отдельный0129; история0111/notification-clarity scope сохраняется без
 назначения сейчас. Production этими merge не обновлялся.
 Conditional pytest/AnyIO cap147 и metadata143 сохраняются; scoped audit0 не

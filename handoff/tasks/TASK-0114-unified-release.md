@@ -24,7 +24,118 @@ WebApp assets и миграции. Рекомендация принята вл�
 remediation и TASK-0113 приняты в main; их release/rollout guards сохраняются.
 [Issue113](https://github.com/nmetluk/whois-watcher/issues/113).
 
-**Назначена только ФАЗА1 — ADR/deployment contract до реализации.**
+## ФАЗА2 — согласованный design и реализация (2026-12-11)
+
+[Gate review](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6292222115) принял шесть групп D1–D6
+exact docs head `15b7bce1369517922928ef511b578fadd398b3d8` как **accepted-design**, не
+accepted implementation. [Proposal](https://github.com/nmetluk/whois-watcher/blob/15b7bce1369517922928ef511b578fadd398b3d8/docs/release-design.md),
+[канонический gate](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7608208476),
+[отчёт архитектора](../../docs/sessions/2026-12-11_architect-release-design-gate.md).
+Разрешена только реализация ниже; production/migration/deploy не разрешены.
+
+Сохранить **claim8610726 / task/0114-unified-release / draft PR114** и phase1
+session. Новый claim/ветка/PR не нужны. Обычным merge интегрировать свежий
+origin/main, сохранить свои claimed metadata/PR/session, INDEX CLI. На branch
+обновить ADR049/design в accepted-design с binding refinements из review,
+новый phase2 session. Не мержить docs proposal отдельно как done0114.
+Main task metadata до merge PR остаётся исходной; working claim находится в PR.
+
+### Одобренный пакет D1–D6
+
+1. Build-once platform OCI/frontend/schema bundle: source export clean full SHA,
+   frozen locks, exact OCI manifest/config/archive digests и frontend bytes,
+   non-circular payload/final identity, sealed platform/tool/base evidence.
+   Capability fail-closed, без registry/latest/rebuild fallback. Source CI
+   и verification именно sealed artifact — отдельные доказательства.
+2. Stdlib portable control + fixed private Linux agent: readonly plan/preflight/
+   status/recover, persistent lock/journal, named operations, explicit resume
+   после unknown outcome. Bootstrap/adoption отдельно, без скрытой установки.
+3. Отдельный deliberate manual pg_dump/3600s source-identity/hash/nonempty/TOC
+   receipt до target mutation и повторная проверка under lock, conservative
+   disk/snapshot checks. List не full restore proof; no zero-RPO guarantee.
+4. Persistent maintenance barrier; stop bot + ОБА реальных ARQ cron/consumer
+   процесса, identified migration, writers→bot→static→checks→gate open.
+   No-deps/no-build/pull-never;047/048/volumes/old assets/API contracts сохранить.
+5. Managed-release private PID/start/nonce/source/payload/schema probe,
+   repository-owned metadata/DB reads, distinct native ARQ health keys/5s/renewal,
+   120s bounded smoke. Это диагностика, не cron-role separation или новые jobs.
+   Functions/job names/concurrency/timeouts/retry/receipt не менять. Никакой
+   публичной readiness/auth поверхности. Обычный dev/test startup сохраняется.
+6. Explicit compatible sealed app/static rollback с expanded schema и048 taint/
+   reset-before-re-enable. Unknown/incompatible/initial unmanaged→HOLD/manual
+   reviewed adoption/forward decision. Без automatic DB downgrade/restore.
+
+### Binding refinements и разрешённые изменения
+
+- Закрытые typed schemas payload/manifest/plan/backup/verification receipts.
+  Verification receipt связан с releaseId/payload/archive/index hashes/platform/
+  compiled profile/control source/results. Для будущего apply нужен отдельно
+  одобренный merged source; candidate build/verification PR SHA допустим только
+  на собственном synthetic target. Source gates и artifact verification разнести
+  без CI self-dependency. Не добавлять shipping --skip-ci/--force/test-mode bypass.
+- D5 diagnostic settings изолированы от обычного dev/test startup: без новых
+  обязательных env для прежних entry. Managed unknown/dev identity не проходит.
+  Private Nginx probing — только loopback/unix, без public header/query bypass.
+  Проверить внешний ingress и все relevant paths/methods, включая uploads/export.
+- SSH/client observation deadline не отменяет молча target mutation и не
+  освобождает lock. Known children/migration связаны с run UUID; живой owner/child
+  блокирует takeover. Recover проверяет rc/head/postconditions/reset/index tuple
+  перед explicit resume.048 taint сохраняется в durable current target state/
+  следующих runs; missing/contradictory evidence→HOLD. Backup renewal после
+  migration не подменяет исходный pre-migration recovery snapshot.
+- Разрешены scripts/release.py/stdlib support+agent, private probe и узкие
+  build-info/lifecycle/ARQ diagnostic settings/repository helpers; Dockerfile/
+  source export/.dockerignore/artifact packaging/immutable Compose override/
+  protected Nginx include; старые wrappers как gated compatibility entries;
+  .gitignore/.env.example только для необходимых generated/private artifacts
+  и nonsecret diagnostic settings; docs/meaningful tests. Reuse/refactor existing
+  static helpers с сохранением asset/atomic-entry contracts, без двух расходящихся
+  реализаций. Генерируемые bundle/image/static/receipts не коммитить.
+- Runtime probe async/repository-owned, не SQL в handlers. Operational stdlib
+  CLI может использовать bounded subprocess argv/shell=False вне hot path.
+  Только фиксированные administrative metadata/migration/reset операции из
+  reviewed source, никакого SQL/команд из manifest. Схему/models/новые миграции/
+  auth/admission/active Limits/SDK/работу scheduler/delivery/зависимости/locks/
+  runtime bounds/browser/шрифты/assets/runner policy не менять.
+- Если для bounded release-contract tests нужен отдельный CI job, разрешён
+  только существующий VDS/fork routing/permissions/timeouts/random-loopback/
+  tmpfs policy, без deploy credentials/publish/privileged mode. Прежние gates
+  не ослаблять. Новая несовместимость tool/platform/protocol/scope — точный
+  Issue question до расширения, не скрытый fallback/skip/override.
+
+### Проверки и передача
+
+Выполнить design§8 с positive controls/точными причинами отказа: source export/
+manifest/receipt/OCI corruption/path/caps, locks/live children/interrupted SSH,
+manual PG dump/identity/TOC/freshness/renewal, real PG migrations/schema/commit
+unknown без повторного upgrade,047 restart/cancel/fencing/cursor,048 reset/new
+sessions, actual OCI load/Compose identity/start order/no data-service recreation,
+retained static/atomic index/loopback Nginx/all-ingress gate/readiness/failure/
+rollback/recovery. Guard failures не маскируются unrelated mismatch; полезная
+mutation sensitivity для критических границ. Только свои bounded synthetic
+PG/Redis/ARQ/Nginx/Docker resources, случайные127.0.0.1 ports/отдельные labels/temp
+paths; cleanup только своего, без prune. Low-space через controlled provider
+или маленький изолированный volume, не заполнение shared disk/ресурсов Mac/VDS.
+
+Local controlled Telegram/lookup doubles допускаются как test boundaries, не
+live network. Не ослаблять release identity/backup/gates для staging. Если безопасный
+transport требует нового runtime flag/endpoint вне scope — вопрос в Issue до
+изменения. Реальный mobile/Telegram/Windows/production не заявлять без проверки;
+portable argv/path/transport tests обязательны, native Windows limitation явная.
+Full existing2241backend/417frontend/strict auth/active Limits/SDK/CSV/bulk/
+portfolio и остальные guards сохранить. Ruff/Black/mypy/full PG+Redis CI,
+frontend lint/test/build/icons при затрагивании, handoff validation/hooks/diff.
+
+PR остаётся draft до полной реализации/code CI. Затем ready/CLI submit с новым
+session→отдельный status commit→полный final-SHA CI→архитектурный review. Не
+self-merge/done/deploy/production migration/следующие задачи.0127/0128/независимый
+0129/conditional143/147/план19 сохраняются. Future production требует отдельного
+поручения и fresh verified manual pg_dump; bootstrap/adoption в production тоже
+не входят в это назначение.
+
+## ФАЗА1 — исходное назначение и gate (история)
+
+**Исходное назначение фазы1 (история).**
 Свежий clean origin/main, hooks/frozen environment по контракту. Один новый
 claim CLI --owner codex, branch task/0114-unified-release, один draft PR.
 Старые/чужие checkout сохраняются. Номер следующего ADR сверить по main/PR;

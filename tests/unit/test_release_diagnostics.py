@@ -81,8 +81,8 @@ async def test_manual_dump_binds_its_actual_dsn_and_propagates_cancellation(
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from src import release_probe as probe
     from src.db.repositories.release_status import ReleaseStatusRepository
+    from src.services import release_probe as probe
 
     session = create_autospec(AsyncSession, instance=True)
 
@@ -144,8 +144,8 @@ async def test_private_worker_probe_requires_its_own_live_heartbeat_and_dependen
     from redis.exceptions import ConnectionError
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from src import release_probe as probe
     from src.db.repositories.release_status import ReleaseStatusRepository
+    from src.services import release_probe as probe
 
     artifact = bundle(tmp_path)
     directory = tmp_path / "runtime"

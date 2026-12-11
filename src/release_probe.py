@@ -1,179 +1,145 @@
-"""Private exec-only readiness probe; no HTTP route or Telegram/lookup initialization."""
+"""Private same-CLI inspection entry; no healthy cache or unbudgeted full work."""
 
 from __future__ import annotations
 
 import asyncio
 import json
 import os
+import re
+import stat
 import sys
+from pathlib import Path
+from typing import Literal
 
-from aiohttp import ClientSession, ClientTimeout
-from redis.asyncio import Redis
+from scripts.release_lib.contracts import ProbeNegative, ProbeSnapshot
 
-from scripts.release_lib.contracts import Manifest, load_json
-from src.config.settings import get_settings
-from src.db.repositories.release_status import ReleaseStatusRepository
-from src.db.session import dispose_engine, get_session
-from src.services.release_diagnostics import Marker, start_identity
+Stage = Literal["starting", "busy", "managed_probe"]
+KEYS = ("WW_RELEASE_MANIFEST", "WW_RELEASE_DIR", "WW_RELEASE_ROLE", "WW_RELEASE_ID")
 
 
-async def _inspect() -> dict[str, object]:
-    settings = get_settings()
-    manifest_path, marker_dir = settings.ww_release_manifest, settings.ww_release_dir
-    if manifest_path is None or marker_dir is None:
-        raise ValueError("unmanaged")
-    manifest = await asyncio.to_thread(lambda: Manifest.read(load_json(manifest_path)))
-    marker = await asyncio.to_thread(
-        lambda: Marker.model_validate_json((marker_dir / "ready.json").read_bytes())
-    )
+def negative(stage: Stage, status: int) -> int:
+    sys.stdout.write(json.dumps(ProbeNegative(False, stage).data()) + "\n")
+    sys.stdout.flush()
+    return status
+
+
+def legacy() -> int:
+    from src.services.release_probe import main as operation
+
+    return asyncio.run(operation())
+
+
+def inspect_result() -> tuple[int, dict[str, object]]:
+    from src.services.release_probe import inspect_result as operation
+
+    return asyncio.run(operation())
+
+
+def directory() -> Path:
+    values = tuple(os.environ.get(key) for key in KEYS)
+    if all(values):
+        manifest, root, role, release = values
+        if (
+            role not in ("bot", "worker", "scheduler")
+            or release is None
+            or re.fullmatch(r"sha256:[0-9a-f]{64}", release) is None
+            or manifest is None
+            or root is None
+        ):
+            raise ValueError("managed_configuration")
+        manifest_path, path = Path(manifest), Path(root)
+    else:
+        # Preserve Settings/dotenv resolution, but still use the SAME fd gate.
+        from src.config.settings import get_settings
+
+        settings = get_settings()
+        if settings.ww_release_manifest is None or settings.ww_release_dir is None:
+            raise ValueError("unmanaged")
+        manifest_path, path = settings.ww_release_manifest, settings.ww_release_dir
+    if not stat.S_ISREG(manifest_path.lstat().st_mode):
+        raise ValueError("managed_configuration")
+    return path.absolute()
+
+
+def private_parent(info: os.stat_result) -> None:
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise ValueError("probe_parent")
+
+
+def private_file(info: os.stat_result) -> None:
     if (
-        marker.release != manifest.release
-        or marker.source != manifest.payload.source
-        or marker.payload != manifest.payload.identity
-        or marker.role != settings.ww_release_role
-        or marker.release != settings.ww_release_id
-        or await asyncio.to_thread(start_identity, marker.pid) != marker.start
+        not stat.S_ISREG(info.st_mode)
+        or info.st_nlink != 1
+        or info.st_uid != os.getuid()
+        or stat.S_IMODE(info.st_mode) != 0o600
     ):
-        raise ValueError("identity")
-    async with get_session() as session:
-        valid = await ReleaseStatusRepository(session).verify(manifest.payload.schema_head)
-    if not valid:
-        raise ValueError("schema")
-    redis: Redis[str] = Redis.from_url(settings.redis_url, decode_responses=True)
+        raise ValueError("probe_lock")
+
+
+def parent_binding(path: Path, parent: int) -> None:
+    current, opened = path.lstat(), os.fstat(parent)
+    private_parent(current)
+    private_parent(opened)
+    if (current.st_dev, current.st_ino) != (opened.st_dev, opened.st_ino):
+        raise ValueError("probe_parent_replaced")
+
+
+def binding(path: Path, parent: int, lock: int) -> None:
+    parent_binding(path, parent)
+    current = os.stat(".probe.lock", dir_fd=parent, follow_symlinks=False)
+    opened = os.fstat(lock)
+    private_file(current)
+    private_file(opened)
+    if (current.st_dev, current.st_ino) != (opened.st_dev, opened.st_ino):
+        raise ValueError("probe_lock_replaced")
+    if os.get_inheritable(parent) or os.get_inheritable(lock):
+        raise ValueError("probe_fd_inherited")
+
+
+def main() -> int:
+    if sys.argv[1:] not in ([], ["inspect"]):
+        return legacy()  # schema/reset/dump unchanged; no marker/flock dependency.
+    parent = lock = None
     try:
-        if not await redis.ping():
-            raise ValueError("redis")
-        ttl = None
-        if marker.role != "bot":
-            if marker.health_key != (f"ww:release:{manifest.release}:{marker.role}:{marker.nonce}"):
-                raise ValueError("health_key")
-            assert marker.health_key is not None
-            ttl = await redis.pttl(marker.health_key)
-            if ttl <= 0 or ttl > 6000:
-                raise ValueError("heartbeat")
-        if marker.role == "bot":
-            if marker.health_key is not None:
-                raise ValueError("health_key")
-            async with ClientSession(timeout=ClientTimeout(total=2), trust_env=False) as http:
-                url = f"http://127.0.0.1:{settings.webhook_port}/health"
-                async with http.get(url, allow_redirects=False) as response:
-                    body = b""
-                    async for chunk in response.content.iter_chunked(65):
-                        if len(body) + len(chunk) > 64:
-                            raise ValueError("bot_health_size")
-                        body += chunk
-                    if (
-                        response.status != 200
-                        or len(body) > 64
-                        or json.loads(body) != {"status": "ok"}
-                    ):
-                        raise ValueError("bot_health")
-        return {
-            "ready": True,
-            **marker.model_dump(),
-            "schema": manifest.payload.schema_head,
-            "profile": manifest.payload.profile,
-            "ttl": ttl,
-        }
-    finally:
-        await redis.connection_pool.disconnect()
+        path = directory()
+        parent = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        os.set_inheritable(parent, False)
+        parent_binding(path, parent)
+        try:
+            marker = os.stat("ready.json", dir_fd=parent, follow_symlinks=False)
+        except FileNotFoundError:
+            parent_binding(path, parent)
+            return negative("starting", 1)
+        private_file(marker)
+        import fcntl  # Native managed runtime is Linux, control remains portable.
 
-
-async def inspect() -> dict[str, object]:
-    try:
-        return await _inspect()
-    finally:
-        await dispose_engine()
-
-
-async def metadata(invalidate: bool = False) -> dict[str, object]:
-    try:
-        async with get_session() as session:
-            repo = ReleaseStatusRepository(session)
-            if invalidate:
-                await repo.invalidate_freshness()
-            return {
-                "database": await repo.database_identity(),
-                "fingerprint": await repo.fingerprint(),
-                "cleared": await repo.freshness_cleared(),
-            }
-    finally:
-        await dispose_engine()
-
-
-async def dump() -> int:
-    """Explicit private manual-backup child; never called by ordinary startup."""
-    try:
-        return await _dump()
-    finally:
-        await dispose_engine()
-
-
-async def _dump() -> int:
-    settings = get_settings()
-    async with get_session() as session:
-        before = await ReleaseStatusRepository(session).database_identity()
-    version = await asyncio.create_subprocess_exec(
-        "pg_dump", "--version", stdout=asyncio.subprocess.PIPE
-    )
-    raw, _ = await version.communicate()
-    if version.returncode != 0:
-        raise ValueError("dump_tool")
-    sys.stderr.write("WW_PG_DUMP_VERSION=" + raw.decode().strip() + "\n")
-    sys.stderr.flush()
-    env = os.environ.copy()
-    env["PGPASSWORD"] = settings.postgres_password.get_secret_value()
-    process = await asyncio.create_subprocess_exec(
-        "pg_dump",
-        "-Fc",
-        "-h",
-        settings.postgres_host,
-        "-p",
-        str(settings.postgres_port),
-        "-U",
-        settings.postgres_user,
-        "-d",
-        settings.postgres_db,
-        stdout=sys.stdout.buffer,
-        stderr=asyncio.subprocess.DEVNULL,
-        env=env,
-    )
-    try:
-        result = await asyncio.wait_for(process.wait(), 600)
-    finally:
-        if process.returncode is None:
-            process.terminate()
-            try:
-                await asyncio.wait_for(process.wait(), 2)
-            except TimeoutError:
-                process.kill()
-                await process.wait()
-    if result != 0:
-        return result
-    async with get_session() as session:
-        after = await ReleaseStatusRepository(session).database_identity()
-    if before != after:
-        raise ValueError("dump_database_changed")
-    sys.stderr.write("WW_PG_DUMP_DATABASE=" + json.dumps(after, sort_keys=True) + "\n")
-    sys.stderr.flush()
-    return 0
-
-
-async def main() -> int:
-    try:
-        mode = sys.argv[1:] or ["inspect"]
-        if mode == ["dump"]:
-            return await dump()
-        if mode not in (["inspect"], ["schema"], ["invalidate-freshness"]):
-            raise ValueError("probe_operation")
-        operation = inspect() if mode == ["inspect"] else metadata(mode == ["invalidate-freshness"])
-        result = await asyncio.wait_for(operation, timeout=10)
+        lock = os.open(".probe.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600, dir_fd=parent)
+        os.set_inheritable(lock, False)
+        binding(path, parent, lock)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            binding(path, parent, lock)
+            return negative("busy", 1)
+        binding(path, parent, lock)
+        status, packet = inspect_result()
+        binding(path, parent, lock)  # No positive bytes before the post-observation inode check.
+        if status == 0:
+            packet = ProbeSnapshot.read(packet).data()
+        else:
+            rejection = ProbeNegative.read(packet)
+            if status not in (1, 2) or rejection.stage != "managed_probe":
+                raise ValueError("probe_protocol")
+        sys.stdout.write(json.dumps(packet) + "\n")
+        sys.stdout.flush()
+        return status
     except Exception:
-        sys.stdout.write(json.dumps({"ready": False, "stage": "managed_probe"}) + "\n")
-        return 1
-    sys.stdout.write(json.dumps(result) + "\n")
-    return 0
+        return negative("managed_probe", 2)  # No exception/SQL/env text; unknown is fatal.
+    finally:
+        for fd in (lock, parent):
+            if fd is not None:
+                os.close(fd)
 
 
 if __name__ == "__main__":
-    raise SystemExit(asyncio.run(main()))
+    raise SystemExit(main())

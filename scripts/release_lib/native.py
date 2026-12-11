@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from scripts.release_lib.bundle import Bundle, file_hash
@@ -18,9 +19,12 @@ from scripts.release_lib.contracts import (
     Database,
     Plan,
     ProbeMetadata,
+    ProbeNegative,
+    ProbeSnapshot,
     RoleProof,
     canonical,
     digest,
+    probe_packet,
     require,
     unique,
     utc_now,
@@ -58,7 +62,7 @@ def dump_identity(text: str, expected: Database) -> str:
     return versions[0]
 
 
-def readonly(args: list[str], timeout: int = 30) -> bytes:
+def readonly(args: list[str], timeout: float = 30) -> bytes:
     # No raw stderr/secret-bearing inspect/config response is printed by the CLI.
     result = subprocess.run(args, check=True, capture_output=True, timeout=timeout)
     require(len(result.stdout) <= 16 * 1024**2, "native_output_cap")
@@ -85,11 +89,18 @@ class Native:
         )
         return [*self.base, "-f", str(path)]
 
-    def containers(self, service: str) -> list[dict]:
-        raw = readonly([*self.base, "ps", "--all", "--quiet", service]).decode().split()
+    def containers(self, service: str, *, deadline: float | None = None) -> list[dict]:
+        def read(args: list[str]) -> bytes:
+            remaining = 30.0 if deadline is None else min(30, deadline - time.monotonic())
+            require(remaining > 0, "readiness_timeout")
+            result = readonly(args, timeout=remaining)
+            require(deadline is None or time.monotonic() < deadline, "readiness_timeout")
+            return result
+
+        raw = read([*self.base, "ps", "--all", "--quiet", service]).decode().split()
         if not raw:
             return []
-        values = json.loads(readonly(["docker", "inspect", *raw]))
+        values = json.loads(read(["docker", "inspect", *raw]))
         roles = []
         for item in values:
             labels = item["Config"]["Labels"]
@@ -118,8 +129,12 @@ class Native:
             roles.append(item)
         return roles
 
-    def one(self, service: str) -> dict:
-        values = self.containers(service)
+    def one(self, service: str, *, deadline: float | None = None) -> dict:
+        values = (
+            self.containers(service)
+            if deadline is None
+            else self.containers(service, deadline=deadline)
+        )
         require(len(values) == 1, "service_inventory")
         return values[0]
 
@@ -481,96 +496,113 @@ class Native:
     def _readiness(
         self, roles: tuple[str, ...], bundle: Bundle, timeout: int, renew: bool = True
     ) -> tuple[dict[str, object], ...]:
-        until = time.monotonic() + timeout
+        require(timeout > 0, "readiness_timeout")
+        until = time.monotonic() + min(timeout, 120)
+        attempts = {role: 0 for role in roles}  # Shared across BOTH frames.
 
-        def observe() -> tuple[dict[str, object], ...] | None:
-            values = []
-            for role in roles:
-                remaining = until - time.monotonic()
-                require(remaining > 0, "readiness_timeout")
-                item = self.one(role)
-                require(
-                    item["Image"] == bundle.manifest.runtime_identity.id
-                    and item["Config"]["Labels"].get("ww.release.id") == bundle.manifest.release,
-                    "running_image",
+        def live(end: float) -> None:
+            require(time.monotonic() < end, "readiness_timeout")
+
+        def sample(role: str, end: float) -> dict[str, object] | None:
+            live(end)
+            require(attempts[role] < 3, "readiness_attempts")
+            item = self.one(role, deadline=end)
+            live(end)
+            require(
+                item["Image"] == bundle.manifest.runtime_identity.id
+                and item["Config"]["Labels"].get("ww.release.id") == bundle.manifest.release,
+                "running_image",
+            )
+            if not item["State"]["Running"]:
+                return None
+            attempts[role] += 1  # Reserve BEFORE potentially FULL dispatch.
+            try:
+                raw = readonly(
+                    ["docker", "exec", item["Id"], "python", "-m", "src.release_probe"],
+                    timeout=min(10, end - time.monotonic()),
                 )
-                if not item["State"]["Running"]:
-                    return None
-                try:
-                    value = json.loads(
-                        readonly(
-                            ["docker", "exec", item["Id"], "python", "-m", "src.release_probe"],
-                            timeout=min(10, remaining),
-                        )
-                    )
-                except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-                    return None
-                require(
-                    value.get("ready") is True
-                    and value.get("role") == role
-                    and value.get("release") == bundle.manifest.release
-                    and value.get("source") == bundle.manifest.payload.source
-                    and value.get("payload") == bundle.manifest.payload.identity
-                    and value.get("schema") == bundle.manifest.payload.schema_head
-                    and value.get("profile") == bundle.manifest.payload.profile,
-                    "readiness_identity",
-                )
-                require(
-                    isinstance(value.get("pid"), int)
-                    and not isinstance(value["pid"], bool)
-                    and value["pid"] > 0
-                    and isinstance(value.get("nonce"), str)
-                    and bool(re.fullmatch(r"[0-9a-f]{32}", value["nonce"]))
-                    and isinstance(value.get("start"), str)
-                    and ":" in value["start"],
-                    "readiness_process",
-                )
-                if role != "bot":
-                    require(
-                        value.get("health_key")
-                        == f"ww:release:{bundle.manifest.release}:{role}:{value['nonce']}"
-                        and isinstance(value.get("ttl"), int)
-                        and not isinstance(value["ttl"], bool)
-                        and 0 < value["ttl"] <= 6000,
-                        "readiness_heartbeat",
-                    )
-                else:
-                    require(
-                        value.get("health_key") is None and value.get("ttl") is None,
-                        "readiness_heartbeat",
-                    )
-                value.update(
-                    container=item["Id"],
-                    runtimeIdentity={
-                        "adapter": bundle.manifest.runtime_identity.adapter,
-                        "id": item["Image"],
-                    },
-                )
-                values.append(value)
-            keys = [v["health_key"] for v in values if v["role"] != "bot"]
+            except subprocess.TimeoutExpired:
+                live(end)
+                return None  # Charged; does NOT establish remote exit/lock release.
+            except subprocess.CalledProcessError as error:
+                live(end)
+                rejection = ProbeNegative.packet(error.output or b"", error.returncode)
+                live(end)  # Parsing cannot turn a late outcome into an admitted one.
+                require(error.returncode != 2, "readiness_fatal")
+                if rejection.stage in ("starting", "busy"):
+                    attempts[role] -= 1  # Only this certified NOT-FULL reservation is exempt.
+                return None
+            live(end)
+            value = ProbeSnapshot.read(probe_packet(raw)).data()
+            live(end)
+            require(
+                value["role"] == role
+                and value["release"] == bundle.manifest.release
+                and value["source"] == bundle.manifest.payload.source
+                and value["payload"] == bundle.manifest.payload.identity
+                and value["schema"] == bundle.manifest.payload.schema_head
+                and value["profile"] == bundle.manifest.payload.profile,
+                "readiness_identity",
+            )
+            value.update(
+                container=item["Id"],
+                runtimeIdentity={
+                    "adapter": bundle.manifest.runtime_identity.adapter,
+                    "id": item["Image"],
+                },
+            )
+            return value
+
+        def frame(end: float) -> tuple[dict[str, object], ...]:
+            values: dict[str, dict[str, object]] = {}
+            while len(values) != len(roles):
+                live(end)
+                pending = [role for role in roles if role not in values]
+                require(all(attempts[role] < 3 for role in pending), "readiness_attempts")
+                # Independent per-role observations share ONE absolute end; never
+                # two controllers/full imports inside the SAME role. No nested retry.
+                with ThreadPoolExecutor(max_workers=len(pending)) as pool:
+                    futures = {role: pool.submit(sample, role, end) for role in pending}
+                    for role in pending:
+                        value = futures[role].result()
+                        if value is not None:
+                            values[role] = value
+                live(end)
+                pending = [role for role in roles if role not in values]
+                if pending:
+                    require(all(attempts[role] < 3 for role in pending), "readiness_attempts")
+                    time.sleep(min(1, max(0, end - time.monotonic())))
+            live(end)
+            result = tuple(values[role] for role in roles)
+            keys = [v["health_key"] for v in result if v["role"] != "bot"]
             require(len(keys) == len(set(keys)), "shared_heartbeat")
-            return tuple(values)
+            return result
 
-        while True:
-            first = observe()
-            if first is not None:
-                break
-            require(time.monotonic() < until, "readiness_timeout")
-            time.sleep(min(1, max(0, until - time.monotonic())))
+        first = frame(until)  # Comparison baseline only; do not re-sample ready roles forever.
         if renew and any(role != "bot" for role in roles):
-            require(until - time.monotonic() > 6.1, "readiness_timeout")
-            time.sleep(6.1)  # exceeds native ARQ's managed6s TTL; cannot pass a stale one-shot key
-            second = observe()
-            require(second is not None, "heartbeat_not_renewed")
+            require(all(attempts[role] < 3 for role in roles), "readiness_attempts")
+            renewal_end = min(until, time.monotonic() + 20)
+            require(renewal_end - time.monotonic() > 6.1, "readiness_timeout")
+            time.sleep(6.1)  # The existing >6s TTL wait is INSIDE the shared renewal window.
+            second = frame(renewal_end)
             for old, current in zip(first, second, strict=True):
                 require(
                     all(
                         old[k] == current[k]
-                        for k in ("role", "container", "pid", "start", "nonce", "health_key")
+                        for k in (
+                            "role",
+                            "container",
+                            "runtimeIdentity",
+                            "pid",
+                            "start",
+                            "nonce",
+                            "health_key",
+                        )
                     ),
                     "readiness_process_changed",
                 )
             first = second
+        live(until)
         return tuple({**v, "heartbeat_renewed": renew and v["role"] != "bot"} for v in first)
 
     def role_proofs(self, bundle: Bundle, timeout: int = 120) -> tuple[RoleProof, ...]:

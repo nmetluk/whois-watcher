@@ -549,18 +549,6 @@ class OwnedSandbox:
                 args = [["docker", "logs", "--tail", "30", identity]]
                 if item["State"]["Running"]:
                     args.append(["docker", "exec", identity, "cat", "/release-runtime/ready.json"])
-                    # The normal probe remains strict/nonverbose. This fixed private
-                    # synthetic-only invocation exposes its original failure traceback.
-                    args.append(
-                        [
-                            "docker",
-                            "exec",
-                            identity,
-                            "python",
-                            "-c",
-                            "import asyncio;from src.release_probe import inspect;asyncio.run(inspect())",
-                        ]
-                    )
                 for command in args:
                     result = subprocess.run(command, capture_output=True, timeout=10)
                     print(

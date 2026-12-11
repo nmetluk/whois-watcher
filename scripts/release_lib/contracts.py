@@ -44,6 +44,20 @@ def unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
+def probe_packet(raw: bytes) -> dict:
+    require(len(raw) <= 4096, "probe_protocol")
+    try:
+        value = json.loads(
+            raw,
+            object_pairs_hook=unique,
+            parse_constant=lambda _: (_ for _ in ()).throw(ReleaseError("probe_protocol")),
+        )
+    except (UnicodeError, ValueError) as error:
+        raise ReleaseError("probe_protocol") from error
+    require(isinstance(value, dict), "probe_protocol")
+    return value
+
+
 def load_json(path: Path) -> object:
     require(
         path.is_file() and not path.is_symlink() and path.stat().st_size <= MAX_JSON,
@@ -173,6 +187,57 @@ class Record:
             f.metadata.get("wire", f.name): encode(getattr(self, f.name))
             for f in dataclasses.fields(self)
         }
+
+
+@dataclasses.dataclass(frozen=True)
+class ProbeNegative(Record):
+    ready: bool
+    stage: Literal["starting", "busy", "managed_probe"]
+
+    def validate(self) -> None:
+        require(self.ready is False, "probe_protocol")
+
+    @classmethod
+    def packet(cls, raw: bytes, status: int) -> ProbeNegative:
+        require(status in (1, 2), "probe_protocol")
+        value = cls.read(probe_packet(raw))
+        require(status == 1 or value.stage == "managed_probe", "probe_protocol")
+        return value
+
+
+@dataclasses.dataclass(frozen=True)
+class ProbeSnapshot(Record):
+    ready: bool
+    role: Literal["bot", "worker", "scheduler"]
+    pid: int
+    start: str
+    nonce: str
+    source: str
+    payload: str
+    release: str
+    health_key: str | None
+    schema: str
+    profile: Literal["ww-intents1-freshness1"]
+    ttl: int | None
+
+    def validate(self) -> None:
+        require(
+            self.ready is True and self.pid > 0 and ":" in self.start and bool(self.schema),
+            "probe_protocol",
+        )
+        require(bool(re.fullmatch(r"[0-9a-f]{32}", self.nonce)), "probe_protocol")
+        source_sha(self.source)
+        hash_value(self.payload)
+        hash_value(self.release)
+        if self.role == "bot":
+            require(self.health_key is None and self.ttl is None, "probe_protocol")
+        else:
+            require(
+                self.health_key == f"ww:release:{self.release}:{self.role}:{self.nonce}"
+                and self.ttl is not None
+                and 0 < self.ttl <= 6000,
+                "probe_protocol",
+            )
 
 
 @dataclasses.dataclass(frozen=True)

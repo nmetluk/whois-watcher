@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import gzip
 import hashlib
 import json
 import os
@@ -130,123 +131,210 @@ def _object(raw: bytes) -> dict[str, object]:
 
 
 @dataclass(frozen=True)
+class Blob:
+    name: str
+    size: int
+    sha256: str
+
+
+@dataclass(frozen=True)
 class OCI:
     manifest: str
     config: str
     platform: str
     unpacked: int
+    manifest_bytes: bytes = b""
+    config_bytes: bytes = b""
+    blobs: tuple[Blob, ...] = ()
+
+
+class Slice:
+    def __init__(self, source: BinaryIO, size: int) -> None:
+        self.source, self.remaining = source, size
+
+    def read(self, size: int = -1) -> bytes:
+        size = min(self.remaining, size) if size >= 0 else self.remaining
+        data = self.source.read(size)
+        self.remaining -= len(data)
+        return data
+
+
+class Expanded:
+    def __init__(self, source, remaining: int) -> None:
+        self.source, self.remaining = source, remaining
+        self.total = 0
+        self.hash = hashlib.sha256()
+
+    def read(self, size: int) -> bytes:
+        require(size >= 0 and size <= MAX_JSON, "layer_metadata_cap")
+        data = self.source.read(min(size, self.remaining + 1))
+        self.remaining -= len(data)
+        self.total += len(data)
+        require(self.remaining >= 0, "oci_expansion")
+        self.hash.update(data)
+        return data
+
+
+class LayerInfo(tarfile.TarInfo):
+    # CPython3.11/3.12 TarInfo hooks bound extended metadata before tarfile
+    # allocates a complete PAX/long-name body. No extraction API is called.
+    def _proc_pax(self, archive):
+        require(self.size <= MAX_JSON, "layer_metadata_cap")
+        return super()._proc_pax(archive)
+
+    def _proc_gnulong(self, archive):
+        require(self.size <= MAX_JSON, "layer_metadata_cap")
+        return super()._proc_gnulong(archive)
 
 
 def inspect_oci(path: Path, platform: str, payload: str, source: str) -> OCI:
+    from scripts.release_lib.archive import scan
+    from scripts.release_lib.contracts import ADAPTER, hash_value
+
     require(
         path.is_file() and not path.is_symlink() and path.stat().st_size <= 16 * 1024**3,
         "oci_archive",
     )
-    with tarfile.open(path, mode="r:*") as archive:
-        members = {}
-        total = 0
-        for member in archive:
-            name = relative(member.name.rstrip("/"))
-            require(
-                not member.issym() and not member.islnk() and (member.isfile() or member.isdir()),
-                "oci_member",
-            )
-            if member.isdir():
-                continue
-            require(name not in members and 0 <= member.size <= 16 * 1024**3, "oci_member")
-            members[name] = member
-            total += member.size
-            require(total <= 16 * 1024**3, "oci_cap")
-            if name.startswith("blobs/sha256/"):
-                value = archive.extractfile(member)
-                require(value is not None, "oci_blob")
-                with value:
-                    require(
-                        stream_hash(value) == "sha256:" + name.removeprefix("blobs/sha256/"),
-                        "oci_digest",
-                    )
-            else:
-                require(name in ("index.json", "oci-layout"), "oci_member")
+    with path.open("rb") as file:
+        before = os.fstat(file.fileno())
+        members, metadata, _, _ = scan(
+            file, visitor=lambda name, size: name in ("index.json", "oci-layout")
+        )
+        require(
+            _object(metadata.get("oci-layout", b"{}")).get("imageLayoutVersion") == "1.0.0",
+            "oci_layout",
+        )
+        index = _object(metadata.get("index.json", b"{}"))
+        require(
+            index.get("schemaVersion") == 2
+            and index.get("mediaType") in (None, "application/vnd.oci.image.index.v1+json"),
+            "oci_index",
+        )
+        entries = index.get("manifests")
+        require(isinstance(entries, list) and len(entries) == 1, "oci_direct_manifest")
+        expected = {"index.json", "oci-layout"}
 
-        def read(name: str) -> dict[str, object]:
-            require(name in members and members[name].size <= MAX_JSON, "oci_descriptor")
-            value = archive.extractfile(members[name])
-            require(value is not None, "oci_blob")
-            with value:
-                return _object(value.read(MAX_JSON + 1))
-
-        def descriptor(value: object) -> tuple[str, dict[str, object]]:
+        def descriptor(value: object, media: tuple[str, ...]) -> tuple[str, str, int]:
             require(isinstance(value, dict), "oci_descriptor")
-            identity = value.get("digest")
-            size = value.get("size")
+            identity, size = value.get("digest"), value.get("size")
             require(
                 isinstance(identity, str)
-                and identity.startswith("sha256:")
-                and len(identity) == 71
-                and (isinstance(size, int) and not isinstance(size, bool)),
+                and isinstance(size, int)
+                and not isinstance(size, bool)
+                and value.get("mediaType") in media,
                 "oci_descriptor",
             )
+            hash_value(identity)
             name = "blobs/sha256/" + identity[7:]
-            require(name in members and members[name].size == size, "oci_descriptor")
-            return identity, read(name)
-
-        require(read("oci-layout").get("imageLayoutVersion") == "1.0.0", "oci_layout")
-        index = read("index.json")
-        entries = index.get("manifests")
-        require(isinstance(entries, list) and 0 < len(entries) <= 8, "oci_index")
-        candidates = []
-        for entry in entries:
-            identity, content = descriptor(entry)
-            if content.get("mediaType") in (
-                "application/vnd.oci.image.index.v1+json",
-                "application/vnd.docker.distribution.manifest.list.v2+json",
-            ):
-                inner = content.get("manifests")
-                require(isinstance(inner, list), "oci_index")
-                for item in inner:
-                    candidates.append(descriptor(item))
-            else:
-                candidates.append((identity, content))
-        matches = []
-        for identity, content in candidates:
-            config_id, config = descriptor(content.get("config"))
-            actual = str(config.get("os")) + "/" + str(config.get("architecture"))
-            if actual != platform:
-                continue
-            settings = config.get("config")
-            require(isinstance(settings, dict), "oci_config")
-            labels = settings.get("Labels")
             require(
-                isinstance(labels, dict)
-                and labels.get("org.opencontainers.image.revision") == source
-                and labels.get("ww.release.payload") == payload,
-                "oci_identity",
+                name in members and members[name].size == size and members[name].sha256 == identity,
+                "oci_digest",
             )
-            layers = content.get("layers")
-            require(isinstance(layers, list), "oci_layers")
-            unpacked = 0
-            for layer in layers:
-                require(
-                    isinstance(layer, dict)
-                    and isinstance(layer.get("digest"), str)
-                    and (
-                        isinstance(layer.get("size"), int)
-                        and not isinstance(layer.get("size"), bool)
-                    ),
-                    "oci_layer",
-                )
-                name = "blobs/sha256/" + layer["digest"][7:]
-                require(name in members and members[name].size == layer["size"], "oci_layer")
-                # Bounds on declared uncompressed tar members; no rootfs extraction.
-                value = archive.extractfile(members[name])
-                require(value is not None, "oci_layer")
-                with value, tarfile.open(fileobj=value, mode="r|*") as layer_tar:
-                    for member in layer_tar:
-                        unpacked += member.size
-                        require(unpacked <= 32 * 1024**3, "oci_expansion")
-            matches.append(OCI(identity, config_id, actual, unpacked))
-        require(len(matches) == 1, "oci_platform")
-        return matches[0]
+            expected.add(name)
+            return identity, name, size
+
+        def read(name: str) -> bytes:
+            member = members[name]
+            require(member.size <= MAX_JSON, "oci_descriptor")
+            file.seek(member.offset)
+            raw = file.read(member.size)
+            require(len(raw) == member.size, "oci_truncated")
+            return raw
+
+        manifest_id, manifest_name, _ = descriptor(
+            entries[0], ("application/vnd.oci.image.manifest.v1+json",)
+        )
+        manifest_bytes = read(manifest_name)
+        manifest = _object(manifest_bytes)
+        require(
+            manifest.get("schemaVersion") == 2
+            and manifest.get("mediaType") == "application/vnd.oci.image.manifest.v1+json",
+            "oci_manifest",
+        )
+        config_id, config_name, _ = descriptor(
+            manifest.get("config"), ("application/vnd.oci.image.config.v1+json",)
+        )
+        config_bytes = read(config_name)
+        config = _object(config_bytes)
+        require(
+            str(config.get("os")) + "/" + str(config.get("architecture")) == platform,
+            "oci_platform",
+        )
+        settings = config.get("config")
+        require(isinstance(settings, dict), "oci_config")
+        labels = settings.get("Labels")
+        require(
+            isinstance(labels, dict)
+            and labels.get("org.opencontainers.image.revision") == source
+            and labels.get("ww.release.payload") == payload
+            and labels.get("ww.release.runtime-adapter") == ADAPTER,
+            "oci_identity",
+        )
+        layers = manifest.get("layers")
+        rootfs = config.get("rootfs")
+        require(
+            isinstance(layers, list)
+            and isinstance(rootfs, dict)
+            and rootfs.get("type") == "layers",
+            "oci_layers",
+        )
+        differences = rootfs.get("diff_ids")
+        require(isinstance(differences, list) and len(differences) == len(layers), "oci_diffids")
+        expanded = declared = 0
+        for layer, difference in zip(layers, differences, strict=True):
+            _, name, size = descriptor(
+                layer,
+                (
+                    "application/vnd.oci.image.layer.v1.tar+gzip",
+                    "application/vnd.oci.image.layer.v1.tar",
+                ),
+            )
+            file.seek(members[name].offset)
+            raw = Slice(file, size)
+            compressed = layer["mediaType"].endswith("+gzip")
+            uncompressed = gzip.GzipFile(fileobj=raw) if compressed else raw
+            view = Expanded(uncompressed, 32 * 1024**3 - expanded)
+            with tarfile.open(fileobj=view, mode="r|", tarinfo=LayerInfo) as archive:
+                for number, item in enumerate(archive):
+                    declared += item.size
+                    require(
+                        number < 1_000_000
+                        and item.size >= 0
+                        and declared <= 32 * 1024**3
+                        and not item.issparse(),
+                        "oci_expansion",
+                    )
+            while view.read(1024 * 1024):
+                pass
+            if compressed:
+                uncompressed.close()
+            expanded += view.total
+            require(
+                isinstance(difference, str) and "sha256:" + view.hash.hexdigest() == difference,
+                "oci_diffids",
+            )
+            require(raw.remaining == 0, "oci_layer_trailing")
+        require(set(members) == expected, "oci_unreferenced_blob")
+        after = os.fstat(file.fileno())
+        require(
+            (before.st_ino, before.st_dev, before.st_size, before.st_mtime_ns)
+            == (after.st_ino, after.st_dev, after.st_size, after.st_mtime_ns),
+            "file_changed",
+        )
+        blobs = tuple(
+            Blob(name, item.size, item.sha256)
+            for name, item in sorted(members.items())
+            if name.startswith("blobs/sha256/")
+        )
+        return OCI(
+            manifest_id,
+            config_id,
+            platform,
+            max(expanded, declared),
+            manifest_bytes,
+            config_bytes,
+            blobs,
+        )
 
 
 @dataclass(frozen=True)
@@ -305,6 +393,7 @@ class Bundle:
             == (manifest.oci_manifest, manifest.image_config, manifest.unpacked_size),
             "image_binding",
         )
+        require(len(oci.manifest_bytes) == manifest.oci_manifest_size, "oci_manifest_size")
         return cls(root, manifest, oci)
 
     def stage(self, destination: Path) -> None:

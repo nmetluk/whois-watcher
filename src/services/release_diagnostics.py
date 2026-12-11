@@ -61,6 +61,7 @@ async def validate(settings: Settings, role: Role) -> None:
         if (
             manifest.payload.source != build.GIT_COMMIT
             or manifest.payload.identity != build.RELEASE_PAYLOAD
+            or manifest.runtime_identity.adapter != build.RELEASE_RUNTIME_ADAPTER
             or settings.ww_release_id != manifest.release
         ):
             raise ValueError("managed_identity")

@@ -37,6 +37,7 @@ async def test_real_marker_identity_owned_shutdown_and_replacement(tmp_path, mon
     build = ModuleType("src._build_info")
     build.GIT_COMMIT = artifact.manifest.payload.source
     build.RELEASE_PAYLOAD = artifact.manifest.payload.identity
+    build.RELEASE_RUNTIME_ADAPTER = artifact.manifest.runtime_identity.adapter
     original_import = diag.importlib.import_module
     importer = create_autospec(original_import, return_value=build)
     monkeypatch.setattr(diag.importlib, "import_module", importer)

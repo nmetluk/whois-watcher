@@ -148,10 +148,10 @@ class Record:
     @classmethod
     def read(cls: type[T], value: object) -> T:
         require(isinstance(value, dict), "invalid_object")
-        fields = get_type_hints(cls)
-        require(set(value) == set(fields), "record_fields")
-        # Dataclass construction is the one dynamic boundary, after exact typed decoding.
-        result = cls(**{name: _read(kind, value[name]) for name, kind in fields.items()})
+        kinds = get_type_hints(cls)
+        names = {f.name: f.metadata.get("wire", f.name) for f in dataclasses.fields(cls)}
+        require(set(value) == set(names.values()), "record_fields")
+        result = cls(**{name: _read(kind, value[names[name]]) for name, kind in kinds.items()})
         result.validate()
         return result
 
@@ -159,7 +159,20 @@ class Record:
         pass
 
     def data(self) -> dict[str, object]:
-        return dataclasses.asdict(self)
+        def encode(value: object) -> object:
+            if isinstance(value, Record):
+                return {
+                    f.metadata.get("wire", f.name): encode(getattr(value, f.name))
+                    for f in dataclasses.fields(value)
+                }
+            if isinstance(value, tuple | list):
+                return [encode(item) for item in value]
+            return value
+
+        return {
+            f.metadata.get("wire", f.name): encode(getattr(self, f.name))
+            for f in dataclasses.fields(self)
+        }
 
 
 @dataclasses.dataclass(frozen=True)
@@ -245,6 +258,7 @@ class Payload(Record):
     freshness_reader: Literal[0, 1]
     freshness_writer: Literal[0, 1]
     probe: Literal[1]
+    runtime_adapter: Literal["docker-containerd-platform-manifest-v1"]
 
     def validate(self) -> None:
         source_sha(self.source)
@@ -282,6 +296,62 @@ class Payload(Record):
         return next(f.sha256 for f in self.files if f.path == "index.html")
 
 
+ADAPTER = "docker-containerd-platform-manifest-v1"
+
+
+@dataclasses.dataclass(frozen=True)
+class RuntimeIdentity(Record):
+    adapter: Literal["docker-containerd-platform-manifest-v1"]
+    id: str
+
+    def validate(self) -> None:
+        hash_value(self.id)
+
+
+@dataclasses.dataclass(frozen=True)
+class EngineObservation(Record):
+    version: str
+    api: str
+    minimum_api: str
+    build: str
+    store: Literal["io.containerd.snapshotter.v1"]
+    os: Literal["linux"]
+    architecture: str
+    rootless: bool
+
+    def validate(self) -> None:
+        require(
+            all(
+                v and v not in ("unknown", "dev")
+                for v in (self.version, self.api, self.minimum_api, self.build)
+            ),
+            "engine_provenance",
+        )
+        require(self.architecture in ("amd64", "arm64"), "engine_platform")
+
+
+@dataclasses.dataclass(frozen=True)
+class ImageProof(Record):
+    runtime_identity: RuntimeIdentity = dataclasses.field(metadata={"wire": "runtimeIdentity"})
+    manifest: str
+    config: str
+    archive: str
+    source: str
+    payload: str
+    platform: str
+    engine: EngineObservation
+    readback: str
+    readback_size: int
+
+    def validate(self) -> None:
+        require(self.runtime_identity.id == self.manifest, "runtime_identity")
+        for value in (self.manifest, self.config, self.archive, self.payload, self.readback):
+            hash_value(value)
+        source_sha(self.source)
+        require(0 < self.readback_size <= 16 * 1024**3, "readback_cap")
+        require(self.platform in ("linux/amd64", "linux/arm64"), "platform")
+
+
 @dataclasses.dataclass(frozen=True)
 class Manifest(Record):
     format: Literal[1]
@@ -295,6 +365,8 @@ class Manifest(Record):
     provenance: str
     built_at: str
     release: str
+    runtime_identity: RuntimeIdentity = dataclasses.field(metadata={"wire": "runtimeIdentity"})
+    oci_manifest_size: int
 
     def validate(self) -> None:
         for value in (
@@ -305,6 +377,12 @@ class Manifest(Record):
             self.release,
         ):
             hash_value(value)
+        require(
+            self.runtime_identity.id == self.oci_manifest
+            and self.runtime_identity.adapter == self.payload.runtime_adapter,
+            "runtime_identity",
+        )
+        require(0 < self.oci_manifest_size <= MAX_JSON, "oci_manifest_size")
         timestamp(self.built_at)
         require(
             0 < self.archive_size <= 16 * 1024**3 and 0 <= self.unpacked_size <= 32 * 1024**3,
@@ -333,6 +411,8 @@ class Verification(Record):
     target: str
     completed: str
     results: tuple[str, ...]
+    runtime_identity: RuntimeIdentity = dataclasses.field(metadata={"wire": "runtimeIdentity"})
+    image_proof: ImageProof
 
     def validate(self) -> None:
         for value in (self.release, self.payload, self.archive, self.index):
@@ -344,8 +424,21 @@ class Verification(Record):
             "verification_results",
         )
         require(bool(self.target), "verification_target")
+        require(
+            self.runtime_identity == self.image_proof.runtime_identity
+            and self.image_proof.archive == self.archive
+            and self.image_proof.platform == self.platform
+            and self.image_proof.payload == self.payload,
+            "verification_image",
+        )
 
     def matches(self, manifest: Manifest, control: str) -> None:
+        require(
+            self.runtime_identity == manifest.runtime_identity
+            and self.image_proof.config == manifest.image_config
+            and self.image_proof.source == manifest.payload.source,
+            "verification_runtime",
+        )
         require(
             (
                 self.release,
@@ -392,6 +485,9 @@ class Backup(Record):
     started: str
     completed: str
     toc: str
+    operation: str
+    tool: str
+    command: Literal["pg_dump-custom"]
 
     def validate(self) -> None:
         for value in (self.plan, self.previous, self.sha256, self.toc):
@@ -401,6 +497,11 @@ class Backup(Record):
             "backup_identity",
         )
         require(bool(self.path) and bool(self.run), "backup_identity")
+        require(
+            bool(HEX.fullmatch(self.operation))
+            and bool(re.fullmatch(r"pg_dump \(PostgreSQL\) 16\.[^\r\n]{1,80}", self.tool)),
+            "backup_operation",
+        )
 
 
 @dataclasses.dataclass(frozen=True)
@@ -427,6 +528,8 @@ class Plan(Record):
     verification: str
     control_source: str
     deadlines: Deadlines
+    runtime_identity: RuntimeIdentity = dataclasses.field(metadata={"wire": "runtimeIdentity"})
+    engine: EngineObservation
 
     def validate(self) -> None:
         for value in (self.release, self.previous, self.inventory, self.verification):

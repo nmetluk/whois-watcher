@@ -8,8 +8,8 @@
 Recommend one protocol: **build one sealed backend/frontend/schema bundle, then
 perform a journaled maintenance cutover on one Linux target with a manual backup
 gate**. No rolling mixed writers, rebuild-on-target, automatic DB restore or
-exactly-once deployment claim. All interfaces and fields below are proposals;
-commands are documentation, not commands executed in this session.
+exactly-once deployment claim. The binding protocol below is accepted-design; implementation is pending review.
+Commands describe the interface; no production execution is authorized by this document.
 
 ## 1. Source evidence and scope
 
@@ -78,16 +78,16 @@ bundle/
    Do not bake deployment target identity or secrets into it.
 4. Build one OCI image for the selected Linux platform. Capture OCI manifest
    digest, config digest and OCI archive byte hash/size. These are distinct:
-   Docker `.Id` is the config digest, NOT the OCI manifest digest. Final manifest
+   In the approved Q114-03 containerd adapter, Docker `.Id` is the direct platform manifest digest. The separately required config digest is verified from raw blobs, never equated to runtime ID. Final manifest
    binds them to payloadDigest; image does not contain its own final digest.
 5. Seal/read-only the bundle and verify it after transport. Target imports the
    exact OCI archive (never rebuilds); compare its graph/digests before import,
-   then loaded config ID and container image ID. Generated Compose override uses
+   then independently read back all loaded blobs and compare the actual descriptor/runtime ID. Generated Compose override uses
    that exact local image ID with pull_policy never; all three services identical.
    No tag-only or latest fallback. Target capability preflight must prove OCI
-   import/config-ID Compose support; unsupported engines fail, not retag silently.
+   import/descriptor-ID Compose support; unsupported engines fail, not retag silently.
 
-Buildx/OCI adapters and private agent installation are future phase2 work,
+Buildx/OCI adapters are phase2 implementation pending review; private agent installation is separately authorized bootstrap,
 requiring the gate in §9 and synthetic compatibility tests; no current CI image
 artifact/registry/provenance or production Docker capability is assumed.
 No external registry is required by this recommended offline artifact transport.
@@ -102,27 +102,62 @@ sort_keys=True, separators=(',', ':'), ensure_ascii=True, allow_nan=False.
 are not release names. Image digest indirectly includes the actual built bytes,
 including any build timestamp: this is identity, not byte-reproducibility proof.
 
-Synthetic abbreviated example (hash tokens below are explanatory placeholders,
-not a usable manifest or built artifact):
+Concrete unreleased format1 is closed by [contracts.py](../scripts/release_lib/contracts.py).
+The final manifest has exactly these keys (values below are explanatory placeholders,
+not a usable artifact):
 
 ```json
 {
   "format": 1,
-  "releaseId": "sha256:<canonical-identity-hash>",
-  "identity": {
-    "sourceSha": "eb79f07758fae4ad71516455e3d78a1fa51a80a7",
-    "payloadDigest": "sha256:<payload-json-hash>",
-    "provenance": {"path": "provenance/build.json", "sha256": "sha256:<hash>"},
-    "locks": {"uv.lock": "sha256:<hash>", "webapp/package-lock.json": "sha256:<hash>"},
-    "toolchain": {"python": "3.12.x", "node": "22.x", "npm": "exact", "uv": "exact", "buildx": "exact", "platform": "linux/amd64", "baseImages": ["image@sha256:<resolved-digest>"]},
-    "image": {"path": "backend.oci.tar", "bytes": 123456, "archiveSha256": "sha256:<hash>", "manifestDigest": "sha256:<oci-manifest>", "configDigest": "sha256:<image-config>"},
-    "schema": {"head": "20261211_freshness", "graphFingerprint": "sha256:<hash>", "acceptedFrom": ["20261210_whois_intents", "20261211_freshness"], "acceptedHistoryFingerprints": {"20261210_whois_intents": "sha256:<hash>", "20261211_freshness": "sha256:<hash>"}, "applicationCompatibleHeads": ["20261211_freshness"], "migrationMode": "transactional-expand", "postconditionProfile": "ww-intents1-freshness1"},
-    "frontend": {"root": "frontend", "indexSha256": "sha256:<hash>", "files": [{"path": "assets/example.js", "bytes": 123, "sha256": "sha256:<hash>", "mime": "javascript"}]},
-    "compatibility": {"apiFamily": "webapp-v1", "whoisIntentProtocol": 1, "freshnessWriter": 1, "freshnessReader": 1, "releaseProbe": 1, "retainedFrontendSetDigest": "sha256:<approved-set>", "retainedFrontends": [{"sourceSha": "<full-sha>", "indexSha256": "sha256:<hash>", "apiContract": "webapp-v1", "contractEvidence": "<approved-source-check-url>"}]}
+  "payload": {
+    "format": 1, "source": "<full-sha>", "uv_lock": "sha256:<hash>",
+    "node_lock": "sha256:<hash>", "schema_head": "20261211_freshness",
+    "schema_graph": "sha256:<history-hash>",
+    "predecessors": ["20261210_whois_intents", "20261211_freshness"],
+    "compatible_heads": ["20261211_freshness"],
+    "histories": [{"head": "<accepted-head>", "fingerprint": "sha256:<hash>"}],
+    "profile": "ww-intents1-freshness1",
+    "files": [{"path": "index.html", "size": 123, "sha256": "sha256:<hash>", "mime": "html"}],
+    "retained": [{"source": "<full-sha>", "index": "sha256:<hash>", "contract": "webapp-v1", "evidence": "<source-check-url>"}],
+    "intent_protocol": 1, "freshness_reader": 1, "freshness_writer": 1, "probe": 1,
+    "runtime_adapter": "docker-containerd-platform-manifest-v1"
   },
-  "metadata": {"builtAt": "2026-12-11T12:00:00Z"}
+  "toolchain": {"python": "3.12.x", "node": "22.x", "npm": "<exact>", "uv": "<exact>", "buildx": "<exact>", "platform": "linux/amd64", "bases": ["sha256:<resolved>"]},
+  "archive": "sha256:<exact-original-OCI-tar>", "archive_size": 123,
+  "unpacked_size": 456, "oci_manifest": "sha256:<platform-manifest>",
+  "oci_manifest_size": 477, "image_config": "sha256:<different-config-digest>",
+  "provenance": "sha256:<build-json>", "built_at": "<UTC>",
+  "release": "sha256:<canonical-final-identity>",
+  "runtimeIdentity": {"adapter": "docker-containerd-platform-manifest-v1", "id": "sha256:<platform-manifest>"}
 }
 ```
+
+`release` hashes the complete canonical record excluding `release` and `built_at`.
+The runtime ID occurs only at the canonical final `runtimeIdentity` location;
+its expected binding is repeated in plan/verification records and compared with
+an independent observed ImageProof. Payload, generated build info, frontend and
+OCI labels contain the adapter NAME only. Concrete runtime ID is learned after
+build and cannot participate in its own payload/image digest.
+
+### Q114-03 runtime proof
+
+[Approval](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7609941396)
+requires exactly one direct platform manifest, known containerd store, actual
+Id=Descriptor.digest=sealed manifest and exact media type/size/platform/labels.
+No config/manifest OR, tag-only, classic-store, rebuild or archive-substitution
+fallback. Load only original sealed OCI bytes. Independently stream `docker image
+save --platform P RUNTIME_ID`: validate raw manifest/config and every referenced
+layer against their separate sealed hashes. Compressed layer hashes are distinct
+from uncompressed rootfs.diff_ids, which the source graph validates independently.
+Optional Docker manifest.json is bounded compatibility metadata, never alternate
+trust or an import artifact. Full EOF/zero padding, successful child exit and
+bounded concurrent stderr are mandatory; absolute transfer deadline also covers
+blocked/zero-output reads. Failure/cancellation stops/waits only that readonly
+child and produces no verified receipt/STAGED/ACTIVE. Readonly recovery reattests
+known loaded content instead of repeating import. Actual engine version/API/build/
+store observations are recorded; a changed engine must have matching real artifact
+verification evidence, not a provisioner-pin assumption. Native create is not
+running readiness, which still requires the complete role/schema/static tuple.
 
 The full inventory includes index.html itself, payload lists exact files, and
 schema fingerprint covers sorted tracked migrations/** plus alembic.ini bytes.
@@ -363,7 +398,7 @@ health key/interval and a readonly container probe. Needs explicit D5 approval.
   heartbeat proves return from an earlier cron-loop iteration, not successful
   completion of every scheduled job. No job function/queue/limits/cron schedule
   changes; no custom synthetic workload enqueued on production.
-- Probe checks current container image config ID, actual running process/start
+- Probe checks current container immutable runtime ID plus independent config/blob proof, actual running process/start
   identity+nonce, source/payload pair, exact schema, repository-owned readonly DB SELECT1 and Redis
   PING (timeouts2s). Current heartbeat is limited evidence of initialized polling
   loop/dependencies, not external network/WHOIS/notification readiness or SLA.

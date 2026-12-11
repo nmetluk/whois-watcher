@@ -2235,7 +2235,7 @@ step. Stop bot and BOTH actual old writer/cron processes, preserve047 SQL/Redis
 intent/receipt/lease/download behavior, migrate once in an identified runner,
 start coordinated new writers/readers, publish retained static and verify the
 paired release before opening ingress. Minimal private process/build/schema
-attestations and distinct native ARQ health keys are proposed for readiness,
+attestations and distinct native ARQ health keys are accepted-design for readiness,
 not new external check jobs or public authentication surfaces.
 
 ### Failure and approval boundary
@@ -2249,7 +2249,19 @@ byte-reproducible-build promise. Unknown initial target needs reviewed adoption,
 not a guessed production SHA.0127 restore,0128 e2e and independent0129 stay separate.
 
 Six concrete decisions, exact future interfaces/states/failure table/touch list
-and meaningful future tests are in the design. Phase1 remains docs-only/task
-claimed/draft PR; do not submit/in_review/done/validated SHA or begin implementation
-until a separate written architecture decision. Production still requires a
+and meaningful future tests are in the design. Phase1 gate approved phase2 in the same claimed task/draft PR. Implementation
+requires full green code CI before submit and separate architectural acceptance. Production still requires a
 new owner instruction and fresh verified manual pg_dump.
+
+
+**Q114-03 binding addendum (accepted-design, implementation pending review).**
+[Decision/evidence](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7609941396)
+selects only docker-containerd-platform-manifest-v1. Final manifest/plan/receipts
+bind runtimeIdentity {adapter,id}, id=direct sealed platform-manifest digest;
+config digest remains independently required. Original OCI archive is loaded,
+then a bounded complete daemon readback verifies raw manifest/config/all layers.
+Descriptor/runtime identity, actual container.Image, platform/source/payload,
+actual engine/API/build/store and EOF/exit/deadline/cancellation are verified.
+Payload/build-info/OCI labels/front may embed adapter NAME, never the ID that
+depends on their own bytes. No OR/config/tag/archive/engine fallback, no production
+authorization and no claim that tiny create proves running role readiness.

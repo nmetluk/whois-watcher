@@ -9,7 +9,9 @@ import uuid
 
 import pytest
 
-from scripts.release_lib.bundle import inspect_oci
+from scripts.release_lib.bundle import file_hash, inspect_oci
+from scripts.release_lib.contracts import ADAPTER
+from scripts.release_lib.runtime import attest
 
 pytestmark = pytest.mark.skipif(
     os.getenv("WW_RELEASE_NATIVE") != "1", reason="owned release-contract Docker job only"
@@ -39,6 +41,8 @@ def test_owned_oci_export_load_and_compose_identity(tmp_path):
         + '"\n'
         + 'LABEL ww.release.payload="'
         + payload
+        + '"\nLABEL ww.release.runtime-adapter="'
+        + ADAPTER
         + '"\nCOPY token /token\n'
     )
     try:
@@ -57,7 +61,6 @@ def test_owned_oci_export_load_and_compose_identity(tmp_path):
             ".",
         )
         identity = inspect_oci(tmp_path / "image.tar", "linux/amd64", payload, source)
-        expected_id = identity.config
         loaded = run("docker", "load", "--input", "image.tar")
         print("Owned OCI load stdout:", loaded.stdout, flush=True)
         with tarfile.open(tmp_path / "image.tar") as archive:
@@ -92,9 +95,11 @@ def test_owned_oci_export_load_and_compose_identity(tmp_path):
                 ),
                 flush=True,
             )
-        inspected = json.loads(run("docker", "image", "inspect", expected_id).stdout)[0]
-        assert inspected["Id"] == expected_id
-        image_id = expected_id
+        proof = attest(identity, source, payload, file_hash(tmp_path / "image.tar"), 120)
+        assert proof.runtime_identity.id == identity.manifest
+        assert proof.config == identity.config
+        print("Actual verified engine:", json.dumps(proof.engine.data()), flush=True)
+        image_id = proof.runtime_identity.id
         compose.write_text(
             json.dumps(
                 {
@@ -129,7 +134,7 @@ def test_owned_oci_export_load_and_compose_identity(tmp_path):
         if compose.exists():
             run("docker", "compose", "-p", owner, "-f", str(compose), "rm", "--force", "--stop")
         # Exact label ownership also cleans a load whose config-ID lookup fails.
-        for owned in (owner, "ww-release-f2725f986c30442689ac94df41b0b458"):
+        for owned in (owner,):
             candidates = run(
                 "docker",
                 "image",

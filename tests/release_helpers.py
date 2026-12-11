@@ -1,5 +1,6 @@
 """Small structurally valid OCI artifact for contract tests, not native execution proof."""
 
+import gzip
 import io
 import json
 import tarfile
@@ -8,10 +9,14 @@ from pathlib import Path
 
 from scripts.release_lib.bundle import Bundle, file_hash, schema_history, tree
 from scripts.release_lib.contracts import (
+    ADAPTER,
+    EngineObservation,
     Frontend,
     History,
+    ImageProof,
     Manifest,
     Payload,
+    RuntimeIdentity,
     Toolchain,
     Verification,
     canonical,
@@ -21,7 +26,7 @@ from scripts.release_lib.contracts import (
 SOURCE = "a" * 40
 
 
-def bundle(tmp_path: Path) -> Bundle:
+def bundle(tmp_path: Path, compressed: bool = False) -> Bundle:
     root = tmp_path / "bundle"
     (root / "frontend/assets").mkdir(parents=True)
     (root / "frontend/index.html").write_text(
@@ -56,13 +61,15 @@ def bundle(tmp_path: Path) -> Bundle:
         1,
         1,
         1,
+        ADAPTER,
     )
     layer = io.BytesIO()
     with tarfile.open(fileobj=layer, mode="w") as archive:
         member = tarfile.TarInfo("synthetic")
         member.size = 1
         archive.addfile(member, io.BytesIO(b"x"))
-    layer_bytes = layer.getvalue()
+    layer_uncompressed = layer.getvalue()
+    layer_bytes = gzip.compress(layer_uncompressed, mtime=0) if compressed else layer_uncompressed
     config = canonical(
         {
             "os": "linux",
@@ -71,21 +78,45 @@ def bundle(tmp_path: Path) -> Bundle:
                 "Labels": {
                     "org.opencontainers.image.revision": SOURCE,
                     "ww.release.payload": payload.identity,
+                    "ww.release.runtime-adapter": ADAPTER,
                 }
             },
-            "rootfs": {"type": "layers", "diff_ids": [digest(layer_bytes)]},
+            "rootfs": {"type": "layers", "diff_ids": [digest(layer_uncompressed)]},
         }
     )
     image = canonical(
         {
             "schemaVersion": 2,
             "mediaType": "application/vnd.oci.image.manifest.v1+json",
-            "config": {"digest": digest(config), "size": len(config)},
-            "layers": [{"digest": digest(layer_bytes), "size": len(layer_bytes)}],
+            "config": {
+                "digest": digest(config),
+                "size": len(config),
+                "mediaType": "application/vnd.oci.image.config.v1+json",
+            },
+            "layers": [
+                {
+                    "digest": digest(layer_bytes),
+                    "size": len(layer_bytes),
+                    "mediaType": (
+                        "application/vnd.oci.image.layer.v1.tar+gzip"
+                        if compressed
+                        else "application/vnd.oci.image.layer.v1.tar"
+                    ),
+                }
+            ],
         }
     )
     index_bytes = canonical(
-        {"schemaVersion": 2, "manifests": [{"digest": digest(image), "size": len(image)}]}
+        {
+            "schemaVersion": 2,
+            "manifests": [
+                {
+                    "digest": digest(image),
+                    "size": len(image),
+                    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+                }
+            ],
+        }
     )
     with tarfile.open(root / "backend.oci.tar", "w") as archive:
         for name, contents in [
@@ -110,12 +141,14 @@ def bundle(tmp_path: Path) -> Bundle:
         toolchain,
         file_hash(root / "backend.oci.tar"),
         (root / "backend.oci.tar").stat().st_size,
-        1,
+        len(layer_uncompressed),
         digest(image),
         digest(config),
         file_hash(root / "provenance/build.json"),
         "2026-12-11T12:00:00Z",
         digest(b"temporary"),
+        RuntimeIdentity(ADAPTER, digest(image)),
+        len(image),
     )
     manifest = replace(manifest, release=manifest.identity)
     (root / "manifest.json").write_bytes(canonical(manifest.data()))
@@ -140,4 +173,26 @@ def receipt(artifact: Bundle):
         "synthetic-owned",
         "2026-12-11T12:00:00Z",
         ("oci", "compose", "nginx", "schema", "roles", "recovery"),
+        m.runtime_identity,
+        ImageProof(
+            m.runtime_identity,
+            m.oci_manifest,
+            m.image_config,
+            m.archive,
+            SOURCE,
+            m.payload.identity,
+            m.toolchain.platform,
+            EngineObservation(
+                "29.10.1",
+                "1.52",
+                "1.44",
+                "synthetic",
+                "io.containerd.snapshotter.v1",
+                "linux",
+                "amd64",
+                True,
+            ),
+            digest(b"unit-readback"),
+            10240,
+        ),
     )

@@ -4,6 +4,7 @@ import json
 import os
 import re
 import subprocess
+import tarfile
 import uuid
 
 import pytest
@@ -57,9 +58,43 @@ def test_owned_oci_export_load_and_compose_identity(tmp_path):
         )
         identity = inspect_oci(tmp_path / "image.tar", "linux/amd64", payload, source)
         expected_id = identity.config
-        run("docker", "load", "--input", "image.tar")
+        loaded = run("docker", "load", "--input", "image.tar")
+        print("Owned OCI load stdout:", loaded.stdout, flush=True)
+        with tarfile.open(tmp_path / "image.tar") as archive:
+            print("Owned OCI index:", archive.extractfile("index.json").read().decode(), flush=True)
+        found = run(
+            "docker",
+            "image",
+            "ls",
+            "--all",
+            "--no-trunc",
+            "--quiet",
+            "--filter",
+            "label=ww.release.test=" + owner,
+        ).stdout.split()
+        for candidate in found[:4]:
+            value = json.loads(run("docker", "image", "inspect", candidate).stdout)[0]
+            print(
+                "Owned loaded metadata:",
+                json.dumps(
+                    {
+                        key: value.get(key)
+                        for key in (
+                            "Id",
+                            "Descriptor",
+                            "RepoTags",
+                            "RepoDigests",
+                            "Architecture",
+                            "Os",
+                            "RootFS",
+                        )
+                    }
+                ),
+                flush=True,
+            )
+        inspected = json.loads(run("docker", "image", "inspect", expected_id).stdout)[0]
+        assert inspected["Id"] == expected_id
         image_id = expected_id
-        assert json.loads(run("docker", "image", "inspect", image_id).stdout)[0]["Id"] == image_id
         compose.write_text(
             json.dumps(
                 {
@@ -93,7 +128,23 @@ def test_owned_oci_export_load_and_compose_identity(tmp_path):
     finally:
         if compose.exists():
             run("docker", "compose", "-p", owner, "-f", str(compose), "rm", "--force", "--stop")
-        if image_id is not None:
-            inspected = run("docker", "image", "inspect", image_id)
-            if json.loads(inspected.stdout)[0]["Config"]["Labels"].get("ww.release.test") == owner:
-                run("docker", "image", "rm", image_id)
+        # Exact label ownership also cleans a load whose config-ID lookup fails.
+        for owned in (owner, "ww-release-f2725f986c30442689ac94df41b0b458"):
+            candidates = run(
+                "docker",
+                "image",
+                "ls",
+                "--all",
+                "--no-trunc",
+                "--quiet",
+                "--filter",
+                "label=ww.release.test=" + owned,
+            ).stdout.split()
+            assert len(candidates) <= 4
+            for candidate in set(candidates):
+                value = json.loads(run("docker", "image", "inspect", candidate).stdout)[0]
+                labels = value["Config"]["Labels"]
+                assert labels.get("ww.release.test") == owned
+                assert labels.get("org.opencontainers.image.revision") == source
+                assert labels.get("ww.release.payload") == payload
+                run("docker", "image", "rm", candidate)

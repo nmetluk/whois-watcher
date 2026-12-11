@@ -18,6 +18,7 @@ import time
 import uuid
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from scripts.release_lib.bundle import Bundle
 from scripts.release_lib.contracts import ImageProof, canonical, require
@@ -26,6 +27,9 @@ from scripts.release_lib.runtime import attest
 from scripts.release_lib.sandbox_registry import Allocation, BaseImage, LoadedImage, reconcile, save
 from scripts.release_lib.state import Action, Run, Store
 from scripts.release_lib.transport import agent_hash
+
+if TYPE_CHECKING:
+    from scripts.release_lib.native import Native
 
 
 class OwnedSandbox:
@@ -215,6 +219,9 @@ class OwnedSandbox:
             "REDIS_HOST": "redis",
             "REDIS_PORT": "6379",
             "WHOIS_PROXY_ENABLED": "false",
+            "RIR2LOCALDB_ENABLED": "false",
+            "DNS_ENABLED": "false",
+            "WEBAPP_HEALTH_ENABLED": "false",
             "ENVIRONMENT": "development",
             "WEBHOOK_PORT": "8080",
         }
@@ -300,7 +307,80 @@ class OwnedSandbox:
         )
         self._capture(("nginx",))
 
-    def bootstrap(self):
+    def baseline_schema(self, adapter: Native) -> None:
+        """Existing baseline migrations only, on this NEW empty disposable PG.
+
+        No fake Plan/backup/healthy Current is constructed for initial adoption.
+        Real identified helpers use the same durable child barrier and migration
+        observer as shipping. No shipping downgrade operation is added.
+        """
+        from scripts.release_lib.runner import Runner
+
+        old = "20261210_whois_intents"
+        target = self.previous.manifest.payload.schema_head
+        require(old in self.previous.manifest.payload.predecessors, "compiled_schema_profile")
+        run_id = uuid.uuid4().hex
+        self.run_ids.add(run_id)
+        self._save()
+
+        def apply(operation: str, direction: str, head: str) -> None:
+            name = "ww-release-" + run_id + "-" + operation
+            args = [
+                *adapter.compose(self.previous),
+                "run",
+                "--name",
+                name,
+                "--no-deps",
+                "--no-tty",
+                "--pull",
+                "never",
+                "--label",
+                "ww.release.run=" + run_id,
+                "--entrypoint",
+                "python",
+            ]
+            for key in (
+                "WW_RELEASE_MANIFEST",
+                "WW_RELEASE_DIR",
+                "WW_RELEASE_ROLE",
+                "WW_RELEASE_ID",
+            ):
+                args += ["-e", key + "="]
+            Runner(adapter.store, run_id).execute(
+                [*args, "bot", "-m", "alembic", direction, head],
+                operation,
+                90,
+                container=name,
+            )
+            observed = json.loads(self.command(["docker", "inspect", name]))[0]
+            require(
+                not observed["State"]["Running"]
+                and observed["State"]["ExitCode"] == 0
+                and observed["Image"] == self.previous.manifest.runtime_identity.id
+                and observed["Config"]["Labels"].get("ww.release.run") == run_id,
+                "synthetic_migration_identity",
+            )
+
+        apply("baseline", "upgrade", old)
+        require(adapter.database().head == old, "synthetic_migration_head")
+
+        def interrupted() -> None:
+            apply("migration", "upgrade", target)
+            os._exit(73)
+
+        require(self._actor(interrupted) == 73, "synthetic_migration_ack_fixture")
+        journal = adapter.store.runs / (run_id + "-migration.child.json")
+        before = journal.read_bytes()
+        require(adapter.migration_observed(run_id, self.previous), "synthetic_migration_unknown")
+        require(journal.read_bytes() == before, "synthetic_migration_replayed")
+        apply("baseline_down", "downgrade", old)
+        require(adapter.database().head == old, "synthetic_roundtrip_head")
+        require(not adapter.migration_observed(run_id, self.previous), "synthetic_schema_guard")
+        apply("baseline_roundtrip", "upgrade", target)
+        require(adapter.migration_observed(run_id, self.previous), "synthetic_roundtrip_profile")
+        require(journal.read_bytes() == before, "synthetic_migration_replayed")
+
+    def bootstrap(self) -> Native:
         # Synthetic initial adoption is confined to this newly allocated target.
         from scripts.release_lib.compose import validate
         from scripts.release_lib.native import Native
@@ -320,24 +400,7 @@ class OwnedSandbox:
         shutil.copytree(self.previous.root / "frontend", self.root / "static", dirs_exist_ok=True)
         self._proxy()
         adapter = Native(self.profile(), store)
-        args = [
-            *adapter.compose(self.previous),
-            "run",
-            "--name",
-            self.project + "-bootstrap",
-            "--no-deps",
-            "--no-tty",
-            "--pull",
-            "never",
-            "--entrypoint",
-            "python",
-        ]
-        for key in ("WW_RELEASE_MANIFEST", "WW_RELEASE_DIR", "WW_RELEASE_ROLE", "WW_RELEASE_ID"):
-            args += ["-e", key + "="]
-        self.command(
-            [*args, "bot", "-m", "alembic", "upgrade", self.previous.manifest.payload.schema_head],
-            300,
-        )
+        self.baseline_schema(adapter)
         for roles in (("worker", "scheduler"), ("bot",)):
             self.command(
                 [

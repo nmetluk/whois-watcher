@@ -594,6 +594,34 @@ class Native:
         self._readiness(ROLES, bundle, 10, renew=False)
         return True
 
+    def migration_observed(self, run_id: str, bundle: Bundle) -> bool:
+        require(bool(re.fullmatch(r"[0-9a-f]{32}", run_id)), "run_id")
+        from scripts.release_lib.schema import PROFILE_DIGEST
+
+        evidence = False
+        for operation in ("migration", "schema"):
+            path = self.store.runs / (run_id + "-" + operation + ".child.json")
+            if path.exists():
+                from scripts.release_lib.contracts import load_json
+
+                child = Child.read(load_json(path))
+                require(child.container is not None, "migration_identity")
+                item = json.loads(readonly(["docker", "inspect", child.container]))[0]
+                require(
+                    item["Config"]["Labels"].get("ww.release.run") == run_id
+                    and item["Image"] == bundle.manifest.runtime_identity.id,
+                    "migration_identity",
+                )
+                evidence = evidence or (
+                    not item["State"]["Running"] and item["State"]["ExitCode"] == 0
+                )
+        value = self.metadata()
+        return (
+            evidence
+            and value["database"]["head"] == bundle.manifest.payload.schema_head
+            and digest(canonical(value["profile"])) == PROFILE_DIGEST
+        )
+
     def confirmed(self, action: Action, run: Run, bundle: Bundle) -> bool:
         require(observed_engine() == run.plan.engine, "unverified_engine")
         if action != "stage":
@@ -651,31 +679,7 @@ class Native:
         if action == "stop":
             return self._stopped()
         if action == "migrate":
-            from scripts.release_lib.schema import PROFILE_DIGEST
-
-            evidence = False
-            for operation in ("migration", "schema"):
-                path = self.store.runs / (run.id + "-" + operation + ".child.json")
-                if path.exists():
-                    from scripts.release_lib.contracts import load_json
-
-                    child = Child.read(load_json(path))
-                    require(child.container is not None, "migration_identity")
-                    item = json.loads(readonly(["docker", "inspect", child.container]))[0]
-                    require(
-                        item["Config"]["Labels"].get("ww.release.run") == run.id
-                        and item["Image"] == bundle.manifest.runtime_identity.id,
-                        "migration_identity",
-                    )
-                    evidence = evidence or (
-                        not item["State"]["Running"] and item["State"]["ExitCode"] == 0
-                    )
-            value = self.metadata()
-            return (
-                evidence
-                and value["database"]["head"] == bundle.manifest.payload.schema_head
-                and digest(canonical(value["profile"])) == PROFILE_DIGEST
-            )
+            return self.migration_observed(run.id, bundle)
         if action == "reset":
             path = self.store.runs / (run.id + "-reset.json")
             return (

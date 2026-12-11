@@ -179,3 +179,70 @@ async def test_stdlib_operational_repository_matches_async_profile_on_real_pg(re
         async with factory() as session:
             await session.execute(delete(WhoisCache).where(WhoisCache.domain == domain))
             await session.commit()
+
+
+async def test_migration_recovery_requires_named_exit_and_real_pg_head_profile(
+    real_db_session, tmp_path, monkeypatch
+):
+    import json
+    from unittest.mock import create_autospec
+
+    from scripts.release_lib import native
+    from scripts.release_lib.contracts import ReleaseError
+    from scripts.release_lib.state import Child, Store, atomic
+    from src.db.repositories.release_operational import PROFILE_QUERY
+    from tests.release_helpers import bundle
+    from tests.unit.test_release_portable import target
+
+    artifact = bundle(tmp_path)
+    store = Store(tmp_path / "private")
+    adapter = native.Native(target(tmp_path), store)
+    run = uuid4().hex
+    image = artifact.manifest.runtime_identity.id
+    item = {
+        "Config": {"Labels": {"ww.release.run": run}},
+        "Image": image,
+        "State": {"Running": False, "ExitCode": 0},
+    }
+    wire = create_autospec(native.readonly, side_effect=lambda *a, **k: json.dumps([item]).encode())
+    monkeypatch.setattr(native, "readonly", wire)
+
+    async def actual_metadata():
+        return {
+            "database": await ReleaseStatusRepository(real_db_session).database_identity(),
+            "profile": (await real_db_session.execute(text(PROFILE_QUERY))).scalar_one(),
+        }
+
+    metadata = create_autospec(adapter.metadata, return_value=await actual_metadata())
+    monkeypatch.setattr(adapter, "metadata", metadata)
+    # Genuine current head/catalog alone cannot prove a particular migration completed.
+    assert not adapter.migration_observed(run, artifact)
+    wire.assert_not_called()
+    child = Child("migration", 12345, "owned:1", "ww-release-" + run + "-migration", None)
+    path = store.runs / (run + "-migration.child.json")
+    atomic(path, child.data())
+    before = path.read_bytes()
+    assert adapter.migration_observed(run, artifact)
+    assert path.read_bytes() == before  # A lost observer acknowledgement is not replayed/written.
+    for key, value in (("Running", True), ("ExitCode", 1)):
+        item["State"][key] = value
+        assert not adapter.migration_observed(run, artifact)
+        item["State"].update(Running=False, ExitCode=0)
+        assert adapter.migration_observed(run, artifact)
+    for statement in (
+        "UPDATE alembic_version SET version_num='unexpected'",
+        "DROP INDEX ix_whois_intents_due",
+    ):
+        nested = await real_db_session.begin_nested()
+        try:
+            await real_db_session.execute(text(statement))
+            metadata.return_value = await actual_metadata()
+            assert not adapter.migration_observed(run, artifact)
+        finally:
+            await nested.rollback()
+        metadata.return_value = await actual_metadata()
+        assert adapter.migration_observed(run, artifact)
+    item["Image"] = artifact.manifest.image_config  # Config digest is not the runtime ID.
+    with pytest.raises(ReleaseError, match="migration_identity"):
+        adapter.migration_observed(run, artifact)
+    assert path.read_bytes() == before

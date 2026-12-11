@@ -6,7 +6,7 @@ and [Issue113](https://github.com/nmetluk/whois-watcher/issues/113) authorize on
 phase1. Prior0113/other checkout and foreign materials preserved. Frozen Python3.12
 uv sync and hooks installed before claim. CLI claim --owner codex created the
 expected branch task/0114-unified-release; claim8610726 committed/pushed.
-One draft PR for the entire task; no new parallel claim or agent delegation.
+One [draft PR114](https://github.com/nmetluk/whois-watcher/pull/114) for the entire task; no new parallel claim or agent delegation.
 
 ## Source inventory and recommended result
 
@@ -71,3 +71,16 @@ requires separate written scope approval in the same task/branch/PR; this propos
 is not task completion and must not be merged as done0114. Production remains a
 separate owner instruction plus fresh verified manual pg_dump; no self merge or
 following tasks, conditional143/147 unchanged.
+
+
+## Local publication checks
+
+Full all-files pre-commit hooks PASS (including unchanged source checks),
+handoff validate146 PASS, local relative link targets PASS, git diff --check PASS.
+ADR049 absence verified in current main and current open-PR decision patches;
+no reservation collision found. Allowed cumulative diff is exactly five files:
+release-design, decisions, this session, own task and CLI-generated INDEX.
+Product/scripts/config/workflows/locks/assets/tests/schema remain byte-identical
+to inspected main. Frozen environment installed only for existing hooks/CLI.
+The final docs head/automatic baseline run URLs/counts belong to the single
+canonical Issue113 gate comment; no proposed release protocol test was executed.

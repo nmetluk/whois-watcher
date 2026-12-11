@@ -9,7 +9,7 @@ depends_on: [TASK-0104, TASK-0113]
 branch: task/0114-unified-release
 owner: codex
 session: docs/sessions/2026-12-11_task-0114-release-design-phase1.md
-pr: ""
+pr: https://github.com/nmetluk/whois-watcher/pull/114
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/113
 ---

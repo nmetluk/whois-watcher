@@ -115,7 +115,7 @@ not a usable manifest or built artifact):
     "locks": {"uv.lock": "sha256:<hash>", "webapp/package-lock.json": "sha256:<hash>"},
     "toolchain": {"python": "3.12.x", "node": "22.x", "npm": "exact", "uv": "exact", "buildx": "exact", "platform": "linux/amd64", "baseImages": ["image@sha256:<resolved-digest>"]},
     "image": {"path": "backend.oci.tar", "bytes": 123456, "archiveSha256": "sha256:<hash>", "manifestDigest": "sha256:<oci-manifest>", "configDigest": "sha256:<image-config>"},
-    "schema": {"head": "20261211_freshness", "graphFingerprint": "sha256:<hash>", "acceptedFrom": ["20261210_whois_intents", "20261211_freshness"], "acceptedHistoryFingerprints": {"20261210_whois_intents": "sha256:<hash>", "20261211_freshness": "sha256:<hash>"}, "applicationCompatibleHeads": ["20261211_freshness"], "migrationMode": "transactional-expand"},
+    "schema": {"head": "20261211_freshness", "graphFingerprint": "sha256:<hash>", "acceptedFrom": ["20261210_whois_intents", "20261211_freshness"], "acceptedHistoryFingerprints": {"20261210_whois_intents": "sha256:<hash>", "20261211_freshness": "sha256:<hash>"}, "applicationCompatibleHeads": ["20261211_freshness"], "migrationMode": "transactional-expand", "postconditionProfile": "ww-intents1-freshness1"},
     "frontend": {"root": "frontend", "indexSha256": "sha256:<hash>", "files": [{"path": "assets/example.js", "bytes": 123, "sha256": "sha256:<hash>", "mime": "javascript"}]},
     "compatibility": {"apiFamily": "webapp-v1", "whoisIntentProtocol": 1, "freshnessWriter": 1, "freshnessReader": 1, "releaseProbe": 1, "retainedFrontendSetDigest": "sha256:<approved-set>", "retainedFrontends": [{"sourceSha": "<full-sha>", "indexSha256": "sha256:<hash>", "apiContract": "webapp-v1", "contractEvidence": "<approved-source-check-url>"}]}
   },
@@ -139,7 +139,12 @@ schema section also records each accepted predecessor's applied-history file
 fingerprint; all historical revision bytes must match its sealed previous
 manifest, not only alembic_version text. Missing history evidence blocks automatic
 apply. These are not numeric
-revision ordering or an unverified arbitrary CLI override. No arbitrary SQL,
+revision ordering or an unverified arbitrary CLI override. postconditionProfile is a closed compiled profile in the sealed source, not a
+SQL program from the manifest. For current S it checks alembic_version, both047
+tables/key constraints/indexes and the five048 nullable metadata columns/closed
+CHECKs through repository-owned metadata reads. It reads no user/cache payload.
+Changing required profiles requires reviewed source/tests and a new release.
+No arbitrary SQL,
 commands, hosts, .env, signatures pretending trusted provenance, user IDs/domains
 or secrets in the manifest. Hashes detect corruption; trusted approved SHA,
 artifact custody and operator approval are separate requirements, not code signing.

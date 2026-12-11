@@ -1,6 +1,8 @@
 # Per-subsystem freshness — TASK-0113, design gate
 
-**Status: proposed, phase1, 2026-12-11.** Inspected main
+**Status: accepted-design, 2026-12-11; implementation not yet accepted.**
+[Gate review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6290498508)
+and [phase2 authorization](https://github.com/nmetluk/whois-watcher/issues/111#issuecomment-7604818298). Inspected main
 `106344eeec3d3e5e8ffd62d68f1364f4b2933cee`.
 [Task](../handoff/tasks/TASK-0113-per-subsystem-freshness.md),
 [Issue111](https://github.com/nmetluk/whois-watcher/issues/111),
@@ -182,8 +184,9 @@ state/paging/late guards. Producer HTTP fixtures cover both DTO variants.
 - nextCheckAt is stored cache next_check_at, never recomputed on GET. Nonnull
   bootstrap due is allowed with never checked. A past date means due, not running.
 - Cache absent or placeholder with no attempt/success/error: never; optional
-  pending work is separate. Legacy contradictory/error metadata without result
-  code: unknown (safe error unknown_error if error/count present), retain known
+  pending work is separate. Clean legacy may be available/stale only when known success equals recorded
+  attempt and no last_error/fail_count; this is read-only, never code backfill.
+  Other nonempty legacy metadata without result code: unknown (safe error unknown_error if error/count present), retain known
   dates. Never infer no_https by inspecting legacy message text.
 - v1 ok: available, or stale if stored next <= server read time. Failure code:
   stale if lastSuccess exists, otherwise failed. Partial: partial with last-good
@@ -435,3 +438,14 @@ Approve or amend this single recommended package before phase2:
 
 Until explicit written approval in Issue/task: claimed/draft/proposed, no
 product/schema changes, no submit/in_review/done and no next task.
+
+## Phase2 binding refinements
+
+Code-null clean legacy available/stale requires success==recorded attempt and
+no diagnostic failure evidence. Ambiguous nonempty rows are unknown, empty
+observations never; unknown_error only with diagnostic failure evidence. Invalid
+or contradictory v1 times are unknown, never healthy. Known valid dates remain;
+no chronological CHECK across clocks. Clock metadata does not change scheduler
+or last_changed calculations. All shaping callers including dashboard/top5 use
+at most one added indexed own-intent read per page/detail. Source implementation
+is authorized by the gate; this design is not accepted implementation.

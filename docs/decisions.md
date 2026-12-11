@@ -2125,8 +2125,11 @@ PR draft, product/schema/tests/config/scripts/locks/workflows не меняют�
 
 ## 048. Per-subsystem freshness (TASK-0113)
 
-**Status: proposed, 2026-12-11.** Phase1 architecture gate only;
-not accepted-design and not permission to implement/migrate/deploy.
+**Status: accepted-design, 2026-12-11.**
+[Gate review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6290498508)
+approves phase2 implementation/dev-CI migration, not production or acceptance
+of implementation. Legacy classification/time/query refinements in the design
+and canonical task are binding.
 [Task](../handoff/tasks/TASK-0113-per-subsystem-freshness.md),
 [Issue111](https://github.com/nmetluk/whois-watcher/issues/111),
 [concrete design](freshness-design.md). Inspected main

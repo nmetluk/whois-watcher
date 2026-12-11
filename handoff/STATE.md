@@ -9,6 +9,20 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
+## Executor Q114-11 — narrow consumer import question (2026-12-12)
+
+[Source/evidence/proposal](../docs/sessions/2026-12-12_task-0114-continuity-import-question.md).
+Native150329132131 at9bc9ca2:1failed/4passed2554.97s; existing30s continuity
+consume exec expires before consume_ready. First lost-static ack rollback/strict
+no-store smoke and second lost-schema ack recovery/resume ACTIVE/roles/continuity
+snapshot reached; receipt/actual stale consumer still unverified. NOT45min work
+timeout. Backend2594/7 and frontend417 green; no full native acceptance.
+Requested product touch outside Q9 exact list: move SAME check_domain import
+inside check_domain_intent AFTER successful SQL Receipt claim, preserving all
+protocol/policy/limits. NOT implemented pending precise architect decision.
+Same claimed/draft PR114, no submit/validated SHA/merge/done/deploy/next task.
+Historical db6a UNKNOWN unchanged. Q10 approved50/45 and other guards retained.
+
 ## Q114-10 — CI-only window hard50/work45 approved (2026-12-12)
 
 - [Question](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7635366693),

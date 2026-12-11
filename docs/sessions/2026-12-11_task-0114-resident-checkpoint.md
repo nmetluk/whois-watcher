@@ -157,3 +157,15 @@ timer/cleanup components passed66(3.12)/14(3.11). This is component/source evide
 not an already-green f9f/later full CI. Native uses BOTH genuine revised sources,
 unchanged complete matrix/quotas/smoke; normal full current-head CI will verify
 the new50/45 window as well. Claim/draft remains until ALL code gates succeed.
+
+## Current exact-head native outcome and Q114-11 — 2026-12-12
+
+[Detailed evidence/question](2026-12-12_task-0114-continuity-import-question.md).
+Current9bc backend2594/7 and frontend417/lint0/types/build/icons green. Native
+repeat150329132131:1failed/4passed2554.97s, existing30s continuity consume cold
+import timeout; first rollback/strict no-store smoke and second ACTIVE/roles/SQL
+snapshot reached, post-restart receipt/stale consumer NOT reached. Not45min
+controller timeout;4owned pidfd descendant exits/normal cleanup before hard50.
+Request narrow consumer lazy import AFTER SQL receipt guard, outside existing
+Q9 touch list; source NOT changed pending architect decision. Same claimed/draft,
+no submit/validated SHA. Historical db6a UNKNOWN remains separate.

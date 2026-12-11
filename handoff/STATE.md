@@ -9,6 +9,26 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
+## Q114-04 — bounded CI window approved, C1 cleanup finding (2026-12-11)
+
+- [Request](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7614753411)
+  и [report](../docs/sessions/2026-12-11_architect-q114-04-ci-window.md).
+  Actual71895e9/job149836284782: app export done, app/profile FAILED12m54s,
+  next tiny consumed old15min window. Это не success. Diagnostic1e77539/-x
+  остаётся на20/15 до решения; первичный defect исправляется независимо.
+- Одобрены ровно timeout values Release contract40min hard/controller35min,
+  без других job/resource/operation deadline/guard изменений. Nominal5min gap
+  не гарантирует actual5min после setup; observed timestamps/controlled cleanup
+  до hard limit обязательны. До полного real native/final CI нет acceptance.
+- Независимый spot-check source1e77539 нашёл C1 P2 historical network cleanup
+  heuristic. [Review6295570289](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6295570289).
+  Pure autospec-mock: missing events+unknown UUID/time/name/version network без
+  own identity evidence всё равно вызывает removal helper. Реальных Docker/
+  удалений reviewer не выполнял. Exact known-own record обязателен; без него
+  automatic repair отключить, UNKNOWN/report, не угадывать. Meaningful positive/
+  negative guard regression до acceptance. Это existing-boundary fix в той же
+  task/branch/draft PR114, не новая cleanup permission или complete code review.
+
 ## Q114-03 — явный OCI runtime identity adapter approved (2026-12-11)
 
 - [Proposal](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7609941396),

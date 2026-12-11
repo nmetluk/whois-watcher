@@ -267,6 +267,57 @@ Unreleased format1 получает закрытый adapter **docker-containerd
 его работоспособность. Draft/claimed до code CI; затем ready/CLI submit→status
 commit→final-SHA CI→review. Merge/done только архитектором. [Отчёт/primary sources](../../docs/sessions/2026-12-11_architect-q114-03-runtime-identity.md).
 
+### Q114-04 — approved CI-only timing window; cleanup finding C1
+
+[Request/evidence](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7614753411)
+одобрен 2026-12-11: **только Release contract job hard40min и controller
+work_budget default35min** вместо20/15. Два изменения значений:
+.github/workflows/ci.yml release-contract.timeout-minutes20→40;
+scripts/ci_release.py work_budget default15*60→35*60. Соответствующие docs/
+comments обновить, другие jobs/timeouts/runner/resources/pins неизменны.
+
+Actual71895e9/job149836284782: app export завершён, первый app/profile FAILED
+после12m54s; затем diagnostic window поглотил tiny test/internal deadline.
+Это не success; неизвестный первый defect требуется отдельно диагностировать/
+исправить. Fail-fast1e77539 с прежними20/15 не отменять ради новой window и
+сохранить -x/полный traceback при последующих запусках. Положительные two sealed
+app bundles/rollback/recovery/047/048 controls не заменять mocks/skip/xfail.
+
+35min controller budget включает plugin bootstrap/downloads/builder/test work,
+не только pytest. Разность40−35=5min — **номинальный** reserve, setup job до
+controller тоже занимает время: не обещать фактический минимум5мин без учёта
+setup. В финальном native evidence показать timestamps setup/work/signal/cleanup/
+exit и завершение controlled cleanup до hard limit. Не менять signal/restore/
+namespace/pidfd/RUNNER_TRACKING_ID/outer guardian и не создавать новую deadline
+архитектуру или скрыто увеличивать значения в рамках этого разрешения. Если
+фактический reserve недостаточен — precise evidence до дальнейшего расширения.
+Hard-crash/finally limitation остаётся честной, не zero-leak guarantee приSIGKILL.
+
+Не увеличивать per-operation build/transfer/backup/migration/smoke/readback/
+stdout/stderr/member caps, download120s/byte caps, resource2CPU/6GiB/tasks policy.
+Не persist cache/volumes между jobs, не другая routing/fork/permissions/concurrency/
+snapshotter/driver/daemon/provisioner/credentials/production. Existing bounded
+0.03s timeout/cancellation/cleanup tests сохранить; не YAML mirror вместоbehavior.
+Native/full code/final CI должны реально пройти до acceptance.
+
+**Отдельный existing-boundary finding C1 (P2)**:
+[pinned review6295570289](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6295570289)
+head1e77539, scripts/ci_release_cleanup.py:193. Historical fallback без Docker
+events выбирает network по timestamp/name pattern/Compose version и cardinality1,
+не имея exact known own UUID/resource record. Pure autospec-mock case с unknown
+ww-release-ffff… network и одними стандартными Compose labels вызывает removal
+helper. Reviewer реальных Docker действий/удалений не выполнял.
+
+Это не ownership proof. Убрать automatic heuristic discovery/removal; без exact
+persisted own identity evidence оставить/report UNKNOWN, не угадывать владельца.
+Current exact-owned cleanup сохранить. Перед следующим таким automatic repair
+требуется исправление и meaningful negative unknown/foreign/time-name-matching
+cases без rm + positive exact known-own record, sensitive guard regression.
+Не расширять one-off cleanup permission, не global scan/prune/force/прочие ресурсы.
+Это обязательный существующий Q1–Q3 cleanup-only-own guard, а не новое разрешение
+Q4 на удаление старых сетей. Остальные phase2 defect fixes продолжаются отдельно.
+[Отчёт](../../docs/sessions/2026-12-11_architect-q114-04-ci-window.md).
+
 ### Проверки и передача
 
 Выполнить design§8 с positive controls/точными причинами отказа: source export/

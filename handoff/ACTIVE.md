@@ -91,6 +91,19 @@ job/TTL/resource/routing guards прежние; nominal5min не minimum. Actual
 public_auth failure отдельный owned no-store fixture defect, source fix in scope.
 Full BOTH lost-ack/recovery/rollback/047/048/native matrix обязателен, no acceptance.
 
+Q114-11: approved ONLY whois_intents.py same check_domain import moved AFTER
+non-None Receipt guard, before exact existing await. UUID/epoch/SQL claim/commit/
+receipt/CAS/parent_busy/exceptions/registry неизменны. Fresh import + actual valid/
+stale PG/ARQ controls/mutation; fixture сохраняет реальный publisher и stale6 vs
+seed7, не negative early-return. Consume30s/nested20s/current50-45/caps прежние.
+First rollback и second cutover достигнуты, final receipt/stale proof ещё нет.
+
+Q114-11 cancellation addendum:253d75f/docs CI48890673056 cancelled AFTER Owned
+start, final cleanup receipt отсутствует → UNKNOWN отдельно от db6a. Before next
+heavy: bounded actual entry/signal/owned cleanup regressions; narrow CI-only
+SIGINT+SIGTERM/restore/reentrancy fix allowed в task bounds, не новые timers/
+resources/repair permissions. No more docs-only active-cancel loops/skip CI.
+
 ## Очередь и границы
 
 Текущая только0114 phase2. Conditional143/147 open/unassigned;0127/0128 и

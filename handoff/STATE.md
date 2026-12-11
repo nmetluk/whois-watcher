@@ -9,6 +9,43 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
+## Cancellation addendum253d75f — отдельный UNKNOWN (2026-12-12)
+
+- [Addendum](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7637370828),
+  docs CI48890673056/native150356061587 cancelled after Owned start. Work
+  22:38:12.740871UTC/4child tests passed/cancel22:39:22.424319/orphan termination
+  22:39:24/jobcomplete22:39:27; final controller cleanup/exit/pidfd receipt нет.
+  253d75f UNKNOWN отдельно от db6a, не leak/absence/success. Natural9bc cleanup
+  не закрывает ни один из этих cancellation outcomes;4tests не4pidfd exits.
+- Root independently repeated2fresh Python3.12.13 actual main/work_budget +plugin
+  sentinel before external work: inherited SIGINT ignored remains ignored,
+  SIGTERM callable, SIGUSR1 restored. Source gap, not actual runner-cause proof.
+- Before next heavy source/actual signal/owned-child controls; narrow CI-only
+  explicit SIGINT+SIGTERM existing cleanup path/previous handler restore/
+  repeat-cancel robustness allowed, no new process/deadline/resource/repair scope.
+  Actual entry chain component proof required, GitHub cancellation not certified.
+  No more docs-only active-cancel loops/skip gates; UNKNOWN history retained.
+  Full native/receipt review pending. Same claim/draft PR114, no merge/deploy.
+
+## Q114-11 — localized intent consumer import approved (2026-12-12)
+
+- [Question](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7637286893),
+  actual9bc9ca2/native150329132131:1failed/4passed2554.97s,30s consume exec timed
+  out at consume_imports, no consume_ready, NOT45min controller timeout. Remote
+  exec-death/sole-cause not proved. First lost-static ack/ROLLED_BACK/strict no-store/
+  old roles+SQL snapshot and second lost-schema ack/recover/resume ACTIVE/no repeated
+  schema child/all role+SQL snapshot assertions passed before consume. Final
+  receipt/post-restart completion/stale-delivery proof/verification not reached.
+- Approved product touch ONLY src/tasks/whois_intents.py: SAME check_domain import
+  deferred AFTER non-None Receipt guard, before original awaited call. Validation/
+  session/SQL/receipt/CAS/parent_busy/registry/publisher unchanged. Meaningful fresh
+  import guard+actual positive Receipt/valid stale PG/ARQ controls and mutation;
+  preserve native seed7/stale6 real consumer/SQL snapshot, no fake/early-return fix.
+- [Архитекторский отчёт](../docs/sessions/2026-12-12_architect-q114-11-consumer-import.md).
+  Current50/45/consume30s/nested20s/per-operation/probe/CPU/helper bounds unchanged.
+  Source/components/genuine pair/full native/code/final CI/review pending, not
+  accepted implementation/submit/done/merge/deploy/next task. db6a UNKNOWN separate.
+
 ## Q114-10 — CI-only window hard50/work45 approved (2026-12-12)
 
 - [Question](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7635366693),

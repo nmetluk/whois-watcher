@@ -782,6 +782,112 @@ Bindings остаются:
 
 [Архитекторский отчёт](../../docs/sessions/2026-12-12_architect-q114-10-ci-window.md).
 
+### Q114-11 — approved localized intent consumer import (2026-12-12)
+
+[Question](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7637286893),
+[published proposal](https://github.com/nmetluk/whois-watcher/blob/253d75f56a0a49942ab7f0d8945950205db1f2c8/docs/sessions/2026-12-12_task-0114-continuity-import-question.md).
+Одобрен ONE localized product touch сверх Q9: в src/tasks/whois_intents.py убрать
+module-scope `from src.tasks.check_domain import check_domain` и импортировать
+ТУ ЖЕ функцию внутри check_domain_intent ПОСЛЕ существующего receipt-is-None
+return, непосредственно перед прежним `await check_domain(ctx, receipt.domain,
+receipt=receipt)`. Это не general cold-import cleanup/protocol/resource change.
+
+1. Existing UUID/epoch validation, real get_session/claim_processing/commit boundary,
+   exact ctx/domain/Receipt object, awaited check_domain и последующий parent_busy
+   остаются прежними. None receipt не lookup; valid receipt вызывает original
+   function. Никаких новых catch/skip/fallback/rollback/retry/return-on-import-error;
+   exception/cancellation propagate, parent_busy только после normal return.
+   No schema/receipt/CAS/lease/publisher/reconcile/queue/job/cron/delivery changes.
+2. WorkerSettings по-прежнему независимо импортирует/регистрирует check_domain
+   и check_domain_intent. Не lazy registry/stub/новый entrypoint/prewarm/cache или
+   диагностический RPC. No repository/session/export/Any cleanup/другие imports/
+   settings/dependencies/auth/rate/product API changes. Только нужные mechanical
+   caller/patch-target adjustments и meaningful tests/docs в той же task/branch.
+3. Fresh-process import guard: actual consumer import + invalid/no-SQL path и
+   valid-nonnegative stale receipt→None path без unused lookup graph. Никакого
+   предварительного consumer/check_domain/WorkerSettings import в этом process,
+   иначе sentinel не доказывает deferred import. Targeted restoration ONLY eager
+   import должна дать red именно на запрещённом check_domain/lookup import, не
+   unrelated Settings/SQL/fixture failure; исходник восстановить перед publish.
+4. Positive controls с реальным typed Receipt и spec/autospec original callable:
+   exact ctx/receipt.domain/receipt identity/await, None no lookup/parent_busy,
+   parent-busy normal path и exception/cancellation behavior. Grep все imports/
+   callers/patch targets, не голый Mock/новый fake module вместо actual import.
+   Сохранить реальные PostgreSQL new-session + ARQ/claim/receipt/parent nonce/CAS/
+   first-failure/stale epoch regressions и actual check_domain integration paths.
+5. Native continuity сохраняет настоящий publish_one/registered worker completion/
+   SQL receipt+WHOIS/freshness cache checks и настоящий check_domain_intent для
+   stale delivery. Current seeded epoch7→stale6 nonnegative; не менять на negative
+   invalid early-return/несуществующий ID, не удалить SQL guard/snapshot assertions
+   ради быстрого success. Same existing30s whole consume exec и nested20s completion
+   wait; последний consume_imports не доказывает причинность/будущий успех.
+6. Source/components до heavy; BOTH genuine revised A/B contain consumer change,
+   full unchanged native OCI/Compose/Nginx/schema/047/048/BOTH lost-ack/recover/
+   rollback/role/strict smoke/continuity/actualcaps/cold-chart/receipt verification.
+   Final receipt/stale consumer proof ещё должны реально пройти. Q10 hard50/work45,
+   all operation/probe/HTTP/TTL/job budgets, CPU0.40 runtime/0.25 helpers и прочие
+   guards прежние. No new timeout/resources/direct extra FULL diagnostics/cache/
+   prewarm/test-only consumer/product source replacement mount.
+
+#### Отдельный cancellation addendum253d75f — before-native gate
+
+[Actual addendum](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7637370828):
+CI48890673056/native150356061587 cancelled AFTER Owned step start. Work
+22:38:12.740871UTC,4child-ownership tests PASS, cancel22:39:22.424319,
+post-job/orphan termination22:39:24/jobcomplete22:39:27. НЕТ final cleanup/exit/
+pidfd receipt. **253d75f cancellation cleanup UNKNOWN отдельно от db6a UNKNOWN**;
+не confirmed leak/absence/success. Четыре passed tests не четыре exited descendants.
+
+Разрешены bounded ordinary source/signal-ownership analysis и narrow CI-only entry
+fix в scripts/ci_release.py/необходимых existing owned-control helpers/tests:
+
+- Явно обработать SIGINT и SIGTERM через прежний cancellation/owned cleanup path,
+  не полагаться на inherited SIGINT/default KeyboardInterrupt. Restore previous
+  handlers on all exits, сохранить work-budget SIGUSR1 restore/0.03s behavior.
+  Narrow reentrancy-safe cleanup при staged/repeated cancellation допустим;
+  не suppress cancellation as success/replay/detach surviving work/clear tracking.
+- Fresh isolated process controls default AND inherited SIG_IGN/custom disposition,
+  actual SIGINT/SIGTERM delivery while owned child live, deadline/cancel/finally/
+  repeat signal during cleanup, restoration/exit evidence. Actual entry/cleanup
+  logic, not test of a replacement handler only. Boundary doubles допустимы для
+  bootstrap/external Docker/build/pytest payload, не для omission real entry flow.
+  Проверить relevant shell/uv/Python entry chain в tiny bounded local fixture,
+  no actual native build/new remote cancel experiment/resource exhaustion.
+- Exact child PID/start/pidfd/namespace/registered resource identity; existing
+  wait/escalation/guardian/50-45 deadlines/resources/RUNNER_TRACKING_ID неизменны.
+  Никаких broad scan/name-time guesses/adoption/prune/new repair permissions,
+  runner/systemd/daemon changes/if:always cancellation bypass/orphan hiding/
+  removal of tracking marker. No process group/foreign kill по unbound identity.
+- До следующего heavy native: source/components с actual signal/ownership positive
+  +targeted red→green/mutations должны пройти; конкретный вывод/limitations в
+  session+Issue. Прототип/code fix внутри этих bounds не требует нового scope
+  gate, но и не объявляется доказательством actual GitHub cleanup. За пределами
+  этих изменений/при необходимости нового runtime/process/platform/deadline —
+  exact question до реализации. No deliberate active heavy cancellation rerun.
+- Не продолжать docs-only push/active-cancel loops. Где existing gates допускают,
+  подготовить local genuine A(code)/B(docs) и push together; не skip-ci/filter/
+  weaken mandatory checks. Уже started/uncertain native не отменять только ради
+  redundant docs: дать bounded run завершиться. Queued intent не гарантирует,
+  что Owned step не стартовал в race; outcome по actual steps/logs, не intent.
+
+Source exposes SIGTERM-only main handler, pytest start_new_session=True. Architect
+independent2fresh Python3.12.13 controls с real main/work_budget и plugin sentinel
+BEFORE external work подтвердили default/IGN inheritance и SIGUSR1 restore. Это
+source-entry gap, НЕ actual inherited disposition/runner causal proof/full fix.
+GitHub documented step cancellation starts with SIGINT then SIGTERM then tree
+kill; actual delivery chain here не измерена. SIGKILL/finally limitation и unknown
+outcomes сохраняются; не обещать minimum cleanup grace/zero leaks.
+
+Actual9bc9ca2/native150329132131:1failed/4passed2554.97s, existing30s cold exec
+consume timed out before consume_ready, NOT45min work timeout. Earlier static
+lost-ack rollback/strict no-store/old role+SQL snapshot and schema lost-ack recover/
+resume ACTIVE/no repeated child/all role+SQL snapshot passed before failed consume;
+whole release/native/receipt not accepted. No sole CPU/OOM/network cause or remote
+exec-death claim. Historical db6a UNKNOWN remains separate. Routine in-scope
+mechanics без нового gate; следующий material departure требует exact evidence.
+Same claim/draft PR114; full codeCI→ready/CLI submit→status→final-SHA CI→review,
+не self-merge/done/deploy/production/следующая задача. [Отчёт](../../docs/sessions/2026-12-12_architect-q114-11-consumer-import.md).
+
 ### Проверки и передача
 
 Выполнить design§8 с positive controls/точными причинами отказа: source export/

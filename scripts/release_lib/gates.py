@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-import subprocess
+import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -15,6 +15,7 @@ from scripts.release_lib.contracts import (
     Verification,
     digest,
     require,
+    source_sha,
     timestamp,
 )
 
@@ -29,16 +30,17 @@ CORE_CHECKS = (
 
 class SourceGate:
     def api(self, path: str) -> object:
-        result = subprocess.run(
-            ["gh", "api", f"repos/{REPOSITORY}/{path}"],
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=30,
+        request = urllib.request.Request(
+            "https://api.github.com/repos/" + REPOSITORY + "/" + path,
+            headers={"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"},
         )
-        return json.loads(result.stdout)
+        with urllib.request.urlopen(request, timeout=30) as response:
+            raw = response.read(16 * 1024**2 + 1)
+        require(len(raw) <= 16 * 1024**2, "source_api_cap")
+        return json.loads(raw)
 
     def shipping(self, source: str) -> None:
+        source_sha(source)
         compare = self.api(f"compare/{source}...main")
         require(
             isinstance(compare, dict) and compare.get("status") in ("ahead", "identical"),
@@ -67,6 +69,8 @@ class SourceGate:
                 name = check["name"]
                 require(
                     check.get("head_sha") == source
+                    and isinstance(check.get("app"), dict)
+                    and check["app"].get("slug") == "github-actions"
                     and (
                         isinstance(check.get("id"), int) and not isinstance(check.get("id"), bool)
                     ),

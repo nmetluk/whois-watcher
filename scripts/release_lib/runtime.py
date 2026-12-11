@@ -114,7 +114,14 @@ def command(args: list[str]) -> object:
 
 def engine() -> EngineObservation:
     version = command(["docker", "version", "--format", "{{json .Server}}"])
-    info = command(["docker", "info", "--format", "{{json .}}"])
+    info = command(
+        [
+            "docker",
+            "info",
+            "--format",
+            '{"DriverStatus":{{json .DriverStatus}},"SecurityOptions":{{json .SecurityOptions}}}',
+        ]
+    )
     require(isinstance(version, dict) and isinstance(info, dict), "engine_provenance")
     status = info.get("DriverStatus")
     require(

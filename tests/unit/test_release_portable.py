@@ -1,0 +1,231 @@
+"""Real source export, sealed binary framing and static cutover controls."""
+
+import io
+import json
+import shutil
+import subprocess
+from dataclasses import replace
+from pathlib import Path
+from unittest.mock import create_autospec
+
+import pytest
+
+from scripts.release import parser
+from scripts.release_lib.build import export
+from scripts.release_lib.contracts import ReleaseError, canonical, digest
+from scripts.release_lib.native import Native
+from scripts.release_lib.preflight import disk
+from scripts.release_lib.profile import Target
+from scripts.release_lib.state import Store
+from scripts.release_lib.transport import Planning, Request, argv, receive, send
+from tests.release_helpers import SOURCE, bundle, receipt
+
+
+def target(tmp_path):
+    return Target(
+        1,
+        "owned",
+        str(tmp_path / "private"),
+        str(tmp_path / "compose.json"),
+        "owned",
+        str(tmp_path / "static"),
+        str(tmp_path / "gate/closed"),
+        str(tmp_path / "nginx.conf"),
+        None,
+        "http://127.0.0.1:12001",
+        "http://127.0.0.1:12002",
+        str(tmp_path),
+        "postgres",
+        SOURCE,
+        digest(b"agent"),
+        "operator@example.invalid",
+        "/private/agent/scripts/release_agent.py",
+    )
+
+
+def test_actual_git_export_clean_exact_bytes_and_dirty_symlink_lfs_rejection(tmp_path):
+    root = tmp_path / "git"
+    root.mkdir()
+
+    def git(*args):
+        return subprocess.run(
+            ["git", *args], cwd=root, check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    git("init", "--quiet")
+    git("config", "user.name", "Synthetic test")
+    git("config", "user.email", "test@example.invalid")
+    (root / "file.txt").write_bytes(b"exact\r\nsource\n")
+    git("add", ".")
+    git("commit", "-qm", "owned fixture")
+    source = git("rev-parse", "HEAD")
+    export(root, source, tmp_path / "export")
+    assert (tmp_path / "export/file.txt").read_bytes() == b"exact\r\nsource\n"
+    (root / "untracked").write_text("must not leak")
+    with pytest.raises(ReleaseError, match="dirty_source"):
+        export(root, source, tmp_path / "dirty")
+    (root / "untracked").unlink()
+    (root / "link").symlink_to("file.txt")
+    git("add", ".")
+    git("commit", "-qm", "unsafe fixture")
+    with pytest.raises(ReleaseError, match="source_member"):
+        export(root, git("rev-parse", "HEAD"), tmp_path / "link-output")
+    git("rm", "link")
+    (root / "pointer").write_text(
+        "version https://git-lfs.github.com/spec/v1\noid sha256:synthetic\n"
+    )
+    git("add", ".")
+    git("commit", "-qm", "lfs fixture")
+    with pytest.raises(ReleaseError, match="source_lfs"):
+        export(root, git("rev-parse", "HEAD"), tmp_path / "lfs-output")
+
+
+def test_actual_binary_transport_roundtrip_and_truncated_corrupt_path_controls(tmp_path):
+    artifact = bundle(tmp_path)
+    raw = io.BytesIO()
+    send(artifact, raw)
+    data = raw.getvalue()
+    restored = receive(io.BytesIO(data), artifact.manifest, tmp_path / "received")
+    assert restored.manifest == artifact.manifest
+    with pytest.raises(ReleaseError, match="transport_truncated"):
+        receive(io.BytesIO(data[:-1]), artifact.manifest, tmp_path / "truncated")
+    header, body = data.split(b"\n", 1)
+    changed = json.loads(header)
+    changed["files"][0][0] = "../escape"
+    with pytest.raises(ReleaseError, match="transport_inventory"):
+        receive(
+            io.BytesIO(canonical(changed) + b"\n" + body), artifact.manifest, tmp_path / "unsafe"
+        )
+    assert not (tmp_path / "unsafe").exists()
+    changed = bytearray(body)
+    changed[-1] ^= 1
+    with pytest.raises(ReleaseError, match="transport_hash"):
+        receive(io.BytesIO(header + b"\n" + changed), artifact.manifest, tmp_path / "corrupt")
+
+
+def test_closed_request_and_ssh_argv_preserve_linux_paths_on_portable_control(tmp_path):
+    artifact = bundle(tmp_path)
+    profile = target(tmp_path)
+    profile.validate()
+    request = Request(1, "plan", profile, Planning(artifact.manifest, receipt(artifact)))
+    assert Request.read(json.loads(canonical(request.data()))) == request
+    wrong = replace(request, operation="apply")
+    with pytest.raises(ReleaseError, match="operation_body"):
+        Request.read(json.loads(canonical(wrong.data())))
+    values = argv(profile, tmp_path)
+    assert values[-2:] == [
+        "operator@example.invalid",
+        "python3 /private/agent/scripts/release_agent.py",
+    ]
+    assert "StrictHostKeyChecking=yes" in values and "BatchMode=yes" in values
+    for url in (
+        "http://127.0.0.1:12@outside.invalid",
+        "http://127.0.0.1:12/?bypass=1",
+        "https://outside.invalid",
+    ):
+        with pytest.raises(ReleaseError, match="probe_loopback_only"):
+            replace(profile, private_url=url).validate()
+
+
+def test_no_shipping_gate_bypass_flags(capsys):
+    for flag in ("--skip-ci", "--force", "--test-mode"):
+        with pytest.raises(SystemExit) as exc:
+            parser().parse_args(["apply", flag])
+        assert exc.value.code == 2
+    capsys.readouterr()
+
+
+def test_device_grouped_space_gate_and_static_collision_preserve_old_entry(tmp_path, monkeypatch):
+    artifact = bundle(tmp_path)
+    usage_type = type(shutil.disk_usage(tmp_path))
+    usage = create_autospec(
+        shutil.disk_usage, return_value=usage_type(100 * 1024**3, 0, 100 * 1024**3)
+    )
+    monkeypatch.setattr(shutil, "disk_usage", usage)
+    disk(artifact, (tmp_path,) * 4)
+    assert usage.call_count == 1  # one device; sizes are added before checking
+    usage.return_value = usage_type(1024, 1024, 0)
+    with pytest.raises(ReleaseError, match="space_insufficient"):
+        disk(artifact, (tmp_path,) * 4)
+    profile = target(tmp_path)
+    static = Path(profile.static)
+    (static / "assets").mkdir(parents=True)
+    (static / "index.html").write_text("old entry")
+    (static / "assets/old.js").write_text("retained")
+    native = Native(profile, Store(Path(profile.state)))
+    native._assets(artifact, activate=False)
+    assert (static / "index.html").read_text() == "old entry"
+    native._assets(artifact, activate=True)
+    assert (static / "index.html").read_bytes() == (
+        artifact.root / "frontend/index.html"
+    ).read_bytes()
+    assert (static / "assets/old.js").read_text() == "retained"
+    (static / "assets/app.js").write_text("conflict")
+    before = (static / "index.html").read_bytes()
+    with pytest.raises(ReleaseError, match="static_collision"):
+        native._assets(artifact, activate=True)
+    assert (static / "index.html").read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "writers_stopped,gate_closed,live_cleared",
+    [(False, True, True), (True, False, True), (True, True, False), (True, True, True)],
+)
+def test_reset_requires_live_stopped_writer_postcondition(
+    tmp_path, monkeypatch, writers_stopped, gate_closed, live_cleared
+):
+    from scripts.release_lib import native
+    from scripts.release_lib.state import atomic
+    from tests.unit.test_release_state import controls
+
+    artifact, store, plan, evidence, snapshot, ops, source = controls(tmp_path, monkeypatch)
+    from scripts.release_lib.engine import Engine
+
+    run = Engine(store, ops, source).begin(plan, evidence, snapshot, artifact)
+    run = replace(run, reset_required=True)
+    profile = target(tmp_path)
+    gate = Path(profile.gate)
+    gate.parent.mkdir()
+    if gate_closed:
+        gate.write_bytes(b"")
+    adapter = Native(profile, store)
+    monkeypatch.setattr(
+        native, "observed_engine", create_autospec(native.observed_engine, return_value=plan.engine)
+    )
+    monkeypatch.setattr(
+        adapter, "data_unchanged", create_autospec(adapter.data_unchanged, return_value=True)
+    )
+    monkeypatch.setattr(
+        adapter, "_stopped", create_autospec(adapter._stopped, return_value=writers_stopped)
+    )
+    # The receipt is genuine-looking but cannot prove the current database state.
+    atomic(store.runs / (run.id + "-reset.json"), {"cleared": True})
+    # This read is repository-owned and performs no helper/container mutation.
+    monkeypatch.setattr(
+        adapter,
+        "freshness_cleared",
+        create_autospec(adapter.freshness_cleared, return_value=live_cleared),
+    )
+    assert adapter.confirmed("reset", run, artifact) is (
+        writers_stopped and gate_closed and live_cleared
+    )
+
+
+@pytest.mark.parametrize("observed", ["owned:123", "different:456", None])
+def test_native_live_host_child_blocks_even_without_container(tmp_path, monkeypatch, observed):
+    from scripts.release_lib import native
+    from scripts.release_lib.engine import Engine
+    from scripts.release_lib.state import Child, atomic
+    from tests.unit.test_release_state import controls
+
+    artifact, store, plan, evidence, snapshot, ops, source = controls(tmp_path, monkeypatch)
+    run = Engine(store, ops, source).begin(plan, evidence, snapshot, artifact)
+    atomic(
+        store.runs / (run.id + "-load.child.json"),
+        Child("load", 123, "owned:123", None, None).data(),
+    )
+    adapter = Native(target(tmp_path), store)
+    identity = create_autospec(native.process_identity, return_value=observed)
+    monkeypatch.setattr(native, "process_identity", identity)
+    assert adapter.children_stopped(run) is (observed != "owned:123")
+    identity.assert_called_once_with(123)

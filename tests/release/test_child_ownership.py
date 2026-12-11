@@ -1,0 +1,84 @@
+"""Bounded real Linux children: journal barrier and unknown observer outcome."""
+
+import json
+import os
+import sys
+from unittest.mock import create_autospec
+
+import pytest
+
+from scripts.release_lib import runner
+from scripts.release_lib.contracts import ReleaseError
+from scripts.release_lib.state import Store, process_identity
+
+pytestmark = pytest.mark.skipif(
+    os.getenv("WW_RELEASE_NATIVE") != "1", reason="owned release-contract Linux job only"
+)
+
+
+def test_child_exec_sees_durable_identity_before_its_first_effect(tmp_path):
+    store = Store(tmp_path / "private")
+    identity = "a" * 32
+    marker = store.runs / (identity + "-positive.child.json")
+    source = (
+        "import json,os,pathlib; "
+        f"v=json.loads(pathlib.Path({str(marker)!r}).read_text()); "
+        "assert v['pid']==os.getpid() and v['rc'] is None; print('owned-ready')"
+    )
+    assert (
+        runner.Runner(store, identity).execute([sys.executable, "-c", source], "positive", 5)
+        == b"owned-ready\n"
+    )
+    saved = json.loads(marker.read_text())
+    assert saved["rc"] == 0 and process_identity(saved["pid"]) != saved["start"]
+
+
+def test_failed_journal_never_allows_child_effect(tmp_path, monkeypatch):
+    store = Store(tmp_path / "private")
+    effect = tmp_path / "forbidden-effect"
+    observed = []
+
+    def reject(path, value):
+        observed.append(value)
+        raise OSError("synthetic durable-write failure")
+
+    monkeypatch.setattr(runner, "atomic", create_autospec(runner.atomic, side_effect=reject))
+    with pytest.raises(OSError, match="synthetic durable-write"):
+        runner.Runner(store, "b" * 32).execute(
+            [
+                sys.executable,
+                "-c",
+                f"from pathlib import Path; Path({str(effect)!r}).write_text('bad')",
+            ],
+            "blocked",
+            5,
+        )
+    pid, status = os.waitpid(observed[0]["pid"], 0)
+    assert pid == observed[0]["pid"] and os.waitstatus_to_exitcode(status) == 125
+    assert not effect.exists()
+
+
+def test_observer_timeout_preserves_child_and_unknown_result(tmp_path):
+    store = Store(tmp_path / "private")
+    effect = tmp_path / "completed-once"
+    identity = "c" * 32
+    with pytest.raises(ReleaseError, match="native_outcome_unknown"):
+        runner.Runner(store, identity).execute(
+            [
+                sys.executable,
+                "-c",
+                f"import time; from pathlib import Path; time.sleep(0.1); Path({str(effect)!r}).write_text('once')",
+            ],
+            "unknown",
+            0,
+        )
+    marker = store.runs / (identity + "-unknown.child.json")
+    saved = json.loads(marker.read_text())
+    _, status = os.waitpid(saved["pid"], 0)
+    assert os.waitstatus_to_exitcode(status) == 0 and effect.read_text() == "once"
+    assert json.loads(marker.read_text())["rc"] is None
+    # No automatic replay: a second call fails before forking another child.
+    with pytest.raises(ReleaseError, match="child_already_recorded"):
+        runner.Runner(store, identity).execute(
+            [sys.executable, "-c", "raise AssertionError"], "unknown", 5
+        )

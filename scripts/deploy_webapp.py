@@ -1,12 +1,11 @@
 """Build away from served files, retain old assets, and atomically switch HTML.
 
-Run on the deployment host after a fresh manual database backup:
-    python scripts/deploy_webapp.py --db-backup /path/to/verified.dump
+Compatibility CLI delegates to scripts/release.py. The low-level functions are
+retained for existing tests; standalone build/deploy is no longer an entry path.
 """
 
 from __future__ import annotations
 
-import argparse
 import hashlib
 import logging
 import os
@@ -84,26 +83,13 @@ def verify_backup(path: Path) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--project-root", type=Path, default=Path(__file__).resolve().parents[1])
-    parser.add_argument("--db-backup", type=Path, required=True)
-    args = parser.parse_args()
-    logging.basicConfig(level=logging.INFO)
-    verify_backup(args.db_backup)
-    npm = shutil.which("npm")
-    if npm is None:
-        raise RuntimeError("npm is required; run npm ci in webapp before deployment")
-    webapp = args.project_root / "webapp"
-    with tempfile.TemporaryDirectory(prefix="ww-webapp-build-") as temporary:
-        stage = Path(temporary) / "dist"
-        subprocess.run([npm, "run", "build", "--", "--outDir", str(stage)], cwd=webapp, check=True)
-        destination = webapp / "dist"
-        if destination.exists():
-            previous = args.db_backup.parent / f"webapp-before-{time.time_ns()}"
-            shutil.copytree(destination, previous)
-            logger.info("Saved previous static files to %s", previous)
-        release = activate_release(stage, destination)
-        logger.info("Published WebApp release %s", release)
+    """Compatibility entry only: every activation uses paired release gates."""
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from scripts.release import main as release_main
+
+    raise SystemExit(release_main(sys.argv[1:]))
 
 
 if __name__ == "__main__":

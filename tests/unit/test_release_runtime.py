@@ -173,3 +173,82 @@ def test_unknown_store_rejects_before_readback_with_actual_metadata_positive(mon
     command.side_effect = [version, {**info, "DriverStatus": [["driver-type", "unknown"]]}]
     with pytest.raises(ReleaseError, match="unsupported_store"):
         runtime.engine()
+
+
+def rewrite_graph(data, *, configuration=None, index_change=None):
+    from scripts.release_lib.contracts import canonical, digest
+
+    with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+        content = {item.name: archive.extractfile(item).read() for item in archive}
+    index = json.loads(content["index.json"])
+    old_manifest = "blobs/sha256/" + index["manifests"][0]["digest"][7:]
+    manifest = json.loads(content.pop(old_manifest))
+    old_config = "blobs/sha256/" + manifest["config"]["digest"][7:]
+    config = json.loads(content.pop(old_config))
+    if configuration:
+        configuration(config)
+    raw = canonical(config)
+    content["blobs/sha256/" + digest(raw)[7:]] = raw
+    manifest["config"].update(digest=digest(raw), size=len(raw))
+    raw = canonical(manifest)
+    content["blobs/sha256/" + digest(raw)[7:]] = raw
+    index["manifests"][0].update(digest=digest(raw), size=len(raw))
+    if index_change:
+        index_change(index)
+    content["index.json"] = canonical(index)
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode="w") as archive:
+        for name, value in content.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(value)
+            archive.addfile(info, io.BytesIO(value))
+    return out.getvalue()
+
+
+@pytest.mark.parametrize(
+    "kind", ["source", "payload", "adapter", "platform", "diffid", "nested", "multi"]
+)
+def test_source_graph_guards_after_rehashing_otherwise_valid_blobs(tmp_path, kind):
+    from scripts.release_lib.bundle import inspect_oci
+
+    artifact = bundle(tmp_path, compressed=True)
+    source = artifact.root / "backend.oci.tar"
+    assert (
+        inspect_oci(source, "linux/amd64", artifact.manifest.payload.identity, SOURCE)
+        == artifact.oci
+    )
+
+    def configuration(value):
+        if kind == "platform":
+            value["architecture"] = "arm64"
+        elif kind == "diffid":
+            value["rootfs"]["diff_ids"] = ["sha256:" + "0" * 64]
+        elif kind in ("source", "payload", "adapter"):
+            name = {
+                "source": "org.opencontainers.image.revision",
+                "payload": "ww.release.payload",
+                "adapter": "ww.release.runtime-adapter",
+            }[kind]
+            value["config"]["Labels"][name] = "changed"
+
+    def index_change(value):
+        if kind == "multi":
+            value["manifests"].append(value["manifests"][0].copy())
+        elif kind == "nested":
+            value["manifests"][0]["mediaType"] = "application/vnd.oci.image.index.v1+json"
+
+    changed = tmp_path / "changed.tar"
+    changed.write_bytes(
+        rewrite_graph(source.read_bytes(), configuration=configuration, index_change=index_change)
+    )
+    expected = {
+        "source": "oci_identity",
+        "payload": "oci_identity",
+        "adapter": "oci_identity",
+        "platform": "oci_platform",
+        "diffid": "oci_diffids",
+        "nested": "oci_descriptor",
+        "multi": "oci_direct_manifest",
+    }[kind]
+    with pytest.raises(ReleaseError, match=expected):
+        inspect_oci(changed, "linux/amd64", artifact.manifest.payload.identity, SOURCE)

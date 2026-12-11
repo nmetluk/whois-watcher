@@ -3,10 +3,13 @@
 # =============================================================================
 # Stage 1: builder — устанавливает зависимости через uv
 # =============================================================================
-FROM python:3.12-slim-bookworm AS builder
+ARG PYTHON_IMAGE=python:3.12-slim-bookworm
+ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.11.14
+FROM ${UV_IMAGE} AS uv_binary
+FROM ${PYTHON_IMAGE} AS builder
 
 # uv копируем из официального образа (быстрее curl-установщика, воспроизводимо)
-COPY --from=ghcr.io/astral-sh/uv:0.11.14 /uv /uvx /bin/
+COPY --from=uv_binary /uv /uvx /bin/
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -33,7 +36,7 @@ COPY scripts ./scripts
 # =============================================================================
 # Stage 2: runner — минимальный образ, только venv + код
 # =============================================================================
-FROM python:3.12-slim-bookworm AS runner
+FROM ${PYTHON_IMAGE} AS runner
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

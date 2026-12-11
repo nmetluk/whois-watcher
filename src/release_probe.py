@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sys
 
+from aiohttp import ClientSession, ClientTimeout
 from redis.asyncio import Redis
 
 from scripts.release_lib.contracts import Manifest, load_json
@@ -48,6 +50,17 @@ async def _inspect() -> dict[str, object]:
             ttl = await redis.pttl(marker.health_key)
             if ttl <= 0 or ttl > 6000:
                 raise ValueError("heartbeat")
+        if marker.role == "bot":
+            async with ClientSession(timeout=ClientTimeout(total=2), trust_env=False) as http:
+                url = f"http://127.0.0.1:{settings.webhook_port}/health"
+                async with http.get(url, allow_redirects=False) as response:
+                    body = await response.content.read(65)
+                    if (
+                        response.status != 200
+                        or len(body) > 64
+                        or json.loads(body) != {"status": "ok"}
+                    ):
+                        raise ValueError("bot_health")
         return {
             "ready": True,
             **marker.model_dump(),
@@ -81,9 +94,51 @@ async def metadata(invalidate: bool = False) -> dict[str, object]:
         await dispose_engine()
 
 
+async def dump() -> int:
+    """Explicit private manual-backup child; never called by ordinary startup."""
+    settings = get_settings()
+    version = await asyncio.create_subprocess_exec(
+        "pg_dump", "--version", stdout=asyncio.subprocess.PIPE
+    )
+    raw, _ = await version.communicate()
+    if version.returncode != 0:
+        raise ValueError("dump_tool")
+    sys.stderr.write("WW_PG_DUMP_VERSION=" + raw.decode().strip() + "\n")
+    sys.stderr.flush()
+    env = os.environ.copy()
+    env["PGPASSWORD"] = settings.postgres_password.get_secret_value()
+    process = await asyncio.create_subprocess_exec(
+        "pg_dump",
+        "-Fc",
+        "-h",
+        settings.postgres_host,
+        "-p",
+        str(settings.postgres_port),
+        "-U",
+        settings.postgres_user,
+        "-d",
+        settings.postgres_db,
+        stdout=sys.stdout.buffer,
+        stderr=asyncio.subprocess.DEVNULL,
+        env=env,
+    )
+    try:
+        return await asyncio.wait_for(process.wait(), 600)
+    finally:
+        if process.returncode is None:
+            process.terminate()
+            try:
+                await asyncio.wait_for(process.wait(), 2)
+            except TimeoutError:
+                process.kill()
+                await process.wait()
+
+
 async def main() -> int:
     try:
         mode = sys.argv[1:] or ["inspect"]
+        if mode == ["dump"]:
+            return await dump()
         if mode not in (["inspect"], ["schema"], ["invalidate-freshness"]):
             raise ValueError("probe_operation")
         operation = inspect() if mode == ["inspect"] else metadata(mode == ["invalidate-freshness"])

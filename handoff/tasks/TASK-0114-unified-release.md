@@ -603,6 +603,125 @@ ready/CLI submit→status→final-SHA CI→architect review, не self-merge/don
 production/следующая задача. Historical UNKNOWN complete-cleanup db6a docs-run
 не стирать и не подменять нормальным cleanup другого run. [Отчёт](../../docs/sessions/2026-12-11_architect-q114-08-owned-runtime-cpu.md).
 
+### Q114-09 — approved private resident inspection (2026-12-11)
+
+[Question](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7629885536),
+[published proposal](https://github.com/nmetluk/whois-watcher/blob/07fde4607d399abc80a5b4cf25f83e76fcb64740/docs/sessions/2026-12-11_task-0114-resident-inspector-question.md).
+Одобрено явное изменение Q6 lock-location/lifecycle: FULL observation выполняет
+существующий managed role process через private Unix IPC. Это не healthy cache/
+принятие реализации/доказанный fix; current c169f15/native150160878581 failed.
+
+1. Same `python -m src.release_probe`, external stdout body/exit0/1/2/Native argv
+   неизменны. Explicit complete managed env → stdlib-only client даже для FULL,
+   без HTTP/Redis/ORM/bot imports. Legacy Settings/dotenv resolution при неполном
+   explicit env сохраняется как configuration-only path, без собственного .env
+   parser/смены DSN; FULL всё равно через IPC. Не fallback к cold standalone FULL
+   при missing/bad socket. Schema/invalidate-freshness/dump остаются standalone,
+   не IPC methods, с прежними output/transaction/cancel/dispose semantics.
+2. Только существующие managed bot/worker/scheduler processes. Private fixed
+   inspect.sock в validated WW_RELEASE_DIR (existing per-role private tmpfs),
+   owned parent/socket0600/no symlink/hardlink/foreign/adopt/unlink-on-bind.
+   Linux pathname-length bound до bind, no abstract/network/alternate path.
+   Captured parent/path socket inode отдельно от socket-FD inode. Client проверяет
+   SO_PEERCRED UID+server PID и его /proc start против marker PID/start/nonce,
+   bindings до connect и до positive output. Server проверяет same-UID kernel peer
+   и exact instance tuple, не credentials из JSON. Это private diagnostic boundary,
+   не новая same-UID/runner security boundary/public readiness surface.
+3. **Closed wire v1**, one request/connection,4-byte network-order length prefix,
+   JSON payload1..4096bytes EACH direction; capped read/buffering/depth/types/
+   keys/duplicate keys/EOF/trailing bytes. Fixed method inspect; identity tuple
+   role/PID/start/nonce/source/payload/release. **Binding refinements к proposal:**
+   fresh32hex requestId per call, echo в reply envelope; absolute positive int
+   deadline_ns on SAME Linux time.monotonic_ns clock (not UTC), plus proposed
+   remaining budget_ms1..10000. Bool-as-int/unknown fields/version/method/status
+   rejected. Closed reply contains version/requestId/status0|1|2/body, original
+   strict ProbeSnapshot/ProbeNegative body; CLI unwraps without external changes.
+   No method/command/URL/SQL/schema/reset/dump dispatch, no replay/reconnect retry
+   or result/request cache. RequestId is binding, not exactly-once/security proof.
+4. Один absolute client deadline <=10s включает context/lock/connect/framing/
+   read/parse/EOF/output check. Client sends one frame then write-half-close;
+   server requires request EOF before FULL, writes one reply and closes; client
+   requires reply EOF. Server accept/read bound <=10s, then work/send deadline =
+   min(accept_time+10s,client deadline_ns), clipped remaining budget, never
+   now+fresh10s/phase reset. Expired/future-out-of-bound/malformed request fails
+   before FULL, no cheap busy refund. Recheck deadline before positive send AND
+   CLI emit; deadline/cancel/disconnect cannot yield late positive. Native original
+   120/smaller callers/10s clamp/one20s renewal incl TTLwait/3FULL unchanged; its
+   earlier outer cutoff still authoritative and unknown attempt charged.
+5. Same `.probe.lock` fd/flock metadata/parent/inode/noninherit guards. Client
+   cheap precheck may acquire/validate then RELEASE before IPC. Server independently
+   acquires SAME nonblocking exclusive fd before FULL, owns through actual full
+   work/strict result check/send/resource cleanup. No FULL in handoff gap. starting
+   only certified missing marker; busy only valid fd conflict with NO new FULL.
+   No free capacity/queue/transport busy or refund of an already started attempt.
+   No SCM_RIGHTS/dup FD handoff, PID killing/lock stealing or second lock.
+6. **Actual completion, not cancelled-await completion:** client timeout/death/
+   disconnect and server cancellation do not release FD while owned observation/
+   SQL/session/Redis/HTTP cleanup OR already-running to_thread work remains live.
+   Retain strong typed task/future/FD ownership until actual completion. Narrow
+   probe-local cancellation/join orchestration of existing to_thread operations
+   allowed, no new pool/framework or changes to shared get_session/Manifest parser.
+   At deadline: no new work/late positive, cancel/clean owned work; if cleanup is
+   still live/uncertain, handle retains lock/UNKNOWN and forbids next FULL. Never
+   force-unlock/dispose role engine/detach work as success. Existing shutdown/
+   controller deadlines remain; cannot report clean shutdown on incomplete join.
+7. At most2 admitted live handler slots/backlog2/one FULL. Backlog and an async
+   semaphore AFTER Task creation are NOT sufficient: synchronous connection
+   admission before scheduling owned handler work, close overflow immediately,
+   no pending waiter tasks/unbounded writer drains/FULL queue. Slots cover frame/
+   EOF/peer parsing, work and cleanup. Excess/malformed/expired IPC cannot create
+   FULL or obtain certified starting/busy; closed protocol failure maps fatal2
+   managed_probe (or no response/transport failure, charged by controller), no
+   new retry outcome. Existing health requests share same fd, not free evidence.
+8. Each accepted FULL performs existing fresh strict Manifest/Marker/process
+   reads, repository/get_session/schema-head/profile verification, RedisPING/
+   PTTL/key predicates and bot loopback HTTP. Same Settings/.env/DSN/SQL/fingerprint/
+   JSON/commit+rollback semantics; no cached healthy/heartbeat/manifest/schema
+   result/proactive validation/prewarm. Reuse role's existing AsyncEngine with NEW
+   session per observation; no per-probe dispose_engine/clearing sessionmaker/
+   replacing global engine. Probe-owned existing ephemeral Redis/HTTP resources
+   close as before; no extra persistent pools/disconnecting borrowed role clients.
+   Owner closes shared engine only after resident handle's work is settled.
+9. Typed lifecycle handle captured in exact aiohttp/ARQ DI owners (typed app keys,
+   original SDK/settings/role ownership), never global Bot/Dispatcher. Start valid
+   listener before publishing marker; before marker publication no FULL accepted.
+   Partial startup/cancellation rolls back ONLY newly owned listener/marker/work.
+   Shutdown remove own marker→stop accepts→cancel/join active work→unlink only
+   captured matching socket inode→owner resource disposal. Retain/report UNKNOWN
+   on uncertainty; no replacement/stale socket/marker deletion or guessed adoption.
+   Restart/new nonce/PID/source invalidates old requests/connections/snapshots.
+   No listener/new required config for unmanaged/dev; admin-channel eligibility
+   does not control this lifecycle. Same bot AND both actual ARQ entry paths.
+10. Exact touch list: src/release_probe.py, private service/lock/IPC/stdlib codecs,
+    services/release_probe.py and release_diagnostics, src/bot/webhook.py and
+    src/tasks/arq_config.py exact managed lifecycle callers, fixtures/tests/docs.
+    Mechanical caller signature/typed handle adjustments allowed, grep/autospec
+    all paths. Regular unmanaged outcomes preserved. No public API/config/manifest
+    flag/endpoint, repository exports/SQL/schema/get_session implementation/worker
+    topology/jobs/cron/auth/rate/dependencies/cache-env/CPU/deadline expansion.
+    Python3.11 APIs only, explicit owned Unix socket cleanup, not3.13 cleanup_socket.
+
+Before heavy native: real Linux local socket + actual shipping listener/CLI,
+strict framing/peer/instance/requestId/deadline/path swaps, two-process fd locking,
+client death/disconnect, delayed async AND to_thread cleanup, admission slot bound/
+no queued FULL, no late positive; independent meaningful guard mutations. Fresh
+SQL/Redis changes visible on every observation, real PG new-session fingerprint/
+head parity, shared engine/business session remains usable and owner shutdown
+order. Actual producer Marker/body→shared codecs→real CLI/HTTP wire chain rather
+than loose mocks; same scalar/type/old private stdout outcomes. Fresh-process
+first signed auth/strict warnings/API/add/settings and all existing2517/417 guards.
+
+Then BOTH genuine revised-source A/B implement resident protocol and real managed
+lifecycle, no test-only listener/snapshot/replacement product source mount. Full
+native OCI/load/readback/Compose/Nginx/schema/047/048/recovery/rollback/actualcaps,
+Q7 cold existing chart0.25/384MiB/Pids128/60s and expected actual PNG/photo, runtime
+0.40/helper0.25/Q8 phase accounting, code/final CI/review required. Component IPC
+or borrowed-pool success is not paired release/old production rollback proof.
+No further unchanged heavy run before source/components; routine in-scope mechanics
+need no new gate. Same claim/branch/draft PR114, codeCI→ready/CLI submit→status→
+final-SHA CI→architect review; not self-merge/done/deploy/production/next task.
+Historical db6a UNKNOWN remains separate. [Отчёт/primary sources](../../docs/sessions/2026-12-11_architect-q114-09-resident-inspection.md).
+
 ### Проверки и передача
 
 Выполнить design§8 с positive controls/точными причинами отказа: source export/

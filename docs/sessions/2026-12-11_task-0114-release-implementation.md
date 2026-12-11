@@ -616,3 +616,10 @@ auth/settings/API514passed/7Linux-only skips38.84s; fresh-process first signed
 strict-warnings2passed on3.11(1.50s) and3.12(1.47s). Source Black/Ruff/mypy,
 all-files hooks, handoff146 and diff checks green. Linux-only real producer/IPC/
 PG/Redis tests have NOT run locally and remain pending before heavy native.
+
+Revised genuine candidate A(code)=c3a477790ddafe6767b794a1c3936f3739e2218f.
+Its immediate B(docs/evidence) parent relationship preserves this exact resident
+implementation in both sources. These are synthetic release candidates, not an
+old production rollback proof. Initial automatic CI will be cancelled before the
+native controller; existing backend job is rerun first for Linux component/PG/
+Redis proof, then remaining full gates. Cancellation is not a green result.

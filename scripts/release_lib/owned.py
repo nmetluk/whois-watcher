@@ -6,6 +6,7 @@ No existing Target/profile is accepted here; shipping agent never calls this mod
 from __future__ import annotations
 
 import dataclasses
+import functools
 import json
 import os
 import select
@@ -24,7 +25,14 @@ from scripts.release_lib.bundle import Bundle
 from scripts.release_lib.contracts import ImageProof, canonical, require
 from scripts.release_lib.profile import Target
 from scripts.release_lib.runtime import attest
-from scripts.release_lib.sandbox_registry import Allocation, BaseImage, LoadedImage, reconcile, save
+from scripts.release_lib.sandbox_registry import (
+    Allocation,
+    BaseImage,
+    LoadedImage,
+    network_intents,
+    reconcile,
+    save,
+)
 from scripts.release_lib.state import Action, Run, Store
 from scripts.release_lib.transport import agent_hash
 
@@ -32,8 +40,25 @@ if TYPE_CHECKING:
     from scripts.release_lib.native import Native
 
 
+@functools.lru_cache(maxsize=1)
+def nginx_image() -> str:
+    # Resolved once per rehearsal process; early/full allocations use the SAME ID.
+    subprocess.run(
+        ["docker", "pull", "nginx:stable-alpine"], check=True, capture_output=True, timeout=180
+    )
+    raw = subprocess.run(
+        ["docker", "image", "inspect", "nginx:stable-alpine"],
+        check=True,
+        capture_output=True,
+        timeout=30,
+    ).stdout
+    identity = json.loads(raw)[0]["Id"]
+    BaseImage("nginx", identity).validate()
+    return identity
+
+
 class OwnedSandbox:
-    def __init__(self, root: Path, previous: Bundle) -> None:
+    def __init__(self, root: Path, previous: Bundle | None) -> None:
         require(sys.platform == "linux", "sandbox_linux_only")
         self.control = root
         self.previous = previous
@@ -65,6 +90,8 @@ class OwnedSandbox:
         self.loaded: dict[str, LoadedImage] = {}
         self.run_ids: set[str] = set()
         self.recorded: dict[str, str] = {}
+        self.nginx_id: str | None = None
+        self.networks = network_intents(self.owner)
         self.started = False
         self.seeded: dict | None = None
 
@@ -112,8 +139,40 @@ class OwnedSandbox:
                 tuple(BaseImage(role, value) for role, value in sorted(self.images.items())),
                 tuple(self.loaded.values()),
                 tuple(sorted(self.run_ids)),
+                self.networks,
+                self.nginx_id,
             ),
         )
+
+    def create_networks(self) -> None:
+        self._save()  # BOTH creation intents durable before the first daemon effect.
+        for index, network in enumerate(self.networks):
+            require(network.identity is None, "sandbox_network_already_created")
+            args = ["docker", "network", "create", "--driver", "bridge"]
+            if network.internal:
+                args.append("--internal")
+            for key, value in (
+                ("ww.release.sandbox", self.owner),
+                ("com.docker.compose.project", self.project),
+                ("com.docker.compose.network", network.kind),
+            ):
+                args += ["--label", key + "=" + value]
+            identity = self.command([*args, network.name]).decode().strip()
+            confirmed = dataclasses.replace(network, identity=identity)
+            confirmed.validate()
+            observed = json.loads(self.command(["docker", "network", "inspect", identity]))[0]
+            require(
+                confirmed.matches(observed, self.project) and not observed["Containers"],
+                "sandbox_network_ownership",
+            )
+            updated = list(self.networks)
+            updated[index] = confirmed
+            self.networks = tuple(updated)
+            self._save()  # Lost ack/write failure never permits a later attach/start.
+
+    def network_config(self) -> dict:
+        require(all(n.identity is not None for n in self.networks), "sandbox_network_unconfirmed")
+        return {n.kind: {"external": True, "name": n.identity} for n in self.networks}
 
     def __enter__(self):
         try:
@@ -125,13 +184,15 @@ class OwnedSandbox:
                     self.command([*args, "--format", "{{json .Endpoints.docker.Host}}"])
                 )
             require(isinstance(host, str) and host.startswith("unix://"), "sandbox_local_daemon")
-            self.load(self.previous)
+            if self.previous is not None:
+                self.load(self.previous)
             # Public base images are resolved once; actual immutable IDs are recorded.
             for role, image in (
                 ("postgres", "postgres:16-alpine"),
                 ("redis", "redis:7-alpine"),
-                ("nginx", "nginx:stable-alpine"),
             ):
+                if self.previous is None:
+                    continue
                 self.command(["docker", "pull", image], 180)
                 value = json.loads(self.command(["docker", "image", "inspect", image]))[0]
                 require(
@@ -140,6 +201,9 @@ class OwnedSandbox:
                 )
                 self.images[role] = value["Id"]
                 self._save()
+            self.images["nginx"] = nginx_image()
+            self._save()
+            self.create_networks()
             for name in ("gate", "probe", "static", "entry"):
                 (self.root / name).mkdir(mode=0o755)
             shutil.copyfile(
@@ -154,6 +218,10 @@ class OwnedSandbox:
             self.config.write_bytes(canonical(config))
             self._save()
             self.started = True
+            if self.previous is None:
+                (self.root / "static/index.html").write_bytes(b"owned-topology-capability\n")
+                self._proxy()
+                return self
             self.command(
                 [*self.base, "up", "-d", "--no-build", "--pull", "never", "postgres", "redis"]
             )
@@ -175,6 +243,8 @@ class OwnedSandbox:
             raise
 
     def _configuration(self) -> dict:
+        if self.previous is None:
+            return {"services": {}, "networks": self.network_config()}
         labels = {"ww.release.sandbox": self.owner}
         services = {
             "postgres": {
@@ -240,7 +310,7 @@ class OwnedSandbox:
             }
         for value in services.values():
             value.update(labels=labels, pids_limit=128, restart="no", networks=["owned"])
-        return {"services": services, "networks": {"owned": {"internal": True, "labels": labels}}}
+        return {"services": services, "networks": self.network_config()}
 
     def _capture(self, services: tuple[str, ...]) -> None:
         for role in services:
@@ -254,6 +324,9 @@ class OwnedSandbox:
                 "sandbox_container_ownership",
             )
             self.recorded[value["Id"]] = role
+            if role == "nginx":
+                self.nginx_id = value["Id"]
+                self._save()
 
     def _proxy(self) -> None:
         include = (self.control / "configs/nginx/release-gate.conf").read_text()
@@ -266,13 +339,16 @@ class OwnedSandbox:
         }
         location /app/assets/ { root /www; try_files $uri =404; }
         """
+        public = (
+            "location / { include /etc/nginx/release-gate.conf; resolver 127.0.0.11 valid=1s; "
+            "set $backend bot:8080; proxy_pass http://$backend; } "
+            if self.previous is not None
+            else "location / { return 404; } "
+        )
         config = (
             "pid /tmp/nginx.pid; error_log /dev/stderr warn; events { worker_connections 128; } "
             "http { include /etc/nginx/mime.types; access_log off; "
-            "server { listen 8088; "
-            + static
-            + "location / { include /etc/nginx/release-gate.conf; resolver 127.0.0.11 valid=1s; "
-            "set $backend bot:8080; proxy_pass http://$backend; } } "
+            "server { listen 8088; " + static + public + "} "
             "server { listen 8089; " + static + "location / { return 404; } } }"
         )
         (self.root / "nginx.conf").write_text(config)
@@ -299,7 +375,7 @@ class OwnedSandbox:
             "cpus": 0.1,
             "pids_limit": 32,
             "restart": "no",
-            "networks": ["owned"],
+            "networks": ["owned", "ingress"],
         }
         self.config.write_bytes(canonical(value))
         self.command(
@@ -620,6 +696,7 @@ class OwnedSandbox:
         # Called only after owned Nginx public random loopback binding is created.
         nginx = json.loads(self.command(["docker", "inspect", self.project + "-nginx-1"]))[0]
         require(self.recorded.get(nginx["Id"]) == "nginx", "sandbox_container_ownership")
+        require(self.nginx_id == nginx["Id"], "sandbox_container_unconfirmed")
         print(
             "Exact owned Nginx status:",
             json.dumps(
@@ -642,6 +719,20 @@ class OwnedSandbox:
             diagnostic = (result.stdout + result.stderr)[-4096:].decode(errors="replace")
             print("Exact owned Nginx startup diagnostic:", diagnostic, flush=True)
             require(False, "sandbox_proxy_startup")
+        networks = [
+            json.loads(self.command(["docker", "network", "inspect", n.identity]))[0]
+            for n in self.networks
+            if n.identity is not None
+        ]
+        identities = {identity for n in networks for identity in n["Containers"]}
+        require(
+            len(identities) <= 16
+            and all(len(i) == 64 and all(c in "0123456789abcdef" for c in i) for i in identities),
+            "sandbox_membership_cap",
+        )
+        require(nginx["Id"] in identities, "sandbox_network_membership")
+        members = json.loads(self.command(["docker", "inspect", *sorted(identities)]))
+        topology(self.owner, self.project, self.networks, networks, members, nginx["Id"])
         bindings = nginx["NetworkSettings"]["Ports"]["8088/tcp"]
         require(
             isinstance(bindings, list)
@@ -681,6 +772,38 @@ class OwnedSandbox:
             str(self.control / "scripts/release_agent.py"),
         )
 
+    def capability(self) -> None:
+        """Four small loopback HTTP observations, NOT an app verification receipt."""
+        import urllib.error
+        import urllib.request
+
+        from scripts.release_lib.smoke import NoRedirect, request_deadline
+
+        require(self.previous is None, "sandbox_capability_only")
+        target = self.profile()
+        opener = urllib.request.build_opener(NoRedirect(), urllib.request.ProxyHandler({}))
+        for base in (target.public_url, target.private_url):
+            for path, expected in (("/app/", 200), ("/not-an-api", 404)):
+                with request_deadline(5):
+                    try:
+                        response = opener.open(base + path, timeout=5)
+                    except urllib.error.HTTPError as error:
+                        response = error
+                    with response:
+                        data = response.read(65537)
+                        require(
+                            response.status == expected and len(data) <= 65536,
+                            "sandbox_capability_http",
+                        )
+                        if expected == 200:
+                            require(
+                                data == b"owned-topology-capability\n", "sandbox_capability_bytes"
+                            )
+        print(
+            "Owned early Nginx topology/two loopback HTTP bindings verified (static only)",
+            flush=True,
+        )
+
     def store(self) -> Store:
         return Store(self.root / "private")
 
@@ -691,6 +814,57 @@ class OwnedSandbox:
             self.temporary.cleanup()
         else:
             shutil.rmtree(self.root)
+
+
+def topology(owner, project, records, networks, members, nginx_id) -> None:
+    """Actual daemon observations, never requested HostConfig bindings as proof."""
+    require(
+        len(records) == 2 and len(networks) == 2 and all(n.identity is not None for n in records),
+        "sandbox_network_unconfirmed",
+    )
+    by_kind = {}
+    for record, observed in zip(records, networks, strict=True):
+        require(record.matches(observed, project), "sandbox_network_ownership")
+        by_kind[record.kind] = observed
+    require(set(by_kind["ingress"]["Containers"]) == {nginx_id}, "sandbox_ingress_membership")
+    by_id = {item["Id"]: item for item in members}
+    require(
+        len(by_id) == len(members) and set(by_id) == set(by_kind["owned"]["Containers"]),
+        "sandbox_network_membership",
+    )
+    owned_id, ingress_id = (n.identity for n in records)
+    for identity, item in by_id.items():
+        labels = item["Config"]["Labels"]
+        role = labels.get("com.docker.compose.service")
+        require(
+            labels.get("ww.release.sandbox") == owner
+            and labels.get("com.docker.compose.project") == project
+            and role in ("nginx", "postgres", "redis", "bot", "worker", "scheduler"),
+            "sandbox_container_ownership",
+        )
+        actual = {v["NetworkID"] for v in item["NetworkSettings"]["Networks"].values()}
+        expected = {owned_id, ingress_id} if identity == nginx_id else {owned_id}
+        require(
+            actual == expected and (role == "nginx") == (identity == nginx_id),
+            "sandbox_network_membership",
+        )
+        ports = {key: value for key, value in item["NetworkSettings"]["Ports"].items() if value}
+        require(
+            set(ports) == ({"8088/tcp", "8089/tcp"} if identity == nginx_id else set()),
+            "sandbox_loopback",
+        )
+        host_ports = []
+        for values in ports.values():
+            require(
+                len(values) == 1
+                and values[0]["HostIp"] == "127.0.0.1"
+                and values[0]["HostPort"].isascii()
+                and values[0]["HostPort"].isdigit()
+                and 0 < int(values[0]["HostPort"]) <= 65535,
+                "sandbox_loopback",
+            )
+            host_ports.append(values[0]["HostPort"])
+        require(len(set(host_ports)) == len(host_ports), "sandbox_loopback")
 
 
 def assert_continuity(before: dict, after: dict) -> None:

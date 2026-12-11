@@ -252,6 +252,23 @@ only after actual OCI/readback, running roles/schema/static and interrupted
 schema-ack recovery checks, followed by owned-resource cleanup. A cleanup error
 prevents receipt output. Source approval for shipping remains a separate gate.
 
+Q114-05 accepted-design limits the synthetic topology to two freshly allocated
+bridge networks: internal `owned` for every data/backend/helper process, plus
+ordinary `ingress` for Nginx ONLY (Nginx also joins `owned`). Only its two random
+127.0.0.1 ports are published. Ordinary bridge gives Nginx egress capability;
+its fixed config serves static/internal bot only. This changes neither shipping
+Target topology nor host/normal Compose/daemon policy. Before attached start,
+closed allocation persists both creation intents and confirmed exact IDs/name/
+kind/bridge/internal/UUID metadata. Lost ack or failed record write blocks further
+attach/start; unknown IDs are retained/reported, never discovered or adopted.
+Cleanup inspects only those exact IDs and validates the whole observed pair and
+empty membership before removal; absent ID never triggers replacement by name.
+Early real static-only Nginx proves both actual loopback bindings/HTTP/404 and
+membership, then exact cleanup before heavy app builds. The same actually resolved
+Nginx image ID is reused in the full rehearsal; the fixture tag is not a pin.
+This early stage proves no app/schema/auth/readiness or complete verification.
+[Binding approval](../handoff/tasks/TASK-0114-unified-release.md#q114-05--approved-ci-only-nginx-ingress-topology).
+
 The current compiler seals `ww-intents1-freshness1` with schema head
 `20261211_freshness` and reader/writer1. Compatibility is explicitly closed to
 that reviewed head; future heads/profiles require reviewed compiled source,

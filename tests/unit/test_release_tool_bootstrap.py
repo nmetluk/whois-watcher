@@ -187,20 +187,19 @@ def test_exact_persisted_allocation_allows_only_its_empty_network_cleanup(tmp_pa
     owner = "a" * 32
     root = tmp_path / "owned"
     root.mkdir(mode=0o700)
-    record = registry.Allocation(1, owner, str(root), (), (), ())
+    from tests.unit.test_release_topology import observations, pair
+
+    record = registry.Allocation(1, owner, str(root), (), (), (), pair(), None)
     identity = "b" * 64
-    network = {
-        "Id": identity,
-        "Name": record.project + "_owned",
-        "Containers": {},
-        "Labels": {"ww.release.sandbox": owner, "com.docker.compose.project": record.project},
-    }
+    networks = observations(record.networks)
+    network = networks[0]
+    identity = network["Id"]
 
     def reply(args, **kwargs):
         if args[:3] == ["docker", "network", "ls"]:
             output = (identity + "\n").encode()
         elif args[:3] == ["docker", "network", "inspect"]:
-            output = json.dumps([network]).encode()
+            output = json.dumps([next(n for n in networks if n["Id"] == args[3])]).encode()
         else:
             output = b""
         return subprocess.CompletedProcess(args, 0, output, b"")
@@ -217,7 +216,7 @@ def test_exact_persisted_allocation_allows_only_its_empty_network_cleanup(tmp_pa
         for call in process.call_args_list
         if call.args[0][:3] == ["docker", "network", "rm"]
     ]
-    assert mutations == [["docker", "network", "rm", identity]]
+    assert mutations == [["docker", "network", "rm", n.identity] for n in record.networks]
     process.reset_mock()
     network["Labels"]["com.docker.compose.project"] = "foreign"
     with pytest.raises(ReleaseError, match="sandbox_network_ownership"):

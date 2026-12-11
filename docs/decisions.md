@@ -2273,3 +2273,9 @@ nonce/native-heartbeat and DB/profile proofs, not only named results. Source CI
 and fresh-target artifact rehearsal remain independent; no shipping test/skip
 flag, automatic install or production alias is introduced. See the role/schema
 receipt section of [release design](release-design.md#q114-03-runtime-proof).
+
+Q114-05 accepted-design adds only the fresh synthetic Nginx dual-network
+topology/early capability stage and exact persisted network-ID cleanup described
+in [release design](release-design.md). No shipping topology or daemon policy
+change; lost/foreign/unknown evidence is retained, no heuristic repair. Native
+implementation and the complete TASK-0114 remain pending architectural acceptance.

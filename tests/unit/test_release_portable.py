@@ -728,7 +728,10 @@ def test_owned_private_nginx_probe_uses_two_random_loopback_bindings_not_long_un
     tmp_path, monkeypatch
 ):
     from scripts.release_lib.owned import OwnedSandbox
+    from tests.unit.test_release_topology import topology_fixture
 
+    records, networks, members, nginx_id = topology_fixture()
+    members[0]["State"] = {"Running": True}
     sandbox = object.__new__(OwnedSandbox)
     sandbox.root = tmp_path / ("long-own-job-path-" + "x" * 80)
     sandbox.root.mkdir()
@@ -739,24 +742,17 @@ def test_owned_private_nginx_probe_uses_two_random_loopback_bindings_not_long_un
     sandbox.config.write_bytes(canonical({"services": {}, "networks": {}}))
     sandbox.base = ["docker", "compose", "-f", str(sandbox.config)]
     sandbox.images = {"nginx": digest(b"own-nginx")}
-    sandbox.recorded = {"c" * 64: "nginx"}
+    sandbox.recorded = {nginx_id: "nginx"}
+    sandbox.networks, sandbox.previous = records, None
+    sandbox.nginx_id = nginx_id
 
     def reply(args, timeout=120):
         if args[:2] == ["docker", "inspect"]:
-            return json.dumps(
-                [
-                    {
-                        "Id": "c" * 64,
-                        "State": {"Running": True},
-                        "NetworkSettings": {
-                            "Ports": {
-                                "8088/tcp": [{"HostIp": "127.0.0.1", "HostPort": "12001"}],
-                                "8089/tcp": [{"HostIp": "127.0.0.1", "HostPort": "12002"}],
-                            }
-                        },
-                    }
-                ]
-            ).encode()
+            if args[2:] == [sandbox.project + "-nginx-1"]:
+                return json.dumps([members[0]]).encode()
+            return json.dumps([m for m in members if m["Id"] in args[2:]]).encode()
+        if args[:3] == ["docker", "network", "inspect"]:
+            return json.dumps([n for n in networks if n["Id"] == args[3]]).encode()
         if args[:2] == ["docker", "info"]:
             return b"/own/docker-root\n"
         if args[:1] == ["git"]:
@@ -773,5 +769,5 @@ def test_owned_private_nginx_probe_uses_two_random_loopback_bindings_not_long_un
     ]
     profile = sandbox.profile()
     profile.validate()
-    assert profile.private_url == "http://127.0.0.1:12002"
-    assert profile.public_url == "http://127.0.0.1:12001"
+    assert profile.private_url == "http://127.0.0.1:18089"
+    assert profile.public_url == "http://127.0.0.1:18088"

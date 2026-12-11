@@ -7,6 +7,7 @@ import pytest
 
 from scripts.release_lib.build import prepare
 from scripts.release_lib.contracts import Verification, canonical
+from scripts.release_lib.owned import OwnedSandbox
 from scripts.release_lib.sandbox import SandboxSpec, verify_artifact
 
 pytestmark = pytest.mark.skipif(
@@ -18,6 +19,10 @@ def test_owned_real_pair_schema_ack_recovery_continuity_roles_and_nginx(tmp_path
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[2]
+    # Fail before app builds if this daemon cannot provide the approved topology.
+    # nginx_image() resolves once; the later full allocation uses that same ID.
+    with OwnedSandbox(root, None) as early:
+        early.capability()
     source = subprocess.run(
         ["git", "rev-parse", "HEAD"],
         cwd=root,

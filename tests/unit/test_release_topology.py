@@ -1,0 +1,276 @@
+"""Closed exact network evidence and fail-closed synthetic ingress topology."""
+
+import copy
+import dataclasses
+import json
+import subprocess
+from unittest.mock import create_autospec
+
+import pytest
+
+from scripts.release_lib import sandbox_registry as registry
+from scripts.release_lib.contracts import ReleaseError, load_json
+from scripts.release_lib.owned import OwnedSandbox, topology
+
+OWNER = "a" * 32
+PROJECT = "ww-release-" + OWNER + "-sandbox"
+RUN = subprocess.run
+
+
+def pair():
+    return tuple(
+        dataclasses.replace(n, identity=str(i + 1) * 64)
+        for i, n in enumerate(registry.network_intents(OWNER))
+    )
+
+
+def observations(records):
+    return [
+        {
+            "Id": n.identity,
+            "Name": n.name,
+            "Driver": n.driver,
+            "Internal": n.internal,
+            "Labels": {
+                "ww.release.sandbox": OWNER,
+                "com.docker.compose.project": PROJECT,
+                "com.docker.compose.network": n.kind,
+            },
+            "Containers": {},
+        }
+        for n in records
+    ]
+
+
+def state(tmp_path):
+    root = tmp_path / "owned"
+    root.mkdir(mode=0o700)
+    record = registry.Allocation(1, OWNER, str(root), (), (), (), pair(), None)
+    registry.save(root, record)
+    return root, record, observations(record.networks)
+
+
+def daemon(monkeypatch, networks, *, absent=()):
+    def reply(args, **kwargs):
+        if args[:3] == ["docker", "network", "inspect"]:
+            if args[3] in absent:
+                return subprocess.CompletedProcess(args, 1, b"", b"network not found")
+            item = next(n for n in networks if n["Id"] == args[3])
+            return subprocess.CompletedProcess(args, 0, json.dumps([item]).encode(), b"")
+        return subprocess.CompletedProcess(args, 0, b"", b"")
+
+    run = create_autospec(RUN, side_effect=reply)
+    monkeypatch.setattr(registry.subprocess, "run", run)
+    return run
+
+
+def removed(run):
+    return [
+        c.args[0][3] for c in run.call_args_list if c.args[0][:3] == ["docker", "network", "rm"]
+    ]
+
+
+def test_exact_pair_cleanup_and_absence_never_lookup_reused_name(tmp_path, monkeypatch):
+    root, record, networks = state(tmp_path)
+    run = daemon(monkeypatch, networks)
+    registry.reconcile(root, OWNER)
+    assert removed(run) == [n.identity for n in record.networks]
+    run = daemon(monkeypatch, networks, absent=(record.networks[0].identity,))
+    registry.reconcile(root, OWNER)
+    assert removed(run) == [record.networks[1].identity]
+    assert all(c.args[0][:3] != ["docker", "network", "ls"] for c in run.call_args_list)
+    assert not any(n.name in c.args[0] for n in record.networks for c in run.call_args_list)
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("Name", "reused-foreign"),
+        ("Driver", "macvlan"),
+        ("Internal", True),
+        ("Containers", {"f" * 64: {"Name": "foreign"}}),
+        ("com.docker.compose.project", "foreign"),
+        ("ww.release.sandbox", "b" * 32),
+        ("com.docker.compose.network", "owned"),
+    ],
+)
+def test_pair_validated_before_any_network_rm(tmp_path, monkeypatch, field, value):
+    root, _, networks = state(tmp_path)
+    # Valid positive first; the negative differs by exactly this field.
+    run = daemon(monkeypatch, networks)
+    registry.reconcile(root, OWNER)
+    assert len(removed(run)) == 2
+    target = networks[1]["Labels"] if "." in field else networks[1]
+    target[field] = value
+    run.reset_mock()
+    with pytest.raises(ReleaseError, match="sandbox_network_ownership"):
+        registry.reconcile(root, OWNER)
+    assert removed(run) == []
+
+
+def test_swapped_ids_unknown_partial_and_legacy_never_guess(tmp_path, monkeypatch):
+    root, record, networks = state(tmp_path)
+    run = daemon(monkeypatch, networks)
+    swapped = tuple(
+        dataclasses.replace(n, identity=record.networks[1 - i].identity)
+        for i, n in enumerate(record.networks)
+    )
+    registry.save(root, dataclasses.replace(record, networks=swapped))
+    with pytest.raises(ReleaseError, match="sandbox_network_ownership"):
+        registry.reconcile(root, OWNER)
+    assert removed(run) == []
+    partial = (record.networks[0], dataclasses.replace(record.networks[1], identity=None))
+    registry.save(root, dataclasses.replace(record, networks=partial))
+    run.reset_mock()
+    with pytest.raises(ReleaseError, match="sandbox_network_unknown"):
+        registry.reconcile(root, OWNER)
+    assert removed(run) == [record.networks[0].identity]
+    assert not any(c.args[0][:3] == ["docker", "network", "ls"] for c in run.call_args_list)
+    legacy = record.data()
+    del legacy["networks"]
+    (root / "allocation.json").write_text(json.dumps(legacy))
+    run.reset_mock()
+    with pytest.raises(ReleaseError):
+        registry.reconcile(root, OWNER)
+    run.assert_not_called()
+
+
+@pytest.mark.parametrize("failure", ["lost_ack", "record_failure", "cancel"])
+def test_creation_intent_before_command_no_attach_after_ambiguous_result(
+    tmp_path, monkeypatch, failure
+):
+    sandbox = object.__new__(OwnedSandbox)
+    sandbox.owner, sandbox.project, sandbox.root = OWNER, PROJECT, tmp_path
+    sandbox.images, sandbox.loaded, sandbox.run_ids = {}, {}, set()
+    sandbox.nginx_id = None
+    sandbox.networks = registry.network_intents(OWNER)
+    calls = []
+    real_save = sandbox._save
+
+    def persist():
+        if failure == "record_failure" and sandbox.networks[0].identity is not None:
+            raise OSError("synthetic disk failure")
+        real_save()
+
+    def command(args, timeout=120):
+        persisted = registry.Allocation.read(load_json(tmp_path / "allocation.json"))
+        assert persisted.networks[0].identity is None
+        calls.append(args)
+        if args[:3] == ["docker", "network", "create"]:
+            if failure == "lost_ack":
+                raise TimeoutError("synthetic lost reply")
+            if failure == "cancel":
+                raise KeyboardInterrupt()
+            return b"1" * 64
+        return json.dumps([observations(pair())[0]]).encode()
+
+    monkeypatch.setattr(sandbox, "_save", create_autospec(real_save, side_effect=persist))
+    monkeypatch.setattr(sandbox, "command", create_autospec(sandbox.command, side_effect=command))
+    with pytest.raises((TimeoutError, OSError, KeyboardInterrupt)):
+        sandbox.create_networks()
+    assert all(
+        c[:3] in (["docker", "network", "create"], ["docker", "network", "inspect"]) for c in calls
+    )
+    assert len([c for c in calls if c[:3] == ["docker", "network", "create"]]) == 1
+    # Disk still has no confirmed first ID: no name-based adoption or next start.
+    persisted = registry.Allocation.read(load_json(tmp_path / "allocation.json"))
+    assert persisted.networks[0].identity is None
+    sandbox.networks = persisted.networks
+    with pytest.raises(ReleaseError, match="sandbox_network_unconfirmed"):
+        sandbox.network_config()
+
+
+def test_successful_creation_confirms_both_ids_before_configuration(tmp_path, monkeypatch):
+    sandbox = object.__new__(OwnedSandbox)
+    sandbox.owner, sandbox.project, sandbox.root = OWNER, PROJECT, tmp_path
+    sandbox.images, sandbox.loaded, sandbox.run_ids = {}, {}, set()
+    sandbox.nginx_id = None
+    sandbox.networks = registry.network_intents(OWNER)
+    creates = []
+
+    def reply(args, timeout=120):
+        persisted = registry.Allocation.read(load_json(tmp_path / "allocation.json"))
+        if args[:3] == ["docker", "network", "create"]:
+            index = len(creates)
+            assert all(n.identity is not None for n in persisted.networks[:index])
+            assert persisted.networks[index].identity is None
+            creates.append(args)
+            return pair()[index].identity.encode()
+        return json.dumps([n for n in observations(pair()) if n["Id"] == args[3]]).encode()
+
+    monkeypatch.setattr(sandbox, "command", create_autospec(sandbox.command, side_effect=reply))
+    sandbox.create_networks()
+    persisted = registry.Allocation.read(load_json(tmp_path / "allocation.json"))
+    assert persisted.networks == pair()
+    assert sandbox.network_config() == {
+        n.kind: {"external": True, "name": n.identity} for n in pair()
+    }
+    assert "--internal" in creates[0] and "--internal" not in creates[1]
+
+
+def topology_fixture():
+    records = pair()
+    networks = observations(records)
+    nginx, postgres = "c" * 64, "d" * 64
+    networks[0]["Containers"] = {nginx: {}, postgres: {}}
+    networks[1]["Containers"] = {nginx: {}}
+    members = []
+    for identity, role in ((nginx, "nginx"), (postgres, "postgres")):
+        assigned = records if role == "nginx" else records[:1]
+        ports = {"5432/tcp": None}
+        if role == "nginx":
+            ports = {"80/tcp": None}
+            for port in (8088, 8089):
+                ports[str(port) + "/tcp"] = [{"HostIp": "127.0.0.1", "HostPort": str(port + 10000)}]
+        members.append(
+            {
+                "Id": identity,
+                "Config": {
+                    "Labels": {
+                        "ww.release.sandbox": OWNER,
+                        "com.docker.compose.project": PROJECT,
+                        "com.docker.compose.service": role,
+                    }
+                },
+                "NetworkSettings": {
+                    "Networks": {n.name: {"NetworkID": n.identity} for n in assigned},
+                    "Ports": ports,
+                },
+            }
+        )
+    return records, networks, members, nginx
+
+
+@pytest.mark.parametrize(
+    "change,code",
+    [
+        ("null", "sandbox_loopback"),
+        ("wildcard", "sandbox_loopback"),
+        ("missing", "sandbox_loopback"),
+        ("extra_port", "sandbox_loopback"),
+        ("data_port", "sandbox_loopback"),
+        ("data_ingress", "sandbox_ingress_membership"),
+        ("extra_network", "sandbox_network_membership"),
+    ],
+)
+def test_actual_topology_positive_and_single_invalid_observation(change, code):
+    records, networks, members, nginx = topology_fixture()
+    topology(OWNER, PROJECT, records, networks, members, nginx)
+    networks, members = copy.deepcopy((networks, members))
+    ports = members[0]["NetworkSettings"]["Ports"]
+    if change == "null":
+        ports["8088/tcp"] = None
+    elif change == "wildcard":
+        ports["8088/tcp"][0]["HostIp"] = "0.0.0.0"
+    elif change == "missing":
+        del ports["8089/tcp"]
+    elif change == "extra_port":
+        ports["1234/tcp"] = ports["8088/tcp"]
+    elif change == "data_port":
+        members[1]["NetworkSettings"]["Ports"]["5432/tcp"] = ports["8088/tcp"]
+    elif change == "data_ingress":
+        networks[1]["Containers"][members[1]["Id"]] = {}
+    elif change == "extra_network":
+        members[1]["NetworkSettings"]["Networks"]["default"] = {"NetworkID": "e" * 64}
+    with pytest.raises(ReleaseError, match=code):
+        topology(OWNER, PROJECT, records, networks, members, nginx)

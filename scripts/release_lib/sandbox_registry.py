@@ -39,6 +39,41 @@ class LoadedImage(Record):
 
 
 @dataclass(frozen=True)
+class Network(Record):
+    kind: Literal["owned", "ingress"]
+    identity: str | None
+    name: str
+    driver: Literal["bridge"]
+    internal: bool
+    owner: str
+
+    def validate(self) -> None:
+        require(
+            self.identity is None or bool(re.fullmatch(r"[0-9a-f]{64}", self.identity)),
+            "sandbox_network_id",
+        )
+        require(bool(re.fullmatch(r"[0-9a-f]{32}", self.owner)), "sandbox_owner")
+        require(
+            self.name == "ww-release-" + self.owner + "-sandbox_" + self.kind
+            and self.internal == (self.kind == "owned"),
+            "sandbox_network_record",
+        )
+
+    def matches(self, item: dict, project: str) -> bool:
+        labels = item["Labels"] or {}
+        return (
+            self.identity is not None
+            and item["Id"] == self.identity
+            and item["Name"] == self.name
+            and item["Driver"] == self.driver
+            and item["Internal"] is self.internal
+            and labels.get("ww.release.sandbox") == self.owner
+            and labels.get("com.docker.compose.project") == project
+            and labels.get("com.docker.compose.network") == self.kind
+        )
+
+
+@dataclass(frozen=True)
 class Allocation(Record):
     format: Literal[1]
     owner: str
@@ -46,6 +81,8 @@ class Allocation(Record):
     images: tuple[BaseImage, ...]
     loaded: tuple[LoadedImage, ...]
     runs: tuple[str, ...]
+    networks: tuple[Network, ...]
+    nginx: str | None
 
     def validate(self) -> None:
         require(bool(re.fullmatch(r"[0-9a-f]{32}", self.owner)), "sandbox_owner")
@@ -64,10 +101,32 @@ class Allocation(Record):
             and all(re.fullmatch(r"[0-9a-f]{32}", value) for value in self.runs),
             "sandbox_run",
         )
+        require(
+            tuple(n.kind for n in self.networks) == ("owned", "ingress")
+            and all(n.owner == self.owner for n in self.networks),
+            "sandbox_network_pair",
+        )
+        ids = [n.identity for n in self.networks if n.identity is not None]
+        require(len(set(ids)) == len(ids), "sandbox_network_duplicate")
+        for network in self.networks:
+            network.validate()
+        require(
+            self.nginx is None or bool(re.fullmatch(r"[0-9a-f]{64}", self.nginx)),
+            "sandbox_container_id",
+        )
 
     @property
     def project(self) -> str:
         return "ww-release-" + self.owner + "-sandbox"
+
+
+def network_intents(owner: str) -> tuple[Network, ...]:
+    return tuple(
+        Network(
+            kind, None, "ww-release-" + owner + "-sandbox_" + kind, "bridge", kind == "owned", owner
+        )
+        for kind in ("owned", "ingress")
+    )
 
 
 def save(root: Path, value: Allocation) -> None:
@@ -165,6 +224,8 @@ def reconcile(root: Path, owner: str, env: dict[str, str] | None = None) -> None
         require(name == value.project + "-" + role + "-1" or name in names, "sandbox_cleanup_name")
         if role in base_images:
             require(item["Config"]["Image"] == base_images[role], "sandbox_base_binding")
+            if role == "nginx":
+                require(identity == value.nginx, "sandbox_container_unconfirmed")
         else:
             require(
                 role in ("bot", "worker", "scheduler") and item["Image"] in app_images,
@@ -178,33 +239,34 @@ def reconcile(root: Path, owner: str, env: dict[str, str] | None = None) -> None
             )
         command(["docker", "stop", "--time", "15", identity])
         command(["docker", "rm", identity])
-    networks = (
-        command(
-            [
-                "docker",
-                "network",
-                "ls",
-                "-q",
-                "--no-trunc",
-                "--filter",
-                "label=ww.release.sandbox=" + owner,
-            ]
+    # Inspect only persisted exact IDs. Never discover a replacement by name/labels.
+    confirmed = []
+    unknown = False
+    for network in value.networks:
+        if network.identity is None:
+            unknown = True
+            print("UNKNOWN network creation outcome; retained:", network.name, flush=True)
+            continue
+        result = subprocess.run(
+            ["docker", "network", "inspect", network.identity],
+            env=env,
+            capture_output=True,
+            timeout=30,
         )
-        .decode()
-        .split()
-    )
-    require(len(networks) <= 1, "sandbox_network_count")
-    for identity in networks:
-        item = json.loads(command(["docker", "network", "inspect", identity]))[0]
+        if result.returncode != 0:
+            require(b"not found" in result.stderr.lower(), "sandbox_network_observation")
+            continue  # This exact ID absent; do not look up its old name.
+        require(len(result.stdout) <= 16 * 1024**2, "sandbox_cleanup_output")
+        item = json.loads(result.stdout)[0]
         require(
-            item["Id"] == identity
-            and item["Name"] == value.project + "_owned"
-            and item["Labels"].get("com.docker.compose.project") == value.project
-            and item["Labels"].get("ww.release.sandbox") == owner
-            and not item["Containers"],
+            network.matches(item, value.project) and not item["Containers"],
             "sandbox_network_ownership",
         )
+        confirmed.append(network.identity)
+    # Validate the entire pair before either removal (swaps/foreign members fail closed).
+    for identity in confirmed:
         command(["docker", "network", "rm", identity])
+    require(not unknown, "sandbox_network_unknown")
     for image in value.loaded:
         if image.preexisting:
             continue

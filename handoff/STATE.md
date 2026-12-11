@@ -11,6 +11,12 @@
 
 ## Q114-04 — bounded CI window approved, C1 cleanup finding (2026-12-11)
 
+Executor question [Q114-05](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7616561883):
+actuale48d91d/native149880931641 proves own NginxRunning=true with null host bindings
+on internal-only network, before migration/readiness. Proposed CI-only Nginx ingress
+bridge/exact persisted own network identity requires architect decision; not implemented.
+Taskclaimed/PR114draft; ordinary2391backend/417frontend green, fullnative not passed.
+
 - [Request](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7614753411)
   и [report](../docs/sessions/2026-12-11_architect-q114-04-ci-window.md).
   Actual71895e9/job149836284782: app export done, app/profile FAILED12m54s,

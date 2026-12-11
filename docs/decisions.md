@@ -2205,8 +2205,9 @@ submit/in_review/done/validated_head_sha or next task. Phase2 stays in same PR.
 
 ## 049. Immutable paired release and journaled maintenance cutover (TASK-0114)
 
-**Status: PROPOSED,2026-12-11.** Not accepted-design/implementation, not a
-production deployment/migration permission. Inspected main
+**Status: accepted-design,2026-12-11.** [Gate review](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6292222115)
+approves phase2 with binding refinements in the design/task. Implementation is
+not accepted; no production deployment/migration permission. Inspected main
 `eb79f07758fae4ad71516455e3d78a1fa51a80a7`;048 is the latest prior ADR.
 [Task](../handoff/tasks/TASK-0114-unified-release.md),
 [Issue113](https://github.com/nmetluk/whois-watcher/issues/113),

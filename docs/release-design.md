@@ -1,6 +1,7 @@
 # Unified release contract — TASK-0114 phase1
 
-**PROPOSED; no implementation or production authorization.** Inspected main
+**Accepted-design (2026-12-11); implementation pending review, no production authorization.**
+[Gate review](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6292222115) approves phase2 with the binding refinements below. Inspected main
 `eb79f07758fae4ad71516455e3d78a1fa51a80a7`.
 [Task](../handoff/tasks/TASK-0114-unified-release.md),
 [Issue113](https://github.com/nmetluk/whois-watcher/issues/113).
@@ -516,3 +517,19 @@ not permission for production deployment. Phase1 stops at this gate: CLAIMED,
 DRAFT PR, PROPOSED ADR049. No submit/in_review/done/validated_head_sha, no product
 implementation, new DDL/tests or helper execution. Production release/migration
 always needs a new explicit owner instruction plus a fresh verified manual dump.
+
+
+## Phase2 binding refinements
+
+Typed closed payload/manifest/plan/backup/verification receipts; actual artifact
+receipt binds source/release/payload/archive/index/platform/profile/control source
+and observed results. Candidate PR artifact verification is synthetic-only; apply
+requires separately approved merged source. Source checks never depend on their
+own unfinished release-contract check. No shipping skip/force/test-mode bypass.
+Managed diagnostics have inactive defaults for dev/test, preserve cron/consumer
+roles and all delivery parameters. Nginx private probes use loopback/unix only,
+with no public header/query escape. Owner/children/migrations remain run-owned
+across lost client replies; no timeout frees a live operation.048 taint survives
+runs and original recovery backup is never replaced by renewal. All tests use
+own bounded synthetic resources; low-space is injected/measured on small isolated
+resources, never shared exhaustion. Task/review's permitted touch list governs.

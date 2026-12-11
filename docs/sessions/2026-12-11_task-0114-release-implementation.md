@@ -282,3 +282,43 @@ Final restored release/static/own-PG scope222passed14.79s on frozen3.12 and
 222passed13.29s on frozen3.11. Ruff all src/scripts/tests, Black392files, strict
 mypy198src, all-files hooks and handoff validate146 passed. These ordinary tests
 are not substitute for actual OCI/Compose/Nginx/native paired verification.
+
+## Actual revised-probe native1f4f3cb and bounded failure accounting
+
+[Native150006242049](https://github.com/nmetluk/whois-watcher/actions/runs/48791716614/job/150006242049)
+completed1failed/4passed1241.66s. Genuine previous0cc882a/current1f4f3cb both contain
+revised Q6 probe. EarlyQ5 topology/two actual127bindings/static/private404/cleanup,
+both genuine builds/full identity load/readback and named baseline migrations
+passed. Bootstrap refuses withreadiness_attempts, attempts worker3/scheduler3,
+first frame no completed observations. Both own containers Running/ExitCode0,
+logs empty andready.json absent at bounded post-failure marker reads. Existing
+traceback does NOT identify whether each charged dispatch timed out or returned
+managed_probe; this is not evidence that a full dependency inspection completed.
+No fourth normal inspect/direct-core/heavy diagnostic occurred. CPU/OOM or any
+root cause still NOT proven. No verified receipt/acceptance/submit.
+
+LifecycleUTC: job13:25:13/work13:25:29.608986/cleanup13:47:34.673069/
+controllerexit13:47:42.819618/jobcomplete13:47:48, normal owned namespace/builder
+cleanup before40min hard limit, no deadline signal. Nominal reserve not claimed
+as actual minimum. Ordinary exact-head CI2464backend/7dedicated-native skips
+489.87s/417frontend/strictmypy198src green; Handoff/VDS smoke green. Full local
+frozen3.12 backend2464passed164.86s and3.11 same2464passed144.73s; fresh signed
+strict-warnings first-request processes each2pass. Relative Markdown file targets98
+exist; anchors not separately claimed.
+
+Scoped diagnostic-only source snapshota85f18d6c864209510f23d4bfc3cdc5e845fa9d9
+retains controlled outcome COUNTS in failure exception notes (no payload/env/key/
+SQL), so timeout vs certified starting/busy vs managed failure are distinguishable.
+No extra observation/dispatch, counter reset/refund, health policy or deadline
+change. Own synthetic failure diagnostics add only bounded Docker top fixed
+non-argv columns, no-stream CPU/memory/PIDs and cgroup counters; exact recorded
+ID/UUID/project validation precedes them, max10s each. No Python/import/normal
+inspect fallback. Foreign entry yields no diagnostic commands. These counters
+are observations, not advance proof of CPU/OOM causality. New tests assert exact
+3calls/controlled notes, no extra full probe and no foreign diagnostic actions.
+
+Release/static/own-PG scope225passed14.69s on3.12 and225passed14.40s on3.11;
+all-files hooks/strictmypy198 pass. This following docs snapshot preserves genuine
+HEAD^/HEAD sources with revised probe for the next native rehearsal. Task remains
+claimed/PRdraft; complete code CI/native matrix pending. No new resource/tool/
+runner/daemon/production permission requested or exercised.

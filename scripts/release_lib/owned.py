@@ -781,6 +781,23 @@ class OwnedSandbox:
 
         require(self.previous is None, "sandbox_capability_only")
         target = self.profile()
+        nginx = self.nginx_id
+        require(nginx is not None, "sandbox_container_unconfirmed")
+        # Fixed own fixture metadata only, before heavy work; no env/contents.
+        for args in (
+            [
+                "docker",
+                "exec",
+                nginx,
+                "stat",
+                "-c",
+                "%a:%u:%g:%s:%n",
+                "/www",
+                "/www/app",
+                "/www/app/index.html",
+            ],
+        ):
+            print("Owned static metadata:", self.command(args, 5).decode()[-4096:], flush=True)
         opener = urllib.request.build_opener(NoRedirect(), urllib.request.ProxyHandler({}))
         for base in (target.public_url, target.private_url):
             for path, expected in (("/app/", 200), ("/not-an-api", 404)):
@@ -791,6 +808,19 @@ class OwnedSandbox:
                         response = error
                     with response:
                         data = response.read(65537)
+                        if response.status != expected:
+                            # Nginx error log uses stderr; both streams are bounded by
+                            # the fixed twenty-line own fixture tail and five-second wait.
+                            error = subprocess.run(
+                                ["docker", "logs", "--tail", "20", nginx],
+                                capture_output=True,
+                                timeout=5,
+                            )
+                            print(
+                                "Owned static diagnostic:",
+                                (error.stdout + error.stderr)[-4096:].decode(errors="replace"),
+                                flush=True,
+                            )
                         require(
                             response.status == expected and len(data) <= 65536,
                             "sandbox_capability_http",

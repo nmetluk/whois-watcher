@@ -660,3 +660,37 @@ Role/container/runtime/PID/start/nonce/key changes are fatal, not a new window.
 Docker health uses the same fd gate, never contributes free positive proof.
 CLI timeout does not establish remote exit or released lock. Failure diagnostics
 use bounded own logs/marker/container metadata only, never another full probe.
+
+
+### Q114-07 localized chart import refinement (accepted-design, implementation pending review)
+
+[Decision](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7624263653).
+Only charts.py lazily initializes Matplotlib/Agg/pyplot/DateFormatter inside its
+existing single to_thread render closure; normal and existing fallback stay in
+that same thread, with cleanup only of figures owned by that call. Public API,
+series/padding/days/layout/fonts/DPI/PNG/caption/eligibility and actual task/cron/
+60s budget remain. No new rendering executor/concurrency/cache env/warmup/assets/
+dependencies/resource policy. Async cancellation propagates; it does not prove
+thread death or permit a late send. This is not a new thread-safety guarantee.
+
+Fresh-process actual WorkerSettings/functions/cron/no-channel/no-bot tests guard
+against eager Matplotlib import; real decoded PNG/thread/Agg/normal/fallback/
+cancellation/send/error controls preserve behavior. The owned artifact rehearsal
+has a mandatory FIRST actual existing daily_graph_report ARQ job on a fresh helper
+under the same0.25CPU/384MiB/PIDs128/health/filesystem policy. All real registered
+functions/cron and default queue remain; empty fresh Redis before any business
+fixture, one oldest unique job and one-job burst bound. Collection, first import/
+font setup/render/controlled typed Bot.send_photo must fit the actual60s job budget.
+A real decoded normal PNG + exact expected send + completed job and no task/worker
+error are required; ARQ complete/None alone cannot pass. Record measured elapsed,
+PNG hash/bytes/dimensions, outcome and observed container caps. Failure returns for
+a decision before changing caps/cache/timeouts.
+
+Only this NEW own sandbox prepares the candidate immutable cache/known image
+before the helper; no shipping Target/source/backup/plan gate is bypassed, no Run
+STAGED/ACTIVE/Verification is invented. Later Native.stage re-attests those exact
+known bytes rather than repeating an OCI import. Helper identity is durable before
+create; successful stopped helper removed by its acknowledged exact ID before
+later helpers, retaining max16containers/max4runs. Uncertain failure is reported,
+not assumed stopped. Both genuine A(code)/B(docs) snapshots must contain revised
+probe+lazy charts; full unchanged native protocol/code/final CI/review still gate.

@@ -2291,3 +2291,14 @@ and ONE renewal20s including TTL wait; no cache, fourth cheap attempt or direct
 heavy diagnostic bypass. Full predicates/Settings/helper semantics remain.
 See design refinement and implementation session for controls/limitations; native
 paired verification and architectural code acceptance are still required.
+
+
+**Q114-07 binding addendum (accepted-design, implementation pending review).**
+[Decision](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7624263653)
+allows only localized lazy chart imports/backend selection inside existing render
+to_thread, normal/fallback there with own-figure cleanup. API/data/PNG/fonts/cron/
+60s/caps/cache policy unchanged. Mandatory cold first existing ARQ report under
+actual0.25CPU/384MiB must collect/import/render/controlled send a decoded ordinary
+PNG, not return None/placeholder. No cache/warmup/resource workaround; first-use
+failure requires evidence/decision before expansion. Full native/paired/047/048/
+recovery/rollback/code/final CI/review remains; no implementation acceptance.

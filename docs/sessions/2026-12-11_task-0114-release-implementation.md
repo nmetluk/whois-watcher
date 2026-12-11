@@ -392,3 +392,67 @@ render to_thread, normal/fallback PNG preserved, first-use60s/caps test mandator
 No product chart patch/probe/resource/timeout change at question checkpoint.
 Sameclaimed/draft; no ready/submit/validated SHA/done/deploy. STATE records the
 question; dependent implementation/native rerun waits for explicit decision.
+
+
+## Q114-07 approved implementation/components and fresh pair
+
+[Approval](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7624263653)
+and main050ba46f197df8417b9448755304ccc0ca5985a8 ordinary-merged in54de62b.
+STATE merge keeps canonical approval above dated question history; existing claim/
+owner/session/PR retained, INDEX CLI/validate146 pass. Q7 question is resolved as
+scope approval, not implementation acceptance. Q6/protected bounds unchanged.
+
+charts.py now initializes Matplotlib/Agg/pyplot/DateFormatter in existing render
+closure, normal+fallback in SAME previous to_thread. Existing plot/data/padding/
+days/layout/fonts/DPI/PNG/caption/collector/eligibility preserved. Only handles of
+own created figures are closed on success/failure; no global close-all. No new
+executor/cache/env/registry/cron/timeout/resource/runtime graph changes.
+
+Meaningful controls: actual fresh WorkerSettings/function+cron identity/no-channel/
+no-bot without Matplotlib; first import and explicit Agg before pyplot off event
+loop; real decoded normal/empty/partial/fallback PNG, actual4axes/data/padding/days;
+foreign figure retained/own figures closed; cancellation while real render thread
+blocked propagates before thread finishes and never late-sends. Eager-import
+mutation fails precisely at actual registration/no-op sentinel; restored and own
+charts bytecode cleared before rerun. No false proof from settings mismatch.
+
+Owned-only oracle runs actual existing ARQ WorkerSettings/function/collector/
+renderer and typed Bot.send_photo transport. Same default arq:queue/functions/
+cron retained; before consumers/business seed fresh queue must be empty, unique
+oldest job and max_burst_jobs1 bound actual existing-job execution. No new shipping
+job/queue policy. Controlled send decodes real PNG and rejects small fallback,
+wrong caption/chat, missing/duplicate/failed send; task/worker exception observers
+prevent ARQ None/complete1 from hiding a failure even after photo reception.
+Internal closed ChartProof DTO pins60s/one completed/no failed/one send/normal PNG;
+negative synthetic chat uses exact Literal, not relaxation of shared integer/ID
+validation. Real captured helper image/labels/run/state/caps/cache-env and exact
+job binding are checked, then only its successful stopped acknowledged ID removed.
+Registry/child barrier precede create; max16containers/max4runs stay unchanged.
+On failure only captured controlled error metadata + bounded own container caps
+are read, no extra runtime probe/replay/assumption of thread/remote-child death.
+
+Fresh-own-target setup stages/loads candidate known OCI once before this helper;
+no Current/Run STAGED/ACTIVE/Verification claimed. Actual later Native.stage
+re-attests known bytes and skips repeat import. Source/backup/shipping gates stay
+in canonical apply. Both images still receive actual full identity/readback proof.
+
+Local real ARQ/SQL collector/renderer/controlled send component:1completed/0failed/
+1photo,1428x918 decoded PNG61740bytes,524ms. This is NOT a native0.25CPU/cold-font-
+cache proof: local host/resources/font cache differ. Native first-use gate remains
+mandatory and unrun for this source increment. Existing collector tables checked
+on own temporary PG; baseline migrations only, no new schema. Local services
+restarted by recorded identities after Q7 approval.
+
+Source code snapshotA b76a2ad41b912e5d3a265366224b29e23b1e4b74 plus following docsB
+both contain revised probe+lazy charts+real first-use oracle. Last full release/
+PG/chart scope252pass17.70s3.12 before final transport-failure control; final21
+chart/oracle controls pass4.74s3.12 and full253pass17.38s3.11. Ruff all src/scripts/
+tests, Black395files, mypy198, hooks/handoff/diff pass. Current full native/code CI
+pending; no ready/submit/validated SHA/done/deploy/production/next task.
+
+Earlier docs-only db6a CI cancelled: runner log DOES record orphan termination
+of uv/python/rootlesskit/exe/docker, but no final own namespace/pidfd exit receipt.
+This supports tracking propagation, not a confirmed complete resource cleanup;
+post-cancel observation remains UNKNOWN, no confirmed leak or guessed cleanup.
+Prior d362 normal4pidfd cleanup proof is separate. This limitation was recorded in
+Issue113/PR; full cancellation/ownership guards remain mandatory for acceptance.

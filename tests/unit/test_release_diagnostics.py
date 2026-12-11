@@ -70,3 +70,64 @@ async def test_unmanaged_start_does_not_read_manifest_or_proc(monkeypatch):
     assert await diag.start(settings(), "bot") is None
     await diag.stop(settings())
     identity.assert_not_called()
+
+
+@pytest.mark.parametrize("outcome", ["ok", "source_changed", "dump_failed", "cancelled"])
+async def test_manual_dump_binds_its_actual_dsn_and_propagates_cancellation(
+    monkeypatch, capsys, outcome
+):
+    import asyncio
+    from contextlib import asynccontextmanager
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from src import release_probe as probe
+    from src.db.repositories.release_status import ReleaseStatusRepository
+
+    session = create_autospec(AsyncSession, instance=True)
+
+    @asynccontextmanager
+    async def transaction():
+        yield session
+
+    monkeypatch.setattr(
+        probe, "get_session", create_autospec(probe.get_session, side_effect=transaction)
+    )
+    repository = create_autospec(ReleaseStatusRepository, instance=True)
+    before = {"cluster": "123", "name": "owned", "head": "20261211_freshness"}
+    after = before if outcome != "source_changed" else {**before, "cluster": "456"}
+    repository.database_identity.side_effect = [before, after]
+    monkeypatch.setattr(
+        probe,
+        "ReleaseStatusRepository",
+        create_autospec(ReleaseStatusRepository, return_value=repository),
+    )
+    version = create_autospec(asyncio.subprocess.Process, instance=True)
+    version.returncode = 0
+    version.communicate.return_value = (b"pg_dump (PostgreSQL) 16.11\n", b"")
+    process = create_autospec(asyncio.subprocess.Process, instance=True)
+    process.returncode = 0 if outcome != "cancelled" else None
+    process.wait.return_value = 1 if outcome == "dump_failed" else 0
+    if outcome == "cancelled":
+        process.wait.side_effect = [asyncio.CancelledError(), -15]
+        process.terminate.side_effect = lambda: setattr(process, "returncode", -15)
+    spawn = create_autospec(probe.asyncio.create_subprocess_exec, side_effect=[version, process])
+    monkeypatch.setattr(probe.asyncio, "create_subprocess_exec", spawn)
+    dispose = create_autospec(probe.dispose_engine)
+    monkeypatch.setattr(probe, "dispose_engine", dispose)
+    if outcome == "source_changed":
+        with pytest.raises(ValueError, match="dump_database_changed"):
+            await probe.dump()
+    elif outcome == "cancelled":
+        with pytest.raises(asyncio.CancelledError):
+            await probe.dump()
+        process.terminate.assert_called_once()
+    else:
+        assert await probe.dump() == (1 if outcome == "dump_failed" else 0)
+    diagnostic = capsys.readouterr().err
+    assert ("WW_PG_DUMP_DATABASE=" in diagnostic) == (outcome == "ok")
+    assert repository.database_identity.await_count == (
+        2 if outcome in ("ok", "source_changed") else 1
+    )
+    dispose.assert_awaited_once()
+    assert spawn.call_args_list[1].args[:2] == ("pg_dump", "-Fc")

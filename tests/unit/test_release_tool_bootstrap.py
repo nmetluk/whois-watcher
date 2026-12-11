@@ -93,44 +93,6 @@ def test_expanded_stream_cap_applies_before_metadata_allocation():
     assert body.tell() == 3
 
 
-def test_historical_cleanup_requires_the_one_known_job_metadata_window():
-    from scripts.ci_release_cleanup import historical_candidate
-
-    owner = "ww-release-" + "a" * 32
-    valid = {
-        "id": "b" * 64,
-        "name": owner + "_default",
-        "containers": 0,
-        "driver": "bridge",
-        "scope": "local",
-        "internal": False,
-        "attachable": False,
-        "created": "2026-12-11T05:00:21.123456789Z",
-        "labels": {
-            "com.docker.compose.project": owner,
-            "com.docker.compose.network": "default",
-            "com.docker.compose.version": "5.8.1",
-        },
-    }
-    assert historical_candidate(valid) == owner
-    for field, value in (
-        ("created", "2026-12-11T05:10:21Z"),
-        ("containers", 1),
-        ("name", "foreign_default"),
-        ("driver", "overlay"),
-        ("internal", True),
-    ):
-        assert historical_candidate({**valid, field: value}) is None
-    for field in (
-        "com.docker.compose.project",
-        "com.docker.compose.version",
-        "com.docker.compose.network",
-    ):
-        assert (
-            historical_candidate({**valid, "labels": {**valid["labels"], field: "foreign"}}) is None
-        )
-
-
 def test_controlled_work_deadline_is_independent_of_download_timer():
     import signal
     import time
@@ -173,3 +135,93 @@ def test_historical_inventory_requires_source_and_window_and_never_mutates(tmp_p
     audit.inspect(tmp_path)
     assert "matched roots: 0" in capsys.readouterr().out
     assert sentinel.exists()
+
+
+@pytest.mark.parametrize("owner", ["ww-release-" + "a" * 32, "ww-release-" + "f" * 32])
+def test_unknown_historical_network_matching_all_heuristics_is_not_removed(monkeypatch, owner):
+    import json
+
+    from scripts import ci_release_cleanup as cleanup
+
+    identity = "b" * 64
+    unknown = {
+        "id": identity,
+        "name": owner + "_default",
+        "containers": 0,
+        "created": "2026-12-11T05:00:21.123456789Z",
+        "driver": "bridge",
+        "scope": "local",
+        "internal": False,
+        "attachable": False,
+        "labels": {
+            "com.docker.compose.project": owner,
+            "com.docker.compose.network": "default",
+            "com.docker.compose.version": "5.8.1",
+        },
+    }
+
+    def reply(args, env):
+        if args[:2] == ["docker", "events"]:
+            return ""
+        if args[:3] == ["docker", "network", "ls"]:
+            return identity + "\n"
+        if args[:3] == ["docker", "network", "inspect"]:
+            return json.dumps(unknown)
+        raise AssertionError("Unexpected Docker mutation")
+
+    command = create_autospec(cleanup.command, side_effect=reply)
+    removal = create_autospec(cleanup.network)
+    monkeypatch.setattr(cleanup, "command", command)
+    monkeypatch.setattr(cleanup, "network", removal)
+    cleanup.historical_956_network({})
+    removal.assert_not_called()
+    command.assert_not_called()  # No automatic historical discovery without an own record.
+
+
+def test_exact_persisted_allocation_allows_only_its_empty_network_cleanup(tmp_path, monkeypatch):
+    import json
+
+    from scripts.release_lib import sandbox_registry as registry
+    from scripts.release_lib.contracts import ReleaseError
+
+    owner = "a" * 32
+    root = tmp_path / "owned"
+    root.mkdir(mode=0o700)
+    record = registry.Allocation(1, owner, str(root), (), (), ())
+    identity = "b" * 64
+    network = {
+        "Id": identity,
+        "Name": record.project + "_owned",
+        "Containers": {},
+        "Labels": {"ww.release.sandbox": owner, "com.docker.compose.project": record.project},
+    }
+
+    def reply(args, **kwargs):
+        if args[:3] == ["docker", "network", "ls"]:
+            output = (identity + "\n").encode()
+        elif args[:3] == ["docker", "network", "inspect"]:
+            output = json.dumps([network]).encode()
+        else:
+            output = b""
+        return subprocess.CompletedProcess(args, 0, output, b"")
+
+    process = create_autospec(registry.subprocess.run, side_effect=reply)
+    monkeypatch.setattr(registry.subprocess, "run", process)
+    with pytest.raises(ReleaseError, match="invalid_record_file"):
+        registry.reconcile(root, owner)
+    process.assert_not_called()  # A guessed owner/name cannot substitute the private record.
+    registry.save(root, record)
+    registry.reconcile(root, owner)
+    mutations = [
+        call.args[0]
+        for call in process.call_args_list
+        if call.args[0][:3] == ["docker", "network", "rm"]
+    ]
+    assert mutations == [["docker", "network", "rm", identity]]
+    process.reset_mock()
+    network["Labels"]["com.docker.compose.project"] = "foreign"
+    with pytest.raises(ReleaseError, match="sandbox_network_ownership"):
+        registry.reconcile(root, owner)
+    assert not any(
+        call.args[0][:3] == ["docker", "network", "rm"] for call in process.call_args_list
+    )

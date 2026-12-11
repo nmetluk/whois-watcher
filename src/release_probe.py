@@ -100,7 +100,16 @@ async def metadata(invalidate: bool = False) -> dict[str, object]:
 
 async def dump() -> int:
     """Explicit private manual-backup child; never called by ordinary startup."""
+    try:
+        return await _dump()
+    finally:
+        await dispose_engine()
+
+
+async def _dump() -> int:
     settings = get_settings()
+    async with get_session() as session:
+        before = await ReleaseStatusRepository(session).database_identity()
     version = await asyncio.create_subprocess_exec(
         "pg_dump", "--version", stdout=asyncio.subprocess.PIPE
     )
@@ -127,7 +136,7 @@ async def dump() -> int:
         env=env,
     )
     try:
-        return await asyncio.wait_for(process.wait(), 600)
+        result = await asyncio.wait_for(process.wait(), 600)
     finally:
         if process.returncode is None:
             process.terminate()
@@ -136,6 +145,15 @@ async def dump() -> int:
             except TimeoutError:
                 process.kill()
                 await process.wait()
+    if result != 0:
+        return result
+    async with get_session() as session:
+        after = await ReleaseStatusRepository(session).database_identity()
+    if before != after:
+        raise ValueError("dump_database_changed")
+    sys.stderr.write("WW_PG_DUMP_DATABASE=" + json.dumps(after, sort_keys=True) + "\n")
+    sys.stderr.flush()
+    return 0
 
 
 async def main() -> int:

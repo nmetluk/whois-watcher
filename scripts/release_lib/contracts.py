@@ -221,13 +221,17 @@ class Frontend(Record):
     contract: Literal["webapp-v1"]
     evidence: str
 
+    @staticmethod
+    def validate_evidence(evidence: str) -> None:
+        require(
+            evidence.startswith("https://github.com/nmetluk/whois-watcher/"),
+            "contract_evidence",
+        )
+
     def validate(self) -> None:
         source_sha(self.source)
         hash_value(self.index)
-        require(
-            self.evidence.startswith("https://github.com/nmetluk/whois-watcher/"),
-            "contract_evidence",
-        )
+        self.validate_evidence(self.evidence)
 
 
 @dataclasses.dataclass(frozen=True)

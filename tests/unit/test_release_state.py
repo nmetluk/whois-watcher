@@ -69,6 +69,7 @@ def controls(tmp_path, monkeypatch):
     ops.database.return_value = db
     ops.toc.return_value = "TOC"
     ops.confirmed.return_value = True
+    ops.not_started.return_value = False
     ops.children_stopped.return_value = True
     gate = create_autospec(SourceGate, instance=True)
     identity = create_autospec(state.process_identity, return_value="boot:1")
@@ -356,3 +357,55 @@ def test_terminal_cutover_recovery_checks_live_tuple_without_replaying_actions(
     assert store.current().active_run is None
     assert not (store.root / "lock").exists()
     assert {call.args[0] for call in ops.confirmed.call_args_list} >= {"smoke", "gate_off"}
+
+
+def test_known_not_switched_static_requires_explicit_resume_and_unknown_stays_locked(
+    tmp_path, monkeypatch
+):
+    artifact, store, plan, proof, snapshot, ops, source = controls(tmp_path, monkeypatch)
+    controller = Engine(store, ops, source)
+    run = controller.begin(plan, proof, snapshot, artifact)
+    run = store.advance(run, "BACKEND_READY", action="static", reset_confirmed=True)
+    state.process_identity.return_value = "boot:2"
+    ops.confirmed.return_value = False
+    original = store.path(run.id).read_bytes()
+    with pytest.raises(ReleaseError, match="outcome_unknown"):
+        controller.recover(run, artifact)
+    assert (store.root / "lock").is_dir()
+    ops.not_started.return_value = True
+    assert controller.recover(run, artifact) == "BACKEND_READY"
+    assert store.path(run.id).read_bytes() == original
+    ops.execute.assert_not_called()
+    ops.confirmed.side_effect = (
+        lambda action, current, sealed: action != "static" or ops.execute.called
+    )
+    result = controller.resume(run, artifact, "BACKEND_READY")
+    assert result.state == "ACTIVE"
+    assert [call.args[0] for call in ops.execute.call_args_list] == ["static", "smoke", "gate_off"]
+
+
+def test_stored_release_binding_and_all_staged_contracts_survive_current_rollback(tmp_path):
+    current = bundle(tmp_path / "current")
+    older = bundle(tmp_path / "older", source="b" * 40)
+    store = Store(tmp_path / "private")
+    directory = store.root / "bundles"
+    directory.mkdir()
+    current.stage(directory / current.manifest.release[7:])
+    older.stage(directory / older.manifest.release[7:])
+    assert store.bundle(current.manifest.release).manifest == current.manifest
+    # An older/failed/rolled-back artifact can retain reachable chunks even when
+    # Current points at another pair. Dropping that contract is not permitted.
+    with pytest.raises(ReleaseError, match="retained_contract_missing"):
+        store.retained_contracts(current.manifest.payload)
+    candidate = replace(
+        current.manifest.payload,
+        retained=(*current.manifest.payload.retained, *older.manifest.payload.retained),
+    )
+    candidate.validate()
+    store.retained_contracts(candidate)
+    wrong = digest(b"wrong-directory")
+    older.stage(directory / wrong[7:])
+    with pytest.raises(ReleaseError, match="stored_release_identity"):
+        store.bundle(wrong)
+    with pytest.raises(ReleaseError, match="stored_release_identity"):
+        store.retained_contracts(candidate)

@@ -176,7 +176,12 @@ def test_compatibility_cannot_drop_an_older_still_reachable_frontend(tmp_path):
 
     artifact = bundle(tmp_path)
     payload = artifact.manifest.payload
-    oldest = Frontend("b" * 40, digest(b"old-index"), "webapp-v1", "reviewed-old-contract")
+    oldest = Frontend(
+        "b" * 40,
+        digest(b"old-index"),
+        "webapp-v1",
+        "https://github.com/nmetluk/whois-watcher/actions/runs/2",
+    )
     previous = replace(payload, retained=(*payload.retained, oldest))
     previous.validate()
     candidate = replace(payload, retained=previous.retained)
@@ -187,5 +192,9 @@ def test_compatibility_cannot_drop_an_older_still_reachable_frontend(tmp_path):
         payload.retains(previous)
     with pytest.raises(ReleaseError, match="retained_contract_missing"):
         replace(
-            candidate, retained=(*payload.retained, replace(oldest, evidence="unreviewed"))
+            candidate,
+            retained=(
+                *payload.retained,
+                replace(oldest, evidence="https://github.com/nmetluk/whois-watcher/actions/runs/3"),
+            ),
         ).retains(previous)

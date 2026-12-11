@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import re
 import subprocess
-from datetime import datetime
 
 SOURCE = "a" * 40
 PAYLOAD = "sha256:" + "b" * 64
@@ -121,104 +120,13 @@ def tiny(owner: str, env: dict[str, str]) -> None:
 
 
 def historical_956_network(env: dict[str, str]) -> None:
-    """One known successful tiny job omitted network rm; identify via its events.
+    """Retain unknown history: events/name/time/version do not prove ownership.
 
-    This is exact historical ownership proof, not a prefix-based prune. Remove
-    this one-shot repair after the next job records completion.
+    This old repair entry intentionally performs no discovery or mutation. Only
+    current job UUID/allocation records may drive the exact-owned cleanup paths.
+    Missing historical evidence requires operator review, never a guessed repair.
     """
-    raw = command(
-        [
-            "docker",
-            "events",
-            "--since",
-            "2026-12-11T04:59:45Z",
-            "--until",
-            "2026-12-11T05:00:30Z",
-            "--filter",
-            "type=container",
-            "--filter",
-            "event=create",
-            "--filter",
-            "label=ww.release.payload=" + PAYLOAD,
-            "--format",
-            "{{json .Actor.Attributes}}",
-        ],
-        env,
+    print(
+        "UNKNOWN historical resources: no exact persisted own UUID/resource record; retained",
+        flush=True,
     )
-    if len(raw) > 1024 * 1024 or len(raw.splitlines()) > 4:
-        raise ValueError("historical_ownership_bound")
-    owners = set()
-    for line in raw.splitlines():
-        value = json.loads(line)
-        owner = value.get("ww.release.test")
-        if not isinstance(owner, str) or not re.fullmatch(r"ww-release-[0-9a-f]{32}", owner):
-            raise ValueError("historical_ownership")
-        labels(value, owner)
-        if (
-            value.get("com.docker.compose.project") != owner
-            or value.get("com.docker.compose.service") != "worker"
-        ):
-            raise ValueError("historical_ownership")
-        owners.add(owner)
-    if not owners:
-        # Docker retains only a bounded event history. Independently identify
-        # the ONE known job's empty default network by its immutable metadata.
-        ids = command(
-            [
-                "docker",
-                "network",
-                "ls",
-                "--quiet",
-                "--no-trunc",
-                "--filter",
-                "label=com.docker.compose.version=5.8.1",
-            ],
-            env,
-        ).split()
-        if len(ids) > 32:
-            raise ValueError("historical_inventory_bound")
-        for identity in ids:
-            raw = command(
-                [
-                    "docker",
-                    "network",
-                    "inspect",
-                    identity,
-                    "--format",
-                    '{"id":{{json .Id}},"name":{{json .Name}},"labels":{{json .Labels}},"containers":{{len .Containers}},"created":{{json .Created}},"driver":{{json .Driver}},"scope":{{json .Scope}},"internal":{{json .Internal}},"attachable":{{json .Attachable}}}',
-                ],
-                env,
-            )
-            value = json.loads(raw)
-            owner = historical_candidate(value)
-            if owner is not None:
-                if value["id"] != identity:
-                    raise ValueError("historical_network_identity")
-                owners.add(owner)
-    if len(owners) > 1:
-        raise ValueError("historical_ownership_ambiguous")
-    for owner in owners:
-        network(owner, env)
-    if not owners:
-        print("Known historical job has no matching residual network", flush=True)
-
-
-def historical_candidate(value: dict) -> str | None:
-    owner = value.get("labels", {}).get("com.docker.compose.project")
-    if not isinstance(owner, str) or not re.fullmatch(r"ww-release-[0-9a-f]{32}", owner):
-        return None
-    if (
-        value.get("name") != owner + "_default"
-        or value.get("containers") != 0
-        or value.get("driver") != "bridge"
-        or value.get("scope") != "local"
-        or value.get("internal") is not False
-        or value.get("attachable") is not False
-        or value["labels"].get("com.docker.compose.network") != "default"
-        or value["labels"].get("com.docker.compose.version") != "5.8.1"
-    ):
-        return None
-    created = datetime.fromisoformat(value["created"].replace("Z", "+00:00"))
-    start = datetime.fromisoformat("2026-12-11T04:59:45+00:00")
-    end = datetime.fromisoformat("2026-12-11T05:00:30+00:00")
-    return owner if start <= created <= end else None

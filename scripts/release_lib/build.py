@@ -189,6 +189,8 @@ def prepare(
 ) -> Bundle:
     require(not output.exists() and output.parent.is_dir(), "output_exists")
     require(platform in ("linux/amd64", "linux/arm64") and bool(builder), "build_platform")
+    source_sha(source)
+    Frontend.validate_evidence(evidence)
     with tempfile.TemporaryDirectory(prefix="ww-build-", dir=output.parent) as temp:
         temporary = Path(temp)
         context = temporary / "source"
@@ -247,7 +249,9 @@ def prepare(
             1,
             ADAPTER,
         )
-        payload.validate()
+        # Exercise the same closed nested reader as every later consumer BEFORE
+        # the heavy image build; dataclass construction alone does not recurse.
+        payload = Payload.read(payload.data())
         build = temporary / "bundle"
         build.mkdir()
         shutil.copytree(dist, build / "frontend")

@@ -29,7 +29,7 @@ from scripts.release_lib.schema import PROFILE_DIGEST
 SOURCE = "a" * 40
 
 
-def bundle(tmp_path: Path, compressed: bool = False) -> Bundle:
+def bundle(tmp_path: Path, compressed: bool = False, *, source: str = SOURCE) -> Bundle:
     root = tmp_path / "bundle"
     (root / "frontend/assets").mkdir(parents=True)
     (root / "frontend/index.html").write_text(
@@ -42,7 +42,7 @@ def bundle(tmp_path: Path, compressed: bool = False) -> Bundle:
     head = history.pop("head")
     payload = Payload(
         1,
-        SOURCE,
+        source,
         digest(b"uv"),
         digest(b"node"),
         head,
@@ -54,7 +54,7 @@ def bundle(tmp_path: Path, compressed: bool = False) -> Bundle:
         files,
         (
             Frontend(
-                SOURCE,
+                source,
                 index,
                 "webapp-v1",
                 "https://github.com/nmetluk/whois-watcher/actions/runs/1",
@@ -79,7 +79,7 @@ def bundle(tmp_path: Path, compressed: bool = False) -> Bundle:
             "architecture": "amd64",
             "config": {
                 "Labels": {
-                    "org.opencontainers.image.revision": SOURCE,
+                    "org.opencontainers.image.revision": source,
                     "ww.release.payload": payload.identity,
                     "ww.release.runtime-adapter": ADAPTER,
                 }
@@ -135,7 +135,7 @@ def bundle(tmp_path: Path, compressed: bool = False) -> Bundle:
     )
     (root / "provenance").mkdir()
     (root / "provenance/build.json").write_bytes(
-        canonical({"toolchain": toolchain.data(), "source": SOURCE, "payload": payload.identity})
+        canonical({"toolchain": toolchain.data(), "source": source, "payload": payload.identity})
     )
     (root / "payload.json").write_bytes(canonical(payload.data()))
     manifest = Manifest(

@@ -9,9 +9,11 @@ import uuid
 from pathlib import Path
 from typing import Literal
 
+from scripts.release_lib.bundle import Bundle
 from scripts.release_lib.contracts import (
     Backup,
     Manifest,
+    Payload,
     Plan,
     Record,
     ReleaseError,
@@ -178,6 +180,31 @@ class Store:
     def current(self) -> Current:
         require((self.root / "current.json").exists(), "unmanaged_target")
         return Current.read(load_json(self.root / "current.json"))
+
+    def manifest(self, release: str) -> Manifest:
+        hash_value(release)
+        path = self.root / "bundles" / release[7:]
+        require(path.is_dir() and not path.is_symlink(), "stored_release_path")
+        value = Manifest.read(load_json(path / "manifest.json"))
+        require(value.release == release, "stored_release_identity")
+        return value
+
+    def bundle(self, release: str) -> Bundle:
+        manifest = self.manifest(release)
+        value = Bundle.open(self.root / "bundles" / release[7:])
+        require(value.manifest == manifest, "stored_release_identity")
+        return value
+
+    def retained_contracts(self, candidate: Payload) -> None:
+        # Staged/rolled-back chunks can still be used by an open old WebView.
+        # Current alone cannot describe this append-only history. Read only
+        # bounded sealed manifests, never rehash every historical OCI archive.
+        folder = self.root / "bundles"
+        require(folder.is_dir() and not folder.is_symlink(), "stored_release_path")
+        for number, path in enumerate(folder.iterdir()):
+            require(number < 4096, "stored_release_cap")
+            require(bool(re.fullmatch(r"[0-9a-f]{64}", path.name)), "stored_release_path")
+            candidate.retains(self.manifest("sha256:" + path.name).payload)
 
     def update_current(self, current: Current) -> None:
         atomic(self.root / "current.json", current.data())

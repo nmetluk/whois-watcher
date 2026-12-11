@@ -516,3 +516,100 @@ def test_real_observer_disconnect_keeps_target_work_and_reports_uuid_without_rep
         if server.poll() is None:
             server.terminate()
             server.wait(timeout=3)
+
+
+def test_native_not_switched_static_needs_exact_old_entry_closed_gate_and_live_new_roles(
+    tmp_path, monkeypatch
+):
+    from scripts.release_lib.engine import Engine
+    from tests.unit.test_release_state import controls
+
+    artifact, store, plan, proof, snapshot, ops, source = controls(tmp_path, monkeypatch)
+    previous = bundle(tmp_path / "previous", source="b" * 40)
+    directory = store.root / "bundles"
+    directory.mkdir()
+    previous.stage(directory / previous.manifest.release[7:])
+    plan = replace(plan, previous=previous.manifest.release)
+    snapshot = replace(snapshot, plan=plan.identity, previous=previous.manifest.release)
+    store.update_current(replace(store.current(), release=previous.manifest.release))
+    run = Engine(store, ops, source).begin(plan, proof, snapshot, artifact)
+    adapter = Native(target(tmp_path), store)
+    gate = Path(adapter.target.gate)
+    gate.parent.mkdir()
+    gate.touch()
+    shutil.copytree(previous.root / "frontend", adapter.target.static)
+    ready = create_autospec(adapter._readiness, return_value=())
+    monkeypatch.setattr(adapter, "_readiness", ready)
+    monkeypatch.setattr(
+        adapter, "data_unchanged", create_autospec(adapter.data_unchanged, return_value=True)
+    )
+    assert adapter.not_started("static", run, artifact)
+    ready.assert_called_once_with(("bot", "worker", "scheduler"), artifact, 10, renew=False)
+    index = Path(adapter.target.static) / "index.html"
+    old = index.read_bytes()
+    index.write_bytes(b"unrecognized bytes")
+    assert not adapter.not_started("static", run, artifact)
+    index.write_bytes(old)
+    gate.unlink()
+    assert not adapter.not_started("static", run, artifact)
+    gate.touch()
+    ready.side_effect = ReleaseError("readiness_process_changed")
+    with pytest.raises(ReleaseError, match="readiness_process_changed"):
+        adapter.not_started("static", run, artifact)
+    assert not adapter.not_started("migrate", run, artifact)
+
+
+@pytest.mark.parametrize("bad", ["cluster", "name", "head", "missing", "duplicate", "version"])
+def test_backup_receipt_requires_actual_dump_source_identity_not_only_target_metadata(bad):
+    from scripts.release_lib.contracts import Database
+    from scripts.release_lib.native import dump_identity
+
+    database = Database("123", "owned", "20261211_freshness")
+    prefix = "WW_PG_DUMP_VERSION=pg_dump (PostgreSQL) 16.11\n"
+    identity = "WW_PG_DUMP_DATABASE=" + json.dumps(database.data()) + "\n"
+    assert dump_identity(prefix + identity, database) == "pg_dump (PostgreSQL) 16.11"
+    if bad == "missing":
+        invalid = prefix
+    elif bad == "duplicate":
+        invalid = prefix + identity * 2
+    elif bad == "version":
+        invalid = (prefix + identity).replace("16.11", "15.11")
+    else:
+        value = database.data() | {bad: "456" if bad == "cluster" else "other"}
+        invalid = prefix + "WW_PG_DUMP_DATABASE=" + json.dumps(value) + "\n"
+    with pytest.raises(ReleaseError, match="backup_(source_identity|tool)"):
+        dump_identity(invalid, database)
+
+
+def test_prepare_rejects_bad_contract_evidence_before_export_tools_or_build(tmp_path, monkeypatch):
+    from scripts.release_lib import build
+
+    external = create_autospec(
+        build.command, side_effect=AssertionError("external command before input validation")
+    )
+    monkeypatch.setattr(build, "command", external)
+    with pytest.raises(ReleaseError, match="contract_evidence"):
+        build.prepare(
+            tmp_path,
+            SOURCE,
+            tmp_path / "output",
+            "linux/amd64",
+            "explicit",
+            (),
+            "webapp-v1/source-" + SOURCE,
+        )
+    external.assert_not_called()
+    assert list(tmp_path.iterdir()) == []
+    with pytest.raises(AssertionError, match="external command before input validation"):
+        build.prepare(
+            tmp_path,
+            SOURCE,
+            tmp_path / "output",
+            "linux/amd64",
+            "explicit",
+            (),
+            "https://github.com/nmetluk/whois-watcher/blob/"
+            + SOURCE
+            + "/webapp/src/App.portfolio-contract.test.tsx",
+        )
+    assert external.call_count == 1

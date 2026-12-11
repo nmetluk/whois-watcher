@@ -21,6 +21,7 @@ from scripts.release_lib.contracts import (
     canonical,
     digest,
     require,
+    unique,
     utc_now,
 )
 from scripts.release_lib.profile import Target
@@ -40,6 +41,20 @@ from scripts.release_lib.state import (
 )
 
 ROLES = ("bot", "worker", "scheduler")
+
+
+def dump_identity(text: str, expected: Database) -> str:
+    versions = re.findall(
+        r"^WW_PG_DUMP_VERSION=(pg_dump \(PostgreSQL\) 16\.[^\r\n]+)$", text, re.MULTILINE
+    )
+    require(len(versions) == 1, "backup_tool")
+    identities = re.findall(r"^WW_PG_DUMP_DATABASE=(.+)$", text, re.MULTILINE)
+    require(len(identities) == 1, "backup_source_identity")
+    require(
+        Database.read(json.loads(identities[0], object_pairs_hook=unique)) == expected,
+        "backup_source_identity",
+    )
+    return versions[0]
 
 
 def readonly(args: list[str], timeout: int = 30) -> bytes:
@@ -189,7 +204,7 @@ class Native:
             "database_changed",
         )
         started = utc_now()
-        previous = Bundle.open(self.store.root / "bundles" / self.store.current().release[7:])
+        previous = self.store.bundle(self.store.current().release)
         operation = "backup_" + uuid.uuid4().hex
         name = "ww-release-" + run + "-" + operation
         args = [
@@ -239,12 +254,8 @@ class Native:
             "backup_outcome_unknown",
         )
         errors = self.store.runs / (run + "-" + operation + ".stderr")
-        match = re.search(
-            r"^WW_PG_DUMP_VERSION=(pg_dump \(PostgreSQL\) 16\.[^\r\n]+)$",
-            errors.read_text(),
-            re.MULTILINE,
-        )
-        require(match is not None, "backup_tool")
+        version = dump_identity(errors.read_text(), database)
+        require(database == self.database(), "backup_source_identity")
         with output.open("rb") as file:
             os.fsync(file.fileno())
         receipt = Backup(
@@ -260,7 +271,7 @@ class Native:
             utc_now(),
             digest(b"pending"),
             item["Id"],
-            match.group(1),
+            version,
             "pg_dump-custom",
         )
         return dataclasses.replace(receipt, toc=digest(self.toc(receipt).encode()))
@@ -567,6 +578,22 @@ class Native:
     def role_proofs(self, bundle: Bundle, timeout: int = 120) -> tuple[RoleProof, ...]:
         return tuple(RoleProof.read(value) for value in self._readiness(ROLES, bundle, timeout))
 
+    def not_started(self, action: Action, run: Run, bundle: Bundle) -> bool:
+        # A known old index is a proven not-switched static action. Do not infer
+        # that migration/import or another external operation never ran from an
+        # absent acknowledgement. Unknown bytes or a mixed live tuple stay HOLD.
+        if action != "static":
+            return False
+        previous = self.store.bundle(run.plan.previous)
+        if (
+            not Path(self.target.gate).is_file()
+            or file_hash(Path(self.target.static) / "index.html") != previous.manifest.payload.index
+        ):
+            return False
+        require(self.data_unchanged(run), "data_service_recreated")
+        self._readiness(ROLES, bundle, 10, renew=False)
+        return True
+
     def confirmed(self, action: Action, run: Run, bundle: Bundle) -> bool:
         require(observed_engine() == run.plan.engine, "unverified_engine")
         if action != "stage":
@@ -704,8 +731,8 @@ class Native:
         require(
             current.target == self.target.id and current.active_run is None, "unfinished_current"
         )
-        previous = Bundle.open(self.store.root / "bundles" / current.release[7:])
-        bundle.manifest.payload.retains(previous.manifest.payload)
+        previous = self.store.bundle(current.release)
+        self.store.retained_contracts(bundle.manifest.payload)
         attest(
             previous.oci,
             previous.manifest.payload.source,

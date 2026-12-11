@@ -38,7 +38,9 @@ def test_owned_real_image_roles_schema_native_heartbeat_and_nginx(tmp_path):
         "linux/amd64",
         os.environ["WW_RELEASE_BUILDER"],
         (),
-        "webapp-v1/source-" + source,
+        "https://github.com/nmetluk/whois-watcher/blob/"
+        + source
+        + "/webapp/src/App.portfolio-contract.test.tsx",
     )
     with OwnedSandbox(root, artifact) as target:
         adapter = target.bootstrap()

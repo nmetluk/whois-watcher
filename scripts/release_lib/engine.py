@@ -42,6 +42,7 @@ class Operations(Protocol):
     def children_stopped(self, run: Run) -> bool: ...
     def execute(self, action: Action, run: Run, bundle: Bundle) -> None: ...
     def confirmed(self, action: Action, run: Run, bundle: Bundle) -> bool: ...
+    def not_started(self, action: Action, run: Run, bundle: Bundle) -> bool: ...
     def rollback(self, run: Run, previous: Bundle) -> None: ...
 
 
@@ -194,9 +195,7 @@ class Engine:
                         "outcome_unknown",
                     )
                 else:
-                    previous_bundle = Bundle.open(
-                        self.store.root / "bundles" / run.plan.previous[7:]
-                    )
+                    previous_bundle = self.store.bundle(run.plan.previous)
                     require(self.ops.confirmed("rollback", run, previous_bundle), "outcome_unknown")
                 return run.state
             require(run.state != "HOLD", "manual_recovery_required")
@@ -217,11 +216,16 @@ class Engine:
             )
             return run.state
         observed_bundle = (
-            Bundle.open(self.store.root / "bundles" / run.plan.previous[7:])
-            if run.action == "rollback"
-            else bundle
+            self.store.bundle(run.plan.previous) if run.action == "rollback" else bundle
         )
-        require(self.ops.confirmed(run.action, run, observed_bundle), "outcome_unknown")
+        confirmed = self.ops.confirmed(run.action, run, observed_bundle)
+        if not confirmed and self.ops.not_started(run.action, run, observed_bundle):
+            previous_state = next(
+                (before for before, action, _ in STEPS if action == run.action), None
+            )
+            require(previous_state is not None, "outcome_unknown")
+            return previous_state
+        require(confirmed, "outcome_unknown")
         if run.action == "rollback":
             return "ROLLED_BACK"
         matching = next((after for _, action, after in STEPS if action == run.action), None)
@@ -286,7 +290,7 @@ class Engine:
     def rollback(self, run: Run, bundle: Bundle, previous_id: str) -> Run:
         require(run.state not in ("ACTIVE", "ROLLED_BACK"), "rollback_requires_unfinished_run")
         require(previous_id == run.plan.previous, "rollback_identity")
-        previous = Bundle.open(self.store.root / "bundles" / previous_id[7:])
+        previous = self.store.bundle(previous_id)
         for source in dict.fromkeys((previous.manifest.payload.source, run.plan.control_source)):
             self.source.shipping(source)
         return self._rollback(run, bundle, previous_id)
@@ -296,7 +300,7 @@ class Engine:
         # checks merged source authorization. No request/profile can select this.
         require(run.state not in ("ACTIVE", "ROLLED_BACK"), "rollback_requires_unfinished_run")
         require(previous_id == run.plan.previous, "rollback_identity")
-        previous = Bundle.open(self.store.root / "bundles" / previous_id[7:])
+        previous = self.store.bundle(previous_id)
         self.store.assert_recoverable(run)
         require(self.ops.children_stopped(run), "child_alive")
         self._backup(run, bundle.manifest.payload.schema_head)

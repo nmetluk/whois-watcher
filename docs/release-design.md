@@ -788,6 +788,10 @@ actually joins owned work, unlinks only its exact socket, then permits ordinary
 owner resource disposal. Partial startup cancellation joins late publication
 threads before exact cleanup; uncertainty retains/reports ownership. Unmanaged
 configuration and admin eligibility remain unchanged, including both ARQ roles.
+The managed aiohttp shutdown join is registered before SimpleRequestHandler's
+Bot-session close and setup_application's Dispatcher/FSM callbacks, not merely
+before the application's last dispose_engine call. UNKNOWN prevents that entire
+later chain; unmanaged callback ordering remains the original ordering.
 
 Linux actual CLI/listener/PG/Redis/process/thread/slot/path/deadline/mutation
 components precede heavy native proof. Both genuine revised A/B images must own

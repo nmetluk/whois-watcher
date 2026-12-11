@@ -68,6 +68,17 @@ def create_app(
     app[WEBAPP_REDIS] = redis
     setup_webapp_on_main(app, settings=settings, rate_limiter=rate_limiter, limits=active_limits)
 
+    managed = release_diagnostics.create(settings, "bot")
+    if managed is not None:
+        app[RELEASE_DIAGNOSTICS] = managed  # Capture before startup's first await/effect.
+
+        async def _stop_managed(_app: web.Application) -> None:
+            await release_diagnostics.stop(_app[RELEASE_DIAGNOSTICS])
+
+        # Must precede aiogram's Bot-session and Dispatcher/FSM shutdown callbacks.
+        # An unknown join must also prevent THOSE owners from disposing resources.
+        app.on_shutdown.append(_stop_managed)
+
     SimpleRequestHandler(
         dispatcher=dp,
         bot=bot,
@@ -75,9 +86,6 @@ def create_app(
     ).register(app, path=settings.webhook_path)
 
     setup_application(app, dp, bot=bot)
-    managed = release_diagnostics.create(settings, "bot")
-    if managed is not None:
-        app[RELEASE_DIAGNOSTICS] = managed  # Capture before startup's first await/effect.
 
     async def _on_startup(_app: web.Application) -> None:
         await release_diagnostics.validate(settings, "bot")
@@ -117,7 +125,6 @@ def create_app(
             await managed.start()
 
     async def _on_shutdown(_app: web.Application) -> None:
-        await release_diagnostics.stop(_app.get(RELEASE_DIAGNOSTICS))
         await _try_send_info(
             bot, redis, settings, "bot stopping", f"environment={settings.environment}"
         )

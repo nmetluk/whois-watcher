@@ -80,7 +80,14 @@ async def test_real_owner_hooks_capture_before_await_and_join_before_resources(
             rate_limiter=admitted_limiter(),
         )
         assert app[webhook.RELEASE_DIAGNOSTICS] is handle
-        startup, shutdown = app.on_startup[-1], app.on_shutdown[-1]
+        startup = app.on_startup[-1]
+
+        async def shutdown(owner):
+            # Include SimpleRequestHandler.close and dispatcher FSM shutdown,
+            # not only the last application callback.
+            for callback in app.on_shutdown:
+                await callback(owner)
+
         owner = app
     else:
         # Both actual role entrypoints use these real registered ARQ hooks.

@@ -623,3 +623,16 @@ implementation in both sources. These are synthetic release candidates, not an
 old production rollback proof. Initial automatic CI will be cancelled before the
 native controller; existing backend job is rerun first for Linux component/PG/
 Redis proof, then remaining full gates. Cancellation is not a green result.
+
+### Q9 full aiohttp shutdown-chain correction
+
+Source inspection of frozen aiogram setup_application/SimpleRequestHandler showed
+they register shutdown before the application's late callback. Strengthening the
+real-hook regression to invoke ALL registered shutdown callbacks reproduced RED:
+events=['bot'] before managed join, while prior test invoked only the late callback.
+The managed join is now registered before both aiogram callbacks, with the same
+typed handle captured before awaits. UNKNOWN stops later Bot/FSM/resource disposal;
+unmanaged callback order is unchanged. No new transport/runtime/protocol gate.
+Green: all9 bot/both-ARQ lifecycle cases plus transport/auth26passed4.93s;
+Ruff/Black/mypy201 pass. The original source candidate/CI above remains a dated
+component checkpoint, not final candidate or native verification of this change.

@@ -32,6 +32,12 @@ Existing Docker daemon/store/provisioner/host settings не менять. Full s
 SHA/isolation/RUNNER_TRACKING_ID/cleanup/native-proof constraints в task.
 Native OCI gate остаётся нерешённым до настоящих tests; не fallback/skip/privileged.
 
+Q114-03: одобрен explicit docker-containerd-platform-manifest-v1 adapter во
+всех release paths: runtime descriptor ID отдельно от sealed config digest,
+bounded independent daemon readback/Compose observed ID proof. No circular
+payload identity/OR fallback/CI-only bypass. Full scope/controls в task; native
+успех/acceptance пока не заявлены.
+
 ## Очередь и границы
 
 Текущая только0114 phase2. Conditional143/147 open/unassigned;0127/0128 и

@@ -9,6 +9,24 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
+## Q114-03 — явный OCI runtime identity adapter approved (2026-12-11)
+
+- [Proposal](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7609941396),
+  actual ccaec10/job149744431515/run48714105253: rootless OCI export/validated
+  graph/load rc0 есть, inspect Id+Descriptor.digest=platform-manifest217428…,
+  config96a0bd… не runtime lookup ID. Прежний guard красный, Compose success
+  не заявлен. Первоначальное D1 config-ID-only предположение слишком общее для
+  observed containerd mode, что подтверждает primary Moby inspect source.
+- Одобрен required closed docker-containerd-platform-manifest-v1 adapter во
+  всех release paths, exact runtime descriptor отдельно от sealed config;
+  independent bounded streaming daemon save/readback полного graph и actual
+  container.Image match. No retag/archive fallback/engine change. Noncircular
+  identity/strict EOF+child exit/caps/missing blob/unknown store/failure/cancel/
+  cleanup/receipts controls в task. Полный native CI proof ещё требуется.
+- [Отчёт](../docs/sessions/2026-12-11_architect-q114-03-runtime-identity.md),
+  branch/task/PR114 прежние claimed/draft, не acceptance/submit/merge/done/
+  production. Q1/Q2 CI-only tooling и все остальные phase2 guards сохраняются.
+
 ## Q114-02 — job-local rootless CI tooling approved (2026-12-11)
 
 - [Proposal](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7609034134),

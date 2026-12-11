@@ -83,3 +83,22 @@ stays code head without status-SHA resubmit.
 - [Progress/red→green evidence](https://github.com/nmetluk/whois-watcher/issues/111#issuecomment-7606939026).
   Exact published code/final-head CI evidence follows in Issue111/PR112 and the
   separate submit/evidence status commit, with validated_head_sha kept on code.
+
+
+## Published code CI / repeat submit
+
+Review-fix code head **083713e40a716215219051e27c57db398c777592**.
+[Full code CI48693526122](https://github.com/nmetluk/whois-watcher/actions/runs/48693526122)
+SUCCESS: **2241 backend passed,405.56s /417 frontend**, PG/Redis/migrations/
+Ruff/Black/mypy/lint0/types/build/icons. Actual CI Node22.23.5/npm10.9.9.
+[Handoff48693526189](https://github.com/nmetluk/whois-watcher/actions/runs/48693526189)
+SUCCESS; all3 exact code-head check-runs independently verified.
+Frozen3.11 additional real-PG freshness **11 passed,4.79s** after publication,
+using own synthetic services; those services then stopped. Checkout preserved.
+[Published evidence](https://github.com/nmetluk/whois-watcher/issues/111#issuecomment-7606991854).
+
+PR112 returned to non-draft; repeat CLI submit succeeded with in_review and the
+new code validated_head_sha. This separate session/status commit does not change
+product code or repeat submit for its own SHA. Full final-head CI is confirmed
+before handoff; canonical final SHA/CI links are recorded in Issue111/PR112.
+No merge/done/production migration/deploy or following tasks.

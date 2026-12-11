@@ -167,6 +167,8 @@ async def _handle_success(
     fields: dict[str, Any] = {
         "fetched_at": now,
         "last_successful_check_at": now,
+        "last_attempt_at": now,
+        "last_result_code": "ok",
         "next_check_at": next_check,
         "is_reachable": True,
         "mx_records": mx_records,
@@ -272,6 +274,7 @@ async def _handle_failure(
     ВАЖНО: ``compute_email_diff`` считаем ПЕРЕД мутацией ``is_reachable``,
     иначе old.is_reachable уже будет False и переход не зарегистрируется.
     """
+    completed_at = datetime.now(tz=UTC)
     async with get_session() as session:
         cache_repo = EmailIntelCacheRepository(session)
         existing = await cache_repo.get(domain)
@@ -286,7 +289,13 @@ async def _handle_failure(
             fail_count=fail_count,
             now=datetime.now(tz=UTC),
         )
-        await cache_repo.update_fail(domain, error.message, next_check_at=next_check)
+        await cache_repo.update_fail(
+            domain,
+            error.message,
+            next_check_at=next_check,
+            result_code="partial" if error.incomplete else error.error_type,
+            attempted_at=completed_at,
+        )
 
         # became_unreachable шлём сразу, без ожидания следующего успешного
         # fetch'а — иначе пользователь узнает о падении с задержкой в часы.

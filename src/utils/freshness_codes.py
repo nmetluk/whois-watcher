@@ -1,0 +1,45 @@
+"""Closed persisted result vocabulary (ADR048). Never classify raw error messages."""
+
+RESULT_CODES: dict[str, tuple[str, ...]] = {
+    "whois": (
+        "ok",
+        "timeout",
+        "not_found",
+        "rate_limited",
+        "parse_error",
+        "network_error",
+        "unavailable",
+        "unsupported_tld",
+    ),
+    "dns": (
+        "ok",
+        "partial",
+        "invalid_domain",
+        "nxdomain",
+        "no_records",
+        "timeout",
+        "servfail",
+        "resolver_unreachable",
+        "disabled",
+        "internal_error",
+    ),
+    "ssl": (
+        "ok",
+        "connection_refused",
+        "connection_timeout",
+        "tls_handshake_failed",
+        "no_https",
+        "invalid_certificate",
+        "internal_error",
+    ),
+    "email_intel": (
+        "ok",
+        "partial",
+        "nxdomain",
+        "dns_unreachable",
+        "timeout",
+        "dns_error",
+        "parser_error",
+        "internal_error",
+    ),
+}

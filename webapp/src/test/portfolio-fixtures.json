@@ -60,6 +60,54 @@
           },
           "cost": 0,
           "addedAt": "10.12.2026",
+          "freshness": {
+            "version": 1,
+            "displayTimezone": "UTC",
+            "whois": {
+              "target": "xn--e1afmkfd.xn--p1ai",
+              "scope": "registrable",
+              "lastSuccessAt": null,
+              "lastAttemptAt": "2026-12-10T12:00:00Z",
+              "nextCheckAt": null,
+              "state": "unknown",
+              "schedule": "not_scheduled",
+              "work": "unknown",
+              "error": null
+            },
+            "dns": {
+              "target": "xn--e1afmkfd.xn--p1ai",
+              "scope": "original",
+              "lastSuccessAt": null,
+              "lastAttemptAt": null,
+              "nextCheckAt": null,
+              "state": "unknown",
+              "schedule": "disabled",
+              "work": "unknown",
+              "error": null
+            },
+            "ssl": {
+              "target": "xn--e1afmkfd.xn--p1ai",
+              "scope": "original",
+              "lastSuccessAt": null,
+              "lastAttemptAt": null,
+              "nextCheckAt": null,
+              "state": "unknown",
+              "schedule": "disabled",
+              "work": "unknown",
+              "error": null
+            },
+            "email": {
+              "target": "xn--e1afmkfd.xn--p1ai",
+              "scope": "original",
+              "lastSuccessAt": null,
+              "lastAttemptAt": null,
+              "nextCheckAt": null,
+              "state": "unknown",
+              "schedule": "disabled",
+              "work": "unknown",
+              "error": null
+            }
+          },
           "lastCheck": "10.12.2026"
         },
         {
@@ -89,6 +137,54 @@
           },
           "cost": 0,
           "addedAt": "10.12.2026",
+          "freshness": {
+            "version": 1,
+            "displayTimezone": "UTC",
+            "whois": {
+              "target": "example.com",
+              "scope": "registrable",
+              "lastSuccessAt": null,
+              "lastAttemptAt": null,
+              "nextCheckAt": null,
+              "state": "never",
+              "schedule": "unknown",
+              "work": "unknown",
+              "error": null
+            },
+            "dns": {
+              "target": "empty.example.com",
+              "scope": "original",
+              "lastSuccessAt": null,
+              "lastAttemptAt": null,
+              "nextCheckAt": null,
+              "state": "never",
+              "schedule": "disabled",
+              "work": "unknown",
+              "error": null
+            },
+            "ssl": {
+              "target": "empty.example.com",
+              "scope": "original",
+              "lastSuccessAt": null,
+              "lastAttemptAt": null,
+              "nextCheckAt": null,
+              "state": "never",
+              "schedule": "disabled",
+              "work": "unknown",
+              "error": null
+            },
+            "email": {
+              "target": "empty.example.com",
+              "scope": "original",
+              "lastSuccessAt": null,
+              "lastAttemptAt": null,
+              "nextCheckAt": null,
+              "state": "never",
+              "schedule": "disabled",
+              "work": "unknown",
+              "error": null
+            }
+          },
           "lastCheck": "недавно"
         }
       ],
@@ -165,6 +261,54 @@
           },
           "cost": 0,
           "addedAt": "10.12.2026",
+          "freshness": {
+            "version": 1,
+            "displayTimezone": "UTC",
+            "whois": {
+              "target": "xn--e1afmkfd.xn--p1ai",
+              "scope": "registrable",
+              "lastSuccessAt": null,
+              "lastAttemptAt": "2026-12-10T12:00:00Z",
+              "nextCheckAt": null,
+              "state": "unknown",
+              "schedule": "not_scheduled",
+              "work": "unknown",
+              "error": null
+            },
+            "dns": {
+              "target": "xn--e1afmkfd.xn--p1ai",
+              "scope": "original",
+              "lastSuccessAt": null,
+              "lastAttemptAt": null,
+              "nextCheckAt": null,
+              "state": "unknown",
+              "schedule": "disabled",
+              "work": "unknown",
+              "error": null
+            },
+            "ssl": {
+              "target": "xn--e1afmkfd.xn--p1ai",
+              "scope": "original",
+              "lastSuccessAt": null,
+              "lastAttemptAt": null,
+              "nextCheckAt": null,
+              "state": "unknown",
+              "schedule": "disabled",
+              "work": "unknown",
+              "error": null
+            },
+            "email": {
+              "target": "xn--e1afmkfd.xn--p1ai",
+              "scope": "original",
+              "lastSuccessAt": null,
+              "lastAttemptAt": null,
+              "nextCheckAt": null,
+              "state": "unknown",
+              "schedule": "disabled",
+              "work": "unknown",
+              "error": null
+            }
+          },
           "lastCheck": "10.12.2026"
         }
       ],
@@ -465,6 +609,54 @@
           },
           "cost": 0,
           "addedAt": "10.12.2026",
+          "freshness": {
+            "version": 1,
+            "displayTimezone": "UTC",
+            "whois": {
+              "target": "xn--e1afmkfd.xn--p1ai",
+              "scope": "registrable",
+              "lastSuccessAt": null,
+              "lastAttemptAt": "2026-12-10T12:00:00Z",
+              "nextCheckAt": null,
+              "state": "unknown",
+              "schedule": "not_scheduled",
+              "work": "unknown",
+              "error": null
+            },
+            "dns": {
+              "target": "xn--e1afmkfd.xn--p1ai",
+              "scope": "original",
+              "lastSuccessAt": null,
+              "lastAttemptAt": null,
+              "nextCheckAt": null,
+              "state": "unknown",
+              "schedule": "disabled",
+              "work": "unknown",
+              "error": null
+            },
+            "ssl": {
+              "target": "xn--e1afmkfd.xn--p1ai",
+              "scope": "original",
+              "lastSuccessAt": null,
+              "lastAttemptAt": null,
+              "nextCheckAt": null,
+              "state": "unknown",
+              "schedule": "disabled",
+              "work": "unknown",
+              "error": null
+            },
+            "email": {
+              "target": "xn--e1afmkfd.xn--p1ai",
+              "scope": "original",
+              "lastSuccessAt": null,
+              "lastAttemptAt": null,
+              "nextCheckAt": null,
+              "state": "unknown",
+              "schedule": "disabled",
+              "work": "unknown",
+              "error": null
+            }
+          },
           "lastCheck": "10.12.2026"
         }
       ],

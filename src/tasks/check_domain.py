@@ -184,6 +184,7 @@ async def _handle_success(
         "contacts_data": _serialize_contacts(new_data.contacts) if new_data.contacts else None,
         "fetched_at": now,
         "last_successful_fetch_at": now,
+        "last_result_code": "ok",
         "next_check_at": next_check,
         "fail_count": 0,
         "last_error": None,
@@ -216,7 +217,7 @@ async def _handle_success(
         await _enqueue_wishlist_notices(domain, ctx, subscribers)
 
     # Followup для тех, кто только что сделал /add и ждёт первого ответа.
-    await _flush_pending_followups(domain, new_data, ctx, bot)
+    await _flush_pending_followups(domain, new_data, ctx, bot, fetched_at=now)
 
 
 async def _enqueue_wishlist_notices(
@@ -345,6 +346,8 @@ async def _flush_pending_followups(
     data: WhoisData,
     ctx: dict[str, Any],
     bot: Bot,
+    *,
+    fetched_at: datetime | None = None,
 ) -> None:
     """Drain transient original hints; recheck current ownership before each send.
 
@@ -380,7 +383,12 @@ async def _flush_pending_followups(
             ):
                 continue
             try:
-                body = format_whois_response(data, lang=user.language)
+                body = format_whois_response(
+                    data,
+                    lang=user.language,
+                    fetched_at=fetched_at,
+                    show_source=fetched_at is not None,
+                )
                 if hint.original != data.domain:
                     body = (
                         t(
@@ -431,6 +439,8 @@ async def _handle_failure(
             domain,
             error.message,
             next_check_at=next_check,
+            result_code=error.error_type,
+            attempted_at=now,
         )
         if current is not None:
             await intents.complete(current, success=False)

@@ -392,7 +392,8 @@ async def test_bulk_50k_global_aggregate_and_calendar_are_bounded(owned):
                 and len(stats.top_risks) == 5
                 and stats.avg_health == 34
             )
-            assert len(statements) == 6  # aggregate, limited risks, four batches
+            assert len(statements) == 7  # prior six + one indexed own-intent batch
+            assert sum("whois_check_intents" in sql for sql in statements) == 1
             assert "LIMIT" in statements[1]
             cal = await service.calendar(
                 fresh, uid, CalendarQuery.parse({"month": "2026-12", "offset": "25000"}, NOW), NOW
@@ -401,7 +402,7 @@ async def test_bulk_50k_global_aggregate_and_calendar_are_bounded(owned):
                 cal.total == 50000 and len(cal.agenda) == 50 and cal.heat == {"2026-12-13": 50000}
             )
             assert (
-                len(statements) == 9 and "LIMIT" in statements[-1] and "GROUP BY" in statements[-3]
+                len(statements) == 10 and "LIMIT" in statements[-1] and "GROUP BY" in statements[-3]
             )
             assert len(fresh.identity_map) <= 10
         finally:

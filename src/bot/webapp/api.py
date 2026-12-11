@@ -33,7 +33,7 @@ from src.bot.webapp.dependencies import (
 from src.bot.webapp.rate_limits import rate_limit_middleware
 from src.bot.webapp.uploads import ImportRequestError, import_transport_limit, read_import_content
 from src.config.limits import Limits, get_limits
-from src.config.settings import Settings
+from src.config.settings import Settings, get_settings
 from src.db.models import User
 from src.db.mutation_session import CommitOutcomeUnknownError, get_whois_mutation_session
 from src.db.repositories import (
@@ -82,6 +82,12 @@ from src.utils.webapp_read_contracts import AlertsQuery, CalendarQuery
 
 logger = logging.getLogger(__name__)
 
+
+def _dns_enabled(request: web.Request) -> bool:
+    settings = request.config_dict.get(WEBAPP_SETTINGS)
+    return settings.dns_enabled if settings is not None else get_settings().dns_enabled
+
+
 _ADD_SUCCESS_STATUSES = frozenset({"added", "added_pending", "already_tracked"})
 
 
@@ -115,7 +121,14 @@ async def portfolio(request: web.Request) -> web.Response:
         if query.filter == "wish" and query.group is None:
             return await _wishlist_operation(request, "list", query=query)
         async with get_session() as session:
-            result = await portfolio_page(session, user.id, query, datetime.now(UTC))
+            result = await portfolio_page(
+                session,
+                user.id,
+                query,
+                datetime.now(UTC),
+                timezone=user.timezone,
+                dns_enabled=_dns_enabled(request),
+            )
         result.update(filter=query.filter, sort=query.sort, q=query.q)
         return web.json_response(result)
     except PortfolioQueryError as exc:
@@ -150,6 +163,7 @@ async def domain_detail(request: web.Request) -> web.Response:
         sub_c = sub_m.get(reg, 0)
 
         g_map = await _batch_groups(session, [ud.id])
+        pending = await WebAppPortfolioRepository(session).pending_tracked(user.id, [ud.id])
         obj = _shape_domain(
             ud,
             whois,
@@ -159,6 +173,9 @@ async def domain_detail(request: web.Request) -> web.Response:
             sub_c,
             now=now,
             groups=g_map.get(ud.id),
+            timezone=user.timezone,
+            pending=ud.id in pending,
+            dns_enabled=_dns_enabled(request),
         )
         # extra for detail: raw whois snippet if wanted
         if whois and whois.raw_data:
@@ -181,7 +198,13 @@ async def domain_detail(request: web.Request) -> web.Response:
 async def dashboard(request: web.Request) -> web.Response:
     user: User = request[WEBAPP_USER]
     async with get_session() as session:
-        result = await webapp_reads.statistics(session, user.id, datetime.now(UTC))
+        result = await webapp_reads.statistics(
+            session,
+            user.id,
+            datetime.now(UTC),
+            timezone=user.timezone,
+            dns_enabled=_dns_enabled(request),
+        )
     return web.json_response(result.model_dump(mode="json", by_alias=True))
 
 
@@ -392,7 +415,14 @@ async def _wishlist_operation(
                 intents=WhoisIntentRepository(session),
             )
             if operation == "list" and query.group is not None:
-                result = await portfolio_page(session, user.id, query, datetime.now(UTC))
+                result = await portfolio_page(
+                    session,
+                    user.id,
+                    query,
+                    datetime.now(UTC),
+                    timezone=user.timezone,
+                    dns_enabled=_dns_enabled(request),
+                )
             elif operation == "list":
                 result = await service.list(
                     user.id, limit=query.limit, offset=query.offset, q=query.q, sort=query.sort

@@ -1,5 +1,6 @@
 """Typed read services. Journal reflects stored rows, without invented read receipts."""
 
+import json
 from datetime import UTC, datetime
 from typing import Literal
 
@@ -28,23 +29,38 @@ def _display(moment: datetime) -> str:
     return f"{day.day:02}.{day.month:02}.{day.year:04}"
 
 
-async def statistics(session: AsyncSession, uid: int, now: datetime) -> StatisticsDTO:
+async def statistics(
+    session: AsyncSession,
+    uid: int,
+    now: datetime,
+    *,
+    timezone: str = "UTC",
+    dns_enabled: bool = True,
+) -> StatisticsDTO:
     repo = WebAppReadRepository(session)
     result = await repo.statistics(uid, now)
     rows = await repo.risks(uid, now)
     ssl, dns, email, sub = await WebAppPortfolioRepository(session).caches(
         [d.domain for d, _ in rows]
     )
+    pending = await WebAppPortfolioRepository(session).pending_tracked(
+        uid, [ud.id for ud, _ in rows]
+    )
     result.top_risks = [
-        RiskDTO.model_validate(
-            _shape_domain(
-                ud,
-                wh,
-                ssl.get(ud.domain),
-                dns.get(ud.domain),
-                email.get(ud.domain),
-                sub.get(ud.registrable_domain or registrable_domain(ud.domain), 0),
-                now=now,
+        RiskDTO.model_validate_json(
+            json.dumps(
+                _shape_domain(
+                    ud,
+                    wh,
+                    ssl.get(ud.domain),
+                    dns.get(ud.domain),
+                    email.get(ud.domain),
+                    sub.get(ud.registrable_domain or registrable_domain(ud.domain), 0),
+                    now=now,
+                    timezone=timezone,
+                    pending=ud.id in pending,
+                    dns_enabled=dns_enabled,
+                )
             )
         )
         for ud, wh in rows

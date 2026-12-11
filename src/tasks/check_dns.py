@@ -123,6 +123,8 @@ async def _check_dns_locked(
         all_ips = list(result.a_records) + list(result.aaaa_records)
         asn_set = await enrich_with_asn(all_ips)
 
+    completed_at = datetime.now(tz=UTC)
+
     # 4. Diff ДО мутации (тот же инвариант что в SSL).
     diff = compute_dns_diff(old, result, asn_set)
 
@@ -183,8 +185,9 @@ async def _check_dns_locked(
                 ns_mismatch_active=new_ns_mismatch_active,
                 fail_count=0,
                 last_error=None,
-                last_checked_at=now,
-                last_successful_check_at=now,
+                last_checked_at=completed_at,
+                last_successful_check_at=completed_at,
+                last_result_code="ok",
                 last_changed_at=last_changed_at,
                 next_check_at=next_check_at,
             )
@@ -223,7 +226,8 @@ async def _check_dns_locked(
                 "resolution_state": "error",
                 "fail_count": fail_count,
                 "last_error": f"{result.error_type}: {result.message}",
-                "last_checked_at": now,
+                "last_checked_at": completed_at,
+                "last_result_code": "partial" if result.incomplete else result.error_type,
                 "next_check_at": next_check_at,
             }
             if is_unreachable_now:

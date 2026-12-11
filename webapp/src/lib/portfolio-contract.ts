@@ -1,3 +1,4 @@
+import { readFreshness, type Freshness } from './freshness';
 import { PORTFOLIO_FILTERS } from './portfolio';
 import type { PortfolioFilter, PortfolioSort } from './portfolio';
 
@@ -8,7 +9,7 @@ export type PortfolioSsl = { issuer: string; validTo: string; daysLeft: number; 
 export type PortfolioDns = { a: string[]; aaaa: string[]; ns: string[]; provider: string | null; asn: number | null; asnOrg: string | null; dnssec: boolean };
 export type PortfolioEmail = { mx: string | null; hasMX: boolean; spf: boolean; dkim: boolean; dmarc: string | null };
 type Item = { id: number; name: string; unicode: string; noData: boolean; daysLeft: number | null; health: number; subCount: number; groups: number[]; flags: string[]; registrar: string | null; notify: PortfolioNotify; cost: number; registered: string | null; expires: string | null; updated: string | null; addedAt: string | null; lastCheck: string | null };
-export type TrackedItem = Item & { lastCheck: string; isWishlist: false; registrarHost: string | null; ssl: PortfolioSsl | null; dns: PortfolioDns | null; email: PortfolioEmail | null };
+export type TrackedItem = Item & { freshness?: Freshness | null; lastCheck: string; isWishlist: false; registrarHost: string | null; ssl: PortfolioSsl | null; dns: PortfolioDns | null; email: PortfolioEmail | null };
 export type WishlistItem = Item & { isWishlist: true; registrableDomain: string; isSubdomain: boolean; isRegistered: boolean | null; lookupError: boolean; groups: []; ssl: null; dns: null; email: null };
 export type PortfolioItem = TrackedItem | WishlistItem;
 export type PortfolioPage = { items: PortfolioItem[]; total: number; limit: number; offset: number; query: PortfolioQuery; querySource: 'server' | 'legacy-request' };
@@ -69,7 +70,7 @@ export function readPortfolioItem(value: unknown, wishlist: boolean): PortfolioI
     if (common.groups.length || o.ssl !== null || o.dns !== null || o.email !== null) bad();
     return { ...common, isWishlist: true, groups: [], ssl: null, dns: null, email: null, registrableDomain: nonempty(o.registrableDomain), isSubdomain: bool(o.isSubdomain), isRegistered: nullable(o.isRegistered, bool), lookupError: bool(o.lookupError) };
   }
-  return { ...common, lastCheck: nonempty(o.lastCheck), isWishlist: false, registrarHost: nullable(o.registrarHost, str), ssl: nullable(o.ssl, readSsl), dns: nullable(o.dns, readDns), email: nullable(o.email, readEmail) };
+  return { ...common, ...(o.freshness===undefined?{}:{freshness:readFreshness(o.freshness,common.name)}), lastCheck: nonempty(o.lastCheck), isWishlist: false, registrarHost: nullable(o.registrarHost, str), ssl: nullable(o.ssl, readSsl), dns: nullable(o.dns, readDns), email: nullable(o.email, readEmail) };
 }
 export function readPortfolio(value: unknown, query: PortfolioQuery): PortfolioPage {
   const o = obj(value), total = count(o.total), limit = positive(o.limit), offset = count(o.offset);

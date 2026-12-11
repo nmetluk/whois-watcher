@@ -129,6 +129,7 @@ async def fetch_email_intel(
                     domain=normalized,
                     error_type="dns_unreachable",
                     message=f"DNS unreachable resolving {kind}",
+                    incomplete=True,
                 )
 
         if isinstance(dmarc_txt, Exception):

@@ -1,3 +1,4 @@
+import { readFreshness } from './freshness';
 import type { WebAppDomain } from './api';
 export const BUCKETS = ['0-30','30-90','90+','expired','nodata'] as const;
 export type Distribution = Record<typeof BUCKETS[number], number>;
@@ -29,7 +30,7 @@ export function readStatistics(value:unknown):Statistics {
  const avgHealth=o.avgHealth===null?null:num(o.avgHealth);if(avgHealth!==null&&avgHealth>100)bad();
  if(o.renewalBudget!==null || (counts.totalDomains===0)!==(avgHealth===null))bad();
  if(counts.withExpiry+counts.withoutExpiry!==counts.totalDomains||Object.values(distribution).reduce((a,b)=>a+b,0)!==counts.totalDomains||counts.expiring7>counts.expiring30||counts.expiring30>counts.withExpiry||distribution['0-30']!==counts.expiring30||distribution.expired!==counts.expired||distribution.nodata!==counts.withoutExpiry||[counts.sslNear,counts.noDmarc,counts.silentWhois].some(n=>n>counts.totalDomains))bad();
- const topRisks=list(o.topRisks).map(value=>{const r=obj(value);if(r.isWishlist!==false||typeof r.noData!=='boolean'||(r.registrar!==null&&typeof r.registrar!=='string'))bad();const health=num(r.health);if(health>=70)bad();return {id:id(r.id),name:str(r.name),unicode:str(r.unicode),health,noData:r.noData as boolean,isWishlist:false as const,registrar:r.registrar as string|null,daysLeft:r.daysLeft===null?null:signed(r.daysLeft)};});
+ const topRisks=list(o.topRisks).map(value=>{const r=obj(value);if(r.isWishlist!==false||typeof r.noData!=='boolean'||(r.registrar!==null&&typeof r.registrar!=='string'))bad();const health=num(r.health);if(health>=70)bad();return {freshness:readFreshness(r.freshness,str(r.name)),id:id(r.id),name:str(r.name),unicode:str(r.unicode),health,noData:r.noData as boolean,isWishlist:false as const,registrar:r.registrar as string|null,daysLeft:r.daysLeft===null?null:signed(r.daysLeft)};});
  if(topRisks.length>5||topRisks.length>counts.totalDomains)bad();
  return {...counts,avgHealth,renewalBudget:null,distribution,topRisks};
 }

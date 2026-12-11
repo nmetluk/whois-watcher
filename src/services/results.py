@@ -35,6 +35,7 @@ class FacadeResult:
     кэше нашлись старые данные. ``stale_age_days`` — возраст по ``fetched_at``.
     """
 
+    result_origin: Literal["cache", "live", "stale_cache"] | None = None
     data: WhoisData | None = None
     error: WhoisError | None = None
     is_stale: bool = False

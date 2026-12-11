@@ -370,14 +370,21 @@ class OwnedSandbox:
         location /app/assets/ { root /www; try_files $uri =404; }
         """
         public = (
-            "location / { include /etc/nginx/release-gate.conf; resolver 127.0.0.11 valid=1s; "
+            "location / { include /etc/nginx/release-gate.conf; "
+            "add_header Cache-Control $ww_webapp_cache_control always; "
+            "resolver 127.0.0.11 valid=1s; "
             "set $backend bot:8080; proxy_pass http://$backend; } "
             if self.previous is not None
             else "location / { return 404; } "
         )
         config = (
             "pid /tmp/nginx.pid; error_log /dev/stderr warn; events { worker_connections 128; } "
-            "http { include /etc/nginx/mime.types; access_log off; "
+            # Project the documented deployment map into this OWNED fixture.
+            # Product auth returns the same401 JSON; Nginx adds the existing
+            # API no-store policy even on401, without changing auth or smoke.
+            'http { map $uri $ww_webapp_cache_control { default ""; '
+            '~^/app/ "no-cache"; ~^/api/webapp/ "no-store"; } '
+            "include /etc/nginx/mime.types; access_log off; "
             "server { listen 8088; " + static + public + "} "
             "server { listen 8089; " + static + "location / { return 404; } } }"
         )

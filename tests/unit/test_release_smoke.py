@@ -20,7 +20,7 @@ from tests.unit.test_release_portable import target
 @contextmanager
 def endpoint(artifact):
     seen = []
-    mode = {"closed": True, "asset_fallback": False}
+    mode = {"closed": True, "asset_fallback": False, "api_no_store": True}
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
@@ -47,8 +47,10 @@ def endpoint(artifact):
                 status, body = 200, (artifact.root / "frontend/assets/app.js").read_bytes()
                 headers["Content-Type"] = "application/javascript"
             elif self.path == "/api/webapp/portfolio":
-                status, body = 401, b'{"error":"missing_init_data"}'
-                headers.update({"Content-Type": "application/json", "Cache-Control": "no-store"})
+                status, body = 401, b'{"error":"unauthorized","reason":"init_data is empty"}'
+                headers["Content-Type"] = "application/json"
+                if mode["api_no_store"]:
+                    headers["Cache-Control"] = "no-store"
             else:
                 status, body = (
                     (200, b"wrong SPA fallback") if mode["asset_fallback"] else (404, b"missing")
@@ -110,6 +112,24 @@ def test_real_loopback_all_ingress_methods_pair_bytes_and_persisted_budget(tmp_p
         with pytest.raises(ReleaseError, match="smoke_budget"):
             smoke.request(url, "/must-not-arrive")
         assert len(seen) == 16 and json.loads(smoke.path.read_bytes())["count"] == 16
+
+
+def test_real_401_json_without_no_store_cannot_create_open_proof(tmp_path):
+    artifact = bundle(tmp_path)
+    store = Store(tmp_path / "private")
+    with endpoint(artifact) as (url, mode, seen):
+        mode["closed"] = False
+        profile = replace(target(tmp_path), public_url=url, private_url=url)
+        positive = Smoke(profile, artifact, store, "d" * 32)
+        positive.opened()  # Same real401 JSON with no-store is a valid independent control.
+        assert (store.runs / ("d" * 32 + "-open.json")).exists()
+        mode["api_no_store"] = False  # ONLY this header differs, no unrelated mismatch.
+        negative = Smoke(profile, artifact, store, "e" * 32)
+        with pytest.raises(ReleaseError, match="public_auth"):
+            negative.opened()
+        assert not (store.runs / ("e" * 32 + "-open.json")).exists()
+        assert seen[-1] == ("GET", "/api/webapp/portfolio")
+        assert json.loads(negative.path.read_bytes())["count"] == 3
 
 
 def test_real_loopback_spa_asset_fallback_never_creates_open_proof(tmp_path):

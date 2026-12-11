@@ -5,9 +5,27 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-11 · TASK-0114 design gate принят, назначена фаза2
+**Обновлено:** 2026-12-12 · TASK-0114 design gate принят, назначена фаза2
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
+
+## Executor Q114-10 — CI-only window question (2026-12-12)
+
+[Concrete evidence/proposal](../docs/sessions/2026-12-12_task-0114-native-window-question.md):
+native150284344892 at277806e failed public_auth/rollback_failed after actual401
+JSON without no-store; accepted design/deployment map requires Nginx no-store.
+Ordinary OWNED fixture projection corrected, auth and smoke guard unchanged.
+Backend2593/frontend417/Handoff/VDS green; native1failed/4passed2021.98s, no full
+release proof. All3 bootstrap readiness returned; seed/backup/schema/reset/static
+ack recovery reached, second schema-ack/047-consume scenario not reached.
+
+Separate requested decision: Release contract ONLY hard50/work45 instead of40/35.
+First rollback smoke took33m57.86s of work, leaving62.14s for the still-required
+second scenario. This is observed planning evidence, NOT an actual35min timeout
+or proven future lower bound. **NOT APPROVED/APPLIED**;40/35 and every other bound
+remain. Same claimed/draft PR114, no submit/validated SHA/done/deploy/next task.
+Q9 approval below still governs; ordinary source/components continue, full native
+window decision goes to architect in Issue113. Historical db6a UNKNOWN retained.
 
 ## Q114-09 — managed resident inspection approved (2026-12-11)
 

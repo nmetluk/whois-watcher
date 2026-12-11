@@ -110,3 +110,18 @@ Exact-head Linux/backend/WebApp/native/code/final CI этой pair пока PEND
 Initial auto CI остановить в queue, components проверить до нового heavy run.
 Task CLAIMED, PR DRAFT, validated_head_sha отсутствует; прежние checkpoints выше
 не объявляются верификацией91acbc9/later source. Full guards/лимиты сохраняются.
+
+## Следующий checkpoint — 2026-12-12
+
+277806e Linux backend150273337686 SUCCESS2593/7 in634.34s, including lifetime
+lock replacement/import control/all3 real PG/Redis roles. WebApp150282189339
+SUCCESS417/lint0/types/build/icons on actual Node22.23.5/npm10.9.9. Full local
+frozen3.11 current-source unit2391/7 in128.99s. Handoff/VDS green.
+Native150284344892 failed1/4 in2021.98s at public_auth/rollback_failed: real401
+JSON correct, owned Nginx fixture omitted the documented API no-store map.
+Seed/backup/schema/reset/static ack recovery now reached; full release still not
+green. Ordinary fixture projection correction and strict guard regression are
+source-backed; no product auth or smoke weakening. [Exact evidence and separate
+Q114-10 CI-window request](2026-12-12_task-0114-native-window-question.md).
+Requested50/45 is NOT approved/applied; current40/35/all smaller bounds unchanged.
+Same claim/draft, independent checks continue; no submit/validated SHA/deploy.

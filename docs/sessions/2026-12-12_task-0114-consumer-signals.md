@@ -102,3 +102,13 @@ validated_head_sha remains code head. No self merge/done/deploy/next task.
 Actual setup/work/signal-or-no-signal/cleanup/exit/job completion to be recorded;
 50−45 nominal5min gap not minimum/guaranteed fit/global host resource ceiling.
 Windows/mobile/Telegram-network/production release/restore not tested or claimed.
+
+## Genuine revised pair publication
+
+Local A(code) **d73f30525afab7a41934c03a4dac8c1116bd13ef** followed by immediate B(docs/evidence),
+pushed together without an intermediate docs-only cancellation cycle. Both
+candidates contain the same revised consumer/entry/tests; no source replacement
+mount in old product image. Automatic full current-head CI and actual Linux
+entry controls before app builds remain pending at publication. Final links and
+actual outcomes will be recorded in [Issue113](https://github.com/nmetluk/whois-watcher/issues/113).
+No validated_head_sha/ready/submit until full green code CI.

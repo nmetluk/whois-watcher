@@ -143,4 +143,4 @@ jobs:
       - name: Owned synthetic release contracts
         env:
           WW_RELEASE_NATIVE: "1"
-        run: uv run --frozen pytest tests/release -v
+        run: uv run --frozen python scripts/ci_release.py

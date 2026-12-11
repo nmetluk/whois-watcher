@@ -30,6 +30,8 @@ def test_owned_oci_export_load_and_compose_identity(tmp_path):
     )
     try:
         run("docker", "buildx", "version")
+        builder = json.loads(run("docker", "buildx", "inspect", "--format", "{{json .}}").stdout)
+        assert builder["Driver"] != "docker", "OCI export requires Q114-02 approved remote builder"
         run(
             "docker",
             "buildx",
@@ -45,8 +47,9 @@ def test_owned_oci_export_load_and_compose_identity(tmp_path):
             raw = archive.extractfile("blobs/sha256/" + descriptor["digest"][7:]).read()
             assert hashlib.sha256(raw).hexdigest() == descriptor["digest"][7:]
             manifest = json.loads(raw)
-            image_id = manifest["config"]["digest"]
+            expected_id = manifest["config"]["digest"]
         run("docker", "load", "--input", "image.tar")
+        image_id = expected_id
         assert json.loads(run("docker", "image", "inspect", image_id).stdout)[0]["Id"] == image_id
         compose.write_text(
             json.dumps(
@@ -55,6 +58,7 @@ def test_owned_oci_export_load_and_compose_identity(tmp_path):
                         "worker": {
                             "image": image_id,
                             "pull_policy": "never",
+                            "command": ["/not-started"],
                             "labels": {"ww.release.test": owner},
                         }
                     }

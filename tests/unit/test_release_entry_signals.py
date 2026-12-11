@@ -45,7 +45,8 @@ def test_actual_entry_signal_joins_real_bootstrap_child(inherited, delivered):
     # The only double is plugin's external bootstrap payload. The entry, real
     # budget, delivered signals and owned child cleanup are exercised together.
     code = r"""
-import contextlib,json,signal,subprocess,sys
+import contextlib,json,signal,subprocess,sys,time
+from unittest.mock import create_autospec
 sys.path.insert(0,'scripts')
 import ci_release
 mode=sys.argv[1]
@@ -53,6 +54,12 @@ def previous(signum,frame): pass
 signal.signal(signal.SIGINT,signal.default_int_handler if mode=='default' else signal.SIG_IGN if mode=='ignored' else previous)
 signal.signal(signal.SIGTERM,previous)
 before={s:signal.getsignal(s) for s in (signal.SIGINT,signal.SIGTERM,signal.SIGUSR1)}
+deliveries=[]
+actual_handler=ci_release.Cancellation.interrupted
+def observed(owner,signum,frame):
+    try: return actual_handler(owner,signum,frame)
+    finally: deliveries.append(signum)
+ci_release.Cancellation.interrupted=create_autospec(actual_handler,side_effect=observed)
 @contextlib.contextmanager
 def plugin(owner):
     child=subprocess.Popen([sys.executable,'-u','-c','import sys; print("CHILD_READY",flush=True); sys.stdin.readline()'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,start_new_session=True)
@@ -65,6 +72,11 @@ def plugin(owner):
     finally:
         owner.cleaning=True
         print('CLEANUP_READY',flush=True)
+        until=time.monotonic()+2
+        while len(deliveries)<(1 if sys.argv[2]=='SIGUSR1' else 2):
+            assert time.monotonic()<until,('SIGNAL_NOT_DELIVERED',deliveries)
+            time.sleep(0.001)
+        print('SIGNAL_OBSERVED',flush=True)
         assert sys.stdin.readline().strip()=='continue'
         child.stdin.close()
         assert child.wait(timeout=2)==0
@@ -119,6 +131,7 @@ print('ENTRY_RESTORED',flush=True)
                 elif line == "CLEANUP_READY":
                     # A second signal cannot abandon finally/the real child.
                     os.kill(process.pid, signal.SIGTERM)
+                elif line == "SIGNAL_OBSERVED":
                     process.stdin.write(b"continue\n")
         stdout, stderr = process.communicate(timeout=2)
         lines.extend((pending + stdout).decode().splitlines())

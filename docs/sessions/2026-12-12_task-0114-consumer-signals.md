@@ -112,3 +112,47 @@ mount in old product image. Automatic full current-head CI and actual Linux
 entry controls before app builds remain pending at publication. Final links and
 actual outcomes will be recorded in [Issue113](https://github.com/nmetluk/whois-watcher/issues/113).
 No validated_head_sha/ready/submit until full green code CI.
+
+## Exact67a component/native result and delivery-ack fixture fix
+
+[Backend150369484959](https://github.com/nmetluk/whois-watcher/actions/runs/48894536363/job/150369484959)
+SUCCESS **2627passed/22dedicated-native skips531.19s**, including ALL15 actual
+Linux main/Popen/pidfd cases, real PG/Redis/ARQ regressions and actual tiny shell/
+uv bootstrap controls. These15 were NOT skipped; backend22skips are separate
+native-suite cases (original7+new15pre-app). WebApp150369484465 SUCCESS417/lint0/
+types/build/icons. First native150369485266 failed existing120s pinned Buildx
+download BEFORE builder/app/tests, normal controller exit; same-SHA retry only
+after workflow completion, no source/pin/timeout/cache/resource change.
+
+[Retry150375471902](https://github.com/nmetluk/whois-watcher/actions/runs/48894536363/job/150375471902):
+**17passed/1failed11.33s**, fail-fast BEFORE OCI/app builds. All first INT/TERM/
+deadline/normal and cleanup-default controls passed; cleanup-ignored via uv failed
+CANCELLATION_FALSE_SUCCESS after OWN_CHILD_EXITED/work controller exited. Old
+harness sent SIGINT to entry chain then immediately sent continue to Python's
+cleanup, without establishing delivery to actual Python handler. Thus this result
+does not independently establish a shipping handler false success: actual signal
+delivery versus permission-to-leave-cleanup was not ordered. UV propagation sole
+causality NOT established; do not infer actual GitHub cleanup certification.
+
+Routine test-only fix: forwarding autospec spy calls SAME original Cancellation
+handler for EVERY invocation, then records actual delivery. Driver waits bounded
+for required real handler calls before SIGNAL_OBSERVED; parent sends continue
+only after that acknowledgement. No fake/no-op handler or modified shipping
+signal logic. Separate uninstrumented direct-entry ownership/restoration and
+deferred-no-success controls retained. Deadline still uses actual budget handler;
+observer sees only subsequent cleanup cancellation. Real Popen/pidfd/child join/
+finally/exceptions and exact previous handlers remain actual, not replaced by
+spy output. This distinguishes missing delivery from real handler violation.
+
+Only tests/release/entry_signals.py and unit entry harness changed; scripts/src/
+shipping source unchanged. Both frozen3.12 and3.11 narrow suites **29passed/15Linux
+skips3.67s/3.41s**, later restored3.12 repeat29/15 in3.26s. Five source guard
+mutations again fail intended controls and are restored. New Linux combined
+uv/full-entry delivery-ack cases and full native matrix still required.
+
+Actual natural failure lifecycle UTC: job23:15:29/work23:15:55.049539/failure
+23:17:32.493659/cleanup23:17:32.596538/4pidfd exits23:17:33.389275/controller exit
+23:17:33.984790/jobcomplete23:17:38. No budget/cancellation signal to real heavy
+controller; no active-heavy cancel experiment. Normal cleanup not independent
+post-job daemon absence proof and closes NEITHER historical cancellation UNKNOWN.
+Next local genuine A(test code)/B(docs) pushed together, no redundant docs CI cancel.

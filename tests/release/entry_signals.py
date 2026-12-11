@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 DRIVER = r"""
-import contextlib,json,os,signal,subprocess,sys
+import contextlib,json,os,signal,subprocess,sys,time
 from pathlib import Path
 from unittest.mock import create_autospec
 sys.path.insert(0,'scripts')
@@ -20,6 +20,13 @@ def previous(signum,frame): pass
 signal.signal(signal.SIGINT,signal.default_int_handler if mode=='default' else signal.SIG_IGN if mode=='ignored' else previous)
 signal.signal(signal.SIGTERM,previous)
 before={s:signal.getsignal(s) for s in (signal.SIGINT,signal.SIGTERM,signal.SIGUSR1)}
+# Observe actual delivery through an autospec forwarding spy, never a fake handler.
+deliveries=[]
+actual_handler=ci_release.Cancellation.interrupted
+def observed(owner,signum,frame):
+    try: return actual_handler(owner,signum,frame)
+    finally: deliveries.append(signum)
+ci_release.Cancellation.interrupted=create_autospec(actual_handler,side_effect=observed)
 root=Path(folder)
 real_popen=subprocess.Popen
 child=None
@@ -50,6 +57,13 @@ def plugin(owner):
     finally:
         owner.cleaning=True
         print('PLUGIN_CLEANUP',flush=True)
+        if delivery!='normal':
+            expected=1 if delivery in ('cleanup','SIGUSR1') else 2
+            until=time.monotonic()+2
+            while len(deliveries)<expected:
+                assert time.monotonic()<until,('SIGNAL_NOT_DELIVERED',deliveries)
+                time.sleep(0.001)
+            print('SIGNAL_OBSERVED',flush=True)
         assert sys.stdin.readline().strip()=='continue'
         assert child is not None and child.poll()==0,'OWN_CHILD_NOT_JOINED'
         child.stdout.close()
@@ -104,6 +118,9 @@ def run_control(folder: Path, inherited: str, delivered: str, chain: str = "pyth
                         # First normal-cleanup cancellation, or second cancellation
                         # after actual main's pidfd stop/wait/finally.
                         os.kill(process.pid, signal.SIGINT)
+                    else:
+                        process.stdin.write(b"continue\n")
+                elif line == "SIGNAL_OBSERVED":
                     process.stdin.write(b"continue\n")
         stdout, stderr = process.communicate(timeout=2)
         observed.extend((pending + stdout).decode().splitlines())

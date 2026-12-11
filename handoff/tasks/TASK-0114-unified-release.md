@@ -1,13 +1,13 @@
 ---
 id: TASK-0114
 title: Единый выпуск backend, миграций и WebApp
-status: open
+status: claimed
 milestone: service-core
 adr: ""
 area: code
 depends_on: [TASK-0104, TASK-0113]
-branch: ""
-owner: ""
+branch: task/0114-unified-release
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-08

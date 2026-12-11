@@ -130,7 +130,7 @@ jobs:
   release-contract:
     name: Release contract
     runs-on: ${{ fromJSON(vars.CI_RUNNER_POOL == 'vds' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","linux","x64","whois-watcher-ci"]' || '["ubuntu-latest"]') }}
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v6
         with:

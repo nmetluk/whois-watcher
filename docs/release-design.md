@@ -316,6 +316,12 @@ and the journal-confirmed schema: old head before SCHEMA_READY, expected new hea
 afterwards. It must not pretend a post-migration dump has the old schema; an
 unexpected head always means HOLD. No auto-refresh dump or --force bypass.
 TOC validation is **not a restore/data-integrity proof**;0127 remains required.
+The private dump helper reads cluster/database/head through the repository using
+its actual configured DSN before and after the dump. It emits the source identity
+only for rc0 and unchanged observations; the controller also requires equality
+with the actual target PostgreSQL container metadata before/after. A target
+hostname, matching schema alone, version line or copied plan is not dump-source
+proof. Failed/ambiguous/canceled dump produces no successful receipt.
 The dump is a consistent snapshot while the old service may still accept writes;
 subsequent committed writes are not promised recoverable from that dump. There
 is no zero-RPO guarantee or automatic restoration of post-snapshot changes.
@@ -391,6 +397,11 @@ file is present/hash-verified, including lazy chunks/fonts. Retain all previous
 content hashes/snapshots in0114; garbage collection needs a separate reviewed
 policy. Nginx alias/MIME/CSP/cache settings are part of target preflight/smoke,
 not assumed from deployment.md. Preserve current same-origin `/app/`/API paths.
+Preflight checks retained contracts from every stored staged/rolled-back sealed
+manifest, not only Current: a failed candidate's chunks may still be reachable
+from an open WebView. Historical manifest paths must match their release IDs;
+unknown/corrupt/missing evidence fails closed. This bounded metadata check does
+not rehash every old OCI archive or authorize cleanup/garbage collection.
 
 Old open WebViews do not identify their bundle to current API. Therefore new
 backend must support the reviewed set of ALL retained reachable frontend

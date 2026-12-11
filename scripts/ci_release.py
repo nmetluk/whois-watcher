@@ -21,6 +21,7 @@ import urllib.request
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 
 BUILDX = (
@@ -45,9 +46,13 @@ KIT_HASH = "9a7693963bf3f3e8b77a6077ede843f7b6d77a5cad2d6cf35da116731d440aeb"
 
 
 @contextmanager
-def work_budget(seconds: float = 15 * 60):
-    # Finish controlled cleanup before the unchanged20min runner hard deadline.
+def work_budget(seconds: float = 35 * 60):
+    # Q114-04: nominal5min difference from40min hard limit. Earlier runner setup
+    # consumes part of that reserve; report actual lifecycle times, not a minimum.
+    print("Release work controller started:", datetime.now(UTC).isoformat(), flush=True)
+
     def expired(signum: int, frame: object) -> None:
+        print("Release work deadline signal:", datetime.now(UTC).isoformat(), flush=True)
         raise TimeoutError("ci_work_deadline")
 
     main_thread = threading.main_thread().ident
@@ -63,6 +68,7 @@ def work_budget(seconds: float = 15 * 60):
         timer.cancel()
         timer.join(timeout=1)
         signal.signal(signal.SIGUSR1, previous)
+        print("Release work controller exited:", datetime.now(UTC).isoformat(), flush=True)
 
 
 def command(args: list[str], env: dict[str, str]) -> str:
@@ -451,6 +457,7 @@ def main() -> int:
             raise
         finally:
             budget.cancel()
+            print("Release owned cleanup started:", datetime.now(UTC).isoformat(), flush=True)
             log = Path(env["WW_RELEASE_BUILD_LOG"])
             if log.is_file():
                 with log.open("rb") as diagnostic:

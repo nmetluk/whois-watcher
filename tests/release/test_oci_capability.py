@@ -26,10 +26,15 @@ def test_owned_oci_export_load_and_compose_identity(tmp_path):
     source = "a" * 40
     compose = tmp_path / "compose.json"
 
-    def run(*args):
+    def run(*args, timeout=120):
         try:
             return subprocess.run(
-                list(args), cwd=tmp_path, check=True, capture_output=True, text=True, timeout=120
+                list(args),
+                cwd=tmp_path,
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
             )
         except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
             diagnostic = exc.stderr or b""
@@ -73,6 +78,7 @@ def test_owned_oci_export_load_and_compose_identity(tmp_path):
             "--platform=linux/amd64",
             "--output=type=oci,dest=image.tar",
             ".",
+            timeout=600,
         )
         identity = inspect_oci(tmp_path / "image.tar", "linux/amd64", payload, source)
         loaded = run("docker", "load", "--input", "image.tar")

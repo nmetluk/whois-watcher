@@ -5,9 +5,39 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-11 · TASK-0149 / PR #110 принят и слит (410f2ec), CLI done подтвердил merge. A146-01/02 закрыты в коде main. Назначена TASK-0113 / Issue #111, только freshness design phase1/draft gate. Conditional143/147 open/unassigned. Production не обновлялся.
+**Обновлено:** 2026-12-11 · Design gate TASK-0113 / Issue111 / draft PR112 принят по docs8ef48e6; разрешена phase2 в той же task/branch/PR. Accepted-design, не implementation/merge/done. Conditional143/147 open/unassigned. Production не обновлялся.
 
-## Текущее назначение после SDK cleanup — 2026-12-11
+## Текущее назначение после freshness design gate — 2026-12-11
+
+- [Review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6290498508)
+  exact docs head `8ef48e64194e2237353e1157965c57f141bf9b06`, inspected main106344e.
+  [Отчёт архитектора](../docs/sessions/2026-12-11_architect-freshness-gate.md).
+  Draft PR112/task claimed на рабочей branch; новый claim/ветка/PR не нужен.
+  Main task metadata остаётся исходной до merge PR, текущие claim/PR — в ветке.
+- Одобрены шесть групп design:5nullable metadata columns/closed CHECK/no backfill;
+  retained completed result/last-success/partial/DENIC/no_https distinction;
+  narrow writers/types/repositories/first-failure/facade provenance;
+  tracked-only typed DTO/own-intent/bounded reads; readonly card/bot/RUEN/TZ/
+  privacy; coordinated rollout/rollback+metadata invalidate before re-enable.
+  Уточнены clean legacy read-only evidence vs unknown/never, V1 contradictory
+  data не healthy, все shaping callers/строго1added batch intent query.
+- Source review подтвердил email failure clock gap и first-missing SSL/email
+  UPDATE-only gap; snapshots/success columns уже есть. Baseline exact-head
+  CI2140backend (378.72s)/392frontend/PG/Redis/migrations/lint/types/build/icons/
+  Handoff зелёный, actualNode22.23.5. Это не execution proposed schema/DTO.
+- Опубликован конкретный phase2 task scope: обычный merge origin/main в ту же
+  ветку/claimed metadata, наbranch ADR048 accepted-design+review refinements,
+  новый implementation session. Допущены models/одна migration/narrow workers/
+  repos/types/facade/callers/DTO/API/UI/formatters/locales/meaningful tests.
+  Draft до полного implementation/code CI; ready/submit/status/final CI/review.
+  Самостоятельно done/merge/production/deploy не разрешены.
+- Scheduler/notice/ADR047 protocol/auth/rate/active Limits/dependencies/locks/
+  VDS/forks/assets/engines/следующие задачи не менять. При новом материальном
+  schema/protocol departure — precise Issue question до расширения.
+  Conditional143/147/0114/0127/0128/общий0129 и план19 сохранены. Production/
+  live network/load не входит; future deploy требует отдельного backup gate.
+
+## Назначение после SDK cleanup — 2026-12-11 (история)
 
 - Принят final head `ec5f552138950ada0b50ecb53afc72c512a188f3`, merge
   `410f2ec9fd2a7e4a63bc8d41ae88f74fa897730f`, CLI done подтвердил merge.

@@ -3,50 +3,52 @@
 **Обновлено: 2026-12-11.** Архитектор ведёт постановку/review/merge,
 исполнитель работает отдельно. GitHub — источник правды.
 
-## Исполнителю — только ФАЗА 1 TASK-0113
+## Исполнителю — ФАЗА 2 TASK-0113 разрешена
 
-Назначена **[TASK-0113 — per-subsystem freshness](tasks/TASK-0113-per-subsystem-freshness.md)**,
-[Issue #111](https://github.com/nmetluk/whois-watcher/issues/111).
-TASK-0149 / PR #110 принят, merge `410f2ec9fd2a7e4a63bc8d41ae88f74fa897730f`;
-CLI done подтвердил merge. A146-01/02 закрыты в коде main, production не обновлён.
-Возврат к service-core очереди согласованного плана:0113→0114/0127/0128→аудит0129.
-История0111/остальной notification-clarity scope сохранены, сейчас не назначены.
+[TASK-0113](tasks/TASK-0113-per-subsystem-freshness.md) / [Issue111](https://github.com/nmetluk/whois-watcher/issues/111)
+/ существующий draft [PR112](https://github.com/nmetluk/whois-watcher/pull/112).
+[Gate review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6290498508)
+принял design docs head8ef48e6. Это accepted-design, не implementation/merge/done.
+Фаза1 baseline CI2140backend/392frontend зелёный, proposed source не исполнен.
 
-Clean отдельный clone от свежего main, frozen dependencies/hooks/CLI claim
-TASK-0113 --owner codex и publish claim; одна ветка
-`task/0113-per-subsystem-freshness`, один draft PR. Предыдущие/чужие checkout
-сохранить, другие задачи не брать.
+Сохранить существующий claim a762bde/claimed metadata/ветку
+`task/0113-per-subsystem-freshness`/PR112/phase1 session. Обычным merge включить
+свежий origin/main, INDEX пересобрать CLI, без нового claim/ветки/PR/force push.
+На branch сначала отразить accepted-design ADR048 и обязательные уточнения
+review; phase2 вести новый session. Все детали — действующий phase2 scope task.
 
-Scope фазы1: source-backed matrix WHOIS/DNS/SSL/email fields/writers/callers/
-bootstrap/success/fail/partial/skip/cache/cancellation; semantics last success/
-attempt/next/error/state, parent vs original routing, truthful typed DTO/UI/bot/
-RUEN/timezone. Existing last-success timestamps уже есть: пригодность проверить
-по всем writers. Предложить один concrete рекомендуемый contract/schema либо
-доказанный no-migration вариант, backfill/null/privacy/rollout/test decisions.
-Не подменять отсутствие времени now/queue accepted/cache read. Cached card open
-не выполняет новые сетевые checks. Полная постановка/DoD — в task/Issue111.
+Одобрены:5nullable columns (4typed result codes + email attempt), одна additive
+revision от актуального head/no defaults/backfill/new tables/FK/indexes;
+retained-result/success/partial/negative semantics; narrow4writer/repository/
+client-provenance/first-failure/facade adapters с atomic metadata/receipt;
+tracked-only typed DTO/own-intent pending/bounded reads, readonly card/cache
+reload, bot origin/RUEN/saved timezone/privacy; coordinated writer/read rollout/
+rollback с metadata-only invalidation перед re-enable. Только dev/CI migration
+и rollout tests/docs, production execution не разрешено.
 
-Допустимый diff только docs/freshness-design.md, proposed ADR в decisions.md
-(номер перепроверить), свой session/task+INDEX. Product/schema/tests/workflows/
-locks не менять, новую миграцию/DDL не создавать и не исполнять. Обычные bounded
-локальные synthetic проверки существующего поведения допускаются. Production/
-пользовательские данные/external/load/live Telegram/WHOIS/DNS/SSL probes не входят.
+Legacy codes не backfill. Clean read-only legacy available/stale допускается
+лишь по known success+recorded attempt equality+no failure evidence; ambiguous
+unknown/no observation never. V1 contradictions не healthy. Все shaping callers,
+включая dashboard/top5, и query counts проверить; максимум1added indexed intent
+batch/detail lookup. No fake dates из queue/read/now/cancel; no extra lookups
+на GET. Scope не расширяет scheduler/alerts/ADR047 delivery guarantees/общую
+API modernization/tooling/runner policy. Значимое отклонение — Issue question.
 
-Фаза1 заканчивается concrete gate comment в Issue с exact docs head/полным
-baseline CI/design/session и решениями архитектору. Task claimed, PR draft,
-ADR proposed; без submit/in_review/done/validated_head_sha. Остановиться после
-передачи proposal. Фаза2 только после отдельного решения архитектора в Issue/
-task, в той же task/branch/PR без нового claim/ветки/PR.
+Сохранять existing2140backend/392frontend/lint0/icons/auth/ownership/IDs/admission/
+active Limits/SDK cleanup/DTO/CSV/DENIC/ADR047/import guards. Полные PG/Redis/
+migration/producer-fetch/App/bot t()/TZ/query/cancellation regressions и relevant
+3.11/3.12 проверки. Draft/claimed до полной реализации+green code CI, затем
+ready/CLI submit→status commit→final-SHA CI→review. Не self-merge/done/deploy/
+production migration/следующая задача. Legacy phase1 запрет кода снят только
+в конкретном accepted scope phase2, описанном в task и gate review.
 
 ## Очередь и границы
 
-Текущая0113 только design phase1. Conditional0143 (aiohttp metadata override)
-и0147 (pytest/AnyIO cap) open/unassigned; следующие фичи/release не брать.
-Все19рекомендаций/TASK-0104…0131/общий0129 сохранены. Auth/ownership/IDs/admission/
-active Limits/ADR047/import/DTO/SDK cleanup/runner policy и existing2140backend/
-392frontend/lint0/icons gates сохранить. Audit146 GO не production permission.
-Future production deploy/migration требует отдельного поручения и свежего
-verified pg_dump; production здесь не назначен.
+Текущая0113 только указанная phase2. Conditional143/147 open/unassigned,
+0114/0127/0128/отдельный0129 и все19рекомендаций сохранены, не брать сейчас.
+A146-01/02 закрыты в main, новый freshness scope ещё не принят как implementation.
+Production этими merge не обновлялся; отдельное поручение и fresh verified
+pg_dump перед будущим deploy/migration остаются обязательны.
 
 ## Завершено
 
@@ -172,8 +174,9 @@ verified pg_dump; production здесь не назначен.
 
 ## Архитектору
 
-Следующее review — draft design gate TASK-0113 / Issue111: конкретные field/
-writer semantics, truthful DTO/state/UX/timezone, schema/no-migration/null/backfill
-и test/rollout decisions. Не мержить docs proposal как готовую0113, не разрешать
-schema/product changes до явного решения. После gate та же branch/PR для фазы2.
-Conditional143/147, общий0129 и production backup gate сохранить.
+Следующее review — реализация TASK-0113 в том же PR112, после code CI/submit/
+status SHA CI. Gate accepted-design не означает accepted code. Проверять5cols/
+atomic writers/legacy state/DTO/readonly card/timezone/privacy/rollout и полный
+behavior matrix; новые schema/protocol departures рассматривать отдельно в Issue.
+Не мержить docs-only PR как завершённую0113. Conditional143/147, общий0129 и
+production backup gate сохранить.

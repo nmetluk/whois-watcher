@@ -27,7 +27,106 @@ service-core очереди плана:0113 →0114/0127/0128 → отдельн
 
 [Issue #111](https://github.com/nmetluk/whois-watcher/issues/111).
 
-## Конкретное назначение — 2026-12-11, только ФАЗА 1
+## ФАЗА 2 — действующее назначение после gate, 2026-12-11
+
+[Архитектурный review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6290498508)
+принял design exact docs head `8ef48e64194e2237353e1157965c57f141bf9b06`:
+[proposal](https://github.com/nmetluk/whois-watcher/blob/8ef48e64194e2237353e1157965c57f141bf9b06/docs/freshness-design.md),
+[ADR048](https://github.com/nmetluk/whois-watcher/blob/8ef48e64194e2237353e1157965c57f141bf9b06/docs/decisions.md#048-per-subsystem-freshness-task-0113).
+Разрешена реализация ниже; это accepted-design, не accepted implementation.
+Не мержить docs proposal отдельно как done0113.
+
+Существующий claim a762bde / ветка `task/0113-per-subsystem-freshness` / draft
+[PR112](https://github.com/nmetluk/whois-watcher/pull/112) сохранить. Fetch и
+обычным merge интегрировать свежий origin/main, сохранив свой claimed metadata/
+PR/session и пересобрав INDEX CLI. Не новый claim/ветка/PR, не force push.
+На branch обновить design/ADR как accepted-design с решением ниже до source
+правок; phase1 session сохранить, phase2 ведёт новый session.
+
+### Одобренный пакет
+
+1. Ровно пять nullable metadata columns в одной additive revision от **актуального
+   single Alembic head**:4 last_result_code на whois/dns/ssl/email_intel caches +
+   email_intel_cache.last_attempt_at. Закрытые table-specific CHECK vocabulary
+   по design section5; nonnull code требует attempt, ok требует success;
+   email code/attempt оба null либо оба nonnull. Без default-now/backfill/new
+   tables/FK/indexes. Не вводить chronological CHECK across clocks. Только
+   своя временная dev/CI PostgreSQL migration/round-trip, не production.
+2. Last retained completed result и last persisted successful snapshot —
+   разные даты. Один aware completion instant после acquisition, запись только
+   в accepted transaction. Queue/cache/lock skip/cancel/now-on-read не проверка.
+   DENIC unknown; complete DNS/email absence success; partial retain-good;
+   SSL no_https negative attempt/error=null со snapshot certificate явно historical,
+   без synthetic certificate success/изменения unreachable notice или scheduler.
+3. Narrow four workers/repositories + default-false typed incomplete provenance
+   DNS/email + repository-owned first SSL/email failure upsert + optional typed
+   FacadeResult origin(cache/live/stale_cache). Code/time/snapshot atomic;
+   WHOIS only after receipt validity/fencing in той же cache+receipt transaction.
+   Preserve fail counters/retry/partial/diff/first-fetch/no-notice guards.
+   DNS completion metadata не меняет случайно existing next/last_changed policy.
+   No new journal/history/queue/delivery guarantees/session redesign.
+4. Tracked-only additive typed DTO, WHOIS parent vs original basic targets,
+   safe categories/UTC-null/saved timezone, own tracked-intent pending hint.
+   Existing batch caches + максимум1indexed own-intent query на detail/page;
+   проверить **все shaping callers, включая dashboard/top5**, не per-row query.
+   Existing health/count/order/filter/query/page/Wishlist/negative-ID contracts
+   сохраняются. Detail reader может reuse tracked item validation, сохраняя
+   extra existing detail fields; present malformed freshness→owned error,
+   absent whole block→legacy unavailable. Не расширять общую API modernization.
+5. Read-only card GET/cache reload/validated success toast, shared bot formatter
+   без новых checks/actions; optional origin не делает live response persisted.
+   Existing explicit bot lookup/report actions остаются действиями. RUEN/saved
+   language/validated timezone/visibly UTC fallback/DST offsets; privacy whitelist,
+   no raw error/SQL/contacts/notes/IP/IDs в freshness/новых logs/metrics.
+6. Coordinated writer/read cutover: old writers не сосуществуют с readers,
+   доверяющими новым codes. Rollback readers+writers вместе, additive columns
+   оставить. Перед re-enable после old writer period — explicit metadata-only
+   invalidate4codes+email attempt, original snapshot/success/attempt/next сохранить;
+   failed invalidation→не включать reader. В phase2 только dev/CI tests и docs,
+   без production execution/deploy/release scripts expansion.
+
+### Обязательные уточнения алгоритма и тестов
+
+Code=NULL не заполнять/backfill по эвристике. **Только read-only classification**
+clean legacy может дать available/stale, если известен lastSuccess, recorded
+attempt==lastSuccess и нет last_error/fail_count. Даты остаются recorded без
+заявления о completion clock legacy. Legacy email lastAttempt fallback только
+по fetched==success/no failures правилу proposal. Остальные непустые неоднозначные/
+противоречивые legacy rows→unknown; no observation evidence→never, known dates
+сохраняются; error unknown_error только при diagnostic failure evidence. V1
+противоречивый/invalid temporal data не превращается в healthy. Зафиксировать
+точные mapper/frontend cases в design/ADR/tests перед кодом.
+
+Выполнить design section6 behavior matrix: реальные PG/new-session success→
+failure→recovery/partial/first-missing/no-cert/DENIC/rollback/cancellation/stale
+receipt; migration CHECK/null/no defaults/no backfill/round-trip/rollback-reenable;
+strict actual producer→HTTP→shared fixture→real fetch; signed standalone/mounted
+ownership/auth/admission/active Limits/no lookup on GET; query-count1/50/200
+(допускается ровно добавленный batch intent read, не произвольное ослабление
+budgets); actual App RUEN/error/retry/late/unmount/card-back/scroll/SDK cleanup;
+bot actual t()/timezone/DST/privacy. Все2140backend/392frontend и прежние
+ADR047/import/bulk/ID/rate/DTO/CSV/callback/DENIC guards сохранить.
+
+### Границы и сдача реализации
+
+Разрешены необходимые models/migration/repositories/четыре workers/typed client
+provenance/results/facade и callers/read DTO/API/formatter/locales/frontend/tests/
+design/ADR/session/свой task+INDEX. Не менять auth/HMAC/TTL/CORS/rate policy,
+политику уведомлений/scheduler formulas/ADR047 protocol, dependency locks/
+override143/cap147/workflows/VDS/forks/assets/engines или следующие задачи.
+Существенный departure от этого schema/protocol scope — точный Issue question
+с evidence до расширения; независимую работу продолжать.
+
+PR остаётся draft/claimed до завершения реализации и green code CI. Затем
+non-draft/CLI submit→status commit→полный final-SHA CI→архитектурное review;
+validated_head_sha остаётся на code head, submit ради status SHA не повторять.
+Ruff/Black/mypy/hooks/handoff/links/diff, relevant frozen Python3.11/3.12 и
+frontend gates, полный real PG/Redis CI обязательны. Не self-merge/done/deploy/
+production migration/следующая задача. Conditional143/147/план19рекомендаций/
+общий0129 и verified backup gate будущего production сохраняются.
+
+## ФАЗА 1 — первоначальное назначение (история)
+
 
 TASK-0149/PR110 принят, merge `410f2ec9fd2a7e4a63bc8d41ae88f74fa897730f`.
 Два low findings audit146 закрыты в коде main; это не production-ready/deploy.

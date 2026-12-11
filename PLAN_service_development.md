@@ -61,8 +61,9 @@ TASK-0148 принят 2026-12-11: PR #108 / merge `105dcc4`, A146-01 закры
 active settings Limits/lazy fallback/public factories, CI2140backend/380frontend.
 TASK-0149 принят 2026-12-11: PR #110 / merge `410f2ec`, A146-02 закрыт в main:
 owned SDK disposers/React cleanup, CI2140backend/392frontend. Оба low146 закрыты.
-Возврат к service-core очереди: назначена TASK-0113 / Issue #111, только freshness
-design phase1/draft gate до schema/product changes. Далее0114/0127/0128/отдельный
+Возврат к service-core очереди: TASK-0113 / Issue #111 / PR112, design gate8ef48e6
+принят; разрешена phase2 (5nullable metadata fields/narrow writers/typed readonly
+freshness/RUEN/TZ/rollout tests), implementation ещё не принят. Далее0114/0127/0128/отдельный
 0129; история0111/notification-clarity scope сохраняется без назначения сейчас.
 Conditional pytest/AnyIO cap147 и metadata143 сохраняются; scoped audit0 не
 означает нулевой риск или production-ready.

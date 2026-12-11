@@ -146,3 +146,14 @@ timeout/cancel/signal restore/owned cleanup. All-files hooks/validate146/diff gr
 Only two operational values changed; source/components will precede next heavy
 native. Full NoStore-fix local3.11 unit2392/7 in127.70s at2f6d source, not a new
 native proof. Product role/SQL/IPC code and all smaller bounds remain unchanged.
+
+Current genuine A(code) `f9f7ea217368409bd67f7087b5b9411a38833e59` includes the
+explicit Q10 timing-only change after ordinary main merge. Immediate B(docs)
+retains it. Before heavy:2f6d Linux backend150314476632 SUCCESS2594passed/7native
+skips503.44s, including strict no-store positive/negative control. The src/tests/
+webapp/scripts-release_lib Git trees are bit-identical between2f6d and f9f7ea2;
+only two CI operational scalars plus comments/docs changed, and current0.03s
+timer/cleanup components passed66(3.12)/14(3.11). This is component/source evidence,
+not an already-green f9f/later full CI. Native uses BOTH genuine revised sources,
+unchanged complete matrix/quotas/smoke; normal full current-head CI will verify
+the new50/45 window as well. Claim/draft remains until ALL code gates succeed.

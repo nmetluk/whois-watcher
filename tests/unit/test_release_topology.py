@@ -208,6 +208,26 @@ def test_successful_creation_confirms_both_ids_before_configuration(tmp_path, mo
     assert "--internal" in creates[0] and "--internal" not in creates[1]
 
 
+def test_private_umask_does_not_hide_only_owned_fixture_bind_roots(tmp_path):
+    import os
+    from pathlib import Path
+
+    sandbox = object.__new__(OwnedSandbox)
+    sandbox.root = tmp_path / "private-allocation"
+    sandbox.root.mkdir(mode=0o700)
+    sandbox.control, sandbox.previous = Path(__file__).resolve().parents[2], None
+    old = os.umask(0o077)
+    try:
+        sandbox.prepare_paths()
+    finally:
+        os.umask(old)
+    assert sandbox.root.stat().st_mode & 0o077 == 0
+    for name in ("gate", "probe", "static", "entry"):
+        assert (sandbox.root / name).stat().st_mode & 0o777 == 0o755
+    assert (sandbox.root / "static/index.html").stat().st_mode & 0o777 == 0o644
+    assert (sandbox.root / "static/index.html").read_bytes() == b"owned-topology-capability\n"
+
+
 def topology_fixture():
     records = pair()
     networks = observations(records)

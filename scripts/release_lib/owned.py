@@ -204,22 +204,12 @@ class OwnedSandbox:
             self.images["nginx"] = nginx_image()
             self._save()
             self.create_networks()
-            for name in ("gate", "probe", "static", "entry"):
-                (self.root / name).mkdir(mode=0o755)
-            shutil.copyfile(
-                self.control / "tests/release/offline_entry.py", self.root / "entry/main.py"
-            )
-            (self.root / "entry/main.py").chmod(0o644)
-            shutil.copyfile(
-                self.control / "tests/release/continuity.py", self.root / "entry/continuity.py"
-            )
-            (self.root / "entry/continuity.py").chmod(0o644)
+            self.prepare_paths()
             config = self._configuration()
             self.config.write_bytes(canonical(config))
             self._save()
             self.started = True
             if self.previous is None:
-                (self.root / "static/index.html").write_bytes(b"owned-topology-capability\n")
                 self._proxy()
                 return self
             self.command(
@@ -241,6 +231,22 @@ class OwnedSandbox:
         except BaseException:
             self.__exit__(None, None, None)
             raise
+
+    def prepare_paths(self) -> None:
+        # Only these freshly allocated bind roots are public within containers.
+        # Do not change umask, the private allocation parent, journal or bundles.
+        for name in ("gate", "probe", "static", "entry"):
+            path = self.root / name
+            path.mkdir(mode=0o755)
+            path.chmod(0o755)
+        for source, target in (("offline_entry.py", "main.py"), ("continuity.py", "continuity.py")):
+            path = self.root / "entry" / target
+            shutil.copyfile(self.control / "tests/release" / source, path)
+            path.chmod(0o644)
+        if self.previous is None:
+            path = self.root / "static/index.html"
+            path.write_bytes(b"owned-topology-capability\n")
+            path.chmod(0o644)
 
     def _configuration(self) -> dict:
         if self.previous is None:
@@ -473,7 +479,14 @@ class OwnedSandbox:
             directory / (self.previous.manifest.release[7:] + ".yaml"),
             validate(self.base, self.previous, root),
         )
-        shutil.copytree(self.previous.root / "frontend", self.root / "static", dirs_exist_ok=True)
+        from scripts.release_lib.assets import publish
+
+        publish(
+            self.previous.root / "frontend",
+            self.root / "static",
+            self.previous.manifest.payload.files,
+            True,
+        )
         self._proxy()
         adapter = Native(self.profile(), store)
         self.baseline_schema(adapter)

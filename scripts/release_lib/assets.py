@@ -75,7 +75,18 @@ def publish(source: Path, destination: Path, files: tuple[File, ...], activate: 
             ),
             "static_symlink",
         )
-        target.parent.mkdir(parents=True, exist_ok=True)
+        # A private controller umask must not make newly published directories
+        # inaccessible to the static server. Existing operator-owned directories
+        # are not chmodded, and private ancestors outside destination are untouched.
+        missing = []
+        folder = target.parent
+        while not folder.exists():
+            require(folder.is_relative_to(destination), "static_root")
+            missing.append(folder)
+            folder = folder.parent
+        for folder in reversed(missing):
+            folder.mkdir()
+            folder.chmod(0o755)
         parent = target.parent
         while parent.is_relative_to(destination):
             sync_directory(parent)

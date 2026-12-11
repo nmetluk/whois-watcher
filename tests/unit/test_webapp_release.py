@@ -72,3 +72,23 @@ def test_release_never_overwrites_a_cached_asset(tmp_path: Path) -> None:
         activate_release(stage, live)
     assert (live / "index.html").read_text() == "working index"
     assert (live / "assets/bundle.js").read_text() == "cached content"
+
+
+def test_published_static_is_readable_under_private_controller_umask(tmp_path: Path) -> None:
+    stage, live = tmp_path / "stage", tmp_path / "live"
+    (stage / "assets/nested").mkdir(parents=True)
+    live.mkdir(mode=0o755)
+    (stage / "assets/nested/new.js").write_text("new bundle")
+    html = '<script src="/app/assets/nested/new.js"></script>'
+    (stage / "index.html").write_text(html)
+    previous = os.umask(0o077)
+    try:
+        activate_release(stage, live)
+    finally:
+        os.umask(previous)
+    assert (live / "index.html").read_text() == html
+    assert (live / "assets/nested/new.js").read_text() == "new bundle"
+    for folder in (live, live / "assets", live / "assets/nested"):
+        assert folder.stat().st_mode & 0o005 == 0o005
+    for file in (live / "index.html", live / "assets/nested/new.js"):
+        assert file.stat().st_mode & 0o004 == 0o004

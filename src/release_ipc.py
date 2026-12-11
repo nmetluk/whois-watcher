@@ -294,15 +294,19 @@ class Context:
         finally:
             os.close(fd)
 
-    def acquire(self) -> bool:
-        import fcntl
-
+    def open_lock(self) -> None:
         require(self.lock is None)
         self.lock = os.open(
             ".probe.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600, dir_fd=self.parent
         )
         os.set_inheritable(self.lock, False)
         self.check()
+
+    def acquire(self) -> bool:
+        import fcntl
+
+        self.open_lock()
+        assert self.lock is not None
         try:
             fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:

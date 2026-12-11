@@ -654,3 +654,42 @@ the same source. Local3.11 updated lifecycle/transport11passed4.15s and fresh fi
 signed strict2passed1.25s; all-files hooks/validate146/diff pass. Repeat Linux backend
 for this revised pair before heavy native; do not mislabel prior checkpoint as
 verification of a later source tree. Historical db6a UNKNOWN remains separate.
+
+### Q9 lifetime SAME-lock inode binding correction
+
+The mandatory live path-swap control exposed a concrete remaining gap: while
+first FULL is alive, rename .probe.lock and create another owned regular0600 file
+at the same name; second request starts another FULL on the replacement inode
+(observer.await_count2 instead of1). The old per-request fd checks eventually
+retain UNKNOWN but did not prevent that second admission. Ordinary local isolated
+shipping listener/real-flock/autospec observer repro; no runtime/production probe.
+
+Role owner now pins an UNLOCKED FD of the SAME .probe.lock before serving. Every
+admission/positive owner check includes its parent/metadata/inode binding. FULL
+still independently opens/acquires its authoritative fd and owns it through actual
+cleanup; no second lock/file/flock, FD transfer, pool, CPU, timeout or protocol
+change. A replaced inode fails before any second FULL can start. Test restores
+only its own exact original entry for a valid positive/cleanup control.
+
+RED before fix: await_count2 vs1, followed by expected unsafe-inode UNKNOWN in
+teardown. GREEN3.12 narrow94passed/7Linux-only skips11.14s;3.11 same94passed/
+7skips9.71s. Removing ONLY lifetime capture reproduces await_count2 vs1; restored,
+own-module pyc cleared. All-files hooks/validate146/diff and mypy201 passed. This
+is an existing Q9 one-FULL/path-ownership guard fix, not a new protocol gate.
+
+The preceding candidate8cec backend150236395434 succeeded2591/7 in527.52s,
+including ALL9 complete lifecycle-hook cases and all3 real PG/Redis roles.
+WebApp150243729604 succeeded on actual Node22.23.5/npm10.9.9: lint0/417tests/
+types/build/icons. Local full frozen3.11 unit suite at that PRE-inode-fix source:
+2389passed/7Linux-only skips126.61s. Do not relabel those runs as the later guard
+source. Native150245934149 of candidate8cec is a separate earlier checkpoint;
+its actual result will be recorded when complete. The corrected inode guard
+requires a new genuine A/B, exact-head Linux components and full native/code/final
+CI before any ready/submit. Current claim/draft/history preserved; no self merge/
+done/deploy/production/next task. Historical db6a UNKNOWN remains separate.
+
+[Следующий подробный Q9 checkpoint](2026-12-11_task-0114-resident-checkpoint.md)
+сохраняет Linux2591/WebApp417 proof, native8cec actual30s continuity-seed failure,
+passed bootstrap/cold chart, cleanup/time/caps и narrow SAME-lock/fixture-import
+corrections. Эти later corrections требуют нового exact-head полного CI; прежний
+native failure не считается green или proof их source. Claim/draft сохраняются.

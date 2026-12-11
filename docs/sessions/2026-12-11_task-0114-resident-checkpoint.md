@@ -1,0 +1,102 @@
+# TASK-0114 — Q114-09 resident implementation checkpoint
+
+Исполнитель: codex. Та же claimed task/branch `task/0114-unified-release`, draft
+[PR114](https://github.com/nmetluk/whois-watcher/pull/114). Не submit/validated SHA/
+done/merge/deploy. [Основной phase2 отчёт](2026-12-11_task-0114-release-implementation.md)
+и phase1/question reports сохранены. [Разрешение Q9](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7630239268),
+canonical main105be504, ordinary merge f15fdd5. ADR049 accepted-design; код ещё
+не принят. Production/пользовательские данные/external/Telegram probes не читались.
+
+## Реализация и component proof
+
+Stdlib client/closed wire v1 с requestId, absolute Linux deadline, EOF; shipping
+resident listener в существующей роли, kernel peer/captured instance/path binding,
+SAME authoritative flock, два slots до scheduling, actual async/thread join и
+новая SQL session на borrowed role engine. Нет cache/нового pool/per-probe dispose/
+SQL/schema/CPU/timeout policy changes. Typed aiohttp/оба ARQ owners захватывают
+handle до await. Полный aiohttp shutdown regression обнаружил и исправил Bot
+session close до join: managed callback теперь раньше ОБОИХ aiogram callbacks;
+UNKNOWN останавливает всю последующую disposal chain, unmanaged order прежний.
+
+Checkpoint A653ca4a→B8cec68d:
+
+- [Backend150236395434](https://github.com/nmetluk/whois-watcher/actions/runs/48856601037/job/150236395434)
+  SUCCESS2591passed/7dedicated-native skips527.52s. Все три real PG/Redis roles,
+  producer→listener→fresh CLI, peer/proc/rename/client death/threads/slots/path/
+  cancellation и все9 полных lifecycle cases прошли на Linux. Committed head/
+  index/Redis changes видны, borrowed pool/business session после stop доступны.
+- [WebApp150243729604](https://github.com/nmetluk/whois-watcher/actions/runs/48856601037/job/150243729604)
+  SUCCESS: actual Node22.23.5/npm10.9.9, lint0/417tests/tsc/build/icons.
+- Handoff48856601048 и VDS48856600997 SUCCESS того же8cec head. Initial auto CI
+  отменён в queue: все3jobs steps=[], native controller не запускался. Сначала
+  backend, затем WebApp, только потом native. Cancel не считается green.
+- Local PRE-later-inode-fix frozen3.11 full unit2389passed/7Linux-only skips126.61s;
+  fresh signed strict-warnings2passed отдельно на3.11 и3.12. Mac kernel doubles
+  не объявляются Linux proof.
+
+## Подтверждённый SAME-lock inode gap и narrow fix
+
+Локальный isolated shipping listener + real flock/autospec observer: пока первый
+FULL жив, переименовать .probe.lock и создать другой valid owned regular0600 по
+тому же имени. До fix второй FULL стартует: await_count2 вместо1. Поздние fd checks
+дают UNKNOWN, но не предотвращают второе admission. Это существующий Q9 guard,
+не новый feature/security boundary или новый permission gate.
+
+Owner теперь держит UNLOCKED FD исходного SAME файла на весь listener lifetime.
+Owner path/metadata/inode checks выполняются до admission и positive send; FULL
+самостоятельно открывает/захватывает свой authoritative fd до actual cleanup.
+Нет второго файла/lock/flock/FD handoff. Test восстанавливает только своё точное
+исходное entry для independent valid positive/cleanup control.
+
+3.12 narrow94passed/7Linux skips11.14s;3.11 same94passed/7skips9.71s. Mutation
+удаляет ТОЛЬКО lifetime capture→await_count2 vs1, затем source восстановлен,
+удалён только собственный module pyc. Ранее echo/slot/actual-thread-join mutations
+также чувствительны и восстановлены. Mypy201/hooks/validate146/diff green.
+
+## Native8cec — фактический следующий отказ
+
+[Native150245934149](https://github.com/nmetluk/whois-watcher/actions/runs/48856601037/job/150245934149),
+attempt4: **1failed/4passed1648.66s**. Не full release success. Оба genuine revised
+source653ca4a/8cec68d построены; early real Nginx topology/two loopback static HTTP,
+OCI/load/readback и baseline PG migration round-trip достигнуты. Все3 runtime
+roles фактически400000000/402653184/Pids128; baseline/migration/down/roundtrip/
+chart helpers250000000/402653184/Pids128. Exec делит quota своей роли, не отдельную
+per-process0.25. Helper phase до roles configured0.95CPU, это metadata, не peak.
+
+Cold first actual ARQ chart:29698ms/60000,1completed/0failed/1expected photo,
+normal PNG1428x918/57038bytes, sha256be0f25dc50d8fb1ad8687ca7b845008f62f0fdcbe959da1611ec17e1efcfea26.
+Helper life19:56:20.646767411→19:58:12.113304107UTC — не job wall29.698s.
+Bootstrap `_readiness(worker,scheduler)` и `_readiness(bot)` вернулись до входа
+в rehearsal_plan/continuity; код включает исходные обе frames/renewal/лимиты.
+Per-role measured success counts не напечатаны — не выдумываются. Новый bounded
+owned-only success log переиспользует ТОЛЬКО уже возвращённые samples (roles,
+elapsed,renewed), без extra FULL/key/payload/меняющегося shipping wire.
+
+Следующий фактический отказ: `docker exec <owned-bot> python
+/controlled/continuity.py seed` превышает прежние30s в rehearsal_plan, ДО backup/
+rollback/recovery/047 consume. stdout/stderr пусты. Host docker-client returncode
+-9 вызван subprocess.run timeout cleanup; это НЕ доказательство OOM/смерти remote
+exec/sole CPU cause. Прямых новых FULL/runtime/prod diagnostics не запускалось.
+
+Job setup19:33:20UTC; controller work19:33:40.644285; cleanup20:02:32.750060;
+4pidfd-bound descendants exited; controller exit20:02:41.312580; job complete
+20:02:47. Natural failure до35min work/40min hard. Nominal5min reserve не minimum.
+OwnedSandbox reconciliation вернулся без cleanup exception; нового независимого
+post-job daemon probe нет. Historical db6a UNKNOWN остаётся отдельно UNKNOWN.
+
+## Routine fixture adaptation и следующие gates
+
+`continuity.py` eager imports publisher/consumer/lookup/bot graph до mode dispatch,
+хотя seed/snapshot нужны только ORM/repositories. Fresh-process regression RED на
+unused arq import; consumer-only imports перенесены внутрь consume, все SQL/rows/
+actual publication/stale-consumer assertions и30s unchanged. GREEN0.37s(3.12)/
+0.38s(3.11). Это import control, НЕ proof runtime30s или sole cause timeout.
+Fixed stage/timing stderr без SQL/env/row data отделит import/seed/snapshot/consume;
+wall начинается после imports, CPU process-total явно подписан, не смешивается.
+
+Текущий later source дополнительно:3.12 release/chart/transport/auth357passed/
+7Linux skips28.02s, Ruff/Black green. Он требует нового genuine A(code)/B(docs),
+Linux exact-head component/PG/Redis, WebApp и полного unchanged native matrix;
+предыдущие результаты не переименовываются как proof нового source.
+Только затем ready/CLI submit→status/session commit→full final-SHA CI→review.
+Source/caps/policy не расширяются; no self merge/done/production/next task.

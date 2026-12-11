@@ -247,6 +247,41 @@ async def test_cancelled_thread_future_is_not_actual_thread_completion(listener)
             await caller
 
 
+async def test_live_full_lock_replacement_cannot_admit_a_second_inode_full(listener):
+    server, _, packet, observer = listener
+    entered, release = asyncio.Event(), asyncio.Event()
+
+    async def delayed(settings=None):
+        entered.set()
+        await release.wait()
+        return packet
+
+    observer.side_effect = delayed
+    first = asyncio.create_task(client(server))
+    path = server.path / ".probe.lock"
+    saved = server.path / ".probe.lock.saved"
+    replaced = False
+    try:
+        await asyncio.wait_for(entered.wait(), 2)
+        path.rename(saved)
+        replaced = True
+        path.write_bytes(b"")
+        path.chmod(0o600)  # Valid private regular file, but NOT the captured lock inode.
+        with pytest.raises((ValueError, TimeoutError, ConnectionError)):
+            await client(server, seconds=1)
+        assert observer.await_count == 1  # Cannot start a second FULL on the replacement.
+    finally:
+        if replaced:
+            path.unlink()
+            saved.rename(path)  # Explicitly restore this test's exact original file.
+        release.set()
+        with suppress(Exception):
+            await first
+    await until(lambda: not server.handlers)
+    observer.side_effect = None
+    assert await client(server) == (0, packet)
+
+
 @pytest.mark.parametrize(
     "bad",
     [

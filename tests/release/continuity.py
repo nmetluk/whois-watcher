@@ -9,15 +9,12 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
+import time
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from arq import create_pool
-from arq.connections import RedisSettings
 from sqlalchemy import select
 
-from src.config.limits import get_limits
-from src.config.settings import get_settings
 from src.db.models import (
     DNSCache,
     EmailIntelCache,
@@ -30,8 +27,6 @@ from src.db.models import (
 from src.db.repositories import DomainRepository, UserRepository, WhoisCacheRepository
 from src.db.repositories.whois_intents import WhoisIntentRepository
 from src.db.session import dispose_engine, get_session
-from src.services.whois_intent_publisher import publish_one
-from src.tasks.whois_intents import check_domain_intent
 
 MODELS = (
     UserDomain,
@@ -42,9 +37,26 @@ MODELS = (
     SSLCache,
     EmailIntelCache,
 )
+_STARTED = time.monotonic()
+
+
+def _stage(name: str) -> None:
+    if __name__ == "__main__":
+        # Fixed stage names and timing only, never SQL/env/row data. Wall timing
+        # starts AFTER imports; CPU is process-total, not a wall/import estimate.
+        elapsed = int((time.monotonic() - _STARTED) * 1000)
+        cpu = int(time.process_time() * 1000)
+        sys.stderr.write(
+            f"OWNED_CONTINUITY_STAGE:{name}:wallAfterImports={elapsed}ms:cpu={cpu}ms\n"
+        )
+        sys.stderr.flush()
+
+
+_stage("imports_ready")
 
 
 async def snapshot() -> dict:
+    _stage("snapshot")
     result = {}
     # A new transaction/session is essential: this observes committed rows, not
     # identity-map values retained by seed or the metadata reset process.
@@ -59,6 +71,7 @@ async def snapshot() -> dict:
 
 
 async def seed() -> dict:
+    _stage("seed_transaction")
     async with get_session() as session:
         assert await session.scalar(select(UserDomain.id).limit(1)) is None
         user = await UserRepository(session).create(1122334455)
@@ -138,10 +151,24 @@ async def seed() -> dict:
                 ),
             ]
         )
+    _stage("seed_committed")
     return await snapshot()
 
 
 async def consume() -> dict:
+    # Seed/snapshot run as bounded cold execs in an existing owned role. They
+    # need only ORM/repositories, not this actual consumer/lookup/bot graph.
+    # Keep real publication/consumption unchanged when consume is selected.
+    _stage("consume_imports")
+    from arq import create_pool
+    from arq.connections import RedisSettings
+
+    from src.config.limits import get_limits
+    from src.config.settings import get_settings
+    from src.services.whois_intent_publisher import publish_one
+    from src.tasks.whois_intents import check_domain_intent
+
+    _stage("consume_ready")
     limits = get_limits()
     async with get_session() as session:
         [row] = list(
@@ -187,6 +214,7 @@ async def consume() -> dict:
 async def main() -> None:
     try:
         functions = {"seed": seed, "snapshot": snapshot, "consume": consume}
+        _stage("dispatch")
         value = await functions[sys.argv[1]]()
         print("OWNED_CONTINUITY:" + json.dumps(value, sort_keys=True))
     finally:

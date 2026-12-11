@@ -830,7 +830,21 @@ class OwnedSandbox:
             )
             self._capture(roles)
             try:
-                adapter._readiness(roles, self.previous, 120)
+                started = time.monotonic()
+                samples = adapter._readiness(roles, self.previous, 120)
+                print(
+                    "Owned baseline readiness returned:",
+                    canonical(
+                        {
+                            "roles": list(roles),
+                            "elapsed_ms": int((time.monotonic() - started) * 1000),
+                            "renewed": [
+                                sample["role"] for sample in samples if sample["heartbeat_renewed"]
+                            ],
+                        }
+                    ).decode(),
+                    flush=True,
+                )  # Existing samples only; no extra FULL, key/payload or budget refund.
             except Exception:
                 self.role_diagnostics(roles)
                 raise

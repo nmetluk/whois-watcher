@@ -77,6 +77,11 @@ class ProbeServer:
         os.chmod(address, 0o600)
         require(self.context.socket_inode() == self.inode)
         self.secured = True
+        # Pin the SAME file's inode for the entire server lifetime (unlocked).
+        # Every admission/positive check now rejects a replacement, even while
+        # an existing FULL still owns its independent authoritative locked FD.
+        # This is not a second lock/file or a shared open-description handoff.
+        self.context.open_lock()
         connection.setblocking(False)
         connection.listen(2)
         self.server = await asyncio.start_unix_server(

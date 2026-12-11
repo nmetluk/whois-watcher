@@ -764,6 +764,12 @@ Only actual missing marker or valid fd conflict certifies starting/busy; malform
 overflow, transport, expired or uncertain work remains charged/fatal as before.
 
 The client validates/releases the SAME .probe.lock cheap precheck before IPC.
+The role also pins an UNLOCKED FD of that same file for its listener lifetime;
+its parent/metadata/inode checks precede admission and every positive send. A
+replacement file, even owned regular0600, cannot open a second FULL while the
+original inode remains locked. This is inode identity retention, not another
+lock/file, flock or open-description/FD handoff. Each FULL still independently
+opens/acquires the authoritative same-file fd and owns it through actual cleanup.
 Server independently acquires and owns its authoritative noninherited fd through
 actual work, strict result/send and SQL/session/Redis/HTTP cleanup AND already
 running to_thread completion. A cancelled asyncio await/future is not thread death.

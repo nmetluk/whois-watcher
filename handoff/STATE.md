@@ -9,7 +9,27 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
-## Q114-08 — executor decision requested: owned runtime CPU (2026-12-11)
+## Q114-08 — fresh-owned runtime CPU allocation approved (2026-12-11)
+
+- [Question](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7627650601),
+  actual cf23709/native150114512474: first cold Q7 chart29.590s/60s at0.25CPU/
+  384MiB/Pids128,1completed/0failed/1photo/decoded PNG1428x918/57038bytes.
+  Source/log proof inspected; component positive, full native1failed/4passed1433.38s.
+- Следом genuine previous-A bootstrap120s timeout:13starting+1charged timeout/
+  0positive EACH worker/scheduler, no renewal. Late own markers/ARQ startup не
+  positive snapshot; recorded throttling/OOM0 не sole-cause/resource-fix proof.
+- Approved ONLY fresh-owned runtime bot/worker/scheduler0.40CPU, прежние384MiB/
+  Pids128; отдельно создаваемые helper containers ALL0.25 including inherited
+  bot/worker compose-run paths. Exec children share role/data quota, не отдельную.
+  Steady1.90CPU не peak/global2CPU hard proof: existing one-helper overlap2.15
+  явно учтён. Existing runner-unit2CPU/6G/2048 unchanged; container cgroup parent
+  coverage не доказано. No runner/daemon/prod/Target policy changes.
+- [Архитекторский отчёт](../docs/sessions/2026-12-11_architect-q114-08-owned-runtime-cpu.md).
+  Actual caps/closed helper selection/tests/genuine pair/full native/code/final CI/
+  review ещё нужны. Same claim/draft PR114, no submit/done/merge/deploy/next task.
+  db6a historical UNKNOWN complete cleanup не подменять другим successful run.
+
+### Executor Q114-08 question checkpoint — superseded by approval above
 
 Current cf23709/native150114512474: Q7 actual cold ARQ job PASSED29590ms/60s,
 normalPNG1428x918/1expected send at unchanged0.25CPU/384MiB. Next boundary:
@@ -19,8 +39,9 @@ observed/OOM0, sole cause not established. Full native1failed/4passed1433.38s;
 ordinary2489backend/417frontend/Handoff/3VDS smokes green, not full code CI green.
 [Concrete question/evidence](../docs/sessions/2026-12-11_task-0114-runtime-probe-cpu-question.md):
 recommend owned long-lived bot/worker/scheduler0.40CPU only, helpers stay0.25,
-global2CPU and all deadlines/health predicates unchanged. No resource/source
-change or new native retry until explicit decision. Sameclaimed/draft PR114;
+runner-unit limits and all deadlines/health predicates unchanged; original
+aggregate claim corrected by canonical approval above. No resource/source
+change at the question checkpoint; explicit approval above now governs. Sameclaimed/draft PR114;
 no submit/validated SHA/done/production/next task. Q7 approval below is retained;
 Q8 is a new bounded-resource question, not reopening the approved lazy-chart touch.
 

@@ -67,6 +67,13 @@ controlled send должен пройти60s/0.25CPU/384MiB; import-only/startup
 success proof. No preload/cache env/resources/general import cleanup. Full task
 bindings/component+native gates прежние; d362 failure не считается исправленным.
 
+Q114-08: approved fresh-owned long-lived bot/worker/scheduler0.40 CPU EACH,
+separately-created helpers incl cold-chart/backup/migrations EXPLICIT0.25, memory/
+Pids unchanged. No shipping Target/runner/daemon/global policy change.1.90 is
+steady sum, not peak/global2CPU proof; existing single-helper overlap2.15 accounted
+explicitly in task. docker exec shares containing quota, not per-process0.25.
+Full caps/component/native/code/final CI proof pending, no acceptance/production.
+
 ## Очередь и границы
 
 Текущая только0114 phase2. Conditional143/147 open/unassigned;0127/0128 и

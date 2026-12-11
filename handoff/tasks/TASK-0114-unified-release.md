@@ -539,6 +539,70 @@ protected guards сохраняются. Same claim/branch/draft PR114; не н�
 следующая задача. Рутинные механические fixes внутри этих границ не требуют
 повторного scope gate. [Архитекторский отчёт](../../docs/sessions/2026-12-11_architect-q114-07-lazy-charts.md).
 
+### Q114-08 — approved fresh-owned runtime CPU allocation (2026-12-11)
+
+[Question](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7627650601),
+[published proposal](https://github.com/nmetluk/whois-watcher/blob/04fc2ca3c8cd2844e934e63b05b3bdb75c3fac0f/docs/sessions/2026-12-11_task-0114-runtime-probe-cpu-question.md).
+Одобрено только указанное распределение CPU в fresh OwnedSandbox CI/artifact
+rehearsal, с явной поправкой к aggregate claim ниже. Это compatibility hypothesis,
+не подтверждённое исправление readiness и не production/runner provisioning.
+
+1. Только freshly allocated long-lived bot/worker/scheduler: cpus0.40,
+   actual NanoCpus400000000 EACH вместо250000000. Memory402653184/Pids128 и
+   остальные runtime settings/caps прежние. No docker update/adoption/изменения
+   существующего external Target/operator Compose/shipping resource policy.
+   Diff ограничен own generated configuration/необходимым closed owned-only
+   helper selection, relevant tests/docs; не public resource override/test flag
+   в manifest/profile/agent и не новый доверенный bypass по label/env/name.
+2. ВСЕ отдельно создаваемые one-off/helper containers остаются0.25 CPU,
+   включая cold-chart, backup/dump, migration/reset/baseline helpers. Нельзя
+   молча унаследовать0.40 из services bot/worker при compose run. Explicit closed
+   override привязан к уже подтверждённой own allocation; unknown context fail
+   closed. Shared compose helper refactor допустим только механически, regular
+   shipping Target output/validation semantics неизменны. Config/argv controls
+   +actual inspect подтверждают250000000/прежние memory/Pids и ALL helper paths.
+3. docker exec inspectors/continuity/metadata — процессы внутри EXISTING role/
+   data container, разделяют его quota; отдельного гарантированного0.25 budget
+   для каждого такого процесса нет. Не создавать им новые cgroups/containers/
+   pools или free probe budget. Role probe/health imports/CPU charged в ту же0.40
+   quota, Q6 counts/lock/deadlines не меняются.
+4. **Resource accounting clarification:** configured steady container sum =
+   3x0.40+PG0.50+Redis0.10+Nginx0.10=1.90 CPU. Это НЕ общий peak2CPU proof:
+   существующий concurrent backup one-off0.25 даёт configured2.15. Такое уже
+   существующее bounded single-helper overlap учитывается в этом exact allocation
+   approval; новые helper counts/параллелизм/общий resource budget не разрешены.
+   Runner-unit CPUQuota200%/MemoryMax6G/TasksMax2048/controller limits не менять;
+   source этой unit не доказывает покрытие Docker daemon/container cgroups.
+   Не заявлять, что все контейнеры вложены в её2CPU hard ceiling, без evidence.
+   Это container limits/unchanged runner configuration, не host-wide CPU SLA.
+   На native записать phase/actual caps/helper overlap, не выводить peak из
+   одной steady-state суммы. No runner/daemon/systemd/cgroup policy changes.
+5. Q7 cold first existing chart повторить при явном0.25/384MiB/Pids128/60s,
+   no prewarm/cache env, actual registered callable/collector/render/decoded
+   normal PNG/controlled send; его helper удаляется до normal roles. Current
+   cf23709 actual29.590s/1completed/0failed/1photo/1428x918/57038bytes — positive
+   component evidence, не whole PR/Q6/release acceptance.
+6. Source-level positive/negative controls: ТОЛЬКО3 runtime roles0.40; ALL
+   separately-created helpers0.25 including inheritance paths; data/proxy caps
+   unchanged, external Target/operator config unaffected, no registry/ownership
+   guard removal. Meaningful mutation reverting runtime values/inheriting0.40
+   helper должна падать на соответствующем guard. Actual Docker inspect runtime/
+   helper caps при full native; no mock metadata как replacement.
+7. Genuine revised A/B snapshots/compiled fresh-owned profile, source export/
+   artifact identity/real OCI load+readback/actual containers, full native
+   schema/Nginx/047/048/recovery/rollback/code/final CI/review остаются.120s first
+   frame,10s exec clamp/smaller callers, один20s renewal incl TTLwait,3FULL total
+   perrole, exact identity/fatal/lock/health TTL/cadence неизменны. Late markers
+   после failure не positive fallback. Никаких timeout/retry/cache/import/probe
+   redesign/dependency/job/cron/auth/rate/schema/resource expansion сверх этого.
+
+Same claim/branch/draft PR114. Обычный merge main; routine mechanics внутри bounds
+не требуют нового gate. Если allocation не даёт нужного proof, точное evidence
+до следующего departure, не ещё CPU/timeout. Не submit до полного code CI;
+ready/CLI submit→status→final-SHA CI→architect review, не self-merge/done/deploy/
+production/следующая задача. Historical UNKNOWN complete-cleanup db6a docs-run
+не стирать и не подменять нормальным cleanup другого run. [Отчёт](../../docs/sessions/2026-12-11_architect-q114-08-owned-runtime-cpu.md).
+
 ### Проверки и передача
 
 Выполнить design§8 с positive controls/точными причинами отказа: source export/

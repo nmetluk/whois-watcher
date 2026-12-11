@@ -103,3 +103,20 @@ features not started. No self merge/done/production migration/deploy.
 After green code CI: ready/CLI submit, separate status commit and full final-SHA
 CI. validated_head_sha stays at code head; no resubmit for status SHA. Canonical
 final PR/SHA/CI/session evidence goes to Issue111 and architect session.
+
+## Published code CI and submit
+
+Validated implementation head: `abb45493a3f5700072eafa43061ba0575a49c6ea`.
+[Full code CI](https://github.com/nmetluk/whois-watcher/actions/runs/48685698001)
+SUCCESS: **2218 backend passed,379.28s /406 frontend passed**, Ruff/Black/mypy192,
+lint0/types/build/icons, PostgreSQL/Redis/migrations. Actual CI Node22.23.5/npm10.9.9.
+[Handoff](https://github.com/nmetluk/whois-watcher/actions/runs/48685698034) SUCCESS;
+all3 check-runs independently confirmed success for the exact code SHA.
+[Implementation evidence](https://github.com/nmetluk/whois-watcher/issues/111#issuecomment-7605913327).
+
+PR112 marked ready; CLI submit succeeded and recorded in_review / code
+validated_head_sha. This separate session/status commit preserves that SHA;
+submit is not repeated for its own status SHA. Full final-head CI is checked
+before architectural handoff; canonical final SHA/check URLs are published in
+Issue111 and PR112. Own temporary PostgreSQL/Redis stopped after local tests;
+checkout/reports preserved. No production migration/deploy or self merge/done.

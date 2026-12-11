@@ -1,7 +1,7 @@
 ---
 id: TASK-0113
 title: Свежесть данных отдельно для WHOIS/DNS/SSL/email
-status: claimed
+status: in_review
 milestone: service-core
 adr: ""
 area: code
@@ -12,6 +12,7 @@ session: docs/sessions/2026-12-11_task-0113-freshness-implementation.md
 pr: https://github.com/nmetluk/whois-watcher/pull/112
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/111
+validated_head_sha: abb45493a3f5700072eafa43061ba0575a49c6ea
 ---
 
 # TASK-0113 — свежесть WHOIS/DNS/SSL/email

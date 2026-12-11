@@ -3,32 +3,35 @@
 **Обновлено: 2026-12-11.** Архитектор ведёт постановку/review/merge,
 исполнитель работает отдельно. GitHub — источник правды.
 
-## Исполнителю — TASK-0114, только фаза1 design gate
+## Исполнителю — TASK-0114, фаза2 после design gate
 
 [TASK-0114](tasks/TASK-0114-unified-release.md) /
-[Issue113](https://github.com/nmetluk/whois-watcher/issues/113).
-Свежий clean main, hooks/frozen environment, новый claim CLI --owner codex,
-branch task/0114-unified-release, один draft PR. Предыдущий0113 завершён.
+[Issue113](https://github.com/nmetluk/whois-watcher/issues/113) /
+[draft PR114](https://github.com/nmetluk/whois-watcher/pull/114).
+[Gate review](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6292222115)
+принял docs15b7bce: D1–D6 accepted-design с binding refinements в task/review.
+Это не accepted implementation/merge/done или production permit.
 
-До реализации подготовить concrete docs/release-design.md + proposed ADR:
-один release identity (SHA/image/frontend/schema), manifest/CLI/preflight/manual
-backup gate, coordinated writer/static/migration cutover, bounded smoke и
-failure/rollback/recovery states. Source inventory existing deploy/build/static/
-health/tests и ADR047/048; полный scope/6decision groups/allowed diff в task.
-Только docs/свой task+INDEX/session, не запуск deploy helpers или production SSH.
-Existing automatic baseline CI не доказывает ещё не реализованный протокол.
+Сохранить claim8610726/branch/PR114/phase1 session, ordinary merge свежего main,
+INDEX CLI; branch ADR049/design→accepted-design с refinements, новый phase2
+session. Не новый claim/ветка/PR. Разрешена реализация sealed paired release/
+stdlib control+private agent/manual backup/journaled maintenance/readiness/
+compatible rollback. Current worker/scheduler cron topology,047/048/auth/rate/
+active Limits/SDK/locks/VDS-fork policy сохранить. Полный scope/tests в task.
 
-На gate: task claimed/PR draft/ADR proposed, один конкретный Issue comment с
-решениями/evidence/ограничениями и exact docs-head checks. Не submit/in_review/
-done/validated SHA, не implementation до отдельного письменного approval.
-Phase2 затем в той же task/branch/PR, не новый claim/PR.
+Typed receipts/source/artifact gates без self-dependency и bypass; private
+loopback probing без public header/query bypass; durable child/taint/unknown
+recovery. Low-space только bounded controlled fixtures, не shared resource
+exhaustion. Только свои synthetic PG/Redis/ARQ/Nginx/OCI, не production/live
+Telegram/WHOIS/DNS/SSL/SSH. Draft до implementation+code CI, затем ready/submit/
+status/final-SHA CI/review. Не self-merge/done/deploy/следующие задачи.
 
 ## Очередь и границы
 
-Текущая только0114 phase1. Conditional143/147 open/unassigned;0127/0128 и
-отдельный0129/план19 сохранены. Production не обновлялся; будущая выкатка требует
-отдельного поручения и fresh verified manual pg_dump. Никаких production
-migration/deploy/restore и удаления volumes в этом назначении.
+Текущая только0114 phase2. Conditional143/147 open/unassigned;0127/0128 и
+отдельный0129/план19 сохранены. Production не обновлялся; будущая выкатка,
+включая bootstrap/adoption, требует отдельного поручения и fresh verified
+manual pg_dump. Никаких production migration/deploy/restore и удаления volumes.
 
 ## Завершено
 

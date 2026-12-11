@@ -5,11 +5,49 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-11 · TASK-0113 принят после исправления R113-01/02/03,
-PR112 merged/CLI done. Назначена только TASK-0114 / Issue113, фаза1 ADR/deployment
-contract. Production не обновлялся.
+**Обновлено:** 2026-12-11 · TASK-0114 design gate принят, назначена фаза2
+в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
+Реализация не принята/не merged/done. Production не обновлялся.
 
-## Приёмка0113 и назначение0114 — 2026-12-11
+## Release design gate и назначение phase2 — 2026-12-11
+
+- [Review](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6292222115)
+  exact docs head `15b7bce1369517922928ef511b578fadd398b3d8`, inspected main
+  `eb79f07758fae4ad71516455e3d78a1fa51a80a7`.
+  [Отчёт](../docs/sessions/2026-12-11_architect-release-design-gate.md).
+  Claim8610726/branch/PR114 сохранить; main metadata исходная до merge,
+  working claimed/PR/session в branch. Не новый claim/ветка/PR.
+- Одобрены D1 sealed platform paired bundle/non-circular identity; D2 stdlib
+  portable control/private Linux agent/journal/explicit unknown recovery;
+  D3 separate manual dump/3600s identity+hash+TOC gate; D4 maintenance/all-old-writer
+  stop/identified migration/writers→bot→static→checks; D5 minimal private role/
+  nonce/schema/native health renewal; D6 compatible app rollback/048 taint-reset/
+  UNMANAGED HOLD. Никаких automatic DB restore/downgrade/zero downtime/RPO promises.
+- Binding refinements: typed exact verification receipts/source-vs-artifact gates
+  без CI self-dependency/bypass; no new required dev env, diagnostic roles only;
+  private loopback Nginx check без public header/query bypass; durable children/
+  taint across runs, backup renewal сохраняет original recovery snapshot;
+  bounded low-space fixtures/cleanup только своего, real controlled positive/
+  guard/OCI/PG/Redis/Nginx evidence. Narrow release-test CI job допустим только
+  с прежними VDS/fork routing/permissions/timeouts/resources, не deploy workflow.
+- Exact docs-head CI48700862788/Handoff48700862781 SUCCESS:2241backend(440.38s)/
+  417frontend/PG/Redis/baseline migrations/Ruff/Black/mypy193/lint0/types/build/
+  icons, actualNode22.23.5/npm10.9.9. Это baseline, не proposed protocol test.
+  Reviewer прочитал source deploy/Compose/WorkerSettings/webhook/build/static
+  и frozen ARQ health API, diff ровно5 разрешённых docs/handoff файлов;
+  validate146/diff чистые. Новых runnable tests/helpers/DDL не запускал.
+- [TASK-0114](tasks/TASK-0114-unified-release.md) теперь разрешает phase2 в той же
+  ветке: ordinary main merge, branch ADR/design accepted-design с refinements,
+  новый implementation session, permitted scripts/agent/narrow lifecycle/probe/
+  build/packaging/static/repository/test/docs scope. Draft до implementation/code
+  CI; ready/submit/status/final CI/review. Не мержить docs как done0114.
+- Schema/models/auth/admission/active Limits/SDK/047/048/runtime locks/engines/
+  assets/runner policy и existing2241/417 guards сохранить. Production/live
+  network/mobile/restore/bootstrap/adoption/deploy не выполнялись и не поручены.
+  0127/0128/независимый0129/conditional143/147/план19 сохранены. Future production
+  требует отдельного поручения и fresh verified manual pg_dump.
+
+## Приёмка0113 и назначение0114 — 2026-12-11 (история)
 
 - [Review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6291825541)
   принял final `57f184e71d81102983161e4f4e0a3c14345af8d5`, code

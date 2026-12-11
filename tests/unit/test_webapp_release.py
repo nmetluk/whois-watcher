@@ -78,6 +78,7 @@ def test_published_static_is_readable_under_private_controller_umask(tmp_path: P
     stage, live = tmp_path / "stage", tmp_path / "live"
     (stage / "assets/nested").mkdir(parents=True)
     live.mkdir(mode=0o755)
+    live.chmod(0o755)  # Existing public bind root, independent of the runner's umask.
     (stage / "assets/nested/new.js").write_text("new bundle")
     html = '<script src="/app/assets/nested/new.js"></script>'
     (stage / "index.html").write_text(html)

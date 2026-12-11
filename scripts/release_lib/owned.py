@@ -29,6 +29,7 @@ from scripts.release_lib.sandbox_registry import (
     Allocation,
     BaseImage,
     LoadedImage,
+    Network,
     network_intents,
     reconcile,
     save,
@@ -504,13 +505,69 @@ class OwnedSandbox:
                 ]
             )
             self._capture(roles)
-            adapter._readiness(roles, self.previous, 120)
+            try:
+                adapter._readiness(roles, self.previous, 120)
+            except Exception:
+                self.role_diagnostics(roles)
+                raise
         store.update_current(
             Current(
                 1, self.project, self.previous.manifest.release, adapter.inventory(), False, None
             )
         )
         return adapter
+
+    def role_diagnostics(self, roles: tuple[str, ...]) -> None:
+        """Only empty, owned synthetic bootstrap roles; never a shipping log probe."""
+        for identity, role in self.recorded.items():
+            if role not in roles:
+                continue
+            try:
+                item = json.loads(self.command(["docker", "inspect", identity]))[0]
+                labels = item["Config"]["Labels"]
+                require(
+                    item["Id"] == identity
+                    and labels.get("ww.release.sandbox") == self.owner
+                    and labels.get("com.docker.compose.project") == self.project,
+                    "sandbox_container_ownership",
+                )
+                print(
+                    "Owned bootstrap role state:",
+                    role,
+                    {k: item["State"][k] for k in ("Running", "ExitCode")},
+                    flush=True,
+                )
+                args = [["docker", "logs", "--tail", "30", identity]]
+                if item["State"]["Running"]:
+                    args.append(["docker", "exec", identity, "cat", "/release-runtime/ready.json"])
+                    # The normal probe remains strict/nonverbose. This fixed private
+                    # synthetic-only invocation exposes its original failure traceback.
+                    args.append(
+                        [
+                            "docker",
+                            "exec",
+                            identity,
+                            "python",
+                            "-c",
+                            "import asyncio;from src.release_probe import inspect;asyncio.run(inspect())",
+                        ]
+                    )
+                for command in args:
+                    result = subprocess.run(command, capture_output=True, timeout=10)
+                    print(
+                        "Owned bootstrap diagnostic:",
+                        role,
+                        result.returncode,
+                        (result.stdout + result.stderr)[-8192:].decode(errors="replace"),
+                        flush=True,
+                    )
+            except Exception as error:
+                print(
+                    "Owned bootstrap diagnostic unavailable:",
+                    role,
+                    type(error).__name__,
+                    flush=True,
+                )
 
     def _actor(self, action: Callable[[], None], timeout: int = 600) -> int:
         # Only this newly allocated synthetic target: no shipping mutation timeout.
@@ -859,7 +916,14 @@ class OwnedSandbox:
             shutil.rmtree(self.root)
 
 
-def topology(owner, project, records, networks, members, nginx_id) -> None:
+def topology(
+    owner: str,
+    project: str,
+    records: tuple[Network, ...],
+    networks: list[dict],
+    members: list[dict],
+    nginx_id: str,
+) -> None:
     """Actual daemon observations, never requested HostConfig bindings as proof."""
     require(
         len(records) == 2 and len(networks) == 2 and all(n.identity is not None for n in records),

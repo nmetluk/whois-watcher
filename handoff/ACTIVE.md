@@ -60,6 +60,13 @@ starting/busy cheap, failed/timeout charged/no fourth. Fatal contradictions
 No cached healthy proof/resources/deadline expansion. Full bindings/tests в task.
 Both candidate images должны содержать revised probe; native proof ещё нет.
 
+Q114-07: approved narrow charts.py lazy Matplotlib/Agg/pyplot/DateFormatter
+inside existing render to_thread; fallback там же. API/layout/PNG/cron/60s/caps
+не меняются. Actual first cold eligible chart через existing ARQ + настоящий PNG/
+controlled send должен пройти60s/0.25CPU/384MiB; import-only/startup/ARQ None не
+success proof. No preload/cache env/resources/general import cleanup. Full task
+bindings/component+native gates прежние; d362 failure не считается исправленным.
+
 ## Очередь и границы
 
 Текущая только0114 phase2. Conditional143/147 open/unassigned;0127/0128 и

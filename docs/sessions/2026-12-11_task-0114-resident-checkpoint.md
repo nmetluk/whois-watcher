@@ -67,7 +67,9 @@ Cold first actual ARQ chart:29698ms/60000,1completed/0failed/1expected photo,
 normal PNG1428x918/57038bytes, sha256be0f25dc50d8fb1ad8687ca7b845008f62f0fdcbe959da1611ec17e1efcfea26.
 Helper life19:56:20.646767411→19:58:12.113304107UTC — не job wall29.698s.
 Bootstrap `_readiness(worker,scheduler)` и `_readiness(bot)` вернулись до входа
-в rehearsal_plan/continuity; код включает исходные обе frames/renewal/лимиты.
+в rehearsal_plan/continuity; исходные role-specific policies/лимиты сохранены.
+Worker/scheduler renewal не является доказательством отдельного bot renewal:
+bot initial snapshot рассматривается отдельно, как уточнено архитектором в Q10.
 Per-role measured success counts не напечатаны — не выдумываются. Новый bounded
 owned-only success log переиспользует ТОЛЬКО уже возвращённые samples (roles,
 elapsed,renewed), без extra FULL/key/payload/меняющегося shipping wire.
@@ -125,3 +127,22 @@ source-backed; no product auth or smoke weakening. [Exact evidence and separate
 Q114-10 CI-window request](2026-12-12_task-0114-native-window-question.md).
 Requested50/45 is NOT approved/applied; current40/35/all smaller bounds unchanged.
 Same claim/draft, independent checks continue; no submit/validated SHA/deploy.
+
+## Q114-10 approval implementation — 2026-12-12
+
+[Explicit decision](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7635486694),
+main0477c11 ordinary merge c7feff6. Preserve original question/history above;
+only current total CI values now hard50/work45. Source operational diff is exactly
+ci.yml release-contract timeout40→50 and ci_release.py work_budget default35→45min;
+comments/docs follow. Other jobs, per-operation/download/probe120/10/20+3/HTTP16/
+cold-chart60s, CPU/memory/Pids/pins/runner/daemon/credentials/production unchanged.
+No new timer/framework/cache/parallelism/trust shortcut. Existing0.03s actual
+timeout/cancel/restore/cleanup controls remain. Full BOTH-scenario matrix and
+genuine revised A/B/code/final CI still required; no acceptance/guaranteed fit.
+
+Current Q10 source controls:3.12 tool-bootstrap/smoke/topology/resources66 passed
+in3.25s;3.11 tool-bootstrap/smoke14 passed2.46s, including unchanged bounded0.03s
+timeout/cancel/signal restore/owned cleanup. All-files hooks/validate146/diff green.
+Only two operational values changed; source/components will precede next heavy
+native. Full NoStore-fix local3.11 unit2392/7 in127.70s at2f6d source, not a new
+native proof. Product role/SQL/IPC code and all smaller bounds remain unchanged.

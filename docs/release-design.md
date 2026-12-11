@@ -805,3 +805,22 @@ this listener; no test-only server/cache/source replacement mounts. Existing
 OCI/Compose/Nginx/schema/047/048/recovery/rollback/actualcaps/cold-chart0.25/60s and
 full code/final CI gates remain. Local macOS kernel doubles are not Linux proof;
 historical db6a UNKNOWN is not resolved by another run's successful cleanup.
+
+### Q114-10 CI-only total window (accepted-design, implementation pending review)
+
+[Decision](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7635486694)
+supersedes historical Q4 total CI timing only: Release contract hard50min and
+work_budget default45min. Work includes bootstrap/download/build/tests. The
+50−45 gap is NOMINAL; setup/controller startup reduces it, not a minimum reserve.
+Record setup/work/signal-or-no-signal/cleanup/exit/job completion before hard bound.
+Existing timer/signal restore/guardian/pidfd/namespace/tracking-ID cleanup and
+bounded0.03s behavior controls stay. No other job/resource/pin/operation/probe/HTTP/
+TTL/cold-chart bound, cache, parallelism, artifact trust or shipping policy changes.
+Both full lost-ack/recovery/rollback/047/048/roles/smoke/continuity paths remain
+mandatory with real revised paired artifacts. No claim that45min guarantees fit.
+
+Owned Nginx projects the SAME documented URI cache-control map/header always, so
+the real unchanged401 JSON carries the already-required API no-store rule. This
+fix changes no product auth/normal host Nginx/Target or strict smoke predicate.
+Previous277/native public_auth failure was natural, not a controller timeout;
+the window change itself does not fix that defect or prove native acceptance.

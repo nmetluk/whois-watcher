@@ -2329,3 +2329,13 @@ No schema/public API/new pool/executor/timeout/resource/health policy change.
 See release-design for exact fields/transitions; Linux components precede both
 genuine revised A/B native proof and full code/final CI. This accepts the design,
 not the current implementation or production rollout; db6a UNKNOWN stays separate.
+
+**Q114-10 binding addendum (accepted-design, implementation pending review).**
+[Decision](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7635486694)
+permits only Release contract CI hard50/work45 instead of historical40/35.
+Nominal5min gap is reduced by setup; actual lifecycle/cleanup outcomes required.
+Same timers/cleanup and full paired BOTH-scenario/047/048/native/code/final CI;
+every smaller operation/resource/probe bound stays. No guaranteed fit or new
+performance/production promise. Owned API no-store map omission is a separate
+fixture correction of existing design/deployment policy, with auth/strict smoke
+unchanged. Neither scope approval nor increased window accepts implementation.

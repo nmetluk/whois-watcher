@@ -1,9 +1,14 @@
 # TASK-0114 / Q114-10 — CI-only window decision requested
 
-Status: **REQUESTED, NOT APPROVED**. Same claimed task/branch/draft PR114.
-Current allowed limits remain **Release contract hard40 min / work35 min**.
-No change to those limits has been applied. This is separate from the ordinary
-owned-Nginx fixture correction below, which does not require changing auth/policy.
+Current status: **APPROVED** by
+[architect decision7635486694](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7635486694),
+canonical main0477c11d64f5df5a7eb43d2e4f9c6d6cf10da5a4 integrated by ordinary
+merge c7feff6. Same claimed task/branch/draft PR114. Implementation changes ONLY
+Release contract hard50min/work_budget default45min plus comments/docs; all
+smaller bounds and cleanup semantics remain. Native acceptance still pending.
+
+The original request/evidence below is historical (at2f6d08c,40/35 still applied).
+The owned-Nginx correction remains independent of this total-window approval.
 
 ## Actual new native evidence
 
@@ -99,3 +104,13 @@ handoff146/diff passed. Existing no-store guard removal mutation FAILED with
 DID NOT RAISE; source restored. No changes in ci.yml/ci_release.py:40/35 remain.
 Exact-current CI is pending; normal components may run, next heavy matrix/window
 decision remains explicit. Prior native failure is not verification of the fix.
+
+## Approval applied (2026-12-12)
+
+After explicit7635486694/main0477c11, operational diff is ONLY release-contract
+hard50 and work_budget default45min; corresponding docs/comments updated. No
+per-operation/resource/cleanup/runner changes. Existing0.03s actual timer/signal/
+cancel/cleanup controls passed with smoke/topology/resources66tests on3.12,
+tool-bootstrap/smoke14tests on3.11. All-files hooks/validate146/diff green. Same
+claim/draft, full revised-pair native/code/final CI remains pending. Earlier
+"requested/not applied" text above describes2f6d question checkpoint only.

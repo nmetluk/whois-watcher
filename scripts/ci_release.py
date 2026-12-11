@@ -46,8 +46,8 @@ KIT_HASH = "9a7693963bf3f3e8b77a6077ede843f7b6d77a5cad2d6cf35da116731d440aeb"
 
 
 @contextmanager
-def work_budget(seconds: float = 35 * 60):
-    # Q114-04: nominal5min difference from40min hard limit. Earlier runner setup
+def work_budget(seconds: float = 45 * 60):
+    # Q114-10: nominal5min difference from50min hard limit. Earlier runner setup
     # consumes part of that reserve; report actual lifecycle times, not a minimum.
     print("Release work controller started:", datetime.now(UTC).isoformat(), flush=True)
 

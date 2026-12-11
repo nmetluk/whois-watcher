@@ -131,3 +131,95 @@ async def test_manual_dump_binds_its_actual_dsn_and_propagates_cancellation(
     )
     dispose.assert_awaited_once()
     assert spawn.call_args_list[1].args[:2] == ("pg_dump", "-Fc")
+
+
+@pytest.mark.parametrize("broken", [None, "schema", "pg_down", "redis_down", "stale", "shared_key"])
+async def test_private_worker_probe_requires_its_own_live_heartbeat_and_dependencies(
+    tmp_path, monkeypatch, broken
+):
+    from contextlib import asynccontextmanager
+    from unittest.mock import AsyncMock
+
+    from redis.asyncio import ConnectionPool, Redis
+    from redis.exceptions import ConnectionError
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from src import release_probe as probe
+    from src.db.repositories.release_status import ReleaseStatusRepository
+
+    artifact = bundle(tmp_path)
+    directory = tmp_path / "runtime"
+    directory.mkdir()
+    value = settings(
+        ww_release_manifest=artifact.root / "manifest.json",
+        ww_release_dir=directory,
+        ww_release_role="worker",
+        ww_release_id=artifact.manifest.release,
+    )
+    nonce = "a" * 32
+    expected_key = f"ww:release:{artifact.manifest.release}:worker:{nonce}"
+    marker = diag.Marker(
+        role="worker",
+        pid=12345,
+        start="owned:1",
+        nonce=nonce,
+        source=artifact.manifest.payload.source,
+        payload=artifact.manifest.payload.identity,
+        release=artifact.manifest.release,
+        health_key="arq:queue:health-check" if broken == "shared_key" else expected_key,
+    )
+    (directory / "ready.json").write_text(marker.model_dump_json())
+    monkeypatch.setattr(
+        probe, "get_settings", create_autospec(probe.get_settings, return_value=value)
+    )
+    monkeypatch.setattr(
+        probe, "start_identity", create_autospec(probe.start_identity, return_value="owned:1")
+    )
+    session = create_autospec(AsyncSession, instance=True)
+
+    @asynccontextmanager
+    async def transaction():
+        yield session
+
+    monkeypatch.setattr(
+        probe, "get_session", create_autospec(probe.get_session, side_effect=transaction)
+    )
+    repository = create_autospec(ReleaseStatusRepository, instance=True)
+    repository.verify.return_value = broken != "schema"
+    if broken == "pg_down":
+        repository.verify.side_effect = OSError("controlled own PostgreSQL unavailable")
+    monkeypatch.setattr(
+        probe,
+        "ReleaseStatusRepository",
+        create_autospec(ReleaseStatusRepository, return_value=repository),
+    )
+    pool = create_autospec(ConnectionPool, instance=True)
+    client = create_autospec(Redis, instance=True)
+    client.connection_pool = pool
+    client.ping = AsyncMock(spec=Redis.ping.__get__(client, Redis), return_value=True)
+    if broken == "redis_down":
+        client.ping.side_effect = ConnectionError("controlled offline Redis")
+    client.pttl = AsyncMock(
+        spec=Redis.pttl.__get__(client, Redis), return_value=-2 if broken == "stale" else 5000
+    )
+    redis_type = create_autospec(Redis)
+    redis_type.from_url.return_value = client
+    monkeypatch.setattr(probe, "Redis", redis_type)
+    dispose = create_autospec(probe.dispose_engine)
+    monkeypatch.setattr(probe, "dispose_engine", dispose)
+    if broken is None:
+        result = await probe.inspect()
+        assert result["ready"] is True and result["health_key"] == expected_key
+        client.pttl.assert_awaited_once_with(expected_key)
+    else:
+        expected = (
+            ConnectionError
+            if broken == "redis_down"
+            else (OSError if broken == "pg_down" else ValueError)
+        )
+        with pytest.raises(expected):
+            await probe.inspect()
+    if broken not in ("schema", "pg_down"):
+        pool.disconnect.assert_awaited_once()
+    dispose.assert_awaited_once()
+    repository.verify.assert_awaited_once_with(artifact.manifest.payload.schema_head)

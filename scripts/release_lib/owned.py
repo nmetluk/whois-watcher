@@ -273,7 +273,7 @@ class OwnedSandbox:
             + static
             + "location / { include /etc/nginx/release-gate.conf; resolver 127.0.0.11 valid=1s; "
             "set $backend bot:8080; proxy_pass http://$backend; } } "
-            "server { listen unix:/probe/nginx.sock; " + static + "location / { return 404; } } }"
+            "server { listen 8089; " + static + "location / { return 404; } } }"
         )
         (self.root / "nginx.conf").write_text(config)
         for path in ("nginx.conf", "gate.conf"):
@@ -284,14 +284,14 @@ class OwnedSandbox:
             "pull_policy": "never",
             "labels": {"ww.release.sandbox": self.owner, "ww.release.target": self.project},
             "ports": [
-                {"target": 8088, "published": "0", "host_ip": "127.0.0.1", "protocol": "tcp"}
+                {"target": port, "published": "0", "host_ip": "127.0.0.1", "protocol": "tcp"}
+                for port in (8088, 8089)
             ],
             "volumes": [
                 str(self.root / "nginx.conf") + ":/etc/nginx/nginx.conf:ro",
                 str(self.root / "gate.conf") + ":/etc/nginx/release-gate.conf:ro",
                 str(self.root / "gate") + ":/var/lib/ww-release-gate:ro",
                 str(self.root / "static") + ":/www/app:ro",
-                str(self.root / "probe") + ":/probe",
             ],
             "tmpfs": ["/tmp:size=8m", "/var/cache/nginx:size=16m"],
             "read_only": True,
@@ -619,8 +619,41 @@ class OwnedSandbox:
     def profile(self) -> Target:
         # Called only after owned Nginx public random loopback binding is created.
         nginx = json.loads(self.command(["docker", "inspect", self.project + "-nginx-1"]))[0]
+        require(self.recorded.get(nginx["Id"]) == "nginx", "sandbox_container_ownership")
+        print(
+            "Exact owned Nginx status:",
+            json.dumps(
+                {
+                    "running": nginx["State"]["Running"],
+                    "bindings": {
+                        key: nginx["NetworkSettings"]["Ports"].get(key)
+                        for key in ("8088/tcp", "8089/tcp")
+                    },
+                }
+            ),
+            flush=True,
+        )
+        if not nginx["State"]["Running"]:
+            result = subprocess.run(
+                ["docker", "logs", "--tail", "20", nginx["Id"]],
+                capture_output=True,
+                timeout=5,
+            )
+            diagnostic = (result.stdout + result.stderr)[-4096:].decode(errors="replace")
+            print("Exact owned Nginx startup diagnostic:", diagnostic, flush=True)
+            require(False, "sandbox_proxy_startup")
         bindings = nginx["NetworkSettings"]["Ports"]["8088/tcp"]
-        require(len(bindings) == 1 and bindings[0]["HostIp"] == "127.0.0.1", "sandbox_loopback")
+        require(
+            isinstance(bindings, list)
+            and len(bindings) == 1
+            and bindings[0]["HostIp"] == "127.0.0.1",
+            "sandbox_loopback",
+        )
+        private = nginx["NetworkSettings"]["Ports"]["8089/tcp"]
+        require(
+            isinstance(private, list) and len(private) == 1 and private[0]["HostIp"] == "127.0.0.1",
+            "sandbox_loopback",
+        )
         docker_root = (
             self.command(["docker", "info", "--format", "{{.DockerRootDir}}"]).decode().strip()
         )
@@ -638,7 +671,7 @@ class OwnedSandbox:
             str(self.root / "nginx.conf"),
             self.project + "-nginx-1",
             "http://127.0.0.1:" + bindings[0]["HostPort"],
-            "unix:" + str(self.root / "probe/nginx.sock"),
+            "http://127.0.0.1:" + private[0]["HostPort"],
             "/webhook",
             docker_root,
             "postgres",

@@ -1,4 +1,4 @@
-# Unified release contract — TASK-0114 phase1
+# Unified release contract — TASK-0114
 
 **Accepted-design (2026-12-11); implementation pending review, no production authorization.**
 [Gate review](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6292222115) approves phase2 with the binding refinements below. Inspected main
@@ -13,7 +13,10 @@ Commands describe the interface; no production execution is authorized by this d
 
 ## 1. Source evidence and scope
 
-This inventory describes tracked source, never the state of production.
+This baseline inventory describes tracked source at the inspected main SHA above,
+before the phase2 changes; it is not the state of production. The phase2 source
+implements the contracts below and its actual evidence lives in the
+[implementation session](sessions/2026-12-11_task-0114-release-implementation.md).
 
 | Source | Actual contract / consequence |
 |---|---|
@@ -248,6 +251,14 @@ frontend contract and be a distinct compatible release. The receipt is returned
 only after actual OCI/readback, running roles/schema/static and interrupted
 schema-ack recovery checks, followed by owned-resource cleanup. A cleanup error
 prevents receipt output. Source approval for shipping remains a separate gate.
+
+The current compiler seals `ww-intents1-freshness1` with schema head
+`20261211_freshness` and reader/writer1. Compatibility is explicitly closed to
+that reviewed head; future heads/profiles require reviewed compiled source,
+not an operator edit or optimistic compatibility inference. The current native
+rollback rehearsal uses that already expanded head. Its old-writer metadata
+fixture simulates legacy field mutations; it is not a real released writer0
+binary or permission to adopt a premechanism artifact.
 
 Remote control uses system OpenSSH with host-key verification/BatchMode, fixed
 agent command and bounded versioned stdin JSON/binary framing; not interpolated

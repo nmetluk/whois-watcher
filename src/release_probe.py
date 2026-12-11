@@ -45,12 +45,15 @@ async def _inspect() -> dict[str, object]:
             raise ValueError("redis")
         ttl = None
         if marker.role != "bot":
-            if not marker.health_key:
+            if marker.health_key != (f"ww:release:{manifest.release}:{marker.role}:{marker.nonce}"):
                 raise ValueError("health_key")
+            assert marker.health_key is not None
             ttl = await redis.pttl(marker.health_key)
             if ttl <= 0 or ttl > 6000:
                 raise ValueError("heartbeat")
         if marker.role == "bot":
+            if marker.health_key is not None:
+                raise ValueError("health_key")
             async with ClientSession(timeout=ClientTimeout(total=2), trust_env=False) as http:
                 url = f"http://127.0.0.1:{settings.webhook_port}/health"
                 async with http.get(url, allow_redirects=False) as response:

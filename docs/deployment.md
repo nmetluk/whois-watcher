@@ -1,5 +1,10 @@
 # Развёртывание Whois Watcher
 
+Managed release описан в [paired release control](#paired-release-control-adr049-task-0114)
+и [контракте ADR049](release-design.md). Его implementation evidence и ограничения
+отделены от исторических шагов установки ниже. Production/bootstrap/adoption
+требуют отдельного поручения и свежего проверенного ручного backup.
+
 Пошаговая инструкция по поднятию проекта на чистом production-сервере.
 Основана на реальном опыте развёртывания.
 

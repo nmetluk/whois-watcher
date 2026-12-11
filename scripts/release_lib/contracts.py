@@ -554,6 +554,24 @@ class Database(Record):
 
 
 @dataclasses.dataclass(frozen=True)
+class ProbeMetadata(Record):
+    database: Database
+    fingerprint: str
+    cleared: bool
+
+    def validate(self) -> None:
+        hash_value(self.fingerprint)
+
+    def matches(self, database: Database) -> None:
+        from scripts.release_lib.schema import PROFILE_DIGEST
+
+        require(
+            self.database == database and self.fingerprint == PROFILE_DIGEST,
+            "schema_profile",
+        )
+
+
+@dataclasses.dataclass(frozen=True)
 class Backup(Record):
     format: Literal[1]
     plan: str

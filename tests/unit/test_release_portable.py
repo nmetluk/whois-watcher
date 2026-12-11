@@ -200,7 +200,16 @@ def test_reset_requires_live_stopped_writer_postcondition(
         adapter, "_stopped", create_autospec(adapter._stopped, return_value=writers_stopped)
     )
     # The receipt is genuine-looking but cannot prove the current database state.
-    atomic(store.runs / (run.id + "-reset.json"), {"cleared": True})
+    from scripts.release_lib.contracts import ProbeMetadata
+    from scripts.release_lib.schema import PROFILE_DIGEST
+
+    atomic(
+        store.runs / (run.id + "-reset.json"),
+        ProbeMetadata(plan.database, PROFILE_DIGEST, True).data(),
+    )
+    monkeypatch.setattr(
+        adapter, "database", create_autospec(adapter.database, return_value=plan.database)
+    )
     # This read is repository-owned and performs no helper/container mutation.
     monkeypatch.setattr(
         adapter,
@@ -613,3 +622,156 @@ def test_prepare_rejects_bad_contract_evidence_before_export_tools_or_build(tmp_
             + "/webapp/src/App.portfolio-contract.test.tsx",
         )
     assert external.call_count == 1
+
+
+def test_known_reset_commit_can_be_reconciled_without_receipt_rewrite_or_second_mutation(
+    tmp_path, monkeypatch
+):
+    from scripts.release_lib import native
+    from scripts.release_lib.engine import Engine
+    from scripts.release_lib.schema import PROFILE_DIGEST
+    from scripts.release_lib.state import Child, atomic
+    from tests.unit.test_release_state import controls
+
+    artifact, store, plan, proof, snapshot, ops, source = controls(tmp_path, monkeypatch)
+    run = Engine(store, ops, source).begin(plan, proof, snapshot, artifact)
+    run = replace(run, reset_required=True)
+    adapter = Native(target(tmp_path), store)
+    gate = Path(adapter.target.gate)
+    gate.parent.mkdir()
+    gate.touch()
+    monkeypatch.setattr(
+        native, "observed_engine", create_autospec(native.observed_engine, return_value=plan.engine)
+    )
+    monkeypatch.setattr(
+        adapter, "data_unchanged", create_autospec(adapter.data_unchanged, return_value=True)
+    )
+    monkeypatch.setattr(adapter, "_stopped", create_autospec(adapter._stopped, return_value=True))
+    live = create_autospec(adapter.freshness_cleared, return_value=True)
+    monkeypatch.setattr(adapter, "freshness_cleared", live)
+    monkeypatch.setattr(
+        adapter, "database", create_autospec(adapter.database, return_value=plan.database)
+    )
+    child = Child("reset", 12345, "owned:1", "ww-release-" + run.id + "-reset", None)
+    atomic(store.runs / (run.id + "-reset.child.json"), child.data())
+    frame = store.runs / (run.id + "-reset.stdout")
+    frame.write_bytes(
+        canonical(
+            {"database": plan.database.data(), "fingerprint": PROFILE_DIGEST, "cleared": True}
+        )
+    )
+    before = frame.read_bytes()
+    item = {
+        "Config": {"Labels": {"ww.release.run": run.id}},
+        "Image": artifact.manifest.runtime_identity.id,
+        "State": {"Running": False, "ExitCode": 0},
+    }
+    wire = create_autospec(native.readonly, return_value=json.dumps([item]).encode())
+    monkeypatch.setattr(native, "readonly", wire)
+    assert adapter.confirmed("reset", run, artifact)
+    assert not (store.runs / (run.id + "-reset.json")).exists()
+    assert frame.read_bytes() == before
+    live.return_value = False
+    assert not adapter.confirmed("reset", run, artifact)
+    live.return_value = True
+    for state in ({"Running": True, "ExitCode": 0}, {"Running": False, "ExitCode": 1}):
+        wire.return_value = json.dumps([{**item, "State": state}]).encode()
+        assert not adapter.confirmed("reset", run, artifact)
+    wire.return_value = json.dumps([{**item, "Image": artifact.manifest.image_config}]).encode()
+    with pytest.raises(ReleaseError, match="reset_identity"):
+        adapter.confirmed("reset", run, artifact)
+    wire.return_value = json.dumps([item]).encode()
+    assert adapter.confirmed("reset", run, artifact)
+    # Malformed present receipt must not fall through to the otherwise valid stdout.
+    atomic(store.runs / (run.id + "-reset.json"), {"cleared": True})
+    previous_reads = wire.call_count
+    with pytest.raises(ReleaseError, match="record_fields"):
+        adapter.confirmed("reset", run, artifact)
+    assert wire.call_count == previous_reads
+    assert frame.read_bytes() == before
+
+
+def test_windows_npm_argv_uses_node_cli_without_cmd_or_shell_and_oci_csv_keeps_paths(
+    tmp_path, monkeypatch
+):
+    import csv
+    from pathlib import PureWindowsPath
+
+    from scripts.release_lib import build
+
+    folder = tmp_path / "Program Files" / "nodejs"
+    cli = folder / "node_modules/npm/bin/npm-cli.js"
+    cli.parent.mkdir(parents=True)
+    cli.write_text("controlled npm-cli fixture")
+    paths = {"npm": str(folder / "npm.cmd"), "node": str(folder / "node.exe")}
+    lookup = create_autospec(build.shutil.which, side_effect=lambda name: paths.get(name))
+    monkeypatch.setattr(build.shutil, "which", lookup)
+    literal = "private path, with spaces &$(literal)"
+    assert build.npm_argv(["ci", "--cache", literal], platform="nt") == [
+        paths["node"],
+        str(cli),
+        "ci",
+        "--cache",
+        literal,
+    ]
+    for path in (
+        tmp_path / 'archive,"quoted".tar',
+        PureWindowsPath(r"C:\Program Files\releases,own\backend.oci.tar"),
+    ):
+        assert next(csv.reader([build.oci_output(path)])) == ["type=oci", "dest=" + str(path)]
+    cli.unlink()
+    with pytest.raises(ReleaseError, match="npm_cli_missing"):
+        build.npm_argv(["ci"], platform="nt")
+
+
+def test_owned_private_nginx_probe_uses_two_random_loopback_bindings_not_long_unix_path(
+    tmp_path, monkeypatch
+):
+    from scripts.release_lib.owned import OwnedSandbox
+
+    sandbox = object.__new__(OwnedSandbox)
+    sandbox.root = tmp_path / ("long-own-job-path-" + "x" * 80)
+    sandbox.root.mkdir()
+    sandbox.owner = "a" * 32
+    sandbox.project = "ww-release-" + sandbox.owner + "-sandbox"
+    sandbox.control = Path(__file__).resolve().parents[2]
+    sandbox.config = sandbox.root / "compose.json"
+    sandbox.config.write_bytes(canonical({"services": {}, "networks": {}}))
+    sandbox.base = ["docker", "compose", "-f", str(sandbox.config)]
+    sandbox.images = {"nginx": digest(b"own-nginx")}
+    sandbox.recorded = {"c" * 64: "nginx"}
+
+    def reply(args, timeout=120):
+        if args[:2] == ["docker", "inspect"]:
+            return json.dumps(
+                [
+                    {
+                        "Id": "c" * 64,
+                        "State": {"Running": True},
+                        "NetworkSettings": {
+                            "Ports": {
+                                "8088/tcp": [{"HostIp": "127.0.0.1", "HostPort": "12001"}],
+                                "8089/tcp": [{"HostIp": "127.0.0.1", "HostPort": "12002"}],
+                            }
+                        },
+                    }
+                ]
+            ).encode()
+        if args[:2] == ["docker", "info"]:
+            return b"/own/docker-root\n"
+        if args[:1] == ["git"]:
+            return SOURCE.encode()
+        return b""
+
+    monkeypatch.setattr(sandbox, "command", create_autospec(sandbox.command, side_effect=reply))
+    monkeypatch.setattr(sandbox, "_capture", create_autospec(sandbox._capture))
+    sandbox._proxy()
+    ports = json.loads(sandbox.config.read_bytes())["services"]["nginx"]["ports"]
+    assert ports == [
+        {"target": port, "published": "0", "host_ip": "127.0.0.1", "protocol": "tcp"}
+        for port in (8088, 8089)
+    ]
+    profile = sandbox.profile()
+    profile.validate()
+    assert profile.private_url == "http://127.0.0.1:12002"
+    assert profile.public_url == "http://127.0.0.1:12001"

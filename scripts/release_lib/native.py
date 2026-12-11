@@ -17,6 +17,7 @@ from scripts.release_lib.contracts import (
     Backup,
     Database,
     Plan,
+    ProbeMetadata,
     RoleProof,
     canonical,
     digest,
@@ -423,9 +424,7 @@ class Native:
             for i in self.containers(r)
         )
 
-    def _schema_container(
-        self, run: Run, bundle: Bundle, operation: str, mode: str, verify: bool = True
-    ) -> dict | None:
+    def _schema_container(self, run: Run, bundle: Bundle, operation: str, mode: str) -> dict | None:
         name = "ww-release-" + run.id + "-" + operation
         args = [
             *self.compose(bundle),
@@ -466,18 +465,17 @@ class Native:
             "schema_container",
         )
         if mode != "upgrade":
-            from scripts.release_lib.schema import PROFILE_DIGEST
-
-            value = json.loads(raw)
-            if verify:
-                require(
-                    value["fingerprint"] == PROFILE_DIGEST
-                    and value["database"]["head"] == bundle.manifest.payload.schema_head,
-                    "schema_profile",
+            proof = ProbeMetadata.read(json.loads(raw, object_pairs_hook=unique))
+            proof.matches(
+                Database(
+                    run.plan.database.cluster,
+                    run.plan.database.name,
+                    bundle.manifest.payload.schema_head,
                 )
-            atomic(self.store.runs / (run.id + "-database.json"), value["database"])
-            atomic(self.store.runs / (run.id + "-" + operation + ".json"), value)
-            return value
+            )
+            atomic(self.store.runs / (run.id + "-database.json"), proof.database.data())
+            atomic(self.store.runs / (run.id + "-" + operation + ".json"), proof.data())
+            return proof.data()
         return None
 
     def _readiness(
@@ -622,6 +620,45 @@ class Native:
             and digest(canonical(value["profile"])) == PROFILE_DIGEST
         )
 
+    def reset_observed(self, run: Run, bundle: Bundle) -> bool:
+        from scripts.release_lib.contracts import load_json
+
+        if not self._stopped() or not Path(self.target.gate).is_file():
+            return False
+        expected = Database(
+            run.plan.database.cluster, run.plan.database.name, bundle.manifest.payload.schema_head
+        )
+        if self.database() != expected:
+            return False
+        if not run.reset_required:
+            return True
+        path = self.store.runs / (run.id + "-reset.json")
+        if path.exists():
+            proof = ProbeMetadata.read(load_json(path))
+        else:
+            # Lost controller acknowledgement: require the exact completed helper
+            # AND its complete durable stdout, then reread live SQL. No mutation,
+            # receipt rewrite or exception-based second reset is permitted here.
+            marker = self.store.runs / (run.id + "-reset.child.json")
+            if not marker.exists():
+                return False
+            child = Child.read(load_json(marker))
+            require(child.container is not None, "reset_identity")
+            item = json.loads(readonly(["docker", "inspect", child.container]))[0]
+            require(
+                item["Config"]["Labels"].get("ww.release.run") == run.id
+                and item["Image"] == bundle.manifest.runtime_identity.id,
+                "reset_identity",
+            )
+            if item["State"]["Running"] or item["State"]["ExitCode"] != 0:
+                return False
+            frame = self.store.runs / (run.id + "-reset.stdout")
+            if not frame.exists():
+                return False
+            proof = ProbeMetadata.read(load_json(frame))
+        proof.matches(expected)
+        return proof.cleared and self.freshness_cleared()
+
     def confirmed(self, action: Action, run: Run, bundle: Bundle) -> bool:
         require(observed_engine() == run.plan.engine, "unverified_engine")
         if action != "stage":
@@ -681,17 +718,7 @@ class Native:
         if action == "migrate":
             return self.migration_observed(run.id, bundle)
         if action == "reset":
-            path = self.store.runs / (run.id + "-reset.json")
-            return (
-                self._stopped()
-                and Path(self.target.gate).is_file()
-                and (
-                    not run.reset_required
-                    or path.is_file()
-                    and json.loads(path.read_bytes())["cleared"] is True
-                    and self.freshness_cleared()
-                )
-            )
+            return self.reset_observed(run, bundle)
         if action == "smoke":
             from scripts.release_lib.assets import AssetProof
             from scripts.release_lib.contracts import load_json

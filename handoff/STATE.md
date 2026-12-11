@@ -9,6 +9,31 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
+## Q114-06 — private probe IPC/budget semantics approved (2026-12-11)
+
+- [Question](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7620508696),
+  source proposal4f8db94/docs-only, actual79f02a2/native149949591950:
+  readiness_timeout1failed/4passed1407.45s после earlyQ5/builds/baseline migrations.
+  Scheduler real ARQ/health/marker, workerRunning/no marker, diagnostic probe10s
+  timeouts. CPU/OOM cause не измерена, readiness/complete verification нет.
+- Одобрены same CLI/light explicit-managed entry/delegate unchanged async guards,
+  private fd flock before imports, closed starting/busy/full managed_probe IPC.
+  Binding fatal inspect exit2 mapping нужен для immutable/unsafe/unknown errors,
+  не catch-all transient retry. Exact counters:3controller full/role TOTAL across
+  call frames incl successes/timeouts, no fourth; cheap certified preconditions
+  paced1s, no healthy cache. Existing background health cadence unchanged и не
+  источник free positive evidence; shared flock caps concurrency, не lifetime3.
+- Original120/smaller caller deadline; один overall20s renewal from complete
+  first frame INCLUDING >6s TTLwait/exec/parse. No late acceptance/reset counters/
+  process-identity fallback. Counter reserved before dispatch, unknown outcome
+  charged; no assumption remote exec died after CLI timeout/lock stealing.
+- [Отчёт/primary sources](../docs/sessions/2026-12-11_architect-q114-06-private-probe.md).
+  Unpublished prototype не читался/не тестировался reviewer;190component proofs
+  только report автора, не verified native. Source publication/fatal/counter/clock/
+  process tests и оба real candidate images с новым probe обязательны, затем
+  full native/code/final CI/review. Same task/branch/draft PR114, не accepted/
+  submitted/merged/done/production. Q1–Q5 и прочие guards сохраняются.
+
 ## Q114-05 — CI-only Nginx ingress approved, C1 re-reviewed (2026-12-11)
 
 - [Proposal](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7616561883),

@@ -203,6 +203,70 @@ Routing/permissions/timeouts/старые gates/deps/production остаются
 Native gate ещё не принят: дождаться полного нового code/final CI, затем review.
 [Отчёт/primary sources](../../docs/sessions/2026-12-11_architect-q114-02-rootless-ci.md).
 
+### Q114-03 — explicit containerd platform-manifest identity adapter
+
+[Proposal/evidence](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7609941396)
+одобрен 2026-12-11. D1 уточняется для всех release paths, не только native CI.
+Unreleased format1 получает закрытый adapter **docker-containerd-platform-manifest-v1**.
+Он заменяет предположение «Docker Id всегда config digest» только в явно
+объявленном supported containerd mode; OCI artifact/graph/config proof сохраняется.
+
+1. Одна прямая platform manifest descriptor в OCI index для выбранного sealed
+   platform. Без multi-platform/nested-index/automatic classic-store fallback.
+   Required final identity runtimeIdentity = {adapter, id}: adapter ровно имя
+   выше, id == sealed OCI platform manifest digest. Config digest остаётся
+   отдельным required identity. Unknown adapter/store/descriptor→fail closed.
+2. Load exact verified OCI bytes в неизменённый existing daemon. Require actual
+   ImageInspect.Id == Descriptor.digest == expected runtimeIdentity.id; exact
+   OCI mediaType/size/platform, source/payload. Labels не самостоятельное proof.
+   Нельзя сравнивать runtime ID с config digest или принимать OR любой из двух.
+3. Независимый bounded streaming readback через `docker image save --platform
+   <sealed-platform> <verified-runtime-id>`. Не создавать вторую disk archive и
+   не применять readback output как импорт/новый release artifact. Hash/size
+   исходного OCI artifact неизменны. Проверить raw manifest/config blobs против
+   разных sealed digests, все referenced layer blobs/graph/source/payload/platform.
+   Compressed blob digests и config rootfs.diff_ids — разные сущности, не
+   подменять одни другими. Missing/changed blobs/ref mismatch→fail даже при rc0.
+4. Streaming: общий output cap16GiB и sealed transfer deadline; JSON/member/
+   graph/expanded-layer limits прежние. Без whole archive/layers in memory,
+   unrestricted extraction, symlink/device/duplicate/traversal. Совместимый
+   Docker manifest.json — только строго bounded metadata, не источник trust.
+   Проверить completeness/EOF/допустимое tar padding, не бросать pipe после первых
+   нужных blobs. Bounded concurrent stderr drain, successful child exit обязателен;
+   timeout/validation/cancel→stop/wait только своего readback child, не daemon.
+5. Compose image — только verified immutable runtimeIdentity.id, pull never/
+   no-build/no-deps. Require actual container `.Image` == same runtime ID,
+   не requested Config.Image/YAML/label. Tiny create control не выдавать за
+   running readiness; в native/full tests реальные running roles/schema/static
+   tuple обязателен. Config/graph proof остаётся отдельно проверенным.
+6. Concrete image/runtime ID появляется только в final manifest/plan/receipts/
+   observations ПОСЛЕ build; payload/build-info/OCI labels/front, влияющие на
+   собственный digest, могут содержать adapter NAME, не этот ID. Не возвращать
+   circular identity. Verification receipts хранят expected и observed proof,
+   не просто копируют input. Failure/readback unknown не создаёт verified receipt/
+   STAGED/ACTIVE success. rc0 load отдельно от verified image; resume/recover
+   переаттестует known loaded image, не повторяет blindly import.
+7. Обновить unreleased design/ADR049/contracts/producers/receipts/profile validators
+   вместе, один canonical wire location для runtimeIdentity в final identity.
+   Сверить ВСЕ config-ID/.Id/container.Image checkpoints: prepare/verify/plan/
+   preflight/import/apply/resume/recover/rollback/private readiness/cleanup.
+   Никакого CI-only обхода core guard. Записать actual engine version/API/build
+   commit/store и validated adapter evidence, не выводить их из provisioner pin.
+   Новый engine/API/mode без proof не получает автоматическое compatibility.
+8. Native positive export→load→bounded readback→Compose exact ID, затем все
+   controls: changed config/manifest/source/payload/platform/layer, missing blob,
+   unknown/mismatched descriptor/store, container image mismatch, malformed graph,
+   output cap/deadline/nonzero exit/trailing invalid content/cancellation/cleanup.
+   Positive fixtures действительно проходят; wrong guard не маскируется unrelated
+   mismatch. Existing source/backup/047/048/all guards сохраняются. Cleanup только
+   exact proven-owned resources, не произвольный ID/tag/широкий label prefix.
+
+Это не Docker-archive/tag-only locator/rebuild/retag/registry fallback и не
+изменение daemon/store/privilege/runner policy/production. Конкретный adapter
+нужен для observed actual mode; full native/functional CI ещё должен доказать
+его работоспособность. Draft/claimed до code CI; затем ready/CLI submit→status
+commit→final-SHA CI→review. Merge/done только архитектором. [Отчёт/primary sources](../../docs/sessions/2026-12-11_architect-q114-03-runtime-identity.md).
+
 ### Проверки и передача
 
 Выполнить design§8 с positive controls/точными причинами отказа: source export/

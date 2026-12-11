@@ -125,3 +125,12 @@ thread.join()
         stop(tracked)
         close(tracked)
         parent.stdout.close()
+
+
+@pytest.mark.parametrize("inherited", ["default", "ignored", "custom"])
+@pytest.mark.parametrize("delivered", ["SIGINT", "SIGTERM", "SIGUSR1", "normal", "cleanup"])
+def test_actual_entry_signal_pidfd_before_app_builds(tmp_path, inherited, delivered):
+    from tests.release.entry_signals import run_control
+
+    chain = "uv" if inherited == "ignored" else "shell" if inherited == "custom" else "python"
+    run_control(tmp_path / "entry", inherited, delivered, chain)

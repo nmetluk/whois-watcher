@@ -9,6 +9,18 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
+## Executor Q114-11 source checkpoint (2026-12-12)
+
+[Current implementation/session](../docs/sessions/2026-12-12_task-0114-consumer-signals.md).
+Approved consumer import + CI entry INT/TERM/restore/repeated-cleanup fix prepared.
+Fresh actual entry/real tiny child/deadline/shell→uv chain controls green on3.11/12;
+5targeted mutants fail and are restored. Full3.12 unit2409/22Linux skips; extra
+normal-cleanup guard targeted green, mypy201/hooks/style green. Actual Linux
+pidfd full-entry controls mandatory before OCI/app stage; Mac not kernel proof.
+Both db6a and253d75f cancellation UNKNOWNs unchanged. No new active-heavy cancel
+experiment/docs-only cancel loop. Same claimed/draft PR114; new genuine pair/
+full normal code/native/final CI/review pending, not submit/validated SHA/done.
+
 ## Cancellation addendum253d75f — отдельный UNKNOWN (2026-12-12)
 
 - [Addendum](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7637370828),

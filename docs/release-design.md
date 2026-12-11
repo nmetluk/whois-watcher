@@ -824,3 +824,15 @@ the real unchanged401 JSON carries the already-required API no-store rule. This
 fix changes no product auth/normal host Nginx/Target or strict smoke predicate.
 Previous277/native public_auth failure was natural, not a controller timeout;
 the window change itself does not fix that defect or prove native acceptance.
+
+### Q114-11 consumer/CI entry refinement (accepted-design, implementation pending review)
+
+[Explicit decision](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7637552254):
+actual intent consumer defers SAME lookup import until successful existing SQL
+Receipt claim; no protocol/policy/registration/30s consume/20s nested change.
+CI entry explicitly owns INT/TERM, restores handlers and defers repeated cleanup
+cancellation without success/replay/detach. Existing timer/pidfd/exact identity/
+waits/resources remain; component actual entry/child/signal controls precede app
+builds. No deliberate heavy cancel experiment/queued-intent absence assumption.
+Historical db6a and253d75f cancellations remain separately UNKNOWN; component
+proof does not certify GitHub cleanup/SIGKILL survival. [Implementation evidence](sessions/2026-12-12_task-0114-consumer-signals.md).

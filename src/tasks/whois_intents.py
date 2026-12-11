@@ -9,7 +9,6 @@ from src.db.repositories.whois_intents import WhoisIntentRepository
 from src.db.session import get_session
 from src.services.whois_intent_health import WhoisIntentHealth
 from src.services.whois_intent_publisher import TickProgress, publish_tick
-from src.tasks.check_domain import check_domain
 
 
 async def publish_whois_intents(ctx: dict[str, Any]) -> None:
@@ -47,6 +46,8 @@ async def check_domain_intent(ctx: dict[str, Any], intent_id: str, epoch: int) -
         )
     if receipt is None:
         return
+    from src.tasks.check_domain import check_domain
+
     await check_domain(ctx, receipt.domain, receipt=receipt)
     # Normal return without a SQL receipt means parent mutex busy / stale claim.
     async with get_session() as session:

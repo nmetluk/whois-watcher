@@ -2339,3 +2339,12 @@ every smaller operation/resource/probe bound stays. No guaranteed fit or new
 performance/production promise. Owned API no-store map omission is a separate
 fixture correction of existing design/deployment policy, with auth/strict smoke
 unchanged. Neither scope approval nor increased window accepts implementation.
+
+**ADR049 Q114-11 addendum (accepted-design, implementation pending review).**
+[Decision7637552254](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7637552254)
+approves only deferred same intent lookup import after existing SQL Receipt None
+guard and narrow CI entry INT/TERM ownership/restore/repeated-cancel cleanup.
+047 semantics/registration/resources/operation windows unchanged. Actual component
+entry/owned child controls required before app builds; full unchanged native
+proof still required. Separate db6a/253d75f cancellation UNKNOWNs retained; no
+heuristic repair or GitHub/SIGKILL cleanup guarantee.

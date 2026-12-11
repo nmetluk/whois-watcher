@@ -45,6 +45,49 @@ COMPOSE = (
 KIT_HASH = "9a7693963bf3f3e8b77a6077ede843f7b6d77a5cad2d6cf35da116731d440aeb"
 
 
+class Cancellation:
+    """One entry-owned cancellation, deferred through bounded owned cleanup."""
+
+    def __init__(self) -> None:
+        self.cleaning = False
+        self.requested = False
+
+    def interrupted(self, signum: int, frame: object) -> None:
+        self.requested = True
+        if not self.cleaning:
+            self.cleaning = True
+            raise KeyboardInterrupt
+
+
+@contextmanager
+def cancellation_signals() -> Iterator[Cancellation]:
+    owner = Cancellation()
+    previous = {}
+    failed = False
+    try:
+        for number in (signal.SIGINT, signal.SIGTERM):
+            previous[number] = signal.signal(number, owner.interrupted)
+        try:
+            yield owner
+        except BaseException:
+            failed = True
+            raise
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
+        # A first signal during normal cleanup is deferred, never success.
+        if owner.requested and not failed:
+            raise KeyboardInterrupt
+
+
+@contextmanager
+def cleanup_phase(cancellation: Cancellation) -> Iterator[None]:
+    try:
+        yield
+    finally:
+        cancellation.cleaning = True
+
+
 @contextmanager
 def work_budget(seconds: float = 45 * 60):
     # Q114-10: nominal5min difference from50min hard limit. Earlier runner setup
@@ -200,7 +243,9 @@ def signal_owned(fd: int, sig: int) -> None:
 
 
 @contextmanager
-def builder(root: Path, env: dict[str, str]) -> Iterator[dict[str, str]]:
+def builder(
+    root: Path, env: dict[str, str], cancellation: Cancellation
+) -> Iterator[dict[str, str]]:
     kit = protected_helper("rootlesskit", env)
     if (
         "3.3.0" not in command([str(kit), "--version"], env)
@@ -294,6 +339,7 @@ def builder(root: Path, env: dict[str, str]) -> Iterator[dict[str, str]]:
                 raise ValueError("rootless_descendants_unobserved")
             yield dict(env, WW_RELEASE_BUILDER=name)
         finally:
+            cancellation.cleaning = True
             from ci_release_ownership import alive, close, descendants, stop
 
             if process.poll() is None:
@@ -354,7 +400,7 @@ def builder(root: Path, env: dict[str, str]) -> Iterator[dict[str, str]]:
 
 
 @contextmanager
-def plugin() -> Iterator[dict[str, str]]:
+def plugin(cancellation: Cancellation) -> Iterator[dict[str, str]]:
     if sys.platform != "linux" or platform.machine() not in ("x86_64", "amd64"):
         raise ValueError("ci_tool_platform")
     original = os.environ.copy()
@@ -381,9 +427,12 @@ def plugin() -> Iterator[dict[str, str]]:
         from ci_release_diagnostics import inspect
 
         inspect(Path(original["RUNNER_TEMP"]))
-    with tempfile.TemporaryDirectory(
-        prefix="ww-release-", dir=original.get("RUNNER_TEMP")
-    ) as temporary:
+    with (
+        tempfile.TemporaryDirectory(
+            prefix="ww-release-", dir=original.get("RUNNER_TEMP")
+        ) as temporary,
+        cleanup_phase(cancellation),
+    ):
         root = Path(temporary)
         config = root / "docker"
         folder = config / "cli-plugins"
@@ -412,18 +461,19 @@ def plugin() -> Iterator[dict[str, str]]:
         env["WW_RELEASE_TARGET_ROOT"] = str(targets)
         env["WW_RELEASE_TEST_ROOT"] = str(root / "pytest")
         env["WW_RELEASE_BUILD_LOG"] = str(root / "build-progress.log")
-        with builder(root, env) as built:
+        with builder(root, env, cancellation) as built:
             yield built
         if command(["docker", "info", "--format", "{{.ID}}"], env) != before:
             raise ValueError("ci_daemon_changed")
 
 
 def main() -> int:
-    def interrupted(signum: int, frame: object) -> None:
-        raise KeyboardInterrupt
+    with cancellation_signals() as cancellation:
+        return run(cancellation)
 
-    signal.signal(signal.SIGTERM, interrupted)
-    with work_budget() as budget, plugin() as env:
+
+def run(cancellation: Cancellation) -> int:
+    with work_budget() as budget, plugin(cancellation) as env:
         process = subprocess.Popen(
             [
                 sys.executable,
@@ -444,6 +494,7 @@ def main() -> int:
         try:
             return process.wait()
         except BaseException:
+            cancellation.cleaning = True
             from ci_release_ownership import descendants
 
             if process.poll() is None:
@@ -456,6 +507,7 @@ def main() -> int:
                 process.wait(timeout=5)
             raise
         finally:
+            cancellation.cleaning = True
             budget.cancel()
             print("Release owned cleanup started:", datetime.now(UTC).isoformat(), flush=True)
             log = Path(env["WW_RELEASE_BUILD_LOG"])

@@ -1,0 +1,104 @@
+# TASK-0114 — Q114-11 consumer and cancellation implementation
+
+Дата:2026-12-12 Europe/Moscow. Исполнитель codex, прежний claim8610726/branch
+`task/0114-unified-release`/[draft PR114](https://github.com/nmetluk/whois-watcher/pull/114).
+[Approval7637552254](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7637552254)
+main e80ea867f0c87124cb9c828e7787c799752f375b integrated ordinary merge d4e4cce;
+claim/owner/session history сохранены, INDEX CLI. ADR049 accepted-design; код
+не принят, task claimed, no submit/validated SHA/done/merge/deploy/production.
+[Предыдущий implementation checkpoint](2026-12-11_task-0114-resident-checkpoint.md),
+[Q11 source/evidence history](2026-12-12_task-0114-continuity-import-question.md).
+
+## Narrow implementation
+
+SAME `check_domain` import deferred in actual consumer AFTER existing real SQL
+claim/commit and None return, immediately before unchanged awaited original
+call(ctx,receipt.domain,receipt=receipt). UUID/epoch/Receipt identity/parent_busy/
+exceptions/cancellation/publisher/CAS/job/cron/WorkerSettings registration unchanged.
+Fresh process with no consumer/check_domain/WorkerSettings/aiogram preloaded
+executes invalid inputs then genuine valid UUID/nonnegative epoch6 stale SQL None
+claim with spec/autospec boundaries. Guard RED exactly UNUSED_LOOKUP_GRAPH before
+fix; typed positive Receipt/exact original callable/ctx/domain/receipt, normal
+parent_busy/None/lookup exception/same CancelledError controls green. Real PG/ARQ
+and native actual seed7→publisher→worker→SQL completion/cache→stale6 snapshot
+remain required; fixture source/consume30s/nested20s not changed.
+
+CI-only entry owns SIGINT AND SIGTERM, restores exact previous handlers. First
+cancel raises through original cancellation/owned cleanup; repeated cancellation
+in cleanup records request without interrupting cleanup. First cancel during
+normal cleanup is deferred but raises after cleanup, never success. Existing
+main process stop/wait/escalation/pidfd/namespace/exact resource helpers, timer
+SIGUSR1/restore/0.03s behavior, tracking ID,50/45/all caps unchanged. Narrow owner
+passed to existing plugin/builder, marks actual owned cleanup phases; no detached
+work/automatic replay/new timer framework/if-always bypass/scan/repair scope.
+
+## Component evidence before app builds
+
+- Fresh default/IGN/custom actual main/work_budget/plugin boundary controls RED
+  SIGINT_NOT_OWNED before fix; exact SIGINT/SIGTERM/SIGUSR1 handler restore green.
+- Actual delivered SIGINT/SIGTERM/deadline, real tiny owned child and second
+  SIGTERM during finally; default direct Python/custom shell/IGN shell→uv→Python
+  chains. External bootstrap payload only doubled; actual entry/real budget/
+  signal path/child join/previous handler restoration run. First signal during
+  normal cleanup has separate no-false-success positive control.
+- Frozen3.12 current narrow consumer/entry/bootstrap/continuity **29passed/15Linux
+  skips2.98s**, frozen3.11 same **29passed/15skips2.75s**. Later restored mutation
+  validation repeated same green. No network/DB/Docker/live cancellation experiment.
+- Full frozen3.12 unit suite as collected before last extra normal-cleanup guard:
+  **2409passed/22Linux-only skips145.70s**. Extra guard passed targeted afterwards.
+  Mypy201 source files green, Ruff/Black/hooks green. Previous full3.11 unchanged
+  base2392/7 and current narrow3.11 proof are distinct, not new full3.11 suite.
+- Fifteen actual Linux full-entry/Popen/pidfd controls (default/IGN/custom ×
+  INT/TERM/deadline/normal/first-normal-cleanup cancel) are Linux-only unit cases.
+  Same tiny controls run in native child-ownership stage BEFORE OCI/app builds,
+  including shell/uv chain; external build payload/Docker tiny boundary doubles
+  only. Real controller main, fresh real child, pidfd stop/wait/finally/restore
+  remain actual. Mac does not prove Linux kernel behavior; these cases must pass
+  on Linux before heavy app stage (fail-fast native runner), not skip/mock proof.
+- Mutations individually restore ONLY eager import/SIGINT omission/repeated
+  cleanup interruption/deferred-cancel false success/handler restore omission.
+  Each intended test fails, including fresh sentinel/exact state guards. Finally
+  restore source and clear only affected own module pyc; no mutants published.
+- Global caller/patch target search: WorkerSettings separately registers original
+  lookup and consumer; actual PG tests patch original lookup module, preserved.
+  No arbitrary Any/SQL/auth/rate/schema/dependency/workflow changes.
+
+## Prior exact native evidence and UNKNOWNs
+
+[9bc native150329132131](https://github.com/nmetluk/whois-watcher/actions/runs/48881182845/job/150329132131):
+1failed/4passed2554.97s, existing30s consume cold exec timeout before consume_ready,
+NOT45min work timer. First static loss recovery/ROLLED_BACK/strict no-store/old
+roles+SQL snapshot and second schema loss read-only recover/resume ACTIVE/no
+repeated schema child/all role+SQL snapshots passed, receipt/stale proof not reached.
+Cold actual chart29.316s/60s/.25CPU/normal decoded PNG+expected photo; WG renewed
+86.230s, bot INITIAL70.849s (not renewal). Runtime.40/helper.25 actual, unchanged.
+Normal cleanup4pidfd exits/controller exit22:32:29/jobcomplete22:32:35 beforehard50.
+That normal run does NOT close either independent cancellation UNKNOWN below.
+
+- Historical db6a docs run48805604380/native150054990879 remains UNKNOWN.
+- [253d75f cancellation](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7637370828),
+  docs run48890673056/native150356061587 cancelled AFTER Owned start. Work
+  22:38:12.740871UTC;4child TESTS pass, not4pidfd exits; cancellation22:39:22.424319,
+  runner orphan termination22:39:24/jobcomplete22:39:27. NO final controller
+  cleanup/exit/pidfd receipt. Separately UNKNOWN, no confirmed leak/absence/success.
+  No guessed historical repair/adoption/foreign scan/cleanup performed.
+
+Bounded fresh source controls confirm inherited SIGINT=IGN gap; actual runner
+inherited disposition/propagation/sole cause and complete GitHub cancellation
+fix NOT established. No deliberate heavy active-cancel rerun. SIGKILL cannot be
+caught; component success not GitHub cleanup certificate/zero-leak guarantee.
+No docs-only active-cancel loop. Any started/uncertain run allowed bounded finish.
+
+## Remaining gates
+
+Prepare genuine local A(code)/B(docs), push together; no skip-ci/path filters/gate
+weakening. Both revised image-owned candidates, full native OCI/load/readback/
+Compose/Nginx/schema/047/048/BOTH losses/recovery/rollback/roles/strict smoke/
+continuity completion+stale receipt/actual caps/cold chart unchanged. CI full
+PG/Redis/migrations/backend/frontend/lint/types/build/icons/handoff still required.
+No full native success claimed at this local source checkpoint. Full green code
+CI→ready/CLI submit with THIS session→separate status commit→all final-SHA checks;
+validated_head_sha remains code head. No self merge/done/deploy/next task.
+Actual setup/work/signal-or-no-signal/cleanup/exit/job completion to be recorded;
+50−45 nominal5min gap not minimum/guaranteed fit/global host resource ceiling.
+Windows/mobile/Telegram-network/production release/restore not tested or claimed.

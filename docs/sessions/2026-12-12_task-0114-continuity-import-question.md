@@ -1,6 +1,8 @@
 # TASK-0114 — Q114-11: bounded continuity consumer cold import
 
-Статус: **вопрос архитектору, product adaptation НЕ применена**. Та же claimed
+Исторический вопрос; [явно одобрен7637552254](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7637552254).
+Текущая [implementation/session](2026-12-12_task-0114-consumer-signals.md);
+ниже сохранены исходное evidence/предложение до approval. Та же claimed
 ветка/draft [PR114](https://github.com/nmetluk/whois-watcher/pull/114), без submit,
 validated SHA, merge/done/deploy. Production/внешние runtime probes не запускались.
 

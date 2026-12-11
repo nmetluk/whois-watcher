@@ -301,7 +301,8 @@ class Bundle:
             manifest.payload.source,
         )
         require(
-            (oci.manifest, oci.config) == (manifest.oci_manifest, manifest.image_config),
+            (oci.manifest, oci.config, oci.unpacked)
+            == (manifest.oci_manifest, manifest.image_config, manifest.unpacked_size),
             "image_binding",
         )
         return cls(root, manifest, oci)
@@ -310,3 +311,20 @@ class Bundle:
         require(not destination.exists(), "stage_exists")
         shutil.copytree(self.root, destination, symlinks=False)
         Bundle.open(destination)
+
+
+@dataclass(frozen=True)
+class Preview:
+    """Sealed manifest for readonly plan/pre-backup gates; not artifact validation."""
+
+    root: Path
+    manifest: Manifest
+
+    @property
+    def oci(self) -> OCI:
+        return OCI(
+            self.manifest.oci_manifest,
+            self.manifest.image_config,
+            self.manifest.toolchain.platform,
+            self.manifest.unpacked_size,
+        )

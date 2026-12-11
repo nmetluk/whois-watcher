@@ -236,6 +236,7 @@ class Payload(Record):
     schema_head: str
     schema_graph: str
     predecessors: tuple[str, ...]
+    compatible_heads: tuple[str, ...]
     histories: tuple[History, ...]
     profile: Literal["ww-intents1-freshness1"]
     files: tuple[File, ...]
@@ -264,6 +265,7 @@ class Payload(Record):
             and len(self.histories) == len(self.predecessors),
             "history_binding",
         )
+        require(self.compatible_heads == (self.schema_head,), "application_compatibility")
         require(self.freshness_reader == self.freshness_writer, "mixed_freshness")
         current = next(f for f in self.files if f.path == "index.html")
         require(
@@ -287,6 +289,7 @@ class Manifest(Record):
     toolchain: Toolchain
     archive: str
     archive_size: int
+    unpacked_size: int
     oci_manifest: str
     image_config: str
     provenance: str
@@ -303,7 +306,10 @@ class Manifest(Record):
         ):
             hash_value(value)
         timestamp(self.built_at)
-        require(0 < self.archive_size <= 16 * 1024**3, "image_cap")
+        require(
+            0 < self.archive_size <= 16 * 1024**3 and 0 <= self.unpacked_size <= 32 * 1024**3,
+            "image_cap",
+        )
         require(self.release == self.identity, "release_identity")
 
     @property

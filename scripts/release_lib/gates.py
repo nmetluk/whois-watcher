@@ -19,7 +19,12 @@ from scripts.release_lib.contracts import (
 )
 
 REPOSITORY = "nmetluk/whois-watcher"
-CORE_CHECKS = ("Lint, type-check, tests", "WebApp build", "Validate handoff tasks")
+CORE_CHECKS = (
+    "Lint, type-check, tests",
+    "WebApp build",
+    "Validate handoff tasks",
+    "Release contract",
+)
 
 
 class SourceGate:

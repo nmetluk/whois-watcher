@@ -33,6 +33,7 @@ from src.bot.webapp.uploads import import_transport_limit
 from src.config.limits import Limits, get_limits
 from src.config.settings import Settings
 from src.db.session import dispose_engine
+from src.services import release_diagnostics
 from src.services.alerts import AlertService
 from src.services.audit import audit
 from src.services.webapp_rate_limits import ApiRateLimiter
@@ -75,6 +76,7 @@ def create_app(
     setup_application(app, dp, bot=bot)
 
     async def _on_startup(_app: web.Application) -> None:
+        await release_diagnostics.validate(settings, "bot")
         # ArqRedis-пул создаётся здесь (нужен event loop). Кладём в DI-контейнер
         # Dispatcher'а — хэндлерам доступен как параметр ``arq_redis``.
         arq_redis = await create_pool(get_redis_settings())
@@ -107,7 +109,10 @@ def create_app(
             bot, redis, settings, "bot started", f"environment={settings.environment}"
         )
 
+        await release_diagnostics.start(settings, "bot")
+
     async def _on_shutdown(_app: web.Application) -> None:
+        await release_diagnostics.stop(settings)
         await _try_send_info(
             bot, redis, settings, "bot stopping", f"environment={settings.environment}"
         )

@@ -57,7 +57,9 @@ def download(path: Path, asset: tuple[str, int, str, int]) -> None:
         while chunk := source.read(1024 * 1024):
             count += len(chunk)
             if count > mib * 1024**2 or time.monotonic() - started > 120:
-                raise ValueError("tool_download_bound")
+                raise ValueError(
+                    f"tool_download_bound bytes={count} elapsed={time.monotonic() - started:.2f}"
+                )
             output.write(chunk)
             value.update(chunk)
     if count != size or value.hexdigest() != expected:

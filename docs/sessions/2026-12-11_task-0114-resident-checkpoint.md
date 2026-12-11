@@ -100,3 +100,13 @@ Linux exact-head component/PG/Redis, WebApp и полного unchanged native m
 предыдущие результаты не переименовываются как proof нового source.
 Только затем ready/CLI submit→status/session commit→full final-SHA CI→review.
 Source/caps/policy не расширяются; no self merge/done/production/next task.
+
+## Текущая revised pair
+
+A(code) `91acbc9758fae12105cb1f8d2cf3f2637bdfb814` включает lock/fixture corrections
+выше; непосредственный B(docs/evidence) сохраняет тот же source. Оба будут real
+OCI candidates из HEAD^/HEAD, не source replacement mounts/old production proof.
+Exact-head Linux/backend/WebApp/native/code/final CI этой pair пока PENDING.
+Initial auto CI остановить в queue, components проверить до нового heavy run.
+Task CLAIMED, PR DRAFT, validated_head_sha отсутствует; прежние checkpoints выше
+не объявляются верификацией91acbc9/later source. Full guards/лимиты сохраняются.

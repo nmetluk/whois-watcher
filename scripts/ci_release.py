@@ -368,6 +368,10 @@ def plugin() -> Iterator[dict[str, str]]:
             raise ValueError("ci_compose_changed")
         if "v0.39.1 " not in command(["docker", "buildx", "version"], env):
             raise ValueError("ci_buildx_version")
+        targets = root / "sandboxes"
+        targets.mkdir(mode=0o700)
+        env["WW_RELEASE_TARGET_ROOT"] = str(targets)
+        env["WW_RELEASE_TEST_ROOT"] = str(root / "pytest")
         with builder(root, env) as built:
             yield built
         if command(["docker", "info", "--format", "{{.ID}}"], env) != before:
@@ -381,12 +385,27 @@ def main() -> int:
     signal.signal(signal.SIGTERM, interrupted)
     with plugin() as env:
         process = subprocess.Popen(
-            [sys.executable, "-m", "pytest", "tests/release", "-v", "-rP"], env=env
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                "tests/release",
+                "-v",
+                "-rP",
+                "--basetemp",
+                env["WW_RELEASE_TEST_ROOT"],
+            ],
+            env=env,
         )
         fd = os.pidfd_open(process.pid)
+        tracked = []
         try:
             return process.wait()
         except BaseException:
+            from ci_release_ownership import descendants
+
+            if process.poll() is None:
+                tracked = descendants(process.pid)
             signal_owned(fd, signal.SIGTERM)
             try:
                 process.wait(timeout=30)
@@ -397,8 +416,24 @@ def main() -> int:
         finally:
             os.close(fd)
             from ci_release_cleanup import tiny
+            from ci_release_ownership import close, stop
 
-            tiny("ww-release-" + env["WW_RELEASE_JOB_UUID"] + "-oci", env)
+            try:
+                stop(tracked)
+            finally:
+                close(tracked)
+            try:
+                tiny("ww-release-" + env["WW_RELEASE_JOB_UUID"] + "-oci", env)
+            finally:
+                sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+                from scripts.release_lib.sandbox_registry import reconcile
+
+                target = Path(env["WW_RELEASE_TARGET_ROOT"]) / (
+                    "sandbox-" + env["WW_RELEASE_JOB_UUID"]
+                )
+                if (target / "allocation.json").exists():
+                    reconcile(target, env["WW_RELEASE_JOB_UUID"], env)
+                    shutil.rmtree(target)
 
 
 if __name__ == "__main__":

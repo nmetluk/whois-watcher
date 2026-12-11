@@ -85,6 +85,16 @@ class Engine:
             and plan.engine == evidence.image_proof.engine,
             "plan_release",
         )
+        return self._begin(plan, receipt, bundle)
+
+    def _begin(self, plan: Plan, receipt: Backup, bundle: Bundle) -> Run:
+        # Shared mechanics only: shipping uses begin above. Artifact rehearsal calls
+        # this solely after allocating a NEW OwnedSandbox, never an operator Target.
+        require(
+            plan.release == bundle.manifest.release
+            and plan.runtime_identity == bundle.manifest.runtime_identity,
+            "plan_release",
+        )
         current = self.store.current()
         require(
             current.target == plan.target
@@ -195,6 +205,11 @@ class Engine:
     ) -> Run:
         for source in dict.fromkeys((bundle.manifest.payload.source, run.plan.control_source)):
             self.source.shipping(source)
+        return self._resume(run, bundle, expected, renewal)
+
+    def _resume(
+        self, run: Run, bundle: Bundle, expected: State, renewal: Backup | None = None
+    ) -> Run:
         observed = self.recover(run, bundle)
         require(observed == expected, "recovery_state_changed")
         identity = process_identity(os.getpid())

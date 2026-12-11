@@ -230,3 +230,28 @@ def test_native_live_host_child_blocks_even_without_container(tmp_path, monkeypa
     monkeypatch.setattr(native, "process_identity", identity)
     assert adapter.children_stopped(run) is (observed != "owned:123")
     identity.assert_called_once_with(123)
+
+
+def test_native_compose_refuses_changed_override_before_any_child(tmp_path):
+    from scripts.release_lib.compose import override
+
+    artifact = bundle(tmp_path)
+    store = Store(tmp_path / "private")
+    adapter = Native(target(tmp_path), store)
+    directory = store.root / "overrides"
+    directory.mkdir()
+    path = directory / (artifact.manifest.release[7:] + ".yaml")
+    root = store.root / "bundles" / artifact.manifest.release[7:]
+    path.write_bytes(override(artifact, root))
+    assert adapter.compose(artifact) == [*adapter.base, "-f", str(path)]
+    path.write_bytes(
+        path.read_bytes().replace(
+            artifact.manifest.runtime_identity.id.encode(), ("sha256:" + "f" * 64).encode()
+        )
+    )
+    with pytest.raises(ReleaseError, match="compose_override_changed"):
+        adapter.compose(artifact)
+    path.unlink()
+    path.symlink_to(tmp_path / "outside")
+    with pytest.raises(ReleaseError, match="compose_override_changed"):
+        adapter.compose(artifact)

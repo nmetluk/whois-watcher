@@ -57,11 +57,17 @@ class Native:
     def compose(self, bundle: Bundle | None = None) -> list[str]:
         if bundle is None:
             return self.base
-        return [
-            *self.base,
-            "-f",
-            str(self.store.root / "overrides" / (bundle.manifest.release[7:] + ".yaml")),
-        ]
+        from scripts.release_lib.compose import override
+
+        path = self.store.root / "overrides" / (bundle.manifest.release[7:] + ".yaml")
+        root = self.store.root / "bundles" / bundle.manifest.release[7:]
+        require(
+            path.is_file()
+            and not path.is_symlink()
+            and path.read_bytes() == override(bundle, root),
+            "compose_override_changed",
+        )
+        return [*self.base, "-f", str(path)]
 
     def containers(self, service: str) -> list[dict]:
         raw = readonly([*self.base, "ps", "--all", "--quiet", service]).decode().split()

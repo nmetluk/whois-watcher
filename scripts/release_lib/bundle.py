@@ -400,6 +400,19 @@ class Bundle:
         require(not destination.exists(), "stage_exists")
         shutil.copytree(self.root, destination, symlinks=False)
         Bundle.open(destination)
+        # STAGED must survive a host restart, not merely be visible in page cache.
+        directories = []
+        for directory, _, filenames in os.walk(destination):
+            directories.append(Path(directory))
+            for filename in filenames:
+                with (Path(directory) / filename).open("rb") as source:
+                    os.fsync(source.fileno())
+        for directory in reversed(directories):
+            fd = os.open(directory, os.O_RDONLY)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
 
 
 @dataclass(frozen=True)

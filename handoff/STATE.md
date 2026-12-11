@@ -9,6 +9,28 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
+## Q114-05 — CI-only Nginx ingress approved, C1 re-reviewed (2026-12-11)
+
+- [Proposal](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7616561883),
+  actual e48/job149880931641/run48755256005:1failed/4passed765.55s, Nginx
+  Running=true/Ports8088+8089null, before migration/readiness/no verification receipt.
+  Ordinary2391backend/417frontend/7native skips отдельно, не paired proof.
+- Одобрены только fresh synthetic CI/rehearsal allocation: existing internal owned
+  backend/data/helpers; additional ordinary ingress толькоNginx; existing2random
+  127.0.0.1 host bindings. Exact network IDs/name/kind/UUID persist before start,
+  pre-create intent/lost-ack UNKNOWN, strict membership/empty-member/no foreign
+  deletion; early actual bounded capability before heavy builds. No host/daemon/
+  production topology changes. Nginx normal egress capability записана явно.
+- [Отчёт/primary sources](../docs/sessions/2026-12-11_architect-q114-05-nginx-ingress.md).
+  Internal-only cause на runner не доказана отдельным experiment; docs/report
+  supporting, не claim универсального Docker поведения. Реальный small positive
+  и полный paired/native matrix ещё нужны, previous pins/40-35/resources прежние.
+- C1 specific historical fallback re-reviewed7434660/currente48: no discovery/
+  removal, independent pure mock+4targeted unit controls PASS. [Reply](https://github.com/nmetluk/whois-watcher/pull/114#discussion_r4886100968),
+  thread resolved. Исправление в working PR, не в main/production. Full TASK-0114
+  не принята/не merged/done. Main task approval/STATE canonical, branch checkpoint
+  dae63d7 — история вопроса; ordinary merge без rewind состояния/force push.
+
 ## Q114-04 — bounded CI window approved, C1 cleanup finding (2026-12-11)
 
 Executor question [Q114-05](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7616561883):

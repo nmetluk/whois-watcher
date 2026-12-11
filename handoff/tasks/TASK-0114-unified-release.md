@@ -318,6 +318,74 @@ cases без rm + positive exact known-own record, sensitive guard regression.
 Q4 на удаление старых сетей. Остальные phase2 defect fixes продолжаются отдельно.
 [Отчёт](../../docs/sessions/2026-12-11_architect-q114-04-ci-window.md).
 
+### Q114-05 — approved CI-only Nginx ingress topology
+
+[Proposal/evidence](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7616561883)
+одобрен 2026-12-11. Только freshly allocated synthetic artifact-rehearsal/CI
+sandbox; production Target/host Nginx topology/normal app Compose не менять.
+
+1. Сохранить owned internal:true для PG/Redis/bot/worker/scheduler/helpers.
+   Добавить ровно одну обычную project-local bridge ingress, подключён ТОЛЬКО
+   Nginx, который остаётся также на owned. Две сети на allocation, никаких
+   implicit default/дополнительных/host/macvlan/shared persistent networks.
+   Только существующие два Nginx host bindings127.0.0.1/random ports; без fixed
+   host ports/0.0.0.0/IPv6-wildcard/extra published listeners. Backend/data ports
+   не публикуются, lookup/Telegram offline settings/doubles прежние.
+2. Обычная bridge даёт Nginx normal egress capability; это явная CI-only граница,
+   не обещание полной сетевой изоляции. Fixed reviewed Nginx config только
+   internal bot:8080/static, без arbitrary proxy/resolver/URL input/host routing.
+   Никаких внешних probes, host networking, privilege/capability/sysctl/firewall/
+   daemon/store/provisioner/credentials/runner-policy изменений. Existing
+   fixture image selection не менять; early/full stage используют один фактически
+   resolved Nginx image ID в job, не заново floating tag между stages.
+3. Persist allocation intent before create, exact confirmed network ID/name/kind/
+   driver/internal/own UUID evidence до запуска attached containers. Closed
+   unreleased record/readers/guardian/cleanup согласованно обновить. Active
+   allocation требует ровно known owned+ingress IDs; missing/legacy/unknown
+   record не превращать в success/догадку. Lost creation ack/record failure→не
+   start/attach дальше, UNKNOWN/retain/report без широкого scan/adoption.
+4. Cleanup только по exact persisted full IDs и matching allocation UUID/project/
+   name/kind/bridge/internal flags; before rm сеть пуста после удаления ТОЛЬКО
+   own recorded containers. Foreign/unknown members→retain/report, не disconnect/
+   evict/force. Swapped ID/role, reused name с другим ID, wrong project/type,
+   missing evidence→no rm. Known recorded ID уже отсутствует — idempotent absence,
+   не искать замену по имени/prefix/time/cardinality. Никакого remove-orphans/prune.
+   C1 historical fallback остаётся disabled. Network IDs actual paired target
+   стабильны через cutover/recover/rollback, data service IDs/volumes сохранены.
+5. Маленький реальный Nginx capability stage ДО двух heavy app builds: same
+   synthetic dual-network mechanism, fresh exact allocation, actual Running+
+   observed bindings обоих портов, host-loopback bounded HTTP static/private404
+   positives. Requested HostConfig/один Running не proof. Проверить реальные
+   NetworkSettings/network inspect: ingress members ровно captured Nginx ID,
+   backend/data/helpers internal-only, no extra actual host bindings. Null/
+   wildcard/missing/wrong-binding/network-membership controls fail closed.
+   Early config может быть fixed static-only capability fixture; это topology
+   proof, не полноценный app/auth/gate/schema/role verification receipt.
+6. Early allocation убрать с exact-ID ownership/empty-member proof до heavy
+   builds. Затем unchanged full paired/schema/recovery/047/048/rollback/native
+   matrix с настоящим profile Nginx/public-private/gate/401/static contracts.
+   Никакого skip/xfail/mock вместо native. Existing smoke HTTP/request/byte/
+   operation deadlines,40min hard/35min work,2CPU/6GiB/tasks/pins/guards прежние.
+   Если маленький positive stage не проходит — precise evidence до heavy work,
+   не менять additional network/port/daemon policy молча.
+7. Unit controls с valid positives: exact two-network record; missing/foreign/
+   swapped IDs/names/kinds/flags/members/partial allocation/cancel→no unsafe rm;
+   positive cleanup только своих capturedIDs. Existing current-own и historical
+   negative tests сохранить. Отчёт фиксирует topology/remaining egress capability,
+   actual bindings/cleanup/early vs full proof и limitations, без production claim.
+
+Actual e48 job показал Running=true и null Ports, но причинность internal-only
+на конкретном runner отдельно не доказана. Official Compose docs и upstream
+Moby report — supporting evidence, не универсальная гарантия/успешная native
+репетиция. [Отчёт/primary sources](../../docs/sessions/2026-12-11_architect-q114-05-nginx-ingress.md).
+
+**C1 specific historical cleanup fix** адресован в PR commit7434660 и currente48:
+unsafe discovery/candidate/removal удалены; root повторил pure mock и4 targeted
+unit controls (negative unknown/foreign history, positive current record) — PASS.
+[Re-review reply](https://github.com/nmetluk/whois-watcher/pull/114#discussion_r4886100968),
+C1 thread resolved. Это не merge кода в main/acceptance всей TASK-0114; Q5 exact
+network-ID contract/new tests и полный code/final CI/review ещё обязательны.
+
 ### Проверки и передача
 
 Выполнить design§8 с positive controls/точными причинами отказа: source export/

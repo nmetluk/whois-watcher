@@ -120,6 +120,26 @@ def export(root: Path, source: str, destination: Path) -> None:
                 target.chmod(0o755 if member.mode & 0o111 else 0o644)
 
 
+def runtime_context(context: Path) -> None:
+    """Keep runtime bytes/paths, avoid one full native snapshot per small COPY."""
+    folder = context / ".release-runtime"
+    require(not folder.exists(), "runtime_context_exists")
+    folder.mkdir()
+    for name in ("alembic.ini", "migrations", "src", "scripts"):
+        incoming = context / name
+        if incoming.is_dir():
+            shutil.copytree(incoming, folder / name)
+        else:
+            shutil.copyfile(incoming, folder / name)
+    dockerfile = context / "Dockerfile"
+    content = dockerfile.read_text()
+    original = (
+        "COPY alembic.ini ./\nCOPY migrations ./migrations\nCOPY src ./src\nCOPY scripts ./scripts"
+    )
+    require(content.count(original) == 1, "dockerfile_runtime_layout")
+    dockerfile.write_text(content.replace(original, "COPY .release-runtime/ ./", 1))
+
+
 def resolve(image: str, root: Path) -> str:
     # Resolve before build; the staged Dockerfile references immutable digests only.
     text = command(
@@ -248,6 +268,7 @@ def prepare(
         (context / "src/_build_info.py").write_text(
             "\n".join(k + " = " + repr(v) for k, v in metadata.items()) + "\n"
         )
+        runtime_context(context)
         dockerfile = context / "Dockerfile"
         content = dockerfile.read_text()
         require(content.startswith("# syntax=docker/dockerfile:1.7\n"), "dockerfile_frontend")

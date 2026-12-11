@@ -133,7 +133,12 @@ def main() -> int:
                 }
             )
             return 0
-        bundle = Bundle.open(store.root / "bundles" / run.plan.release[7:])
+        store.assert_recoverable(run)
+        require(ops.children_stopped(run), "child_alive")
+        staged = store.root / "bundles" / run.plan.release[7:]
+        require((staged / "manifest.json").is_file(), "artifact_stage_incomplete")
+        bundle = Bundle.open(staged)
+        require(bundle.manifest == run.manifest, "run_artifact")
         if request.operation == "recover":
             emit({"run": run.id, "observed": engine.recover(run, bundle)})
         elif isinstance(body, Resuming):

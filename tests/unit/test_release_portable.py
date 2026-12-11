@@ -339,3 +339,73 @@ def test_known_staged_bundle_is_re_attested_without_repeating_import(tmp_path, m
         adapter.stage(run, artifact)
     child.execute.assert_not_called()
     assert not proof_file.exists()
+
+
+def test_role_inventory_separates_sealed_oneoff_and_blocks_live_helper(tmp_path, monkeypatch):
+    from scripts.release_lib import native
+
+    artifact = bundle(tmp_path)
+    store = Store(tmp_path / "private")
+    stored = store.root / "bundles" / artifact.manifest.release[7:]
+    stored.parent.mkdir()
+    artifact.stage(stored)
+    adapter = Native(target(tmp_path), store)
+    normal = {
+        "Id": "a" * 64,
+        "Config": {
+            "Labels": {
+                "com.docker.compose.project": adapter.target.project,
+                "com.docker.compose.service": "bot",
+                "com.docker.compose.oneoff": "False",
+            }
+        },
+        "State": {"Running": True},
+    }
+    helper = {
+        "Id": "b" * 64,
+        "Image": artifact.manifest.runtime_identity.id,
+        "Config": {
+            "Labels": {
+                "com.docker.compose.project": adapter.target.project,
+                "com.docker.compose.service": "bot",
+                "com.docker.compose.oneoff": "True",
+                "ww.release.id": artifact.manifest.release,
+            }
+        },
+        "State": {"Running": False},
+    }
+    wire = create_autospec(
+        native.readonly,
+        side_effect=lambda argv, **kwargs: (
+            (normal["Id"] + "\n" + helper["Id"] + "\n").encode()
+            if argv[0:2] != ["docker", "inspect"]
+            else json.dumps([normal, helper]).encode()
+        ),
+    )
+    monkeypatch.setattr(native, "readonly", wire)
+    assert adapter.one("bot")["Id"] == normal["Id"]
+    helper["State"]["Running"] = True
+    with pytest.raises(ReleaseError, match="oneoff_writer_alive"):
+        adapter.one("bot")
+
+
+def test_runtime_staging_preserves_exact_source_bytes_and_paths(tmp_path):
+    from scripts.release_lib.build import runtime_context
+    from scripts.release_lib.bundle import tree
+
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "alembic.ini").write_bytes(b"[alembic]\r\n")
+    for name in ("src", "scripts", "migrations"):
+        (source / name / "nested").mkdir(parents=True)
+        (source / name / "nested/file.py").write_bytes((name + " exact\n").encode())
+    dockerfile = Path(__file__).resolve().parents[2] / "Dockerfile"
+    shutil.copyfile(dockerfile, source / "Dockerfile")
+    before = {
+        item.path: (item.sha256, item.size) for item in tree(source) if item.path != "Dockerfile"
+    }
+    runtime_context(source)
+    after = {item.path: (item.sha256, item.size) for item in tree(source / ".release-runtime")}
+    assert after == before
+    with pytest.raises(ReleaseError, match="runtime_context_exists"):
+        runtime_context(source)

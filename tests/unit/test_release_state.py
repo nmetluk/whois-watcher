@@ -300,3 +300,27 @@ def test_known_backup_child_must_stop_before_lock(tmp_path, monkeypatch):
     assert not (store.root / "lock").exists()
     assert store.current().active_run is None
     ops.execute.assert_not_called()
+
+
+def test_current_pointer_failure_preserves_run_and_immutable_manifest(tmp_path, monkeypatch):
+    original_identity = state.process_identity
+    artifact, store, plan, proof, snapshot, ops, source = controls(tmp_path, monkeypatch)
+    original_update = store.update_current
+    update = create_autospec(store.update_current, side_effect=OSError("synthetic pointer failure"))
+    monkeypatch.setattr(store, "update_current", update)
+    with pytest.raises(OSError, match="synthetic pointer failure"):
+        Engine(store, ops, source).begin(plan, proof, snapshot, artifact)
+    assert (store.root / "lock/owner.json").is_file()
+    run = store.read(snapshot.run)
+    assert run.state == "PREPARED" and run.manifest == artifact.manifest
+    ops.execute.assert_not_called()
+    monkeypatch.setattr(store, "update_current", original_update)
+    from scripts.release_lib import engine
+
+    # A later controller may have the same PID, but not the recorded start epoch.
+    identity = create_autospec(original_identity, return_value="boot:2")
+    monkeypatch.setattr(state, "process_identity", identity)
+    monkeypatch.setattr(engine, "process_identity", identity)
+    completed = Engine(store, ops, source).resume(run, artifact, "PREPARED")
+    assert completed.state == "ACTIVE" and store.current().active_run is None
+    assert not (store.root / "lock").exists()

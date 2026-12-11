@@ -121,12 +121,15 @@ class Engine:
             False,
             current.tainted,
             None,
+            bundle.manifest,
         )
         self._backup(run, bundle.manifest.payload.schema_head)
         require(self.ops.children_stopped(run), "child_alive")
+        require(not self.store.path(run.id).exists(), "run_already_used")
         self.store.acquire(run.id)
+        self.store.save(run)
         self.store.update_current(dataclasses.replace(current, active_run=run.id))
-        return self.store.save(run)
+        return run
 
     def renew(self, run: Run, receipt: Backup) -> Run:
         # Original recovery snapshot remains immutable, including after migration.
@@ -170,6 +173,16 @@ class Engine:
         # Readonly: classification never steals the lock or invokes an action.
         self.store.assert_recoverable(run)
         require(self.ops.children_stopped(run), "child_alive")
+        current = self.store.current()
+        require(current.active_run in (None, run.id), "current_run")
+        if current.active_run is None:
+            require(
+                run.state == "PREPARED"
+                and run.action is None
+                and current.release == run.plan.previous
+                and current.inventory == run.plan.inventory,
+                "current_run",
+            )
         if run.action is None:
             require(run.state not in ("HOLD", "ACTIVE", "ROLLED_BACK"), "manual_recovery_required")
             if run.state == "PREPARED":
@@ -232,6 +245,8 @@ class Engine:
             self.store.root / "lock/owner.json",
             {"run": run.id, "pid": os.getpid(), "start": identity},
         )
+        if self.store.current().active_run is None:
+            self.store.update_current(dataclasses.replace(self.store.current(), active_run=run.id))
         if run.action == "reset":
             self.store.update_current(dataclasses.replace(self.store.current(), tainted=False))
         run = self.store.advance(

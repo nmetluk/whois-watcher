@@ -11,6 +11,7 @@ from typing import Literal
 
 from scripts.release_lib.contracts import (
     Backup,
+    Manifest,
     Plan,
     Record,
     ReleaseError,
@@ -127,6 +128,7 @@ class Run(Record):
     reset_confirmed: bool
     reset_required: bool
     error: str | None
+    manifest: Manifest
 
     def validate(self) -> None:
         require(
@@ -140,6 +142,11 @@ class Run(Record):
             "renewal_binding",
         )
         require(self.original_backup.run == self.id, "run_backup_binding")
+        require(
+            self.manifest.release == self.plan.release
+            and self.manifest.runtime_identity == self.plan.runtime_identity,
+            "run_artifact",
+        )
 
 
 @dataclasses.dataclass(frozen=True)

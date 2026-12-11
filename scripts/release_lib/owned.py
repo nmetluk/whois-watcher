@@ -7,20 +7,23 @@ from __future__ import annotations
 
 import json
 import os
+import select
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import time
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 
 from scripts.release_lib.bundle import Bundle
-from scripts.release_lib.contracts import canonical, require
+from scripts.release_lib.contracts import ImageProof, canonical, require
 from scripts.release_lib.profile import Target
 from scripts.release_lib.runtime import attest
 from scripts.release_lib.sandbox_registry import Allocation, BaseImage, LoadedImage, reconcile, save
-from scripts.release_lib.state import Store
+from scripts.release_lib.state import Action, Run, Store
 from scripts.release_lib.transport import agent_hash
 
 
@@ -64,7 +67,7 @@ class OwnedSandbox:
         require(len(result.stdout) <= 16 * 1024**2, "sandbox_output_cap")
         return result.stdout
 
-    def load(self, bundle: Bundle):
+    def remember(self, bundle: Bundle) -> None:
         identity = bundle.manifest.runtime_identity.id
         existing = subprocess.run(
             ["docker", "image", "inspect", identity], capture_output=True, timeout=30
@@ -81,6 +84,9 @@ class OwnedSandbox:
             ),
         )
         self._save()
+
+    def load(self, bundle: Bundle) -> ImageProof:
+        self.remember(bundle)
         self.command(["docker", "load", "--input", str(bundle.root / "backend.oci.tar")], 600)
         return attest(
             bundle.oci,
@@ -344,6 +350,122 @@ class OwnedSandbox:
             )
         )
         return adapter
+
+    def _actor(self, action: Callable[[], None], timeout: int = 600) -> int:
+        # Only this newly allocated synthetic target: no shipping mutation timeout.
+        pid = os.fork()
+        if pid == 0:
+            try:
+                action()
+            except BaseException:
+                os._exit(74)
+            os._exit(0)
+        fd = os.pidfd_open(pid)
+        try:
+            until = time.monotonic() + timeout
+            while time.monotonic() < until:
+                observed, status = os.waitpid(pid, os.WNOHANG)
+                if observed:
+                    return os.waitstatus_to_exitcode(status)
+                time.sleep(0.1)
+            raise TimeoutError("synthetic_actor_deadline")
+        finally:
+            # pidfd binds this exact child; target services remain registry-owned.
+            if not select.select([fd], [], [], 0)[0]:
+                signal.pidfd_send_signal(fd, signal.SIGTERM)
+                until = time.monotonic() + 2
+                while time.monotonic() < until:
+                    observed, _ = os.waitpid(pid, os.WNOHANG)
+                    if observed:
+                        break
+                    time.sleep(0.05)
+                else:
+                    signal.pidfd_send_signal(fd, signal.SIGKILL)
+                    os.waitpid(pid, 0)
+            os.close(fd)
+
+    def cutover_after_lost_schema_ack(self, bundle: Bundle):
+        from scripts.release_lib.contracts import (
+            Deadlines,
+            ImageProof,
+            Plan,
+            RoleProof,
+            digest,
+            load_json,
+        )
+        from scripts.release_lib.engine import Engine
+        from scripts.release_lib.gates import SourceGate
+        from scripts.release_lib.native import Native
+        from scripts.release_lib.runtime import engine as observed_engine
+
+        require(
+            bundle.manifest.release != self.previous.manifest.release, "synthetic_distinct_pair"
+        )
+        require(
+            any(
+                item.source == self.previous.manifest.payload.source
+                and item.index == self.previous.manifest.payload.index
+                for item in bundle.manifest.payload.retained
+            ),
+            "synthetic_retained_pair",
+        )
+        adapter = Native(self.profile(), self.store())
+        adapter.preflight(bundle)
+        self.remember(bundle)  # Pending load identity is durable before effects.
+        run_id = uuid.uuid4().hex
+        self.run_ids.add(run_id)
+        self._save()
+        current = adapter.store.current()
+        # This is an owned rehearsal nonce, NOT an invented completed Verification.
+        plan = Plan(
+            1,
+            bundle.manifest.release,
+            self.project,
+            current.release,
+            adapter.database(),
+            adapter.inventory(),
+            digest(canonical({"owned_rehearsal": self.owner, "run": run_id})),
+            adapter.target.agent_source,
+            Deadlines(1800, 900, 600, 300, 90, 120),
+            bundle.manifest.runtime_identity,
+            observed_engine(),
+        )
+        snapshot = adapter.backup(plan, self.root / ("manual-" + run_id + ".dump"), run_id)
+
+        class LostAck(Native):
+            def execute(self, action: Action, run: Run, artifact: Bundle) -> None:
+                super().execute(action, run, artifact)
+                if action == "migrate":
+                    # Side effect known in daemon/SQL, controller did not mark it.
+                    os._exit(73)
+
+        def interrupted() -> None:
+            operations = LostAck(adapter.target, adapter.store)
+            controller = Engine(adapter.store, operations, SourceGate())
+            controller.drive(controller._begin(plan, snapshot, bundle), bundle)
+
+        require(self._actor(interrupted) == 73, "synthetic_schema_ack_fixture")
+        controller = Engine(adapter.store, adapter, SourceGate())
+        interrupted_run = adapter.store.read(run_id)
+        before = canonical(interrupted_run.data())
+        schema_child = adapter.store.runs / (run_id + "-schema.child.json")
+        child_before = schema_child.read_bytes()
+        require(
+            controller.recover(interrupted_run, bundle) == "SCHEMA_READY",
+            "synthetic_schema_recovery",
+        )
+        require(canonical(adapter.store.read(run_id).data()) == before, "recover_wrote_journal")
+        # Source authorization stays in public resume; only NEW OwnedSandbox uses
+        # shared private mechanics to avoid source-CI/artifact-CI self dependency.
+        completed = controller._resume(interrupted_run, bundle, "SCHEMA_READY")
+        require(
+            completed.state == "ACTIVE" and completed.original_backup == snapshot,
+            "synthetic_cutover",
+        )
+        require(schema_child.read_bytes() == child_before, "schema_operation_repeated")
+        image = ImageProof.read(load_json(adapter.store.runs / (run_id + "-image-proof.json")))
+        roles: tuple[RoleProof, ...] = adapter.role_proofs(bundle)
+        return completed, image, roles, adapter.metadata()
 
     def profile(self) -> Target:
         # Called only after owned Nginx public random loopback binding is created.

@@ -74,6 +74,7 @@ class Native:
         if not raw:
             return []
         values = json.loads(readonly(["docker", "inspect", *raw]))
+        roles = []
         for item in values:
             labels = item["Config"]["Labels"]
             require(
@@ -81,7 +82,25 @@ class Native:
                 and labels.get("com.docker.compose.service") == service,
                 "container_ownership",
             )
-        return values
+            oneoff = labels.get("com.docker.compose.oneoff")
+            require(oneoff in ("True", "False"), "compose_oneoff_label")
+            if oneoff == "True":
+                from scripts.release_lib.contracts import Manifest, hash_value, load_json
+
+                require(not item["State"]["Running"], "oneoff_writer_alive")
+                release = labels.get("ww.release.id")
+                require(isinstance(release, str), "unmanaged_oneoff")
+                hash_value(release)
+                manifest = Manifest.read(
+                    load_json(self.store.root / "bundles" / release[7:] / "manifest.json")
+                )
+                require(
+                    manifest.release == release and item["Image"] == manifest.runtime_identity.id,
+                    "oneoff_image",
+                )
+                continue
+            roles.append(item)
+        return roles
 
     def one(self, service: str) -> dict:
         values = self.containers(service)

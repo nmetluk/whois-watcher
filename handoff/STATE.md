@@ -9,6 +9,24 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
+## Q114-02 — job-local rootless CI tooling approved (2026-12-11)
+
+- [Proposal](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7609034134),
+  [отчёт/primary sources](../docs/sessions/2026-12-11_architect-q114-02-rootless-ci.md).
+  Actual readonly job149721304701/run48707164227: existing protected RootlessKit
+  3.3.0/hash9a7693, slirp/UID-map helpers present, daemon rootless+containerd,
+  Compose version fails125. Builder ещё не запускался; это не green native gate.
+- Одобрен CI-only BuildKit0.35.2 +missing Compose5.8.1 с exact SHA/bounds,
+  existing protected RootlessKit/slirp/normal process sandbox/private namespaces/
+  socket/remote driver. Existing Docker daemon/import/store/host policy прежние.
+  Q2 расширяет Q1 только build phase, не production/CLI auto install.
+- Child allowlist сохраняет nonsecret RUNNER_TRACKING_ID для orphan cleanup;
+  не GH/SSH secrets. PID/start/namespace ownership, explicit bounded cleanup/
+  mapped-UID state/cancel evidence обязательны. Не unconfined/privileged/no-process-
+  sandbox/host mutation/skip/fallback. Native OCI load/Compose positive control
+  должен реально пройти, capabilities field не proof. Все pins/guards в task;
+  task/branch/draft PR114 прежние, submit/acceptance пока нет.
+
 ## Q114-01 — ограниченная CI tooling адаптация (2026-12-11)
 
 - Actual native job149712145200/run48704508202 на510139e: missing docker buildx,

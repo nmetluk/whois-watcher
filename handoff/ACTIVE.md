@@ -26,11 +26,11 @@ exhaustion. Только свои synthetic PG/Redis/ARQ/Nginx/OCI, не product
 Telegram/WHOIS/DNS/SSL/SSH. Draft до implementation+code CI, затем ready/submit/
 status/final-SHA CI/review. Не self-merge/done/deploy/следующие задачи.
 
-Q114-01: missing Buildx на native CI подтверждён; разрешён только checksum-pinned
-v0.39.1 job-local plugin, existing endpoint/daemon/driver, private config/cleanup.
-Full scoped decision в task. OCI exporter для docker driver не подтверждён,
-native gate остаётся красным; не archive fallback/skip/привилегированный builder.
-Новый builder/tooling — точный Issue proposal до расширения.
+Q114-01/02: одобрены pinned job-local Buildx и rootless BuildKit remote через
+existing protected RootlessKit/slirp, missing Compose — exact job-local pin.
+Existing Docker daemon/store/provisioner/host settings не менять. Full scope/
+SHA/isolation/RUNNER_TRACKING_ID/cleanup/native-proof constraints в task.
+Native OCI gate остаётся нерешённым до настоящих tests; не fallback/skip/privileged.
 
 ## Очередь и границы
 

@@ -278,6 +278,13 @@ def builder(root: Path, env: dict[str, str]) -> Iterator[dict[str, str]]:
                 raise ValueError(
                     "rootless_cleanup_unconfirmed: " + (root / "builder.log").read_text()[-6000:]
                 )
+            with (root / "builder.log").open("rb") as diagnostic:
+                diagnostic.seek(max(0, diagnostic.seek(0, 2) - 65536))
+                print(
+                    "Owned builder diagnostic tail:",
+                    diagnostic.read(65536).decode(errors="replace"),
+                    flush=True,
+                )
             if removal_error is not None:
                 raise removal_error
             # Original protected prerequisite must not have changed.
@@ -335,9 +342,6 @@ def plugin() -> Iterator[dict[str, str]]:
             raise ValueError("ci_compose_changed")
         if "v0.39.1 " not in command(["docker", "buildx", "version"], env):
             raise ValueError("ci_buildx_version")
-        from ci_release_cleanup import historical_956_network
-
-        historical_956_network(env)
         with builder(root, env) as built:
             yield built
         if command(["docker", "info", "--format", "{{.ID}}"], env) != before:

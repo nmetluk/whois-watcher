@@ -27,9 +27,16 @@ def test_owned_oci_export_load_and_compose_identity(tmp_path):
     compose = tmp_path / "compose.json"
 
     def run(*args):
-        return subprocess.run(
-            list(args), cwd=tmp_path, check=True, capture_output=True, text=True, timeout=120
-        )
+        try:
+            return subprocess.run(
+                list(args), cwd=tmp_path, check=True, capture_output=True, text=True, timeout=120
+            )
+        except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
+            diagnostic = exc.stderr or b""
+            if isinstance(diagnostic, bytes):
+                diagnostic = diagnostic.decode(errors="replace")
+            print("Owned command diagnostic tail:", diagnostic[-65536:], flush=True)
+            raise
 
     (tmp_path / "token").write_text(owner)
     base = "python:3.12-slim-bookworm"
@@ -61,6 +68,7 @@ def test_owned_oci_export_load_and_compose_identity(tmp_path):
             "build",
             "--builder",
             builder_name,
+            "--progress=plain",
             "--provenance=false",
             "--platform=linux/amd64",
             "--output=type=oci,dest=image.tar",

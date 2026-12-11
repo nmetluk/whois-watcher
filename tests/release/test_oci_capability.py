@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 import uuid
 
@@ -41,12 +42,8 @@ def test_owned_oci_export_load_and_compose_identity(tmp_path):
     )
     try:
         run("docker", "buildx", "version")
-        builder = json.loads(
-            run(
-                "docker", "buildx", "inspect", "--builder", builder_name, "--format", "{{json .}}"
-            ).stdout
-        )
-        assert builder["Driver"] == "remote"
+        inspected = run("docker", "buildx", "inspect", "--builder", builder_name).stdout
+        assert re.search(r"^Driver:\s+remote$", inspected, re.MULTILINE)
         run(
             "docker",
             "buildx",

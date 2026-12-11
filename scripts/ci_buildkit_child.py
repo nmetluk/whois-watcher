@@ -11,6 +11,7 @@ import signal
 import subprocess
 import sys
 import time
+from contextlib import suppress
 from pathlib import Path
 
 
@@ -78,7 +79,8 @@ def main() -> int:
                 process.kill()
                 process.wait(timeout=5)
         # The verified private PID namespace scopes signals; PID1 and self are excluded.
-        os.kill(-1, signal.SIGTERM)
+        with suppress(ProcessLookupError):
+            os.kill(-1, signal.SIGTERM)
         until = time.monotonic() + 5
         while time.monotonic() < until:
             try:
@@ -87,7 +89,8 @@ def main() -> int:
                 break
             if child == 0:
                 time.sleep(0.05)
-        os.kill(-1, signal.SIGKILL)
+        with suppress(ProcessLookupError):
+            os.kill(-1, signal.SIGKILL)
         until = time.monotonic() + 5
         while True:
             try:

@@ -476,6 +476,69 @@ Full native OCI/Compose/Nginx/schema/047/048/recovery/rollback/code/final CI и 
 остаются. Никаких ресурсов/tools/health-key TTL/interval/cron/queue/auth/rate/schema/
 publicAPI/runner/daemon/production изменений. [Отчёт](../../docs/sessions/2026-12-11_architect-q114-06-private-probe.md).
 
+### Q114-07 — approved localized lazy chart import (2026-12-11)
+
+[Question](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7624104642),
+[published proposal](https://github.com/nmetluk/whois-watcher/blob/db6a20c8084257a73374e6e5f692def523cac9ae/docs/sessions/2026-12-11_task-0114-cold-chart-import-question.md).
+Одобрено узкое расширение product touch list на src/services/charts.py и
+релевантные chart/ARQ/native controls. Actual d362f3e/native150035762607 остаётся
+failed readiness_timeout; источник eager import подтверждён, его sole causality
+или успех lazy variant пока НЕ доказаны.
+
+1. Перенести Matplotlib/Agg/pyplot/DateFormatter imports/initialization внутрь
+   существующей `_render` closure, выполняемой одним прежним asyncio.to_thread.
+   Agg до pyplot/создания figure; normal render и existing fallback в ТОМ ЖЕ
+   worker thread, без fallback/import/PNG work на async event loop. Никакого
+   нового executor/pool/параллелизма/background warmup/healthy cache.
+2. Сохранить публичные render_daily_charts signature/async return bytes, keys/
+   padding/dates/days/2x2 layout/text/fonts/DPI/PNG, normal/fallback/no-op/error
+   и daily_graph_report send/caption semantics. Не менять chart SQL/collector,
+   cron/function/job names/registration/60s job timeout/retries/delivery/admin
+   eligibility. Допустимы только механические import/test/caller adjustments;
+   general chart redesign/другие cold imports/legacy Any-SQL cleanup вне scope.
+   Narrow cleanup только собственных уже созданных figures при перестановке
+   try/finally допустим; не plt.close(all)/смена global rendering policy.
+3. No new cache env/MPLCONFIGDIR/font assets/prebuilt cache/dependencies/locks/
+   settings/schema/resources/runner/daemon/readiness/health interval изменения.
+   Permission warning/temporary cache на первом настоящем render может остаться;
+   нельзя считать это cache fix. Matplotlib не объявлять thread-safe: сохраняется
+   прежняя модель calls, не добавлять parallel render или новый shared pyplot use.
+   Cancellation to_thread не доказывает остановку thread; не добавлять shield/
+   swallow CancelledError/late send/retry для прохождения gate.
+4. Meaningful fresh-process controls через НАСТОЯЩИЕ WorkerSettings/functions/
+   cron и no-channel/no-bot paths: никакого Matplotlib import до eligible render,
+   не вырезать daily_graph_report из регистрации и не заменять charts stub.
+   Смена старого eager import должна давать targeted red, unrelated settings/
+   fixture mismatch не доказательство. Отдельно fresh first-use import + Agg и
+   normal/fallback выполняются в worker thread; API/все4series/empty/partial/
+   padding/days/error/fallback/cancel/task send/no-op проверяются с spec/autospec.
+   Реальный PNG декодируется; обычный success не подменять placeholder fallback.
+5. **Первый eligible synthetic daily_graph_report** через реальный существующий
+   ARQ callable/worker под ПРЕЖНИМ60s job timeout,0.25CPU/384MiB и прочими caps.
+   Включить cold import/backend/font initialization/collection/render/controlled
+   send в этот actual job budget. Fresh process без Matplotlib preload/warmup;
+   не использовать cache, подготовленный другим тестом, как cold proof. Сохранять
+   тот же profile/env/filesystem policy, не production data/Telegram network.
+   Допускается только bounded own synthetic existing-job execution с controlled
+   Bot transport и synthetic admin eligibility; это не новый shipping job/cron.
+   Проверять actual non-placeholder PNG + ожидаемую controlled send_photo, а не
+   только ARQ success/return None: daily_graph_report ловит Exception и может
+   вернуть None без отправки. Отдельные no-op/fallback/error cases сохраняются.
+   Зафиксировать measured wall time/outcome/caps; не расширять job timeout/CPU/
+   memory/cache env при failure, сначала точный вопрос с evidence.
+6. После source/components — genuine revised-source A/B bundle pair и полный
+   native OCI/Compose/Nginx/schema/047/048/recovery/rollback/code/final CI/review.
+   Обе версии содержат revised probe И lazy charts, без product source mount в
+   старый image/opt-out/mocks charts ради readiness. Existing synthetic transport
+   doubles допустимы только на boundary, не замена renderer/ARQ/lifecycle.
+   Startup green/локальный PNG/import-only не закрывают полный release gate.
+
+Все Q1–Q6/40-35min/per-operation bounds/120s+20s+3full/health predicates и прежние
+protected guards сохраняются. Same claim/branch/draft PR114; не новый claim/PR,
+не submit до полного code CI, не accepted implementation/merge/done/deploy или
+следующая задача. Рутинные механические fixes внутри этих границ не требуют
+повторного scope gate. [Архитекторский отчёт](../../docs/sessions/2026-12-11_architect-q114-07-lazy-charts.md).
+
 ### Проверки и передача
 
 Выполнить design§8 с positive controls/точными причинами отказа: source export/

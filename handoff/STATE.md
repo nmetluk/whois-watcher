@@ -9,6 +9,25 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
+## Q114-07 — localized lazy chart import approved (2026-12-11)
+
+- [Question](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7624104642),
+  source d362f3e/native150035762607: readiness_timeout1failed/4passed1186.55s,
+  no first marker/positive/renewal frame.14certified starting +1charged timeout
+  per role в final locals; earlyQ5/build/readback/baseline migrations прошли.
+- Actual0.25CPU/384MiB:25.10/24.97% CPU,174.7/169MiB, recorded throttling и
+  OOM/OOM-kill0. Cgroup включает probes; Matplotlib cache fallback в logs, но
+  нет isolated attribution/stack/доказательства единственной причины.
+- Approved product touch charts.py: lazy Matplotlib/Agg/pyplot/DateFormatter
+  в existing render worker thread, fallback там же. Сохранить API/PNG/data/
+  layout/call model/cron/job60s/caps/dependencies/cache policy. Fresh real cold
+  first eligible existing ARQ chart+actual non-placeholder PNG/controlled send
+  обязан уложиться60s при0.25CPU/384MiB; swallowed error/None не success.
+- [Архитекторский отчёт](../docs/sessions/2026-12-11_architect-q114-07-lazy-charts.md).
+  Scope approval, не implementation/native acceptance. Same claimed/draft PR114;
+  source/components/genuine revised pair/full native/code/final CI/review ещё
+  нужны. No production/next task; Q1–Q6 и остальные protected guards сохраняются.
+
 ## Q114-06 — private probe IPC/budget semantics approved (2026-12-11)
 
 - [Question](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7620508696),

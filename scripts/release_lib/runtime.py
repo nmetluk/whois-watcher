@@ -7,6 +7,7 @@ import os
 import selectors
 import subprocess
 import time
+from collections.abc import Callable
 from typing import BinaryIO
 
 from scripts.release_lib.archive import CAP, scan
@@ -24,7 +25,13 @@ from scripts.release_lib.contracts import (
 class ProcessStream:
     """Drain both pipes under an absolute deadline, even with no stdout at all."""
 
-    def __init__(self, args: list[str], timeout: float, stderr_cap: int = 65536) -> None:
+    def __init__(
+        self,
+        args: list[str],
+        timeout: float,
+        stderr_cap: int = 65536,
+        stderr_observer: Callable[[bytes], None] | None = None,
+    ) -> None:
         require(timeout > 0, "readback_deadline")
         self.deadline = time.monotonic() + timeout
         self.process = subprocess.Popen(
@@ -39,6 +46,7 @@ class ProcessStream:
             os.set_blocking(pipe.fileno(), False)
             self.selector.register(pipe, selectors.EVENT_READ)
         self.stderr_cap, self.stderr_size = stderr_cap, 0
+        self.stderr_observer = stderr_observer
         self.output_eof = False
 
     def read(self, size: int) -> bytes:
@@ -64,6 +72,8 @@ class ProcessStream:
                 if pipe is self.error:
                     self.stderr_size += len(chunk)
                     require(self.stderr_size <= self.stderr_cap, "readback_stderr_cap")
+                    if self.stderr_observer is not None:
+                        self.stderr_observer(chunk)
                 else:
                     result = chunk
             if result is not None:
@@ -84,6 +94,8 @@ class ProcessStream:
                 else:
                     self.stderr_size += len(data)
                     require(self.stderr_size <= self.stderr_cap, "readback_stderr_cap")
+                    if self.stderr_observer is not None:
+                        self.stderr_observer(data)
         remaining = self.deadline - time.monotonic()
         require(remaining > 0 and self.process.wait(timeout=remaining) == 0, "readback_exit")
 

@@ -36,6 +36,39 @@ BASES = ("python:3.12-slim-bookworm", "ghcr.io/astral-sh/uv:0.11.14", "docker/do
 
 
 def command(args: list[str], cwd: Path, timeout: int = 1800) -> str:
+    log = os.getenv("WW_RELEASE_BUILD_LOG")
+    if log:
+        name = Path(args[0]).name
+        if args[:3] == ["docker", "buildx", "build"]:
+            phase = "docker-build"
+        elif name in ("git", "node", "npm", "uv", "docker"):
+            phase = name
+        else:
+            phase = "tool"
+        print("Owned prepare phase:", phase, flush=True, file=sys.stderr)
+    if log and args[:3] == ["docker", "buildx", "build"]:
+        from scripts.release_lib.runtime import ProcessStream
+
+        total = 0
+        with Path(log).open("wb") as output:
+
+            def record(chunk: bytes) -> None:
+                nonlocal total
+                total += len(chunk)
+                require(total <= 16 * 1024**2, "build_log_cap")
+                output.write(chunk)
+                output.flush()
+
+            # The context path is explicit, never a shell/cwd-dependent source.
+            require(args[-1] == ".", "build_context")
+            args = [*args[:-1], str(cwd)]
+            with ProcessStream(
+                args, timeout, stderr_cap=16 * 1024**2, stderr_observer=record
+            ) as process:
+                while chunk := process.read(4096):
+                    record(chunk)
+                process.finish()
+        return ""
     return subprocess.run(
         args, cwd=cwd, check=True, capture_output=True, text=True, timeout=timeout
     ).stdout.strip()
@@ -228,6 +261,7 @@ def prepare(
                 "docker",
                 "buildx",
                 "build",
+                "--progress=plain",
                 "--builder",
                 builder,
                 "--platform",

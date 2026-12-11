@@ -34,7 +34,6 @@ from scripts.release_lib.state import (
     Store,
     atomic,
     process_identity,
-    sync_directory,
 )
 from scripts.release_lib.state import (
     gate as set_gate,
@@ -268,14 +267,17 @@ class Native:
         root = self.store.root / "bundles" / bundle.manifest.release[7:]
         require(not root.parent.is_symlink(), "unsafe_state")
         root.parent.mkdir(mode=0o700, exist_ok=True)
-        require(not root.exists(), "stage_exists")
-        bundle.stage(root)
-        runner = Runner(self.store, run.id)
-        runner.execute(
-            ["docker", "load", "--input", str(root / "backend.oci.tar")],
-            "load",
-            run.plan.deadlines.transfer,
-        )
+        if root.exists():
+            require(Bundle.open(root).manifest == bundle.manifest, "stage_manifest")
+            # Known bytes are independently re-attested below. A failed/missing
+            # daemon proof does NOT select a second import as an exception fallback.
+        else:
+            bundle.stage(root)
+            Runner(self.store, run.id).execute(
+                ["docker", "load", "--input", str(root / "backend.oci.tar")],
+                "load",
+                run.plan.deadlines.transfer,
+            )
         proof = attest(
             bundle.oci,
             bundle.manifest.payload.source,
@@ -304,43 +306,14 @@ class Native:
         atomic(self.store.runs / (run.id + "-data.json"), data)
 
     def _assets(self, bundle: Bundle, activate: bool) -> None:
-        root = Path(self.target.static)
-        require(root.is_dir() and not root.is_symlink(), "static_root")
-        for item in bundle.manifest.payload.files:
-            if item.path == "index.html":
-                continue
-            source, target = bundle.root / "frontend" / item.path, root / item.path
-            require(not target.is_symlink(), "static_symlink")
-            require(
-                all(not p.is_symlink() for p in target.parents if p.is_relative_to(root)),
-                "static_symlink",
-            )
-            target.parent.mkdir(parents=True, exist_ok=True)
-            if target.exists():
-                require(file_hash(target) == item.sha256, "static_collision")
-            else:
-                temp = target.parent / ("." + target.name + ".release")
-                with temp.open("xb") as out, source.open("rb") as inp:
-                    shutil.copyfileobj(inp, out)
-                    out.flush()
-                    os.fsync(out.fileno())
-                temp.chmod(0o644)
-                os.replace(temp, target)
-                sync_directory(target.parent)
-        if activate:
-            html = (bundle.root / "frontend/index.html").read_bytes()
-            temp = root / ".index.release"
-            with temp.open("xb") as out:
-                out.write(html)
-                out.flush()
-                os.fsync(out.fileno())
-            temp.chmod(0o644)
-            os.replace(temp, root / "index.html")
-            fd = os.open(root, os.O_RDONLY)
-            try:
-                os.fsync(fd)
-            finally:
-                os.close(fd)
+        from scripts.release_lib.assets import publish
+
+        publish(
+            bundle.root / "frontend",
+            Path(self.target.static),
+            bundle.manifest.payload.files,
+            activate,
+        )
 
     def execute(self, action: Action, run: Run, bundle: Bundle) -> None:
         require(observed_engine() == run.plan.engine, "unverified_engine")
@@ -668,6 +641,16 @@ class Native:
                     and json.loads(path.read_bytes())["cleared"] is True
                     and self.freshness_cleared()
                 )
+            )
+        if action == "smoke":
+            from scripts.release_lib.assets import AssetProof
+            from scripts.release_lib.contracts import load_json
+
+            proof = self.store.runs / (run.id + "-assets.json")
+            if not proof.is_file():
+                return False
+            AssetProof.read(load_json(proof)).matches(
+                bundle.manifest, (bundle.root / "frontend/index.html").read_bytes()
             )
         if action in ("workers", "bot", "smoke"):
             self._readiness(

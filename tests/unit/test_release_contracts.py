@@ -122,7 +122,7 @@ def test_sealed_bytes(tmp_path, file):
 def test_inventory_symlink_case_and_size_are_not_ignored(tmp_path):
     good = bundle(tmp_path)
     (good.root / "frontend/assets/extra.js").write_text("extra")
-    with pytest.raises(ReleaseError, match="frontend_binding"):
+    with pytest.raises(ReleaseError, match="bundle_members"):
         Bundle.open(good.root)
     (good.root / "frontend/assets/extra.js").unlink()
     (good.root / "frontend/assets/link.js").symlink_to("app.js")
@@ -154,3 +154,16 @@ def test_verified_receipt_binds_actual_roles_and_schema_with_valid_control(tmp_p
         code = "verification_schema"
     with pytest.raises(ReleaseError, match=code):
         Verification.read(observed).matches(artifact.manifest, artifact.manifest.payload.source)
+
+
+@pytest.mark.parametrize("member", ["payload.json", "provenance/build.json"])
+def test_bundle_small_metadata_cap_with_valid_public_reader_control(tmp_path, monkeypatch, member):
+    from scripts.release_lib import bundle as reader
+    from tests.release_helpers import bundle
+
+    artifact = bundle(tmp_path)
+    monkeypatch.setattr(reader, "BUNDLE_JSON_CAP", 4096)
+    assert reader.Bundle.open(artifact.root).manifest == artifact.manifest
+    (artifact.root / member).write_bytes(b"x" * 4097)
+    with pytest.raises(ReleaseError, match="bundle_json_cap"):
+        reader.Bundle.open(artifact.root)

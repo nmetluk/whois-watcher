@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import time
 import urllib.request
 import uuid
@@ -41,6 +42,27 @@ COMPOSE = (
     64,
 )
 KIT_HASH = "9a7693963bf3f3e8b77a6077ede843f7b6d77a5cad2d6cf35da116731d440aeb"
+
+
+@contextmanager
+def work_budget(seconds: float = 15 * 60):
+    # Finish controlled cleanup before the unchanged20min runner hard deadline.
+    def expired(signum: int, frame: object) -> None:
+        raise TimeoutError("ci_work_deadline")
+
+    main_thread = threading.main_thread().ident
+    if main_thread is None:
+        raise ValueError("ci_main_thread")
+    previous = signal.signal(signal.SIGUSR1, expired)
+    timer = threading.Timer(seconds, lambda: signal.pthread_kill(main_thread, signal.SIGUSR1))
+    timer.daemon = True
+    timer.start()
+    try:
+        yield timer
+    finally:
+        timer.cancel()
+        timer.join(timeout=1)
+        signal.signal(signal.SIGUSR1, previous)
 
 
 def command(args: list[str], env: dict[str, str]) -> str:
@@ -219,7 +241,12 @@ def builder(root: Path, env: dict[str, str]) -> Iterator[dict[str, str]]:
     ]
     with (root / "builder.log").open("w") as log:
         process = subprocess.Popen(
-            argv, env=child_env, stdin=subprocess.DEVNULL, stdout=log, stderr=log
+            argv,
+            env=child_env,
+            stdin=subprocess.DEVNULL,
+            stdout=log,
+            stderr=log,
+            start_new_session=True,
         )
         fd = os.pidfd_open(process.pid)
         registered = False
@@ -344,6 +371,10 @@ def plugin() -> Iterator[dict[str, str]]:
         command(["docker", "info", "--format", "{{json .ClientInfo.Plugins}}"], original)
     )
     compose = next((p.get("Path") for p in plugins if p.get("Name") == "compose"), None)
+    if original.get("RUNNER_TEMP"):
+        from ci_release_diagnostics import inspect
+
+        inspect(Path(original["RUNNER_TEMP"]))
     with tempfile.TemporaryDirectory(
         prefix="ww-release-", dir=original.get("RUNNER_TEMP")
     ) as temporary:
@@ -374,6 +405,7 @@ def plugin() -> Iterator[dict[str, str]]:
         targets.mkdir(mode=0o700)
         env["WW_RELEASE_TARGET_ROOT"] = str(targets)
         env["WW_RELEASE_TEST_ROOT"] = str(root / "pytest")
+        env["WW_RELEASE_BUILD_LOG"] = str(root / "build-progress.log")
         with builder(root, env) as built:
             yield built
         if command(["docker", "info", "--format", "{{.ID}}"], env) != before:
@@ -385,7 +417,7 @@ def main() -> int:
         raise KeyboardInterrupt
 
     signal.signal(signal.SIGTERM, interrupted)
-    with plugin() as env:
+    with work_budget() as budget, plugin() as env:
         process = subprocess.Popen(
             [
                 sys.executable,
@@ -398,6 +430,7 @@ def main() -> int:
                 env["WW_RELEASE_TEST_ROOT"],
             ],
             env=env,
+            start_new_session=True,
         )
         fd = os.pidfd_open(process.pid)
         tracked = []
@@ -416,6 +449,16 @@ def main() -> int:
                 process.wait(timeout=5)
             raise
         finally:
+            budget.cancel()
+            log = Path(env["WW_RELEASE_BUILD_LOG"])
+            if log.is_file():
+                with log.open("rb") as diagnostic:
+                    diagnostic.seek(max(0, diagnostic.seek(0, 2) - 65536))
+                    print(
+                        "Owned build diagnostic tail:",
+                        diagnostic.read(65536).decode(errors="replace"),
+                        flush=True,
+                    )
             os.close(fd)
             from ci_release_cleanup import tiny
             from ci_release_ownership import close, stop

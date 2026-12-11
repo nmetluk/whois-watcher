@@ -129,3 +129,47 @@ def test_historical_cleanup_requires_the_one_known_job_metadata_window():
         assert (
             historical_candidate({**valid, "labels": {**valid["labels"], field: "foreign"}}) is None
         )
+
+
+def test_controlled_work_deadline_is_independent_of_download_timer():
+    import signal
+    import time
+
+    previous = signal.getsignal(signal.SIGUSR1)
+    with pytest.raises(TimeoutError, match="ci_work_deadline"), ci_release.work_budget(0.03):
+        assert signal.getitimer(signal.ITIMER_REAL)[0] == 0
+        time.sleep(2)
+    assert signal.getsignal(signal.SIGUSR1) == previous
+    with ci_release.work_budget(0.03) as budget:
+        budget.cancel()
+        time.sleep(0.05)
+    assert signal.getsignal(signal.SIGUSR1) == previous
+
+
+def test_historical_inventory_requires_source_and_window_and_never_mutates(tmp_path, capsys):
+    import json
+    import os
+
+    from scripts import ci_release_diagnostics as audit
+
+    root = tmp_path / "ww-release-abcdefgh"
+    root.mkdir()
+    metadata = root / "namespace.json"
+    metadata.write_text(json.dumps({"kit_hash": audit.KIT_HASH, "nonce": "a" * 32}))
+    os.utime(metadata, (audit.START + 1, audit.START + 1))
+    source = root / "pytest/test_owned_real_image0/ww-build-owned/source/src/_build_info.py"
+    source.parent.mkdir(parents=True)
+    source.write_text("GIT_COMMIT = '" + audit.SOURCE + "'\n")
+    sentinel = root / "keep-untouched"
+    sentinel.write_bytes(b"owned private fixture")
+    audit.inspect(tmp_path)
+    assert '"deleted": false' in capsys.readouterr().out
+    assert sentinel.read_bytes() == b"owned private fixture" and source.exists()
+    source.write_text("GIT_COMMIT = '" + "f" * 40 + "'\n")
+    audit.inspect(tmp_path)
+    assert "matched roots: 0" in capsys.readouterr().out
+    source.write_text("GIT_COMMIT = '" + audit.SOURCE + "'\n")
+    os.utime(metadata, (audit.END + 1, audit.END + 1))
+    audit.inspect(tmp_path)
+    assert "matched roots: 0" in capsys.readouterr().out
+    assert sentinel.exists()

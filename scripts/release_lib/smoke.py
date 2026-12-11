@@ -8,11 +8,11 @@ import signal
 import socket
 import threading
 from contextlib import contextmanager
-from html.parser import HTMLParser
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
+from scripts.release_lib.assets import AssetProof, ServedAsset, mime_types, paths
 from scripts.release_lib.bundle import Bundle, file_hash
 from scripts.release_lib.contracts import ReleaseError, digest, require
 from scripts.release_lib.profile import Target
@@ -41,17 +41,6 @@ def request_deadline(seconds: float):
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
-
-
-class References(HTMLParser):
-    def __init__(self) -> None:
-        super().__init__()
-        self.paths: list[str] = []
-
-    def handle_starttag(self, tag, attrs):
-        for key, value in attrs:
-            if key in ("href", "src") and value and value.startswith("/app/assets/"):
-                self.paths.append(value.removeprefix("/app/"))
 
 
 class Smoke:
@@ -132,26 +121,22 @@ class Smoke:
             == self.bundle.manifest.payload.index,
             "index_pair",
         )
-        refs = References()
-        refs.feed(index.decode("utf-8"))
-        paths = list(dict.fromkeys(refs.paths))
-        font = next((f.path for f in self.bundle.manifest.payload.files if f.mime == "font"), None)
-        if font is not None and font not in paths:
-            paths.append(font)
-        require(0 < len(paths) <= 3, "smoke_asset_budget")
+        selected = paths(index, self.bundle.manifest.payload.files)
+        observations = []
         files = {f.path: f for f in self.bundle.manifest.payload.files}
-        for path in paths:
+        for path in selected:
             require(path in files, "asset_reference")
             file = files[path]
             status, headers, data = self.request(self.target.private_url, "/app/" + path)
             require(status == 200 and digest(data) == file.sha256, "asset_bytes")
             content = headers.get("content-type", "").split(";", 1)[0]
-            expected = {
-                "javascript": ("application/javascript", "text/javascript"),
-                "css": ("text/css",),
-                "font": ("font/woff2", "font/woff", "font/ttf", "application/font-woff"),
-            }
-            require(content in expected.get(file.mime, ()), "asset_mime")
+            require(content in mime_types(file.mime), "asset_mime")
+            observations.append(ServedAsset(path, digest(data), len(data), content))
+        proof = AssetProof(
+            1, self.bundle.manifest.release, self.bundle.manifest.payload.index, tuple(observations)
+        )
+        proof.matches(self.bundle.manifest, index)
+        atomic(self.store.runs / (self.run + "-assets.json"), proof.data())
 
     def opened(self) -> None:
         status, headers, data = self.request(self.target.public_url, "/app/")

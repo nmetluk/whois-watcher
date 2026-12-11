@@ -24,6 +24,8 @@ from scripts.release_lib.contracts import (
     unique,
 )
 
+BUNDLE_JSON_CAP = MAX_JSON
+
 
 def stream_hash(source: BinaryIO) -> str:
     value = hashlib.sha256()
@@ -47,11 +49,26 @@ def file_hash(path: Path) -> str:
     return value
 
 
+def small_file(path: Path) -> bytes:
+    require(
+        path.is_file() and not path.is_symlink() and path.stat().st_size <= BUNDLE_JSON_CAP,
+        "bundle_json_cap",
+    )
+    with path.open("rb") as source:
+        value = source.read(BUNDLE_JSON_CAP + 1)
+    require(len(value) <= BUNDLE_JSON_CAP, "bundle_json_cap")
+    return value
+
+
 def tree(root: Path) -> tuple[File, ...]:
     files = []
-    for path in sorted(root.rglob("*")):
-        require(not path.is_symlink(), "unsafe_file")
+    total = 0
+    for count, path in enumerate(root.rglob("*"), 1):
+        require(count <= 16384, "static_cap")
+        require(not path.is_symlink() and (path.is_dir() or path.is_file()), "unsafe_file")
         if path.is_file():
+            total += path.stat().st_size
+            require(len(files) < 8192 and total <= 1024**3, "static_cap")
             name = relative(path.relative_to(root).as_posix())
             suffix = path.suffix.lower()
             mime = {
@@ -73,7 +90,7 @@ def tree(root: Path) -> tuple[File, ...]:
                 )
             )
     require(len(files) <= 8192 and sum(f.size for f in files) <= 1024**3, "static_cap")
-    return tuple(files)
+    return tuple(sorted(files, key=lambda value: value.path))
 
 
 def schema_history(root: Path) -> dict[str, str]:
@@ -349,19 +366,30 @@ class Bundle:
 
         require(not root.is_symlink(), "unsafe_bundle")
         manifest = Manifest.read(load_json(root / "manifest.json"))
+        expected = {"manifest.json", "payload.json", "backend.oci.tar", "provenance/build.json"}
+        expected |= {"frontend/" + f.path for f in manifest.payload.files}
+        actual, cases = set(), set()
+        for count, file in enumerate(root.rglob("*"), 1):
+            require(count <= 16384, "bundle_member_cap")
+            require(not file.is_symlink() and (file.is_dir() or file.is_file()), "unsafe_bundle")
+            name = relative(file.relative_to(root).as_posix())
+            require(name.casefold() not in cases, "bundle_case_collision")
+            cases.add(name.casefold())
+            if file.is_file():
+                actual.add(name)
+        require(actual == expected, "bundle_members")
         require(
-            (root / "payload.json").read_bytes() == canonical(manifest.payload.data()),
+            small_file(root / "payload.json") == canonical(manifest.payload.data()),
             "payload_bytes",
         )
         require(
-            file_hash(root / "backend.oci.tar") == manifest.archive
-            and (root / "backend.oci.tar").stat().st_size == manifest.archive_size,
+            (root / "backend.oci.tar").stat().st_size == manifest.archive_size
+            and file_hash(root / "backend.oci.tar") == manifest.archive,
             "archive_binding",
         )
-        require(
-            file_hash(root / "provenance/build.json") == manifest.provenance, "provenance_binding"
-        )
-        provenance = _object((root / "provenance/build.json").read_bytes())
+        provenance_bytes = small_file(root / "provenance/build.json")
+        require(digest(provenance_bytes) == manifest.provenance, "provenance_binding")
+        provenance = _object(provenance_bytes)
         require(
             canonical(provenance)
             == canonical(
@@ -374,14 +402,6 @@ class Bundle:
             "provenance_fields",
         )
         require(tree(root / "frontend") == manifest.payload.files, "frontend_binding")
-        expected = {"manifest.json", "payload.json", "backend.oci.tar", "provenance/build.json"}
-        expected |= {"frontend/" + f.path for f in manifest.payload.files}
-        actual = set()
-        for file in root.rglob("*"):
-            require(not file.is_symlink(), "unsafe_bundle")
-            if file.is_file():
-                actual.add(file.relative_to(root).as_posix())
-        require(actual == expected, "bundle_members")
         oci = inspect_oci(
             root / "backend.oci.tar",
             manifest.toolchain.platform,

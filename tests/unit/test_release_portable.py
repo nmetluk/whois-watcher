@@ -255,3 +255,87 @@ def test_native_compose_refuses_changed_override_before_any_child(tmp_path):
     path.symlink_to(tmp_path / "outside")
     with pytest.raises(ReleaseError, match="compose_override_changed"):
         adapter.compose(artifact)
+
+
+def test_readonly_smoke_recovery_needs_completed_asset_observation(tmp_path, monkeypatch):
+    from scripts.release_lib import native
+    from scripts.release_lib.engine import Engine
+    from tests.unit.test_release_state import controls
+
+    artifact, store, plan, evidence, snapshot, ops, source = controls(tmp_path, monkeypatch)
+    run = Engine(store, ops, source).begin(plan, evidence, snapshot, artifact)
+    run = store.advance(run, "ENTRY_ACTIVE", action="smoke")
+    adapter = Native(target(tmp_path), store)
+    monkeypatch.setattr(
+        native, "observed_engine", create_autospec(native.observed_engine, return_value=plan.engine)
+    )
+    monkeypatch.setattr(
+        adapter, "data_unchanged", create_autospec(adapter.data_unchanged, return_value=True)
+    )
+    monkeypatch.setattr(adapter, "_readiness", create_autospec(adapter._readiness, return_value=()))
+    # Journal says intended smoke; healthy roles alone cannot prove it completed.
+    assert adapter.confirmed("smoke", run, artifact) is False
+
+    from scripts.release_lib.smoke import Smoke
+    from tests.unit.test_release_smoke import endpoint
+
+    shutil.copytree(artifact.root / "frontend", adapter.target.static)
+    with endpoint(artifact) as (url, mode, seen):
+        mode["closed"] = False
+        smoke = Smoke(replace(adapter.target, private_url=url), artifact, store, run.id)
+        smoke.assets()
+        assert adapter.confirmed("smoke", run, artifact) is True
+        assert len(seen) == 1  # Readonly recovery did not replay the HTTP request.
+        proof = store.runs / (run.id + "-assets.json")
+        observed = json.loads(proof.read_bytes())
+        observed["assets"][0]["sha256"] = digest(b"wrong served bytes")
+        proof.write_text(json.dumps(observed))
+        with pytest.raises(ReleaseError, match="asset_observation_bytes"):
+            adapter.confirmed("smoke", run, artifact)
+
+
+def test_known_staged_bundle_is_re_attested_without_repeating_import(tmp_path, monkeypatch):
+    from scripts.release_lib import compose, native
+    from scripts.release_lib.engine import Engine
+    from scripts.release_lib.runner import Runner
+    from tests.unit.test_release_state import controls
+
+    artifact, store, plan, evidence, snapshot, ops, source = controls(tmp_path, monkeypatch)
+    run = Engine(store, ops, source).begin(plan, evidence, snapshot, artifact)
+    staged = store.root / "bundles" / artifact.manifest.release[7:]
+    staged.parent.mkdir()
+    artifact.stage(staged)
+    profile = target(tmp_path)
+    Path(profile.static).mkdir()
+    adapter = Native(profile, store)
+    child = create_autospec(Runner, instance=True)
+    monkeypatch.setattr(native, "Runner", create_autospec(Runner, return_value=child))
+    attestation = create_autospec(native.attest, return_value=evidence.image_proof)
+    monkeypatch.setattr(native, "attest", attestation)
+    monkeypatch.setattr(
+        native, "observed_engine", create_autospec(native.observed_engine, return_value=plan.engine)
+    )
+    monkeypatch.setattr(
+        adapter, "database", create_autospec(adapter.database, return_value=plan.database)
+    )
+    monkeypatch.setattr(
+        adapter,
+        "one",
+        create_autospec(adapter.one, side_effect=lambda role: {"Id": role + "-owned"}),
+    )
+    monkeypatch.setattr(
+        compose,
+        "validate",
+        create_autospec(compose.validate, return_value=compose.override(artifact, staged)),
+    )
+    adapter.stage(run, artifact)
+    child.execute.assert_not_called()
+    attestation.assert_called_once()
+    proof_file = store.runs / (run.id + "-image-proof.json")
+    assert proof_file.is_file()
+    proof_file.unlink()  # crash after staged bytes, before a fresh proof receipt
+    attestation.side_effect = ReleaseError("readback_exit")
+    with pytest.raises(ReleaseError, match="readback_exit"):
+        adapter.stage(run, artifact)
+    child.execute.assert_not_called()
+    assert not proof_file.exists()

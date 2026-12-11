@@ -241,6 +241,48 @@ class ProbeSnapshot(Record):
 
 
 @dataclasses.dataclass(frozen=True)
+class ChartProof(Record):
+    """Owned synthetic first-use oracle; not a shipping delivery receipt."""
+
+    version: Literal[1]
+    job: str
+    queue: Literal["arq:queue"]
+    cold: bool
+    timeout_ms: int
+    elapsed_ms: int
+    completed: int
+    failed: int
+    photos: int
+    png_format: Literal["PNG"]
+    png_sha256: str
+    png_bytes: int
+    width: int
+    height: int
+    chat: Literal[-100123]
+    caption: str
+
+    def validate(self) -> None:
+        require(bool(re.fullmatch(r"ww-chart-[0-9a-f]{32}", self.job)), "chart_job")
+
+        require(
+            self.cold is True and self.timeout_ms == 60000 and 0 < self.elapsed_ms <= 60000,
+            "chart_first_use_budget",
+        )
+        require(self.completed == 1 and self.failed == 0 and self.photos == 1, "chart_send")
+        require(
+            1000 <= self.png_bytes <= 16 * 1024**2
+            and 1000 <= self.width <= 4096
+            and 700 <= self.height <= 4096,
+            "chart_normal_png",
+        )
+        hash_value(self.png_sha256)
+        require(
+            self.chat == -100123 and self.caption == "📈 Daily graphs (last 14 days, 21:00 MSK)",
+            "chart_expected_send",
+        )
+
+
+@dataclasses.dataclass(frozen=True)
 class File(Record):
     path: str
     size: int

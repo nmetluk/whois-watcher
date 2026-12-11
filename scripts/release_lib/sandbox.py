@@ -46,7 +46,7 @@ def verify_artifact(bundle: Bundle, root: Path, spec: SandboxSpec) -> Verificati
     # No caller-supplied target, existing Compose project, state directory, alias or
     # SSH destination can enter this interface. OwnedSandbox allocates all of them.
     with OwnedSandbox(root, previous) as target:
-        target.bootstrap()
+        target.bootstrap(bundle)
         target.rollback_after_lost_static_ack(bundle)
         completed, image, roles, metadata = target.cutover_after_lost_schema_ack(bundle)
         from scripts.release_lib.schema import PROFILE_DIGEST

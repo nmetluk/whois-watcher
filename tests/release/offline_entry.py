@@ -18,7 +18,7 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.enums import ParseMode
 from aiogram.methods.base import TelegramMethod, TelegramType
-from aiogram.types import Chat, Message, User, WebhookInfo
+from aiogram.types import Chat, Message, PhotoSize, User, WebhookInfo
 
 from src.bot import app
 from src.config.limits import Limits
@@ -46,6 +46,19 @@ class OfflineSession(AiohttpSession):
                 date=datetime.now(UTC),
                 chat=Chat(id=int(method.chat_id), type="private"),
                 text=method.text,
+            )
+        elif name == "sendPhoto":
+            from chart_first_use import record_photo
+
+            width, height = await record_photo(method.photo, method.chat_id, method.caption)
+            result = Message(
+                message_id=1,
+                date=datetime.now(UTC),
+                chat=Chat(id=int(method.chat_id), type="channel"),
+                caption=method.caption,
+                photo=[
+                    PhotoSize(file_id="owned", file_unique_id="owned", width=width, height=height)
+                ],
             )
         elif name in (
             "setWebhook",
@@ -92,6 +105,11 @@ def main() -> None:
     task.lookup_domain = create_autospec(task.lookup_domain, side_effect=lookup)
     configuration = importlib.import_module("src.tasks.arq_config")
     configuration.create_bot = create_autospec(original_create_bot, side_effect=create_bot)
+    if len(sys.argv) == 5 and sys.argv[2] == "--chart-first" and role == "worker":
+        from chart_first_use import run
+
+        run(sys.argv[3], sys.argv[4])
+        return
     sys.argv = ["src.main" if role == "bot" else "src.worker"]
     if role == "scheduler":
         sys.argv.append("--scheduler")

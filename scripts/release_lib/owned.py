@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from scripts.release_lib.bundle import Bundle
-from scripts.release_lib.contracts import ImageProof, canonical, require
+from scripts.release_lib.contracts import ChartProof, ImageProof, canonical, probe_packet, require
 from scripts.release_lib.profile import Target
 from scripts.release_lib.runtime import attest
 from scripts.release_lib.sandbox_registry import (
@@ -240,7 +240,11 @@ class OwnedSandbox:
             path = self.root / name
             path.mkdir(mode=0o755)
             path.chmod(0o755)
-        for source, target in (("offline_entry.py", "main.py"), ("continuity.py", "continuity.py")):
+        for source, target in (
+            ("offline_entry.py", "main.py"),
+            ("continuity.py", "continuity.py"),
+            ("chart_first_use.py", "chart_first_use.py"),
+        ):
             path = self.root / "entry" / target
             shutil.copyfile(self.control / "tests/release" / source, path)
             path.chmod(0o644)
@@ -311,6 +315,8 @@ class OwnedSandbox:
                 "volumes": [
                     str(self.root / "entry/main.py") + ":/controlled/main.py:ro",
                     str(self.root / "entry/continuity.py") + ":/controlled/continuity.py:ro",
+                    str(self.root / "entry/chart_first_use.py")
+                    + ":/controlled/chart_first_use.py:ro",
                 ],
                 "mem_limit": "384m",
                 "cpus": 0.25,
@@ -472,7 +478,142 @@ class OwnedSandbox:
         require(adapter.migration_observed(run_id, self.previous), "synthetic_roundtrip_profile")
         require(journal.read_bytes() == before, "synthetic_migration_replayed")
 
-    def bootstrap(self) -> Native:
+    def first_chart(self, adapter: Native, bundle: Bundle) -> ChartProof:
+        """One actual cold existing job on a fresh own helper, before any render warmup."""
+        from scripts.release_lib.runner import Runner
+
+        run_id = uuid.uuid4().hex
+        self.run_ids.add(run_id)
+        self._save()  # Registry and child barrier precede any helper creation.
+        operation = "chart_first"
+        name = "ww-release-" + run_id + "-" + operation
+        queue, job = "arq:queue", "ww-chart-" + run_id
+        args = [
+            *adapter.compose(bundle),
+            "run",
+            "--name",
+            name,
+            "--no-deps",
+            "--no-tty",
+            "--pull",
+            "never",
+            "--label",
+            "ww.release.run=" + run_id,
+            "--entrypoint",
+            "python",
+            "-e",
+            "ADMIN_CHANNEL_ID=-100123",
+            "worker",
+            "/controlled/main.py",
+            "worker",
+            "--chart-first",
+            queue,
+            job,
+        ]
+        try:
+            raw = Runner(adapter.store, run_id).execute(args, operation, 120, container=name)
+        except BaseException:
+            # Read ONLY already captured controlled metadata, no new dependency
+            # execution and no assumption the remote helper has stopped.
+            output = adapter.store.runs / (run_id + "-" + operation + ".stdout")
+            if output.is_file() and output.stat().st_size <= 16 * 1024**2:
+                prefix = b"OWNED_CHART_FIRST_USE_ERROR:"
+                for line in output.read_bytes().splitlines():
+                    if line.startswith(prefix):
+                        print(
+                            "Owned chart first-use failure:",
+                            canonical(probe_packet(line[len(prefix) :])).decode(),
+                            flush=True,
+                        )
+            try:
+                observed = json.loads(self.command(["docker", "inspect", name], 10))[0]
+                labels = observed["Config"]["Labels"]
+                require(
+                    labels.get("ww.release.run") == run_id
+                    and labels.get("ww.release.sandbox") == self.owner
+                    and labels.get("com.docker.compose.project") == self.project
+                    and observed["Image"] == bundle.manifest.runtime_identity.id,
+                    "chart_helper_identity",
+                )
+                print(
+                    "Owned chart failure state/caps:",
+                    {
+                        key: observed["State"][key]
+                        for key in ("Running", "ExitCode", "OOMKilled", "StartedAt", "FinishedAt")
+                    },
+                    {
+                        key: observed["HostConfig"][key]
+                        for key in ("NanoCpus", "Memory", "PidsLimit")
+                    },
+                    flush=True,
+                )
+            except Exception as diagnostic_error:
+                print(
+                    "Owned chart failure metadata unavailable:",
+                    type(diagnostic_error).__name__,
+                    flush=True,
+                )
+            raise
+        item = json.loads(self.command(["docker", "inspect", name]))[0]
+        labels = item["Config"]["Labels"]
+        require(
+            item["Name"].removeprefix("/") == name
+            and labels.get("ww.release.run") == run_id
+            and labels.get("ww.release.sandbox") == self.owner
+            and labels.get("com.docker.compose.project") == self.project
+            and labels.get("com.docker.compose.service") == "worker"
+            and labels.get("com.docker.compose.oneoff") == "True"
+            and item["Image"] == bundle.manifest.runtime_identity.id
+            and not item["State"]["Running"]
+            and item["State"]["ExitCode"] == 0,
+            "chart_helper_identity",
+        )
+        limits = item["HostConfig"]
+        require(
+            limits["NanoCpus"] == 250000000
+            and limits["Memory"] == 384 * 1024**2
+            and limits["PidsLimit"] == 128,
+            "chart_helper_caps",
+        )
+        require(
+            not any(
+                value.startswith(("MPLCONFIGDIR=", "XDG_CACHE_HOME=", "XDG_CONFIG_HOME="))
+                for value in item["Config"]["Env"]
+            ),
+            "chart_cache_environment",
+        )
+        prefix = b"OWNED_CHART_FIRST_USE:"
+        lines = [line[len(prefix) :] for line in raw.splitlines() if line.startswith(prefix)]
+        require(len(lines) == 1, "chart_missing_proof")
+        proof = ChartProof.read(probe_packet(lines[0]))
+        require(proof.job == job and proof.queue == queue, "chart_job_binding")
+        identity = item["Id"]
+        require(
+            len(identity) == 64 and all(c in "0123456789abcdef" for c in identity),
+            "chart_helper_identity",
+        )
+        # Successful acknowledged exact helper is stopped. Remove ONLY that ID,
+        # before later migration helpers, preserving the existing16-container cap.
+        require(
+            self.command(["docker", "rm", identity]).decode().strip() == identity,
+            "chart_helper_cleanup",
+        )
+        print(
+            "Owned cold chart first-use proof:",
+            canonical(
+                {
+                    **proof.data(),
+                    "container": identity,
+                    "runtimeIdentity": bundle.manifest.runtime_identity.data(),
+                    "nanoCpus": limits["NanoCpus"],
+                    "memory": limits["Memory"],
+                }
+            ).decode(),
+            flush=True,
+        )
+        return proof
+
+    def bootstrap(self, candidate: Bundle) -> Native:
         # Synthetic initial adoption is confined to this newly allocated target.
         from scripts.release_lib.compose import validate
         from scripts.release_lib.native import Native
@@ -500,6 +641,18 @@ class OwnedSandbox:
         self._proxy()
         adapter = Native(self.profile(), store)
         self.baseline_schema(adapter)
+        # CI-only fresh-target preparation, no Run STAGED/ACTIVE or verification
+        # receipt. Later Native.stage re-attests these exact known bytes and does
+        # not repeat the load. No shipping source/backup/plan gate is bypassed.
+        candidate_root = store.root / "bundles" / candidate.manifest.release[7:]
+        candidate.stage(candidate_root)
+        (candidate_root / "manifest.json").chmod(0o644)
+        atomic_bytes(
+            directory / (candidate.manifest.release[7:] + ".yaml"),
+            validate(self.base, candidate, candidate_root),
+        )
+        self.load(candidate)
+        self.first_chart(adapter, candidate)
         for roles in (("worker", "scheduler"), ("bot",)):
             self.command(
                 [

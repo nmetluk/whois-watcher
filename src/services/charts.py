@@ -11,12 +11,6 @@ from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from io import BytesIO
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from matplotlib.dates import DateFormatter
-
 logger = __import__("logging").getLogger(__name__)
 
 
@@ -59,51 +53,62 @@ async def render_daily_charts(
     """
 
     def _render() -> bytes:
-        padded = {k: _ensure_14_days(v or [], days) for k, v in series.items()}
+        import matplotlib
 
-        fig, axes = plt.subplots(2, 2, figsize=(12, 8))
-        fig.suptitle(f"Daily metrics (last {days} days)", fontsize=14)
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        from matplotlib.dates import DateFormatter
 
-        configs = [
-            ("lookups", "Lookups / day", axes[0, 0]),
-            ("active", "Active users / day", axes[0, 1]),
-            ("new_domains", "New domains / day", axes[1, 0]),
-            ("notifications", "Notifications / day", axes[1, 1]),
-        ]
+        fig = None
+        try:
+            padded = {k: _ensure_14_days(v or [], days) for k, v in series.items()}
 
-        for key, title, ax in configs:
-            data = padded.get(key, [])
-            if not data:
-                ax.text(0.5, 0.5, "No data", ha="center", va="center", transform=ax.transAxes)
-            else:
-                xs = [d for d, _ in data]
-                ys = [c for _, c in data]
-                ax.plot(xs, ys, marker="o", linestyle="-", linewidth=1.5, markersize=4)
-                ax.fill_between(xs, ys, alpha=0.2)
-            ax.set_title(title)
-            ax.grid(True, alpha=0.3)
-            ax.xaxis.set_major_formatter(DateFormatter("%m-%d"))  # type: ignore[no-untyped-call]
-            plt.setp(ax.xaxis.get_majorticklabels(), rotation=45, ha="right")
+            fig, axes = plt.subplots(2, 2, figsize=(12, 8))
+            fig.suptitle(f"Daily metrics (last {days} days)", fontsize=14)
 
-        plt.tight_layout(rect=(0, 0.03, 1, 0.95))
-        buf = BytesIO()
-        plt.savefig(buf, format="png", dpi=120, bbox_inches="tight")
-        buf.seek(0)
-        plt.close(fig)
-        return buf.getvalue()
+            configs = [
+                ("lookups", "Lookups / day", axes[0, 0]),
+                ("active", "Active users / day", axes[0, 1]),
+                ("new_domains", "New domains / day", axes[1, 0]),
+                ("notifications", "Notifications / day", axes[1, 1]),
+            ]
 
-    try:
-        return await asyncio.to_thread(_render)
-    except Exception:
-        logger.exception("charts: render failed, returning placeholder")
-        # Fallback 1x1 placeholder PNG (minimal valid)
-        fig, ax = plt.subplots()
-        ax.text(0.5, 0.5, "Chart render error", ha="center")
-        buf = BytesIO()
-        plt.savefig(buf, format="png")
-        buf.seek(0)
-        plt.close(fig)
-        return buf.getvalue()
+            for key, title, ax in configs:
+                data = padded.get(key, [])
+                if not data:
+                    ax.text(0.5, 0.5, "No data", ha="center", va="center", transform=ax.transAxes)
+                else:
+                    xs = [d for d, _ in data]
+                    ys = [c for _, c in data]
+                    ax.plot(xs, ys, marker="o", linestyle="-", linewidth=1.5, markersize=4)
+                    ax.fill_between(xs, ys, alpha=0.2)
+                ax.set_title(title)
+                ax.grid(True, alpha=0.3)
+                ax.xaxis.set_major_formatter(DateFormatter("%m-%d"))  # type: ignore[no-untyped-call]
+                plt.setp(ax.xaxis.get_majorticklabels(), rotation=45, ha="right")
+
+            plt.tight_layout(rect=(0, 0.03, 1, 0.95))
+            buf = BytesIO()
+            plt.savefig(buf, format="png", dpi=120, bbox_inches="tight")
+            buf.seek(0)
+            return buf.getvalue()
+        except Exception:
+            logger.exception("charts: render failed, returning placeholder")
+            if fig is not None:
+                plt.close(fig)
+                fig = None
+            # Fallback 1x1 placeholder PNG (minimal valid)
+            fig, ax = plt.subplots()
+            ax.text(0.5, 0.5, "Chart render error", ha="center")
+            buf = BytesIO()
+            plt.savefig(buf, format="png")
+            buf.seek(0)
+            return buf.getvalue()
+        finally:
+            if fig is not None:
+                plt.close(fig)
+
+    return await asyncio.to_thread(_render)
 
 
 __all__ = ["render_daily_charts"]

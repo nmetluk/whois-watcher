@@ -264,8 +264,8 @@ Unreleased format1 получает закрытый adapter **docker-containerd
 Это не Docker-archive/tag-only locator/rebuild/retag/registry fallback и не
 изменение daemon/store/privilege/runner policy/production. Конкретный adapter
 нужен для observed actual mode; full native/functional CI ещё должен доказать
-его работоспособность. Draft/claimed сохраняются, до complete code/final CI и
-review не submit/merge/done. [Отчёт/primary sources](../../docs/sessions/2026-12-11_architect-q114-03-runtime-identity.md).
+его работоспособность. Draft/claimed до code CI; затем ready/CLI submit→status
+commit→final-SHA CI→review. Merge/done только архитектором. [Отчёт/primary sources](../../docs/sessions/2026-12-11_architect-q114-03-runtime-identity.md).
 
 ### Проверки и передача
 

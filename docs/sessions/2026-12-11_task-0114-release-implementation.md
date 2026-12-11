@@ -527,3 +527,39 @@ old-image patch. Final67 targeted controls pass2.55s3.12 after binding/metadata
 strengthening; all-files hooks/Ruff/Black396/mypy198/validate146/83relative targets/
 diff pass. Full current-code CI/native pending; runtime/helper caps and actual
 phase overlap must be observed there before any ready/submit claim.
+
+## Q8 actual runtime boundary; Q114-09 decision requested
+
+Current c169f15/native150160878581/CI48833064395 attempt2:
+1failed/4passed1354.78s. Actual worker/scheduler400000000 EACH/402653184/Pids128;
+baseline/migration/down/roundtrip/chart separate helpers250000000/402653184/Pids128.
+Phase/lifetime/post-completion allocation metadata recorded; normal roles absent
+during baseline/chart, configured data+proxy+helper0.95CPU. Bot/backup/reset later
+paths not reached: source/unit tests are not their native cap proof. Both real OCI
+builds/readback/Q5/baseline migrations complete; cold chart again29503ms/60s,
+1completed/0failed/1real photo/PNG1428x918/57038bytes at0.25CPU. Full release not green.
+
+Same original120s bootstrap timeout, each role11starting/4busy/3charged timeout/
+0positive, no renewal/fourth/direct full diagnostic. Main roles active/ep_poll,
+native ARQ health logs and markers present, but not replacement observation.
+Actual CPU40.75/40.77%,187.8/196.6MiB,OOM0, throttled1248/1255 and1279/1286;
+main14CPU seconds over122/124wall, cgroups50.082/51.266CPU seconds include inspectors.
+No isolated sole cause/remote exec death claim. Cleanup4pidfd exits;
+work17:22:30.350346UTC/cleanup17:45:34.312703/exit17:45:42.828740.
+
+Ordinary current code2517backend/7native skips575.60s and417frontend,PG/Redis/
+migrations/lint/types/build/icons/Handoff/3VDSsmokes all green. Attempt1 Buildx120s
+download failure before builder/tests manually retried only after whole workflow.
+This second attempt is a real runtime boundary, no unchanged heavy replay follows.
+
+[Q114-09 concrete proposal](2026-12-11_task-0114-resident-inspector-question.md)
+requests a role-owned private Unix listener for SAME fresh read-only predicates,
+stdlib CLI/unchanged stdout-exit wire, server-authoritative same fd-lock, typed
+owned lifecycle and bounded closed instance/peer-verified IPC. Same repository/
+Settings/DSN/SQL/session semantics; no healthy cache or further CPU/timeout change.
+Requires explicit protocol/lifecycle approval, not a routine inferred import fix.
+No resident implementation/prototype/new runnable experiment. Local bounded strict
+Manifest read with38actual frontend files5.688ms; no parser/cache change or claim
+of equivalent native timing. SameCLAIMED/DRAFT, no submit/validated SHA/done/deploy/
+production/next task. Dependent implementation/native rerun stops at this gate;
+historical db6a UNKNOWN remains separate. Own local PG/Redis remain stopped.

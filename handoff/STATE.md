@@ -9,6 +9,21 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
+## Q114-09 — executor resident-inspector decision requested (2026-12-11)
+
+Current c169f15/native150160878581: actual Q8 worker/scheduler0.40 and separate
+baseline/chart helpers0.25 confirmed. Cold actual ARQ chart29.503s/60s/one normal
+PNG+send again passed. Full native1failed/4passed1354.78s: same bootstrap120s,
+each11starting/4busy/3charged timeout/0positive, no renewal. ARQ/markers present
+but not readiness. No further CPU/timeout expansion or unchanged heavy retry.
+[Concrete proposal/evidence](../docs/sessions/2026-12-11_task-0114-resident-inspector-question.md):
+same fresh repository/SQL/Redis/identity predicates in existing role via bounded
+private Unix IPC; stdlib client/same external CLI wire, authoritative server-owned
+same fd-lock and typed managed lifecycle. This is a new protocol/lifecycle question,
+NOT implemented/approved or inferred from Q8. Current2517backend/417frontend plus
+Handoff/3VDS green; native not green. Sameclaimed/draft PR114, no submit/validated
+SHA/done/merge/deploy/production/next task. Historical db6a UNKNOWN retained.
+
 ## Q114-08 — fresh-owned runtime CPU allocation approved (2026-12-11)
 
 - [Question](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7627650601),

@@ -322,3 +322,31 @@ all-files hooks/strictmypy198 pass. This following docs snapshot preserves genui
 HEAD^/HEAD sources with revised probe for the next native rehearsal. Task remains
 claimed/PRdraft; complete code CI/native matrix pending. No new resource/tool/
 runner/daemon/production permission requested or exercised.
+
+## Early6df tool timeout and routine pre-gate import refinement
+
+[Native150022272350](https://github.com/nmetluk/whois-watcher/actions/runs/48796308786/job/150022272350)
+stopped BEFORE builder/tests: fixed BuildKit download reached unchanged120s
+tool_download_deadline. Work13:52:30.358800UTC/exit13:57:02.407129/
+jobcomplete13:57:07. This run did not execute the new diagnostic observations;
+not a runtime protocol failure or native success. Pins/bounds unchanged.
+
+While ordinary CI completed, independent source review found entry still imported
+asyncio and the entire contracts module BEFORE its private gate. Local fresh
+import confirms asyncio also loads ssl/_ssl. Meaningful starting AND parent-held
+busy child regressions block those imports/contracts/runtime dependencies and
+both fail on the original unconditional asyncio import. Move asyncio imports
+inside existing full/noninspect delegates; import typed full packet validators
+only AFTER owned flock. Starting/busy emit the same exact typed-stage closed
+negative fields from constants, not a result cache or unknown fallback. All full
+positive/fatal validation/Settings/helper/cancellation/lock guards remain.
+This mechanical import refinement is within Q114-06, no new protocol/resource/
+timeout/tool decision. It does NOT prove the root cause of1f4 native timeouts.
+
+Source snapshot7c998ac006c58da38ba9519c2abef2eda5cb8226 plus this docs snapshot
+ensure BOTH unchanged HEAD^/HEAD candidates contain the deferred imports and
+bounded diagnostic instrumentation. A same-SHA retry of6df was superseded by this
+source-backed fix before another native launch; no diagnostic result invented.
+Full release/static/own-PG scope226passed14.54s3.12 and226passed13.41s3.11;
+all-files hooks/Ruff/Black/strictmypy198/handoffvalidate146/diff pass. Next complete
+current-head CI/native matrix remains required, claimed/draft/no submit/deploy.

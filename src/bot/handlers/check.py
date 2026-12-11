@@ -16,6 +16,7 @@ from redis.asyncio import Redis
 from src.bot.handlers.whois import _send_whois_card
 from src.bot.states import AwaitingDomainArg
 from src.config.limits import Limits
+from src.config.settings import Settings
 from src.db.models import User
 from src.locales import t
 from src.utils.idn import normalize_domain
@@ -36,6 +37,7 @@ async def cmd_check(
     arq_redis: ArqRedis,
     redis: Redis[str],
     limits: Limits,
+    settings: Settings,
     state: FSMContext,
 ) -> None:
     if not command.args:
@@ -67,6 +69,7 @@ async def cmd_check(
         arq_redis=arq_redis,
         limits=limits,
         force_refresh=True,
+        settings=settings,
     )
 
 

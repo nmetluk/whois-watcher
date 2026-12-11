@@ -1,3 +1,4 @@
+import { FreshnessPanel } from '../components/FreshnessPanel';
 import { failure, presentError, type Failure } from '../lib/api-error';
 import { useMessages } from '../locales';
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -32,8 +33,8 @@ const NoData: React.FC<{label:string; icon?:string; hint?:string}> = ({ label, i
   </div>
 );
 
-const QuickAct: React.FC<any> = ({ icon, label, onClick }) => (
-  <button onClick={onClick} style={{ border: '1px solid var(--pv-border)', background: 'var(--pv-panel)', borderRadius: 12, padding: '12px 6px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, fontFamily: 'inherit' }}>
+const QuickAct: React.FC<any> = ({ icon, label, onClick, disabled }) => (
+  <button disabled={disabled} onClick={onClick} style={{ border: '1px solid var(--pv-border)', background: 'var(--pv-panel)', borderRadius: 12, padding: '12px 6px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, fontFamily: 'inherit' }}>
     <Icon name={icon} style={{ fontSize: 22, color: 'var(--pv-cta)' }} />
     <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--pv-fg-body)' }}>{label}</span>
   </button>
@@ -56,6 +57,7 @@ export const DomainScreen: React.FC<DomainProps> = (props) => <DomainDetail key=
 const DomainDetail: React.FC<DomainProps> = ({ d: initial, toast, onOpenGroup }) => {
   const m=useMessages();
   const [readError,setReadError]=useState<Failure>(false);
+  const [loading,setLoading]=useState(initial.id>0&&!initial.isWishlist);
   const [tab, setTab] = useState('overview');
   const [d, setD] = useState<WebAppDomain>(initial);
   const [showRaw, setShowRaw] = useState(false);
@@ -63,13 +65,17 @@ const DomainDetail: React.FC<DomainProps> = ({ d: initial, toast, onOpenGroup })
   const generation = React.useRef(0);
   const active = React.useRef(true);
   const id = initial?.id, isWishlist = initial?.isWishlist;
-  const reload = React.useCallback(() => {
-    if (!id || id < 0 || isWishlist) return;
+  const reload = React.useCallback(():Promise<boolean> => {
+    if (!id || id < 0 || isWishlist) return Promise.resolve(false);
     const request = ++generation.current;
-    fetchDomain(id).then(value => { if (active.current && generation.current === request) setD(value); }).catch((e) => { if (active.current && generation.current === request) setReadError(failure(e)); });
+    return fetchDomain(id).then(value=>{
+      if(!active.current||generation.current!==request)return false;
+      setD(value);setReadError(false);return true;
+    }).catch(e=>{if(active.current&&generation.current===request)setReadError(failure(e));return false;})
+    .finally(()=>{if(active.current&&generation.current===request)setLoading(false);});
   }, [id, isWishlist]);
   useEffect(() => { active.current = true; const epoch = generation; reload(); return () => { active.current = false; epoch.current++; }; }, [reload]);
-  const retry = () => { setReadError(false); reload(); };
+  const retry = () => { setReadError(false); setLoading(true); void reload(); };
 
   if (!d) return <NoData label="Домен не найден" icon="error" />;
   const s = statusOf(d);
@@ -92,6 +98,8 @@ const DomainDetail: React.FC<DomainProps> = ({ d: initial, toast, onOpenGroup })
   };
 
   return <>
+    {loading && <p role="status">{m.freshnessLoading}</p>}
+    {(['overview','whois','dns','ssl','email'].includes(tab)) && <FreshnessPanel value={d.freshness} section={tab==='overview'?undefined:tab as 'whois'|'dns'|'ssl'|'email'} />}
     {readError && <p role="alert">{presentError(readError,m,m.readsError)} <button className="pv-btn" onClick={retry}>{m.retry}</button></p>}
     <div className="tg-ctabs">
       {TABS.map(t => (
@@ -123,7 +131,7 @@ const DomainDetail: React.FC<DomainProps> = ({ d: initial, toast, onOpenGroup })
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginTop: 12 }}>
-          <QuickAct icon="refresh" label="Обновить" onClick={() => { reload(); toast('Обновлено из кэша', 'refresh'); }} />
+          <QuickAct icon="refresh" label={m.freshnessReload} disabled={loading||!id||id<0||isWishlist} onClick={async () => { setLoading(true); if(await reload()&&active.current)toast(m.freshnessLoaded, 'refresh'); }} />
           <QuickAct icon="content_copy" label="Полный WHOIS" onClick={() => { setTab('whois'); setShowRaw(true); }} />
           <QuickAct icon="ios_share" label="Поделиться" onClick={share} />
         </div>
@@ -142,7 +150,7 @@ const DomainDetail: React.FC<DomainProps> = ({ d: initial, toast, onOpenGroup })
         </div>}
       </>}
 
-      {tab === 'whois' && (d.noData ? <NoData label="WHOIS-данные ещё подгружаются" /> : <>
+      {tab === 'whois' && (d.noData ? <NoData label={d.freshness?.whois.lastSuccessAt?m.freshnessNoExpiry:m.freshnessNoWhois} /> : <>
         <div className="tg-card">
           <div className="tg-card-title"><Icon name="event" />Срок действия</div>
           <IRow icon="play_circle" label="Зарегистрирован" value={d.registered || '—'} />
@@ -172,7 +180,7 @@ const DomainDetail: React.FC<DomainProps> = ({ d: initial, toast, onOpenGroup })
           <pre style={{ margin: 0, padding: '4px 14px 14px', fontSize: 11, whiteSpace: 'pre-wrap', wordBreak: 'break-all', color: 'var(--pv-fg-body)' }}>{d.rawWhoisSample}</pre>
         </div>}
         {!showRaw && d.rawWhoisSample && <button className="pv-btn" style={{ width: '100%', justifyContent: 'center', marginTop: 12 }} onClick={() => setShowRaw(true)}><Icon name="data_object" />Показать сырой WHOIS</button>}
-        <div className="tg-hint">Данные получены: {d.lastCheck}. Авто-проверка идёт по расписанию.</div>
+
       </>)}
 
       {tab === 'ssl' && (!d.ssl ? <NoData label="SSL-сертификат не обнаружен" icon="lock_open" hint="HTTPS не настроен или сайт недоступен." /> : (() => {

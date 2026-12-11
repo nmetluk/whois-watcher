@@ -1069,7 +1069,7 @@ async def test_migration_catalog_and_active_backlog_downgrade_refusal(protocol):
         assert any("next_ordinal < initial_count" in definition for definition in indices)
     result = await asyncio.to_thread(
         subprocess.run,
-        [sys.executable, "-m", "alembic", "downgrade", "-1"],
+        [sys.executable, "-m", "alembic", "downgrade", "20261206_mute_ip_same_ns"],
         capture_output=True,
         text=True,
         check=False,
@@ -1079,7 +1079,7 @@ async def test_migration_catalog_and_active_backlog_downgrade_refusal(protocol):
         assert await session.get(WhoisCheckIntent, row.id) is not None
         assert (
             await session.scalar(text("SELECT version_num FROM alembic_version"))
-            == "20261210_whois_intents"
+            == "20261211_freshness"
         )
 
 

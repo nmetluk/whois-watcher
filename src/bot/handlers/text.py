@@ -22,6 +22,7 @@ from arq import ArqRedis
 from src.bot.handlers.whois import _send_whois_card
 from src.bot.validators import extract_domain_from_text, looks_like_just_domain
 from src.config.limits import Limits
+from src.config.settings import Settings
 from src.db.models import User
 
 router = Router(name="text")
@@ -35,6 +36,7 @@ async def handle_plain_text(
     lang: str,
     arq_redis: ArqRedis,
     limits: Limits,
+    settings: Settings,
 ) -> None:
     """Похоже на домен → карточка ``/whois``; иначе — молчим."""
     if await state.get_state() is not None:
@@ -56,4 +58,5 @@ async def handle_plain_text(
         arq_redis=arq_redis,
         limits=limits,
         force_refresh=False,
+        settings=settings,
     )

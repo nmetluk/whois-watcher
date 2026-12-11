@@ -21,6 +21,7 @@ import pytest
 from src.bot.handlers import awaiting_arg as handler
 from src.bot.keyboards import CmdArgCallback
 from src.bot.states import AwaitingDomainArg
+from src.config.settings import Settings
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -200,6 +201,7 @@ class TestOnConfirmStale:
             arq_redis=MagicMock(),
             redis=MagicMock(),
             limits=MagicMock(),
+            settings=Settings(),
         )
 
         query.message.edit_text.assert_awaited_once()
@@ -225,6 +227,7 @@ class TestOnConfirmStale:
             arq_redis=MagicMock(),
             redis=MagicMock(),
             limits=MagicMock(),
+            settings=Settings(),
         )
 
         query.message.edit_text.assert_awaited_once()
@@ -277,6 +280,7 @@ class TestDispatcher:
             arq_redis=MagicMock(),
             redis=MagicMock(),
             limits=MagicMock(),
+            settings=Settings(),
             state=_state(),
         )
 

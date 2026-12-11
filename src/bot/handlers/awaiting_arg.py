@@ -37,6 +37,7 @@ from src.bot.keyboards import CmdArgCallback, cmd_arg_confirm_kb
 from src.bot.states import AwaitingDomainArg
 from src.bot.validators import extract_domain_from_text, is_valid_domain
 from src.config.limits import Limits
+from src.config.settings import Settings
 from src.db.models import User
 from src.locales import t
 from src.utils.idn import from_punycode, normalize_domain
@@ -145,6 +146,7 @@ async def on_confirm(
     arq_redis: ArqRedis,
     redis: Redis[str],
     limits: Limits,
+    settings: Settings,
 ) -> None:
     """Обрабатывает «✅ Да» / «❌ Нет» из confirm-сообщения."""
     await query.answer()
@@ -185,6 +187,7 @@ async def on_confirm(
         arq_redis=arq_redis,
         redis=redis,
         limits=limits,
+        settings=settings,
         state=state,
     )
 
@@ -209,6 +212,7 @@ async def _dispatch(
     arq_redis: ArqRedis,
     redis: Redis[str],
     limits: Limits,
+    settings: Settings,
     state: FSMContext,
 ) -> None:
     """Зовёт настоящий handler команды через тот же путь, что и inline-форма.
@@ -251,6 +255,7 @@ async def _dispatch(
             redis=redis,
             limits=limits,
             state=state,
+            settings=settings,
         )
     elif cmd == "notify":
         await notifications_handler.cmd_notify(

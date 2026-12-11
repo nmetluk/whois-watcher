@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
+from src.services.freshness import FreshnessDTO
 from src.utils.portfolio_query import PortfolioQuery, PortfolioQueryError
 
 
@@ -17,6 +18,7 @@ class ReadDTO(BaseModel):
 
 
 class RiskDTO(ReadDTO):
+    freshness: FreshnessDTO | None = None
     id: int = Field(ge=1)
     name: str
     unicode: str

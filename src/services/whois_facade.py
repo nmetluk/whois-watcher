@@ -72,14 +72,14 @@ class WhoisFacade:
         if not force_refresh and cached is not None and _is_fresh(cached.fetched_at, self._limits):
             data = _cache_to_data(cached, domain)
             if data.is_registered:
-                return FacadeResult(data=data, is_stale=False)
+                return FacadeResult(data=data, is_stale=False, result_origin="cache")
             # «Свободен» в кэше — не доверяем, перепроверяем live (ADR 046).
 
         # Live-lookup.
         live = await lookup_domain(domain, limits=self._limits)
 
         if isinstance(live, WhoisData):
-            return FacadeResult(data=live, is_stale=False)
+            return FacadeResult(data=live, is_stale=False, result_origin="live")
 
         # WhoisError → пробуем отдать stale-кэш. ``expires_at is not None``
         # заодно гарантирует, что stale-«свободен» не отдадим (ADR 046):
@@ -89,6 +89,7 @@ class WhoisFacade:
             return FacadeResult(
                 data=_cache_to_data(cached, domain),
                 is_stale=True,
+                result_origin="stale_cache",
                 stale_age_days=age_days,
             )
         return FacadeResult(error=live)

@@ -61,7 +61,7 @@ def format_whois_full_text(
     lines.append(_BAR)
     lines.append(f"Source:    {source_label}")
     if cache_row.fetched_at is not None:
-        lines.append(f"Retrieved: {_iso(cache_row.fetched_at)}")
+        lines.append(f"Last attempt: {_iso(cache_row.fetched_at)}")
     if cache_row.last_successful_fetch_at is not None and (
         cache_row.fetched_at is None or cache_row.last_successful_fetch_at != cache_row.fetched_at
     ):

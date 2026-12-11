@@ -1,3 +1,5 @@
+import { readFreshness } from './freshness';
+import type { Freshness } from './freshness';
 import { ApiError, readRetryAfter } from './api-error';
 import { portfolioQuery, readPortfolio } from './portfolio-contract';
 import type { PortfolioPage, PortfolioRequest } from './portfolio-contract';
@@ -135,6 +137,7 @@ export async function markAlertsRead(ids: Array<number | string>) {
 
 // Legacy detail/statistics model; portfolio pages use the strict portfolio contract.
 export type WebAppDomain = {
+  freshness?: Freshness | null;
   id: number;
   name: string;
   unicode?: string;
@@ -163,4 +166,12 @@ export async function fetchAlerts(filter:AlertCategory='all',offset=0) {const da
 export async function fetchSettings() { return readUserSettings(await request('/settings')); }
 export async function fetchDomainSettings(id: number | string) { return readDomainSettings(await api.get(`/domain/${id}/settings`)); }
 export async function updateDomainSettings(id: number | string, patch: DomainSettingsPatch) { return readDomainSettings(await api.patch(`/domain/${id}/settings`, patch)); }
-export async function fetchDomain(id: number | string) { return request(`/domain/${id}`); }
+export async function fetchDomain(id: number | string): Promise<WebAppDomain> {
+ const raw:unknown=await request(`/domain/${id}`);
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('invalid_response');
+ const value=raw as Record<string,unknown>;
+ if(!Number.isSafeInteger(value.id)||Number(value.id)<=0||value.id!==Number(id)||value.isWishlist===true)throw new Error('invalid_response');
+ if(value.freshness!==undefined&&typeof value.name!=='string')throw new Error('invalid_response');
+ const freshness=readFreshness(value.freshness,typeof value.name==='string'?value.name:'');
+ return {...value,...(value.freshness===undefined?{}:{freshness})} as WebAppDomain;
+}

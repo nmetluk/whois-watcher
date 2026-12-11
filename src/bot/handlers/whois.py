@@ -22,6 +22,7 @@ from redis.asyncio import Redis
 from src.bot.keyboards import WhoisAction, subdomains_keyboard, whois_actions
 from src.bot.mutation_errors import whois_write_errors
 from src.config.limits import Limits
+from src.config.settings import Settings
 from src.db.models import EmailDeepCache, SubdomainEnumCache, User
 from src.db.mutation_session import get_whois_mutation_session
 from src.db.repositories import (
@@ -42,12 +43,13 @@ from src.services.formatters import (
     format_dns_block,
     format_email_block,
     format_email_deep,
-    format_pending_block,
     format_ssl_block,
     format_whois_response,
 )
 from src.services.formatters_full import build_full_text_from_cache_row
+from src.services.freshness_format import format_freshness_block
 from src.services.pending_followups import register_pending_followup
+from src.services.whois_card import compose_card
 from src.services.whois_facade import WhoisFacade
 from src.utils.domains import is_public_suffix_only, is_subdomain, registrable_domain
 from src.utils.formatting import format_date
@@ -77,6 +79,7 @@ async def cmd_whois(
     lang: str,
     arq_redis: ArqRedis,
     limits: Limits,
+    settings: Settings,
 ) -> None:
     """Показать WHOIS-карточку домена."""
     if not command.args:
@@ -101,6 +104,7 @@ async def cmd_whois(
         arq_redis=arq_redis,
         limits=limits,
         force_refresh=False,
+        settings=settings,
     )
 
 
@@ -113,6 +117,7 @@ async def _send_whois_card(
     arq_redis: ArqRedis,
     limits: Limits,
     force_refresh: bool,
+    settings: Settings,
 ) -> None:
     """Общий путь для ``/whois``, ``/check`` и plain-text триггера."""
     async with get_session() as session:
@@ -188,6 +193,7 @@ async def _send_whois_card(
                 deliver_lang=lang,
             )
         whois_ns = list(cached.name_servers or []) if cached is not None else None
+        own_subscription = await domain_repo.get_for_user(user.id, domain_input)
 
     # Формируем тело карточки
     body_parts = []
@@ -203,37 +209,65 @@ async def _send_whois_card(
         )
         body_parts.append("")
 
-    body_parts.append(format_whois_response(result.data, lang=lang, fetched_at=fetched_at))
+    body_parts.append(
+        format_whois_response(result.data, lang=lang, fetched_at=fetched_at, show_source=False)
+    )
 
     # TASK-0040 (ADR 040): показываем pending placeholder вместо пропуска,
     # когда кэш ещё не наполнен (мы только что заэнкьюили проверку).
     ssl_block = format_ssl_block(ssl_cache, lang=lang)
-    if ssl_block is None:
-        ssl_block = format_pending_block(t("commands.whois.ssl_section", lang), lang=lang)
-    body_parts.append(ssl_block)
+    if ssl_block is not None:
+        body_parts.append(ssl_block)
+    elif ssl_cache is None:
+        body_parts.append(t("freshness.requested", lang, subsystem="SSL"))
 
     dns_block = format_dns_block(dns_cache, whois_ns=whois_ns, lang=lang)
-    if dns_block is None:
-        dns_block = format_pending_block(t("commands.whois.dns_section", lang), lang=lang)
-    body_parts.append(dns_block)
+    if dns_block is not None:
+        body_parts.append(dns_block)
+    elif dns_cache is None:
+        body_parts.append(t("freshness.requested", lang, subsystem="DNS"))
 
     email_block = format_email_block(email_cache, lang=lang)
-    if email_block is None:
-        email_block = format_pending_block(t("commands.whois.email_section", lang), lang=lang)
-    body_parts.append(email_block)
+    if email_block is not None:
+        body_parts.append(email_block)
+    elif email_cache is None:
+        body_parts.append(t("freshness.requested", lang, subsystem="EMAIL"))
+    body_parts.append(
+        format_freshness_block(
+            cached,
+            dns_cache,
+            ssl_cache,
+            email_cache,
+            original=domain_input,
+            parent=lookup_domain,
+            lang=lang,
+            timezone=user.timezone,
+            subscription=own_subscription,
+            origin=result.result_origin,
+            dns_enabled=settings.dns_enabled,
+        )
+    )
     if result.is_stale:
         body_parts.insert(
             0 if not is_sub else 2,
             t("errors.whois_stale", lang, days=result.stale_age_days),
         )
 
-    body = "\n\n".join(body_parts)
-    await message.answer(
-        body,
-        reply_markup=whois_actions(
-            lookup_domain, is_tracked=is_tracked, is_wishlisted=is_wishlisted, lang=lang
-        ),
+    keyboard = whois_actions(
+        lookup_domain, is_tracked=is_tracked, is_wishlisted=is_wishlisted, lang=lang
     )
+    messages = compose_card(body_parts)
+    if messages is None:
+        await message.answer_document(
+            BufferedInputFile("\n\n".join(body_parts).encode("utf-8"), filename="whois-card.html"),
+            caption=t("freshness.card_file", lang),
+            reply_markup=keyboard,
+        )
+        return
+    for index, body in enumerate(messages):
+        # Failure propagates through the existing bot error path; no later chunk
+        # or success acknowledgement is sent after a failed answer.
+        await message.answer(body, reply_markup=keyboard if index == len(messages) - 1 else None)
 
 
 # ---------------------------------------------------------------------------
@@ -250,6 +284,7 @@ async def on_whois_action(
     arq_redis: ArqRedis,
     redis: Redis[str],
     limits: Limits,
+    settings: Settings,
 ) -> None:
     """Один обработчик на все 4 кнопки карточки WHOIS."""
     action = callback_data.action
@@ -287,6 +322,7 @@ async def on_whois_action(
             arq_redis=arq_redis,
             redis=redis,
             limits=limits,
+            settings=settings,
         )
     elif action == "raw":
         await _send_raw(query.message, lang=lang, domain=domain)
@@ -420,6 +456,7 @@ async def _force_refresh(
     arq_redis: ArqRedis,
     redis: Redis[str],
     limits: Limits,
+    settings: Settings,
 ) -> None:
     """Кнопка «Обновить» — live-lookup с rate-limit cooldown."""
     if not isinstance(query.message, Message):
@@ -441,6 +478,7 @@ async def _force_refresh(
         arq_redis=arq_redis,
         limits=limits,
         force_refresh=True,
+        settings=settings,
     )
 
 

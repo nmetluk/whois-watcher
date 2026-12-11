@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, cast
 
-from sqlalchemy import delete, select, text, update
+from sqlalchemy import delete, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import CursorResult
 
@@ -84,20 +84,24 @@ class SSLCacheRepository(BaseRepository):
         error: str,
         *,
         next_check_at: datetime,
+        result_code: str | None = None,
+        attempted_at: datetime | None = None,
     ) -> None:
-        """Зарегистрировать неудачную проверку. Инкрементит ``fail_count``,
-        пишет ``last_error``/``last_checked_at``/``next_check_at``."""
-        stmt = (
-            update(SSLCache)
-            .where(SSLCache.domain == domain)
-            .values(
-                fail_count=SSLCache.fail_count + 1,
-                last_error=error,
-                last_checked_at=text("now()"),
-                next_check_at=next_check_at,
+        """Retain the good snapshot; atomically persist even a first failed result."""
+        moment = attempted_at or datetime.now(UTC)
+        fields: dict[str, Any] = {
+            "last_error": error,
+            "next_check_at": next_check_at,
+            "last_result_code": result_code,
+            "last_checked_at": moment,
+        }
+        stmt = pg_insert(SSLCache).values(domain=domain, fail_count=1, **fields)
+        await self.session.execute(
+            stmt.on_conflict_do_update(
+                index_elements=[SSLCache.domain],
+                set_={**fields, "fail_count": SSLCache.fail_count + 1},
             )
         )
-        await self.session.execute(stmt)
 
     async def delete_orphans(self) -> int:
         """Удаляет ssl_cache записи, на которые никто не подписан

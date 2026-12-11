@@ -311,7 +311,8 @@ async def test_bulk_50k_one_page_uses_constant_batch_queries(owned):
         finally:
             event.remove(fresh.bind.sync_engine, "before_cursor_execute", capture)
         assert result["total"] == 50000 and len(result["items"]) == 50
-        assert len(statements) == 7  # count, page, four cache batches, memberships
+        assert len(statements) == 8  # prior seven + one indexed own-intent batch read
+        assert sum("whois_check_intents" in sql for sql in statements) == 1
         assert "LIMIT" in statements[1] and "OFFSET" in statements[1]
         assert all(" IN (" in sql for sql in statements[2:])
 

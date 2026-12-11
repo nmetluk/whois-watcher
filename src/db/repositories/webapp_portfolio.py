@@ -14,6 +14,7 @@ from src.db.models import (
     UserDomain,
     UserDomainGroup,
     WhoisCache,
+    WhoisCheckIntent,
     Wishlist,
 )
 from src.db.repositories.base import BaseRepository
@@ -180,6 +181,21 @@ class WebAppPortfolioRepository(BaseRepository):
             base.order_by(*order).limit(query.limit).offset(query.offset)
         )
         return [(r[0], r[1]) for r in result.all()], total
+
+    async def pending_tracked(self, uid: int, ids: list[int]) -> set[int]:
+        """One unique-index bounded own-subscription read, never a global work scan."""
+        if not ids:
+            return set()
+        rows = await self.session.scalars(
+            select(WhoisCheckIntent.tracked_id)
+            .join(UserDomain, UserDomain.id == WhoisCheckIntent.tracked_id)
+            .where(
+                UserDomain.user_id == uid,
+                WhoisCheckIntent.tracked_id.in_(ids),
+                WhoisCheckIntent.state.in_(["ready", "publishing", "awaiting_ack", "running"]),
+            )
+        )
+        return {did for did in rows if did is not None}
 
     async def caches(
         self, domains: list[str]

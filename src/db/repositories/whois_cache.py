@@ -140,6 +140,8 @@ class WhoisCacheRepository(BaseRepository):
         error: str,
         *,
         next_check_at: datetime | None = None,
+        result_code: str | None = None,
+        attempted_at: datetime | None = None,
     ) -> None:
         """Регистрирует неудачную попытку WHOIS-запроса.
 
@@ -150,7 +152,8 @@ class WhoisCacheRepository(BaseRepository):
         values: dict[str, Any] = {
             "fail_count": WhoisCache.fail_count + 1,
             "last_error": error,
-            "fetched_at": text("now()"),
+            "fetched_at": attempted_at if attempted_at is not None else text("now()"),
+            "last_result_code": result_code,
         }
         if next_check_at is not None:
             values["next_check_at"] = next_check_at

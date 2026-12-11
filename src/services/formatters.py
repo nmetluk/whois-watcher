@@ -48,6 +48,7 @@ def format_whois_response(
     *,
     lang: str,
     fetched_at: datetime | None = None,
+    show_source: bool = True,
     now: datetime | None = None,
 ) -> str:
     """Полная карточка домена для ``/whois`` и ``/check``.
@@ -131,11 +132,12 @@ def format_whois_response(
         sections.append("")
 
     # Источник данных.
-    if fetched_at is None or _within_minutes(moment, fetched_at, minutes=2):
-        sections.append(t("commands.whois.source_just_now", lang))
-    else:
-        ago = _days_until_label(fetched_at, lang=lang, now=moment)
-        sections.append(t("commands.whois.source_cached", lang, ago=ago))
+    if show_source:
+        if fetched_at is None or _within_minutes(moment, fetched_at, minutes=2):
+            sections.append(t("commands.whois.source_just_now", lang))
+        else:
+            ago = _days_until_label(fetched_at, lang=lang, now=moment)
+            sections.append(t("commands.whois.source_cached", lang, ago=ago))
 
     return "\n".join(sections).rstrip()
 

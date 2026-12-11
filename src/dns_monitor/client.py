@@ -158,6 +158,7 @@ async def _try_resolver(domain: str, resolver_addr: str) -> DNSResult:
                 "timeout" if timeout_seen else "servfail" if servfail_seen else "internal_error"
             ),
             message=f"Incomplete DNS snapshot at {resolver_addr}",
+            incomplete=True,
         )
 
     if not has_any_record:

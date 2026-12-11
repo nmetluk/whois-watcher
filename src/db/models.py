@@ -301,6 +301,21 @@ class UserDomainGroup(Base):
 # ---------------------------------------------------------------------------
 # whois_cache
 # ---------------------------------------------------------------------------
+def _freshness_checks(kind: str, attempt: str, success: str) -> tuple[CheckConstraint, ...]:
+    from src.utils.freshness_codes import RESULT_CODES
+
+    values = ",".join(repr(code) for code in RESULT_CODES[kind])
+    return (
+        CheckConstraint(f"last_result_code IN ({values})", name=f"ck_{kind}_result_code"),
+        CheckConstraint(
+            f"last_result_code IS NULL OR {attempt} IS NOT NULL", name=f"ck_{kind}_result_attempt"
+        ),
+        CheckConstraint(
+            f"last_result_code <> 'ok' OR {success} IS NOT NULL", name=f"ck_{kind}_result_success"
+        ),
+    )
+
+
 class WhoisCache(Base):
     """Общий кэш WHOIS-данных по доменам (ADR 006).
 
@@ -317,8 +332,10 @@ class WhoisCache(Base):
             postgresql_where=text("next_check_at IS NOT NULL"),
         ),
         Index("ix_whois_cache_expires_at", "expires_at"),
+        *_freshness_checks("whois", "fetched_at", "last_successful_fetch_at"),
     )
 
+    last_result_code: Mapped[str | None] = mapped_column(Text, nullable=True)
     domain: Mapped[str] = mapped_column(Text, primary_key=True)
 
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -513,8 +530,10 @@ class SSLCache(Base):
             "next_check_at",
         ),
         Index("ix_ssl_cache_not_after", "not_after"),
+        *_freshness_checks("ssl", "last_checked_at", "last_successful_check_at"),
     )
 
+    last_result_code: Mapped[str | None] = mapped_column(Text, nullable=True)
     domain: Mapped[str] = mapped_column(Text, primary_key=True)
 
     # Scheduling
@@ -570,8 +589,12 @@ class DNSCache(Base):
     """
 
     __tablename__ = "dns_cache"
-    __table_args__ = (Index("ix_dns_cache_next_check_at", "next_check_at"),)
+    __table_args__ = (
+        Index("ix_dns_cache_next_check_at", "next_check_at"),
+        *_freshness_checks("dns", "last_checked_at", "last_successful_check_at"),
+    )
 
+    last_result_code: Mapped[str | None] = mapped_column(Text, nullable=True)
     domain: Mapped[str] = mapped_column(Text, primary_key=True)
 
     # Scheduling
@@ -640,8 +663,17 @@ class EmailIntelCache(Base):
     """
 
     __tablename__ = "email_intel_cache"
-    __table_args__ = (Index("ix_email_intel_cache_next_check_at", "next_check_at"),)
+    __table_args__ = (
+        Index("ix_email_intel_cache_next_check_at", "next_check_at"),
+        *_freshness_checks("email_intel", "last_attempt_at", "last_successful_check_at"),
+        CheckConstraint(
+            "(last_result_code IS NULL) = (last_attempt_at IS NULL)",
+            name="ck_email_intel_result_pair",
+        ),
+    )
 
+    last_result_code: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     domain: Mapped[str] = mapped_column(Text, primary_key=True)
 
     # Scheduling

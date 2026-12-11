@@ -9,7 +9,10 @@ const tracked = readPortfolio(portfolioFixtures.tracked.response, portfolioQuery
 const wish = readPortfolio(portfolioFixtures.wish_legacy.response, portfolioQuery(portfolioFixtures.wish_legacy.request)).items[0];
 if (tracked.isWishlist || !wish.isWishlist) throw new Error('invalid_fixture');
 export function trackedItem(id = 1, patch: Partial<TrackedItem> = {}): TrackedItem {
-  return { ...tracked as TrackedItem, id, name: `page-${id}.com`, unicode: `page-${id}.com`, ...patch };
+  const value = { ...tracked as TrackedItem, id, name: `page-${id}.com`, unicode: `page-${id}.com`, ...patch };
+  // Synthetic renamed fixture identities must rename their observation targets too.
+  if(value.freshness && patch.freshness===undefined){const f=value.freshness;const parent=value.name===f.whois.target||value.name.endsWith('.'+f.whois.target)?f.whois.target:value.name;value.freshness={...f,whois:{...f.whois,target:parent},dns:{...f.dns,target:value.name},ssl:{...f.ssl,target:value.name},email:{...f.email,target:value.name}};}
+  return value;
 }
 export function wishlistItem(id = -9, name = 'denic.example.de', patch: Partial<WishlistItem> = {}): WishlistItem {
   return { ...wish as WishlistItem, id, name, unicode: name, ...patch };

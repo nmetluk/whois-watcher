@@ -1,7 +1,7 @@
 """Actual bot registration→flush→real RU/EN formatting, spec/autospec boundaries."""
 
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, create_autospec
 
 import pytest
@@ -153,7 +153,7 @@ async def test_multiple_originals_same_user_parent_actual_registration_flush(
                 parent=from_punycode(parent),
             )
             + "\n\n"
-            + format_whois_response(data, lang=lang)
+            + format_whois_response(data, lang=lang, show_source=False)
         )
         assert expected in bodies
         assert any(
@@ -199,7 +199,7 @@ async def test_current_ownership_parent_and_legacy_members(flow, mode, lang):
         assert bot.send_message.await_count == 1
         text = bot.send_message.await_args.kwargs["text"]
         assert original in text
-        assert format_whois_response(data, lang=lang) in text
+        assert format_whois_response(data, lang=lang, show_source=False) in text
 
 
 @pytest.mark.parametrize("entry", ["add", "track"])
@@ -230,3 +230,22 @@ async def test_hint_failure_after_commit_is_still_saved_pending(flow, entry, bro
 )
 async def test_unrelated_or_invalid_hint_rejected(raw):
     assert parse_hint(raw, "example.com") is None
+
+
+@pytest.mark.parametrize("lang", ["ru", "en"])
+async def test_followup_uses_actual_acquisition_clock_not_send_time(flow, lang):
+    redis, store, user, _, domains, owned, session, message, bot, register = flow
+    user.language = lang
+    original = "example.com"
+    owned[user.id, original] = UserDomain(
+        id=23, user_id=user.id, domain=original, registrable_domain=original
+    )
+    await register(original)
+    data = WhoisData(domain=original, is_registered=True, registrar="Offline Registry")
+    acquired = datetime.now(UTC) - timedelta(days=2)
+    await check._flush_pending_followups(
+        original, data, {"sync_redis": redis}, bot, fetched_at=acquired
+    )
+    body = bot.send_message.await_args.kwargs["text"]
+    assert t("commands.whois.source_just_now", lang) not in body
+    assert format_whois_response(data, lang=lang, fetched_at=acquired) == body

@@ -113,6 +113,7 @@ class EmailIntelError:
     domain: str
     error_type: EmailIntelErrorType
     message: str
+    incomplete: bool = False
 
 
 EmailIntelResultOrError = EmailIntelResult | EmailIntelError

@@ -65,6 +65,7 @@ class DNSError:
     domain: str
     error_type: DNSErrorType
     message: str
+    incomplete: bool = False
 
 
 DNSResult = DNSRecords | DNSError

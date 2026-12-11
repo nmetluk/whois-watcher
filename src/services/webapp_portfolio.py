@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.db.models import DNSCache, EmailIntelCache, SSLCache, UserDomain, WhoisCache
 from src.db.repositories import GroupRepository
 from src.db.repositories.webapp_portfolio import WebAppPortfolioRepository
+from src.services.freshness import freshness
 from src.services.health_score import HealthInputs, compute_health_score
 from src.services.webapp_groups import GroupNotFoundError
 from src.services.webapp_wishlist import wishlist_dto
@@ -46,6 +47,9 @@ def _shape_domain(
     *,
     now: datetime | None = None,
     groups: list[int] | None = None,
+    timezone: str = "UTC",
+    pending: bool = False,
+    dns_enabled: bool = True,
 ) -> dict[str, Any]:
     """Shape one domain to the exact model from design/webapp/v1/README.md «Структура объекта домена»."""
     no_data = whois is None or whois.expires_at is None
@@ -156,12 +160,29 @@ def _shape_domain(
         "notify": notify,
         "cost": 0,  # prices not tracked in DB yet (future billing/wishlist cost est.)
         "addedAt": _fmt_date(ud.added_at),
+        "freshness": freshness(
+            ud,
+            whois,
+            dns,
+            ssl,
+            email,
+            now=now or datetime.now(UTC),
+            timezone=timezone,
+            pending=pending,
+            dns_enabled=dns_enabled,
+        ).model_dump(mode="json", by_alias=True),
         "lastCheck": _fmt_date(whois.fetched_at if whois else None) or "недавно",
     }
 
 
 async def portfolio_page(
-    session: AsyncSession, uid: int, query: PortfolioQuery, now: datetime
+    session: AsyncSession,
+    uid: int,
+    query: PortfolioQuery,
+    now: datetime,
+    *,
+    timezone: str = "UTC",
+    dns_enabled: bool = True,
 ) -> dict[str, Any]:
     groups = GroupRepository(session)
     if query.group is not None and await groups.get(uid, query.group) is None:
@@ -176,6 +197,7 @@ async def portfolio_page(
         membership = (
             await groups.groups_by_user_domain_ids([ud.id for ud, _ in rows]) if rows else {}
         )
+        pending = await repo.pending_tracked(uid, [ud.id for ud, _ in rows])
         items = [
             _shape_domain(
                 ud,
@@ -186,6 +208,9 @@ async def portfolio_page(
                 subs.get(ud.registrable_domain or registrable_domain(ud.domain), 0),
                 now=now,
                 groups=membership.get(ud.id),
+                timezone=timezone,
+                pending=ud.id in pending,
+                dns_enabled=dns_enabled,
             )
             for ud, wh in rows
         ]

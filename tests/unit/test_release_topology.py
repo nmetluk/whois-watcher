@@ -315,6 +315,11 @@ def test_owned_capture_reuses_scoped_retired_oneoff_filter(tmp_path, monkeypatch
                 "Id": str(index + 1) * 64,
                 "Image": artifact.manifest.runtime_identity.id,
                 "State": {"Running": index == 0},
+                "HostConfig": {
+                    "NanoCpus": 400000000 if index == 0 else 250000000,
+                    "Memory": 402653184,
+                    "PidsLimit": 128,
+                },
                 "Config": {
                     "Labels": {
                         "com.docker.compose.project": profile.project,

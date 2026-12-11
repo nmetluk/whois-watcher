@@ -90,6 +90,14 @@ class Native:
         )
         return [*self.base, "-f", str(path)]
 
+    def helper_compose(self, bundle: Bundle, operation: str) -> list[str]:
+        # Shipping composition/validation is unchanged. Only the closed fresh-owned
+        # adapter selects its own separately compiled helper resource allocation.
+        return self.compose(bundle)
+
+    def observe_helper(self, item: dict, operation: str) -> None:
+        """Fresh-owned adapter records actual caps; no shipping resource policy."""
+
     def containers(self, service: str, *, deadline: float | None = None) -> list[dict]:
         def read(args: list[str]) -> bytes:
             remaining = 30.0 if deadline is None else min(30, deadline - time.monotonic())
@@ -225,7 +233,7 @@ class Native:
         operation = "backup_" + uuid.uuid4().hex
         name = "ww-release-" + run + "-" + operation
         args = [
-            *self.compose(previous),
+            *self.helper_compose(previous, operation),
             "run",
             "--no-deps",
             "--no-tty",
@@ -270,6 +278,7 @@ class Native:
             not item["State"]["Running"] and item["State"]["ExitCode"] == 0,
             "backup_outcome_unknown",
         )
+        self.observe_helper(item, operation)
         errors = self.store.runs / (run + "-" + operation + ".stderr")
         version = dump_identity(errors.read_text(), database)
         require(database == self.database(), "backup_source_identity")
@@ -443,7 +452,7 @@ class Native:
     def _schema_container(self, run: Run, bundle: Bundle, operation: str, mode: str) -> dict | None:
         name = "ww-release-" + run.id + "-" + operation
         args = [
-            *self.compose(bundle),
+            *self.helper_compose(bundle, operation),
             "run",
             "--name",
             name,
@@ -480,6 +489,7 @@ class Native:
             and item["Image"] == bundle.manifest.runtime_identity.id,
             "schema_container",
         )
+        self.observe_helper(item, operation)
         if mode != "upgrade":
             proof = ProbeMetadata.read(json.loads(raw, object_pairs_hook=unique))
             proof.matches(

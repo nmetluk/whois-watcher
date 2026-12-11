@@ -694,3 +694,40 @@ create; successful stopped helper removed by its acknowledged exact ID before
 later helpers, retaining max16containers/max4runs. Uncertain failure is reported,
 not assumed stopped. Both genuine A(code)/B(docs) snapshots must contain revised
 probe+lazy charts; full unchanged native protocol/code/final CI/review still gate.
+
+### Q114-08: closed fresh-owned runtime/helper CPU allocation
+
+[Decision](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7627849802)
+permits only newly allocated OwnedSandbox long-lived bot/worker/scheduler0.40CPU
+each (actual NanoCpus400000000),384MiB/Pids128 unchanged. No live update/adoption,
+shipping Target/operator Compose or runner/daemon/cgroup policy change. The normal
+Native adapter retains its same compose compilation/validation and argv.
+
+All separately-created helper containers remain explicit0.25CPU/384MiB/Pids128:
+chart, manual backup/dump, migration/schema/reset and baseline round-trip. A private
+owned adapter selects the closed helper configuration only after matching the
+fresh in-memory allocation to its persisted owner/root/network IDs/nginx/run IDs,
+private root, target/store and unchanged compiled full configuration. Unknown or
+changed context fails closed. Helpers copy that same configuration, changing only
+the three role CPU entries to0.25 before the same sealed image override; other
+services, identities, mounts, env, networks and caps remain. No manifest-controlled
+flag/public resource override or fallback. Lost-ack rehearsal actors retain this
+same bound adapter. Actual helper caps and runtime caps are independently checked
+from Docker metadata in every distinct creation/observation path.
+
+Exec inspectors/continuity/metadata stay processes inside existing role/data
+containers and share their quota; there is no separate per-exec0.25 guarantee or
+new cgroup/pool/container. Original120/10/smaller callers, single20s renewal
+including TTLwait,3FULL total perrole, lock/identity/health predicates are unchanged.
+First cold chart remains0.25/60s and its acknowledged stopped helper is removed
+before normal roles. Both genuine revised-source images and the complete native
+matrix/code/final CI remain mandatory; allocation is not itself a measured fix.
+
+Accounting: steady configured sum3x0.40+PG0.50+Redis0.10+Nginx0.10=1.90CPU;
+existing single concurrent backup helper adds0.25, giving configured2.15CPU.
+The exact per-container approval includes that existing bounded overlap, not new
+helper counts/concurrency or a new global budget. Native phase metadata records
+actual running container IDs/quotas plus the observed helper, not a steady sum
+presented as peak. Existing runner-unit CPUQuota200%/MemoryMax6G/TasksMax2048 and
+controller limits remain. Source does not prove Docker container ancestry under
+that unit, so no combined host-wide2CPU hard ceiling or CPU SLA is claimed.

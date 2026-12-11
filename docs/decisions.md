@@ -2302,3 +2302,15 @@ actual0.25CPU/384MiB must collect/import/render/controlled send a decoded ordina
 PNG, not return None/placeholder. No cache/warmup/resource workaround; first-use
 failure requires evidence/decision before expansion. Full native/paired/047/048/
 recovery/rollback/code/final CI/review remains; no implementation acceptance.
+
+**Q114-08 binding addendum (accepted-design, implementation pending review).**
+[Decision](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7627849802)
+allows freshly allocated owned long-lived runtime0.40CPU each; all separately
+created helpers retain explicit0.25, including inherited compose-run paths.
+Closed allocation-bound helper selection changes no shipping Target validation/
+output or public protocol. Exec children share existing container quotas. All
+memory/Pids/deadlines/health/probe predicates and first cold chart0.25/60s remain.
+Steady1.90 is not peak: existing single-backup overlap is configured2.15CPU;
+runner-unit2CPU does not prove daemon/container cgroup coverage. No new concurrency,
+global resource/runner/daemon policy or host CPU SLA. Actual caps/phase/overlap and
+full genuine paired native/code/final CI still gate; no implementation acceptance.

@@ -29,7 +29,13 @@ from scripts.release_lib.schema import PROFILE_DIGEST
 SOURCE = "a" * 40
 
 
-def bundle(tmp_path: Path, compressed: bool = False, *, source: str = SOURCE) -> Bundle:
+def bundle(
+    tmp_path: Path,
+    compressed: bool = False,
+    *,
+    source: str = SOURCE,
+    predecessors: tuple[str, ...] | None = None,
+) -> Bundle:
     root = tmp_path / "bundle"
     (root / "frontend/assets").mkdir(parents=True)
     (root / "frontend/index.html").write_text(
@@ -40,6 +46,7 @@ def bundle(tmp_path: Path, compressed: bool = False, *, source: str = SOURCE) ->
     index = next(f.sha256 for f in files if f.path == "index.html")
     history = schema_history(Path(__file__).resolve().parents[1])
     head = history.pop("head")
+    predecessors = (head,) if predecessors is None else tuple(dict.fromkeys((*predecessors, head)))
     payload = Payload(
         1,
         source,
@@ -47,9 +54,9 @@ def bundle(tmp_path: Path, compressed: bool = False, *, source: str = SOURCE) ->
         digest(b"node"),
         head,
         history[head],
+        predecessors,
         (head,),
-        (head,),
-        (History(head, history[head]),),
+        tuple(History(revision, history[revision]) for revision in predecessors),
         "ww-intents1-freshness1",
         files,
         (

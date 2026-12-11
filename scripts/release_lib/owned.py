@@ -9,6 +9,7 @@ import dataclasses
 import functools
 import json
 import os
+import re
 import select
 import shutil
 import signal
@@ -19,10 +20,17 @@ import time
 import uuid
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from scripts.release_lib.bundle import Bundle
-from scripts.release_lib.contracts import ChartProof, ImageProof, canonical, probe_packet, require
+from scripts.release_lib.contracts import (
+    ChartProof,
+    ImageProof,
+    canonical,
+    load_json,
+    probe_packet,
+    require,
+)
+from scripts.release_lib.native import Native
 from scripts.release_lib.profile import Target
 from scripts.release_lib.runtime import attest
 from scripts.release_lib.sandbox_registry import (
@@ -34,11 +42,8 @@ from scripts.release_lib.sandbox_registry import (
     reconcile,
     save,
 )
-from scripts.release_lib.state import Action, Run, Store
+from scripts.release_lib.state import Action, Run, Store, atomic_bytes
 from scripts.release_lib.transport import agent_hash
-
-if TYPE_CHECKING:
-    from scripts.release_lib.native import Native
 
 
 @functools.lru_cache(maxsize=1)
@@ -95,6 +100,7 @@ class OwnedSandbox:
         self.networks = network_intents(self.owner)
         self.started = False
         self.seeded: dict | None = None
+        self.compiled: bytes | None = None
 
     def command(self, args: list[str], timeout: int = 120) -> bytes:
         result = subprocess.run(args, check=True, capture_output=True, timeout=timeout)
@@ -319,7 +325,7 @@ class OwnedSandbox:
                     + ":/controlled/chart_first_use.py:ro",
                 ],
                 "mem_limit": "384m",
-                "cpus": 0.25,
+                "cpus": 0.40,
             }
         for value in services.values():
             value.update(labels=labels, pids_limit=128, restart="no", networks=["owned"])
@@ -345,6 +351,8 @@ class OwnedSandbox:
                 and value["Config"]["Labels"].get("com.docker.compose.service") == role,
                 "sandbox_container_ownership",
             )
+            if role in ("bot", "worker", "scheduler"):
+                self.resource_caps(value, helper=False, phase="capture")
             self.recorded[value["Id"]] = role
             if role == "nginx":
                 self.nginx_id = value["Id"]
@@ -400,6 +408,7 @@ class OwnedSandbox:
             "networks": ["owned", "ingress"],
         }
         self.config.write_bytes(canonical(value))
+        self.compiled = self.config.read_bytes()
         self.command(
             [*self.base, "up", "-d", "--no-deps", "--no-build", "--pull", "never", "nginx"]
         )
@@ -424,7 +433,7 @@ class OwnedSandbox:
         def apply(operation: str, direction: str, head: str) -> None:
             name = "ww-release-" + run_id + "-" + operation
             args = [
-                *adapter.compose(self.previous),
+                *adapter.helper_compose(self.previous, operation),
                 "run",
                 "--name",
                 name,
@@ -458,6 +467,7 @@ class OwnedSandbox:
                 and observed["Config"]["Labels"].get("ww.release.run") == run_id,
                 "synthetic_migration_identity",
             )
+            adapter.observe_helper(observed, operation)
 
         apply("baseline", "upgrade", old)
         require(adapter.database().head == old, "synthetic_migration_head")
@@ -478,6 +488,158 @@ class OwnedSandbox:
         require(adapter.migration_observed(run_id, self.previous), "synthetic_roundtrip_profile")
         require(journal.read_bytes() == before, "synthetic_migration_replayed")
 
+    def helper_base(self, adapter: Native, operation: str) -> list[str]:
+        require(
+            operation
+            in {
+                "baseline",
+                "baseline_down",
+                "baseline_roundtrip",
+                "migration",
+                "schema",
+                "reset",
+                "chart_first",
+            }
+            or re.fullmatch(r"backup_[0-9a-f]{32}", operation) is not None,
+            "sandbox_helper_operation",
+        )
+        allocation = Allocation.read(load_json(self.root / "allocation.json"))
+        require(
+            self.started
+            and self.previous is not None
+            and allocation.owner == self.owner
+            and allocation.root == str(self.root)
+            and allocation.project == self.project
+            and allocation.networks == self.networks
+            and set(allocation.runs) == self.run_ids
+            and all(n.identity is not None for n in allocation.networks)
+            and allocation.nginx == self.nginx_id
+            and self.nginx_id is not None
+            and adapter.target.compose == str(self.config)
+            and adapter.target.project == self.project
+            and adapter.target.id == self.project
+            and adapter.store.root == self.root / "private"
+            and self.root.is_dir()
+            and not self.root.is_symlink()
+            and self.root.stat().st_uid == os.getuid()
+            and self.root.stat().st_mode & 0o077 == 0
+            and self.compiled is not None
+            and not self.config.is_symlink()
+            and self.config.read_bytes() == self.compiled,
+            "sandbox_helper_context",
+        )
+        config = json.loads(self.compiled)
+        require(
+            set(config["services"]) == {"bot", "worker", "scheduler", "postgres", "redis", "nginx"},
+            "sandbox_helper_context",
+        )
+        for role in ("bot", "worker", "scheduler"):
+            current = config["services"][role]
+            require(
+                current["cpus"] == 0.40
+                and current["mem_limit"] == "384m"
+                and current["pids_limit"] == 128,
+                "sandbox_runtime_caps",
+            )
+            current["cpus"] = 0.25  # Explicit for EVERY separately-created helper.
+        path, data = self.root / "helpers.json", canonical(config)
+        if path.exists() or path.is_symlink():
+            require(
+                path.is_file() and not path.is_symlink() and path.read_bytes() == data,
+                "sandbox_helper_config_changed",
+            )
+        else:
+            atomic_bytes(path, data)
+        return ["docker", "compose", "-p", self.project, "-f", str(path)]
+
+    def resource_caps(self, item: dict, *, helper: bool, phase: str) -> None:
+        labels, caps = item["Config"]["Labels"], item["HostConfig"]
+        require(
+            labels.get("ww.release.sandbox") == self.owner
+            and labels.get("com.docker.compose.project") == self.project,
+            "sandbox_resource_identity",
+        )
+        role = labels.get("com.docker.compose.service")
+        require(role in ("bot", "worker", "scheduler"), "sandbox_resource_identity")
+        require(
+            labels.get("com.docker.compose.oneoff") == ("True" if helper else "False"),
+            "sandbox_resource_identity",
+        )
+        require(
+            caps["NanoCpus"] == (250000000 if helper else 400000000)
+            and caps["Memory"] == 402653184
+            and caps["PidsLimit"] == 128,
+            "sandbox_helper_caps" if helper else "sandbox_runtime_caps",
+        )
+        print(
+            "Owned resource observation:",
+            {
+                "phase": phase,
+                "container": item["Id"],
+                "role": role,
+                "helper": helper,
+                "nanoCpus": caps["NanoCpus"],
+                "memory": caps["Memory"],
+                "pids": caps["PidsLimit"],
+                "running": item["State"]["Running"],
+            },
+            flush=True,
+        )
+
+    def helper_observation(self, item: dict, operation: str) -> None:
+        self.resource_caps(item, helper=True, phase=operation)
+        labels = item["Config"]["Labels"]
+        require(
+            labels.get("ww.release.run") in self.run_ids
+            and labels.get("com.docker.compose.service")
+            == ("worker" if operation == "chart_first" else "bot"),
+            "sandbox_resource_identity",
+        )
+        # Metadata only: exec shares the existing container quota. No extra full
+        # probe/child budget/cgroup, and no inferred host-wide2CPU hard ceiling.
+        identities = self.command([*self.base, "ps", "--all", "--quiet"]).decode().split()
+        require(
+            0 < len(identities) <= 16 and len(set(identities)) == len(identities),
+            "sandbox_container_count",
+        )
+        items = json.loads(self.command(["docker", "inspect", *identities], 30))
+        require(
+            {v["Id"] for v in items} == set(identities) and item["Id"] in identities,
+            "sandbox_resource_identity",
+        )
+        active = []
+        for value in items:
+            current = value["Config"]["Labels"]
+            require(
+                current.get("ww.release.sandbox") == self.owner
+                and current.get("com.docker.compose.project") == self.project,
+                "sandbox_resource_identity",
+            )
+            if value["State"]["Running"]:
+                active.append(
+                    {
+                        "container": value["Id"],
+                        "role": current.get("com.docker.compose.service"),
+                        "nanoCpus": value["HostConfig"]["NanoCpus"],
+                        "startedAt": value["State"]["StartedAt"],
+                    }
+                )
+        print(
+            "Owned helper overlap:",
+            {
+                "phase": operation,
+                "helper": item["Id"],
+                "helperNanoCpus": item["HostConfig"]["NanoCpus"],
+                "helperStartedAt": item["State"]["StartedAt"],
+                "helperFinishedAt": item["State"]["FinishedAt"],
+                "observation": "post-completion metadata, not instantaneous peak usage",
+                "running": active,
+                "configuredRunningPlusHelperNanoCpus": sum(v["nanoCpus"] for v in active)
+                + item["HostConfig"]["NanoCpus"],
+            },
+            flush=True,
+        )
+
     def first_chart(self, adapter: Native, bundle: Bundle) -> ChartProof:
         """One actual cold existing job on a fresh own helper, before any render warmup."""
         from scripts.release_lib.runner import Runner
@@ -489,7 +651,7 @@ class OwnedSandbox:
         name = "ww-release-" + run_id + "-" + operation
         queue, job = "arq:queue", "ww-chart-" + run_id
         args = [
-            *adapter.compose(bundle),
+            *adapter.helper_compose(bundle, operation),
             "run",
             "--name",
             name,
@@ -568,6 +730,7 @@ class OwnedSandbox:
             and item["State"]["ExitCode"] == 0,
             "chart_helper_identity",
         )
+        adapter.observe_helper(item, operation)
         limits = item["HostConfig"]
         require(
             limits["NanoCpus"] == 250000000
@@ -616,7 +779,6 @@ class OwnedSandbox:
     def bootstrap(self, candidate: Bundle) -> Native:
         # Synthetic initial adoption is confined to this newly allocated target.
         from scripts.release_lib.compose import validate
-        from scripts.release_lib.native import Native
         from scripts.release_lib.state import Current, atomic_bytes
 
         store = self.store()
@@ -639,7 +801,7 @@ class OwnedSandbox:
             True,
         )
         self._proxy()
-        adapter = Native(self.profile(), store)
+        adapter = _OwnedNative(self)
         self.baseline_schema(adapter)
         # CI-only fresh-target preparation, no Run STAGED/ACTIVE or verification
         # receipt. Later Native.stage re-attests these exact known bytes and does
@@ -791,10 +953,8 @@ class OwnedSandbox:
             os.close(fd)
 
     def continuity(self, mode: str) -> dict:
-        from scripts.release_lib.native import Native
-
         require(mode in ("seed", "snapshot", "consume"), "synthetic_fixture_mode")
-        adapter = Native(self.profile(), self.store())
+        adapter = _OwnedNative(self)
         identity = adapter.one("bot")["Id"]
         raw = self.command(
             ["docker", "exec", identity, "python", "/controlled/continuity.py", mode], 30
@@ -813,7 +973,6 @@ class OwnedSandbox:
             Plan,
             digest,
         )
-        from scripts.release_lib.native import Native
         from scripts.release_lib.runtime import engine as observed_engine
 
         require(
@@ -827,7 +986,7 @@ class OwnedSandbox:
             ),
             "synthetic_retained_pair",
         )
-        adapter = Native(self.profile(), self.store())
+        adapter = _OwnedNative(self)
         adapter.preflight(bundle)
         if self.seeded is None:
             self.seeded = self.continuity("seed")
@@ -858,18 +1017,17 @@ class OwnedSandbox:
     def rollback_after_lost_static_ack(self, bundle: Bundle) -> None:
         from scripts.release_lib.engine import Engine
         from scripts.release_lib.gates import SourceGate
-        from scripts.release_lib.native import Native
 
         adapter, plan, snapshot = self.rehearsal_plan(bundle)
 
-        class LostStaticAck(Native):
+        class LostStaticAck(_OwnedNative):
             def execute(self, action: Action, run: Run, artifact: Bundle) -> None:
                 super().execute(action, run, artifact)
                 if action == "static":
                     os._exit(72)
 
         def interrupted() -> None:
-            operations = LostStaticAck(adapter.target, adapter.store)
+            operations = LostStaticAck(self)
             controller = Engine(adapter.store, operations, SourceGate())
             controller.drive(controller._begin(plan, snapshot, bundle), bundle)
 
@@ -894,12 +1052,11 @@ class OwnedSandbox:
         from scripts.release_lib.contracts import ImageProof, RoleProof, load_json
         from scripts.release_lib.engine import Engine
         from scripts.release_lib.gates import SourceGate
-        from scripts.release_lib.native import Native
 
         adapter, plan, snapshot = self.rehearsal_plan(bundle)
         run_id = snapshot.run
 
-        class LostAck(Native):
+        class LostAck(_OwnedNative):
             def execute(self, action: Action, run: Run, artifact: Bundle) -> None:
                 super().execute(action, run, artifact)
                 if action == "migrate":
@@ -907,7 +1064,7 @@ class OwnedSandbox:
                     os._exit(73)
 
         def interrupted() -> None:
-            operations = LostAck(adapter.target, adapter.store)
+            operations = LostAck(self)
             controller = Engine(adapter.store, operations, SourceGate())
             controller.drive(controller._begin(plan, snapshot, bundle), bundle)
 
@@ -1093,6 +1250,28 @@ class OwnedSandbox:
             self.temporary.cleanup()
         else:
             shutil.rmtree(self.root)
+
+
+class _OwnedNative(Native):
+    """Only fresh OwnedSandbox constructs this adapter; no public mode/profile flag."""
+
+    def __init__(self, sandbox: OwnedSandbox) -> None:
+        self._owned = sandbox
+        super().__init__(sandbox.profile(), sandbox.store())
+
+    def helper_compose(self, bundle: Bundle, operation: str) -> list[str]:
+        regular = super().compose(bundle)  # Keep the SAME sealed override validation.
+        return [*self._owned.helper_base(self, operation), *regular[len(self.base) :]]
+
+    def observe_helper(self, item: dict, operation: str) -> None:
+        self._owned.helper_observation(item, operation)
+
+    def containers(self, service: str, *, deadline: float | None = None) -> list[dict]:
+        values = super().containers(service, deadline=deadline)
+        if service in ("bot", "worker", "scheduler"):
+            for item in values:
+                self._owned.resource_caps(item, helper=False, phase="runtime")
+        return values
 
 
 def topology(

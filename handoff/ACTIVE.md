@@ -1,6 +1,6 @@
 # Текущее назначение
 
-**Обновлено: 2026-12-11.** Архитектор ведёт постановку/review/merge,
+**Обновлено: 2026-12-12.** Архитектор ведёт постановку/review/merge,
 исполнитель работает отдельно. GitHub — источник правды.
 
 ## Исполнителю — TASK-0114, фаза2 после design gate
@@ -38,7 +38,8 @@ bounded independent daemon readback/Compose observed ID proof. No circular
 payload identity/OR fallback/CI-only bypass. Full scope/controls в task; native
 успех/acceptance пока не заявлены.
 
-Q114-04: одобрены только native Release contract40min hard/35min controller,
+Q114-04 (history, current window Q114-10 ниже): Release contract40min hard/
+35min controller,
 другие jobs/resources/operation deadlines прежние. Nominal reserve не путать
 с actual cleanup margin после setup. First app defect отдельно исправить,
 fail-fast/full matrix/no weakening сохранить. C1 historical fallback fix проверен
@@ -81,6 +82,14 @@ requestId+absolute monotonic deadline,2admitted handlers/no queued FULL/no healt
 cache. Reuse existing engine/new session, no per-probe shared engine disposal.
 Schema/reset/dump standalone;120/10/20+3full/CPU/helpers прежние. Bindings/tests в
 task; full native proof pending, current c169f15 failure не accepted/fixed.
+
+Q114-10: current Release contract ONLY hard50min/work_budget default45min,
+в двух прежних CI местах, supersedes historical40/35. Per-operation/probe/HTTP/
+job/TTL/resource/routing guards прежние; nominal5min не minimum. Actual work
+до first rollback smoke33m57.86s, second mandatory scenario ещё не запускался;
+новый
+public_auth failure отдельный owned no-store fixture defect, source fix in scope.
+Full BOTH lost-ack/recovery/rollback/047/048/native matrix обязателен, no acceptance.
 
 ## Очередь и границы
 

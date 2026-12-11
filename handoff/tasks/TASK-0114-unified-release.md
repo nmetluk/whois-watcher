@@ -269,6 +269,9 @@ commit→final-SHA CI→review. Merge/done только архитектором
 
 ### Q114-04 — approved CI-only timing window; cleanup finding C1
 
+**Timing history:** 40/35 ниже — прежнее разрешение2026-12-11. Текущие total
+CI limits заменены ONLY Q114-10 на50/45; остальные Q4 guards/C1 сохраняются.
+
 [Request/evidence](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7614753411)
 одобрен 2026-12-11: **только Release contract job hard40min и controller
 work_budget default35min** вместо20/15. Два изменения значений:
@@ -721,6 +724,63 @@ No further unchanged heavy run before source/components; routine in-scope mechan
 need no new gate. Same claim/branch/draft PR114, codeCI→ready/CLI submit→status→
 final-SHA CI→architect review; not self-merge/done/deploy/production/next task.
 Historical db6a UNKNOWN remains separate. [Отчёт/primary sources](../../docs/sessions/2026-12-11_architect-q114-09-resident-inspection.md).
+
+### Q114-10 — approved CI-only hard50/work45 window (2026-12-12)
+
+[Question](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7635366693),
+[published proposal](https://github.com/nmetluk/whois-watcher/blob/2f6d08c3451665b90062b0670dfc81b3be0a7c77/docs/sessions/2026-12-12_task-0114-native-window-question.md).
+Одобрены ТОЛЬКО два total CI timing значения в existing Release contract job:
+
+- .github/workflows/ci.yml release-contract timeout-minutes40→50;
+- scripts/ci_release.py work_budget default35*60→45*60.
+
+Это supersedes Q114-04 и последующие historical40/35 mentions ТОЛЬКО для этих
+двух operational values. Corresponding comments/docs и механические references
+обновить; другие workflow jobs/defaults/route/permissions/resources неизменны.
+Архитектор не реализует source change: исполнитель в той же task/branch/PR114.
+
+Actual277806e/native150284344892:1failed/4passed2021.98s, НЕ controller timeout.
+Worker+scheduler bootstrap вернули renewed readiness85.927s, bot initial readiness
+72.662s (renewed[]); seed/backup/schema/reset/static lost-ack/recover достигнуты.
+Public rollback smoke failed public_auth→rollback_failed при401JSON без no-store.
+Код ac8ac863 исправляет freshly-owned Nginx projection SAME documented map+always,
+product auth/strict Smoke неизменны. Это обычный in-scope fixture fix, не новое
+разрешение на auth/CORS/cache policy/host Nginx/Target и не уже verified native fix.
+
+Planning evidence: work20:34:48.774004UTC→failure21:08:46.632627 =2037.858623s,
+remaining35min62.141377s. Первый rollback ещё не verified; второй mandatory
+lost-schema-ack cutover/recovery/048 reset/roles/full smoke/047 consume не начинался.
+Observed85.927+72.662s — comparison, не lower bound/SLA будущих cycles. Увеличение
+общего окна не исправляет HTTP defect и не гарантирует, что весь matrix уложится.
+
+Bindings остаются:
+
+1. Work45 включает прежние bootstrap/download/build/test sections, не только
+   pytest. No new timeout architecture/timer/framework, unchanged signal/restore/
+   namespace/pidfd/RUNNER_TRACKING_ID/guardian/owned cleanup и bounded0.03s behavior
+   tests. Не YAML/default mirror вместо actual cancellation/cleanup verification.
+2. 50−45=5min NOMINAL reserve, job setup/controller startup съедают часть. Native
+   evidence: setup/work/signal-or-no-signal/cleanup/exit/job completion timestamps,
+   actual controlled cleanup до hard limit. No minimum5min/zero-leak/SIGKILL proof.
+   Unknown outcome остаётся UNKNOWN; historical db6a не подменять другим run.
+3. Full existing matrix после fixture fix выполнить: обе genuine revised A/B,
+   actual image/source/OCI/readback/Compose/Nginx/private IPC/freshness/budgets,
+   BOTH lost-ack/rollback/recovery paths/047/048 and all final smoke/continuity.
+   Не skip/xfail/drop/mock scenarios/smoke predicates, не parallelism/cache/prewarm/
+   artifact trust/registry fallback ради window. Full trace/-x сохраняются.
+4. НЕ увеличивать per-operation build/transfer/backup/migration/recover/smoke/
+   readback/helper/download120s/HTTP16-slot/byte caps,120s startup/10s exec/smaller
+   callers/одно20s renewal incl TTLwait/3FULL total/health TTL/cadence/cold-chart60s.
+   CPU0.40 runtime/0.25 separate helpers/Q8 accounting/memory/Pids прежние. Другие
+   CI jobs/runner2CPU6G2048/fork routing/permissions/pins/daemon/provisioner/credentials/
+   production unchanged. No hidden environment override or later larger default.
+5. Source/components до heavy run; routine fixture/comment/reference fixes в этих
+   границах без нового gate. Если последующая material failure/cleanup/window
+   несовместимость — precise evidence до дальнейшего departure, не ещё timeout.
+   Same claim/branch/draft PR114, codeCI→ready/CLI submit→status→final-SHA CI→review.
+   Не accepted implementation/merge/done/deploy/production/следующая задача.
+
+[Архитекторский отчёт](../../docs/sessions/2026-12-12_architect-q114-10-ci-window.md).
 
 ### Проверки и передача
 

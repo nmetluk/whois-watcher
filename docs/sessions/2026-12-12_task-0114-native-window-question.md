@@ -88,3 +88,14 @@ backend/WebApp/links/hooks can continue. Same task claimed/PR draft; no ready/
 submit/validated SHA/done/merge/deploy/production/next task. If the recommendation
 is declined, architect can direct the fixed full matrix under the original window;
 no alternate window or reduced proof will be selected silently.
+
+## Published reviewable source checkpoint
+
+A(code) `ac8ac863d2edf6d0864b8c09bf1e2067e273c696` contains the owned-Nginx fixture
+projection correction, independent real-HTTP negative/positive control and this
+proposal. Immediate B(docs/evidence) keeps that source. Local3.12 smoke/topology/
+resources56 passed3.15s;3.11 same56 passed4.05s. Mypy201/all-files hooks/
+handoff146/diff passed. Existing no-store guard removal mutation FAILED with
+DID NOT RAISE; source restored. No changes in ci.yml/ci_release.py:40/35 remain.
+Exact-current CI is pending; normal components may run, next heavy matrix/window
+decision remains explicit. Prior native failure is not verification of the fix.

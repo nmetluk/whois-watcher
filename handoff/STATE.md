@@ -33,6 +33,14 @@
 
 ## Q114-04 — bounded CI window approved, C1 cleanup finding (2026-12-11)
 
+Executor Q114-06: actual79f native149949591950 reaches scheduler ARQ/marker but
+both direct probe children timeout10s; worker still lacks marker. No measured
+CPU/OOM cause or readiness success. Proposed D5 light negative/single-probe entry
+and exact starting/busy vs3full-check/20s-renewal accounting need decision:
+[proposal/evidence](../docs/sessions/2026-12-11_task-0114-private-probe-refinement.md).
+Source prototype is local/unpushed; no proposed variant native run. Sameclaimed/
+draft PR114,2417backend/417frontend green; fullnative still failed.
+
 Executor question [Q114-05](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7616561883):
 actuale48d91d/native149880931641 proves own NginxRunning=true with null host bindings
 on internal-only network, before migration/readiness. Proposed CI-only Nginx ingress

@@ -156,3 +156,8 @@ Actual natural failure lifecycle UTC: job23:15:29/work23:15:55.049539/failure
 controller; no active-heavy cancel experiment. Normal cleanup not independent
 post-job daemon absence proof and closes NEITHER historical cancellation UNKNOWN.
 Next local genuine A(test code)/B(docs) pushed together, no redundant docs CI cancel.
+
+Revised delivery-ack A(test code) **41a62555cabb8e1a912a8041fa678e7237a54e70** → immediate B(docs),
+pushed together. Same shipping source, both actual images retain approved Q11.
+Full current-head CI and combined Linux uv/pidfd control outcomes pending;
+no ready/submit/validated SHA or full release acceptance inferred.

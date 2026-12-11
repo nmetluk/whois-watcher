@@ -8,7 +8,7 @@ area: code
 depends_on: [TASK-0104, TASK-0113]
 branch: task/0114-unified-release
 owner: codex
-session: ""
+session: docs/sessions/2026-12-11_task-0114-release-design-phase1.md
 pr: ""
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/113

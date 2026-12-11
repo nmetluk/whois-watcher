@@ -2201,3 +2201,54 @@ adapters, typed scoped DTO/pending/bounded reads, read-only RUEN/TZ UX and bot
 action boundary, and rollout/rollback/test matrix. Until written approval:
 TASK-0113 claimed, PR draft, ADR proposed; no product/schema/tests changes,
 submit/in_review/done/validated_head_sha or next task. Phase2 stays in same PR.
+
+
+## 049. Immutable paired release and journaled maintenance cutover (TASK-0114)
+
+**Status: PROPOSED,2026-12-11.** Not accepted-design/implementation, not a
+production deployment/migration permission. Inspected main
+`eb79f07758fae4ad71516455e3d78a1fa51a80a7`;048 is the latest prior ADR.
+[Task](../handoff/tasks/TASK-0114-unified-release.md),
+[Issue113](https://github.com/nmetluk/whois-watcher/issues/113),
+[concrete contract](release-design.md).
+
+### Problem and recommendation
+
+Backend deploy currently pulls main/builds latest/migrates/recreates without a
+machine backup gate. Static deploy separately checks a fresh dump and retains
+assets/atomically replaces index; neither flow proves a backend/schema/frontend
+pair. Build info may be unknown, `/health` is liveness-only, worker health is
+Python exit0, and both worker/scheduler actually run the same cron/consumer
+settings. Tracked source is not evidence of live production identity.
+
+Recommend one build-once platform-specific sealed OCI+frontend bundle with full
+source SHA/frozen-lock/tool/base/migration/static hashes, two-level payload/final
+manifest identity (no circular digest embedding), then a maintenance cutover via
+stdlib cross-platform Python control and a private Linux agent. Readonly plan/
+preflight/recover are separate from mutating apply/resume/rollback. Fresh manual
+custom dump/source identity/hash/nonempty/list verification precedes target
+mutation; no automatic backup substitution or list-as-restore claim.
+
+Persistent local lock/journal records intent and observed evidence around every
+step. Stop bot and BOTH actual old writer/cron processes, preserve047 SQL/Redis
+intent/receipt/lease/download behavior, migrate once in an identified runner,
+start coordinated new writers/readers, publish retained static and verify the
+paired release before opening ingress. Minimal private process/build/schema
+attestations and distinct native ARQ health keys are proposed for readiness,
+not new external check jobs or public authentication surfaces.
+
+### Failure and approval boundary
+
+Interrupted/unknown actions are inspected before explicit resume, never blindly
+replayed. Application/static rollback requires an explicitly compatible sealed
+pair and retains expanded schema.048 metadata must be invalidated before
+re-enable after old writers; no scheduler/observation timestamp invention. No
+automatic DB downgrade/restore, exactly-once/zero downtime/lossless Telegram or
+byte-reproducible-build promise. Unknown initial target needs reviewed adoption,
+not a guessed production SHA.0127 restore,0128 e2e and independent0129 stay separate.
+
+Six concrete decisions, exact future interfaces/states/failure table/touch list
+and meaningful future tests are in the design. Phase1 remains docs-only/task
+claimed/draft PR; do not submit/in_review/done/validated SHA or begin implementation
+until a separate written architecture decision. Production still requires a
+new owner instruction and fresh verified manual pg_dump.

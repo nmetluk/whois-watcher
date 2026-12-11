@@ -8,7 +8,8 @@ import sys
 import pytest
 
 
-def test_missing_marker_exits_before_any_runtime_dependency_import(tmp_path):
+@pytest.mark.parametrize("stage", ["starting", "busy"])
+def test_starting_and_busy_exit_before_runtime_or_async_ssl_imports(tmp_path, stage):
     forbidden = tmp_path / "forbidden-import"
     source = """
 import importlib.abc,runpy,sys
@@ -16,7 +17,7 @@ from pathlib import Path
 flag=Path(sys.argv[1])
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self,name,path=None,target=None):
-        if name.split('.')[0] in {'aiohttp','redis','sqlalchemy','pydantic','pydantic_settings'}:
+        if name.split('.')[0] in {'asyncio','ssl','_ssl','aiohttp','redis','sqlalchemy','pydantic','pydantic_settings'} or name=='scripts.release_lib.contracts':
             flag.write_text(name)
             raise AssertionError('runtime import before marker: '+name)
 sys.meta_path.insert(0,Block())
@@ -27,16 +28,28 @@ runpy.run_module('src.release_probe',run_name='__main__')
         k: v for k, v in os.environ.items() if k in ("PATH", "SYSTEMROOT", "LANG", "LC_ALL", "HOME")
     }
     env.update(probe_env(tmp_path))
-    result = subprocess.run(
-        [sys.executable, "-c", source, str(forbidden)],
-        capture_output=True,
-        text=True,
-        timeout=10,
-        env=env,
-    )
+    lock = None
+    if stage == "busy":
+        import fcntl
+
+        (tmp_path / "ready.json").write_text("{}")
+        (tmp_path / "ready.json").chmod(0o600)
+        lock = os.open(tmp_path / ".probe.lock", os.O_CREAT | os.O_RDWR, 0o600)
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    try:
+        result = subprocess.run(
+            [sys.executable, "-c", source, str(forbidden)],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            env=env,
+        )
+    finally:
+        if lock is not None:
+            os.close(lock)
     assert not forbidden.exists(), result.stderr
     assert result.returncode == 1
-    assert json.loads(result.stdout) == {"ready": False, "stage": "starting"}
+    assert json.loads(result.stdout) == {"ready": False, "stage": stage}
 
 
 PROGRAM = """

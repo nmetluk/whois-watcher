@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import os
 import re
@@ -11,25 +10,27 @@ import sys
 from pathlib import Path
 from typing import Literal
 
-from scripts.release_lib.contracts import ProbeNegative, ProbeSnapshot
-
 Stage = Literal["starting", "busy", "managed_probe"]
 KEYS = ("WW_RELEASE_MANIFEST", "WW_RELEASE_DIR", "WW_RELEASE_ROLE", "WW_RELEASE_ID")
 
 
 def negative(stage: Stage, status: int) -> int:
-    sys.stdout.write(json.dumps(ProbeNegative(False, stage).data()) + "\n")
+    sys.stdout.write(json.dumps({"ready": False, "stage": stage}) + "\n")
     sys.stdout.flush()
     return status
 
 
 def legacy() -> int:
+    import asyncio
+
     from src.services.release_probe import main as operation
 
     return asyncio.run(operation())
 
 
 def inspect_result() -> tuple[int, dict[str, object]]:
+    import asyncio
+
     from src.services.release_probe import inspect_result as operation
 
     return asyncio.run(operation())
@@ -122,6 +123,8 @@ def main() -> int:
             binding(path, parent, lock)
             return negative("busy", 1)
         binding(path, parent, lock)
+        from scripts.release_lib.contracts import ProbeNegative, ProbeSnapshot
+
         status, packet = inspect_result()
         binding(path, parent, lock)  # No positive bytes before the post-observation inode check.
         if status == 0:

@@ -2279,3 +2279,15 @@ topology/early capability stage and exact persisted network-ID cleanup described
 in [release design](release-design.md). No shipping topology or daemon policy
 change; lost/foreign/unknown evidence is retained, no heuristic repair. Native
 implementation and the complete TASK-0114 remain pending architectural acceptance.
+
+
+**Q114-06 binding addendum (accepted-design, implementation pending review).**
+[Decision](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7621304313)
+refines D5 with closed starting/busy/managed_probe IPC, known-transient exit1 vs
+fatal exit2, owned noninheritable fd singleflight before heavy imports, stable
+parent/entry inode checks through output and cancellation cleanup. Maximum3 FULL
+controller executions per role TOTAL across both frames, shared original deadline
+and ONE renewal20s including TTL wait; no cache, fourth cheap attempt or direct
+heavy diagnostic bypass. Full predicates/Settings/helper semantics remain.
+See design refinement and implementation session for controls/limitations; native
+paired verification and architectural code acceptance are still required.

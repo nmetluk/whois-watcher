@@ -455,7 +455,7 @@ health key/interval and a readonly container probe. Needs explicit D5 approval.
   payload/image relation. No fallback unknown/dev allowed for release verification.
 - Worker and scheduler use distinct `ww:release:<id>:<role>:<nonce>` native ARQ
   health keys with5s interval. Readonly probe requires positive TTL and one renewal
-  within20s for EACH role; never accept the default shared queue key. Subsequent
+  within ONE shared20s renewal window for all required roles; never accept the default shared queue key. Subsequent
   heartbeat proves return from an earlier cron-loop iteration, not successful
   completion of every scheduled job. No job function/queue/limits/cron schedule
   changes; no custom synthetic workload enqueued on production.
@@ -629,3 +629,34 @@ across lost client replies; no timeout frees a live operation.048 taint survives
 runs and original recovery backup is never replaced by renewal. All tests use
 own bounded synthetic resources; low-space is injected/measured on small isolated
 resources, never shared exhaustion. Task/review's permitted touch list governs.
+
+
+### Q114-06 private inspection refinement (accepted-design, implementation pending review)
+
+[Binding decision](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7621304313).
+Same inspect/schema/reset/dump CLI; only inspect uses a stdlib-light entry and
+per-container private nonblocking fd flock before importing async dependencies.
+Explicit complete managed env permits starting without dependency imports when
+the marker is confirmed absent; partial env retains Settings/dotenv resolution.
+Closed exit1 starting/busy certify no full observation; exit1 managed_probe means
+known transient dependency failure. Identity/schema/process/key/config/unsafe-lock/
+unknown/protocol contradictions return exact managed_probe with fatal exit2.
+No raw exception, SQL or environment data enters IPC. Parent and lock must remain
+owned/private regular single-link entries; pathname and fd dev/inode are checked
+after acquisition and again before output. Noninheritable fds close on exit/cancel;
+no stealing, unlinking, chmod/adoption, positive cache or diagnostic bypass.
+
+Each controller call has original t0+min(caller budget,120s), preserving10/30s
+callers. Per role, reserve before dispatch; maximum3 FULL executions TOTAL across
+both frames, including success/failure/timeout/unknown transport outcome. Only
+certified starting/busy exempts its own reservation. At3 incomplete, stop without
+a fourth normal inspect. Hold first completed role samples only as comparison
+baseline while other roles start. Renew all roles with new uncached observations
+inside min(original deadline,complete first frame+20s), including6.1s TTL wait.
+Independent roles may be observed concurrently; one role remains serialized by
+its own flock, with unchanged role resources/ARQ concurrency/health cadence.
+Exec cap10s and metadata calls clamp remaining time; reject late output/parse.
+Role/container/runtime/PID/start/nonce/key changes are fatal, not a new window.
+Docker health uses the same fd gate, never contributes free positive proof.
+CLI timeout does not establish remote exit or released lock. Failure diagnostics
+use bounded own logs/marker/container metadata only, never another full probe.

@@ -230,3 +230,55 @@ Actual retry1failed/4passed1183.30s: earlyQ5 positive/cleanup, two genuine build
 Fresh-process ordinary regression forbot/worker/scheduler reproduces sameInvalidSpecError before real entry execution. Resolve task transport alias BEFORE patching either real callable; keep spec/autospec and exact signatures, actualWhoisData/doubles, ARQ/lifecycle/entry behavior intact. Three valid synthetic configs now pass and execute both controlled lookup aliases; unexpected keyword stillTypeError. Restoring old import order locally makes scheduler regression fail exactlyInvalidSpecError, then fixed source restored. No network/probe/policy change; Native must confirm real startup next.
 
 Independent bounded caller counterexample: OwnSandbox_capture counted allps--all rows including retired migration helpers, rejecting valid1regular+2sealedretired withsandbox_container_count (red). Reuse SAME Native.containers scoped sealed-image/retired-oneoff filter (green). Live helper and mismatched image still reject; no broad helper ignore/cap/count relaxation. Actual native had not reached bot capture yet, so this is a source/ordinary regression finding, not a claimed native observation. Local181release/static/realPG controls pass13.51s on3.12. Taskclaimed/PRdraft, full code/native CI pending; no ready/submit/production.
+
+
+## Q114-06 approved implementation and fresh A/B candidates
+
+Ordinary merge integrated main de3413cb34101856bed5a29d774f06f473d3aadb;
+claim8610726/claimed/PR114/session history preserved. Binding decision:
+https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7621304313 .
+Earlier4f8db94 is docs-only proposal over79f source, not native success.
+Actual79f retry149949591950:1failed/4passed1407.45s, earlyQ5 topology/static and
+two builds/baseline migrations passed, worker missing marker/scheduler active,
+readiness timeout. CPU/OOM causality NOT established. No verified receipt.
+
+Revised same CLI uses stdlib-light entry +relocated async implementation. Owned
+private fd flock precedes all heavy imports, checked before/after observation;
+unsafe/replaced parent/lock fatal, no chmod/unlink/adoption. Typed closed IPC
+separates certified no-work starting/busy, known transient FULL failure and fatal
+contradictions/unknown errors. Original positive predicates/helper transactions/
+Settings/cancellation unchanged. Minimal asyncpg import-untyped annotation records
+missing upstream typing metadata, no global mypy suppression. Runtime diagnostic
+extra python-c/core import removed; only bounded own logs/marker/state remain.
+
+Controller keeps shared per-role FULL counters across both frames, reserves before
+dispatch, no fourth execution, and caches first samples only for comparison.
+One original absolute deadline and shared20renew window include6.1sTTLwait;
+metadata/exec/parse clamp remaining time and reject late output. Independent roles
+have bounded concurrent observations; same-role health/controller full imports
+serialize via fd flock. No role CPU/memory/tool/TTL/cron/resource changes.
+
+Meaningful controls: actual two-process busy/no second full work and exit release;
+cancellation closes noninheritable fds; parent/lock replacement before output,
+symlink/hardlink/public metadata negatives; partial Settings/noninspect delegation;
+known dependency outage vs schema/config/programming/auth fatal, cancellation;
+3TOTAL incl startup success/renewal failure/timeouts, no fourth; sampled-role
+retention, shared20includingwait,10/30/120clamp, late success, malformed/duplicate/
+extra/unknown/status mismatch IPC. Mutation raising cap3→4 admits a fourth full
+call and fails both targeted cases; removing final inode binding emits false
+positive and fails both replacement cases. Restored source, then removed only
+own native/release_probe bytecode cache because same-size immediate restoration
+could reuse mutant pyc. New extra IPC tests initially autospecced an already mocked
+callable; fixed to captured original real signature before publication and reran.
+
+Fresh A source/test snapshot0cc882a80e20fb5c72cd9a16e52c214a78398b28 contains
+revised product code from295a02b plus corrected test fixture. This separate docs
+commit B intentionally follows A; unchanged HEAD^/HEAD rehearsal builds BOTH new
+probe versions, no mounted replacement source into old image. These unreleased
+synthetic candidates are not approved production rollback releases. Full native
+matrix/ordinary CI pending; claimed/draft, no ready/submit/acceptance/deploy.
+
+Final restored release/static/own-PG scope222passed14.79s on frozen3.12 and
+222passed13.29s on frozen3.11. Ruff all src/scripts/tests, Black392files, strict
+mypy198src, all-files hooks and handoff validate146 passed. These ordinary tests
+are not substitute for actual OCI/Compose/Nginx/native paired verification.

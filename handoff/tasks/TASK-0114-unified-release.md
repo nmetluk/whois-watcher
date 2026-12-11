@@ -103,6 +103,45 @@ Main task metadata до merge PR остаётся исходной; working clai
   не ослаблять. Новая несовместимость tool/platform/protocol/scope — точный
   Issue question до расширения, не скрытый fallback/skip/override.
 
+### Q114-01 — CI-only Buildx bootstrap (2026-12-11)
+
+[Вопрос/evidence](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7608599587):
+PR code510139e, native job149712145200/run48704508202 падает на отсутствующем
+`docker buildx version`, до создания build resources. Архитектор разрешает
+только job-local CLI plugin bootstrap в Release contract job:
+
+- Exact [upstream Buildx v0.39.1](https://github.com/docker/buildx/releases/tag/v0.39.1),
+  asset buildx-v0.39.1.linux-amd64 (68296864 bytes), SHA256
+  `903090816da68f8bc1a2ff5346dd163a5adacfce4548d003c75df42cd47a9bf4`.
+  Fixed HTTPS URL/version/checksum в reviewed source, bounded download (80MiB
+  cap/120s), verify hash before chmod/execute; mismatch→fail, не latest/fallback.
+- Private DOCKER_CONFIG/cli-plugins/docker-buildx только внутри уникального
+  job temp directory. Не менять HOME, user/global config, provisioner, systemd,
+  daemon/image-store/runner policy и не sudo. Cleanup только своего temp dir,
+  including failure/cancellation; без prune/удаления чужих ресурсов.
+- До смены DOCKER_CONFIG определить effective existing Docker endpoint/context,
+  после — доказать тот же daemon. DOCKER_CONTEXT имеет приоритет над DOCKER_HOST:
+  не потерять context при private config и не переключиться на другой default
+  socket. На VDS сохранить existing rootless daemon; hosted fork policy прежняя.
+  Не копировать auth config/credentials и не логировать full inspect/config.
+  Не скрыть уже установленный Compose; если его нет, не ставить новый молча.
+- Только existing docker driver/daemon. Ни privileged/docker-container builder,
+  ни containerd/engine setting changes, permanent plugin install, Docker Desktop
+  startup, registry/publish/deploy credentials. Verify pinned version/endpoint;
+  независимые stdlib/runtime работы и другие gates продолжаются без weakening.
+
+Это не подтверждение OCI capability или green native gate. [Docker OCI exporter
+contract](https://docs.docker.com/build/exporters/oci-docker/) прямо исключает
+обычный docker driver; Buildx plugin сам это ограничение не устраняет. До
+тяжёлой сборки проверить actual capabilities/compiled native error; supported
+export/import proof не заменять Docker archive/tag-only/skip/xfail. Не нужен
+лишний build для повторения известного ограничения. При необходимости другого
+builder — точный Q114-02 с primary metadata/pins/isolation/cleanup и operator
+impact до изменения scope (например, proposal job-local unprivileged rootless
+BuildKit remote, не его запуск). Это направление для проектирования, не approval
+нового daemon/driver. Native job остаётся красным до настоящего решения и теста.
+[Отчёт архитектора](../../docs/sessions/2026-12-11_architect-q114-01-buildx.md).
+
 ### Проверки и передача
 
 Выполнить design§8 с positive controls/точными причинами отказа: source export/

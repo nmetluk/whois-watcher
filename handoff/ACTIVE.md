@@ -26,6 +26,12 @@ exhaustion. Только свои synthetic PG/Redis/ARQ/Nginx/OCI, не product
 Telegram/WHOIS/DNS/SSL/SSH. Draft до implementation+code CI, затем ready/submit/
 status/final-SHA CI/review. Не self-merge/done/deploy/следующие задачи.
 
+Q114-01: missing Buildx на native CI подтверждён; разрешён только checksum-pinned
+v0.39.1 job-local plugin, existing endpoint/daemon/driver, private config/cleanup.
+Full scoped decision в task. OCI exporter для docker driver не подтверждён,
+native gate остаётся красным; не archive fallback/skip/привилегированный builder.
+Новый builder/tooling — точный Issue proposal до расширения.
+
 ## Очередь и границы
 
 Текущая только0114 phase2. Conditional143/147 open/unassigned;0127/0128 и

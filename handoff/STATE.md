@@ -9,6 +9,19 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
+## Q114-01 — ограниченная CI tooling адаптация (2026-12-11)
+
+- Actual native job149712145200/run48704508202 на510139e: missing docker buildx,
+  exit1 до build resources. Это не green и не release protocol proof. Одобрен
+  только job-local checksum-pinned Buildx0.39.1 CLI plugin; exact asset/SHA и
+  endpoint/context/private config/cleanup/remaining OCI constraints в TASK-0114.
+- [Вопрос](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7608599587),
+  [отчёт/primary sources](../docs/sessions/2026-12-11_architect-q114-01-buildx.md).
+  Не менять runner provisioning/daemon/store/privileged mode/production. Docker
+  driver не обеспечивает OCI exporter по primary docs; plugin не считается
+  решением этой границы. Новый builder — отдельный точный proposal до расширения,
+  independent stdlib/runtime work продолжается. Task/PR claimed/draft, не submit.
+
 ## Release design gate и назначение phase2 — 2026-12-11
 
 - [Review](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6292222115)

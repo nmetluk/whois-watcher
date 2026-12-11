@@ -371,3 +371,24 @@ retain identical deferred-import revised product probe. Future native uses same
 HEAD^/HEAD, no old-code mount replacement. Current origin/main fetched and
 confirmed ancestor; claim/history remain intact. Source frozen pending actual
 native evidence; no new speculative adaptations, ready/submit/acceptance/deploy.
+
+
+## d362 actual native evidence and Q114-07 scope gate
+
+Actual native150035762607/run48800170408:1failed/4passed1186.55s, original120s
+readiness_timeout before first marker. Q6 now returns14 certified starting per
+role; final joined locals1charged timeout each, no success. Both roles runnable,
+CPU ~25%, memory<175MiB/384MiB, observed throttling/no OOM events; Matplotlib
+cache fallback warnings. CPU attribution/sole font cause not established.
+EarlyQ5/both revised builds/load/readback/baseline migrations pass;4pidfd exits,
+normal owned cleanup. Ordinary exact-head2468backend497.75s/417frontend/mypy198
+and local full3.11 same2468/7native skips147.62s green. Native full proof absent.
+
+Actual registration→daily_graph_report→charts eager Matplotlib import confirmed
+by bounded isolated source import sentinel, no worker/task/network execution.
+[Q114-07 concrete proposal](2026-12-11_task-0114-cold-chart-import-question.md)
+requests scope approval before touching charts: lazy initialization in existing
+render to_thread, normal/fallback PNG preserved, first-use60s/caps test mandatory.
+No product chart patch/probe/resource/timeout change at question checkpoint.
+Sameclaimed/draft; no ready/submit/validated SHA/done/deploy. STATE records the
+question; dependent implementation/native rerun waits for explicit decision.

@@ -9,6 +9,20 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
+## Executor Q114-07 — cold chart import scope question (2026-12-11)
+
+Actual d362f3e/native150035762607:1failed/4passed1186.55s, original120s
+readiness_timeout. Q6 certified starting14per role now works, no positive marker.
+Observed own roles at0.25CPU with throttling, no OOM counters; logs show Matplotlib
+cache permission fallback. Actual source registration imports charts/Matplotlib
+before admin-channel guards; isolated import sentinel confirms this linkage.
+No sole native root cause claimed. [Concrete question/proposal](../docs/sessions/2026-12-11_task-0114-cold-chart-import-question.md)
+requests narrow lazy Matplotlib imports inside existing to_thread render/fallback,
+with unchanged API/cron/60s job/resources and first-use PNG compatibility gate.
+Charts product code is UNCHANGED pending explicit scope decision. Same claimed/
+draft PR114,2468backend/417frontend ordinary green, no submit/acceptance/done/
+production. Q1–Q6 approved guards remain; previous sections are preserved history.
+
 ## Q114-06 — private probe IPC/budget semantics approved (2026-12-11)
 
 - [Question](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7620508696),

@@ -1,4 +1,4 @@
-"""Approved Q114-01 job-local CLI bootstrap; no daemon/builder/provisioner changes."""
+"""Approved Q114-01/02 bounded job-private tooling; never used by shipping CLI."""
 
 from __future__ import annotations
 
@@ -6,21 +6,40 @@ import hashlib
 import json
 import os
 import platform
+import select
 import shutil
 import signal
+import stat
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import urllib.request
+import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-URL = "https://github.com/docker/buildx/releases/download/v0.39.1/buildx-v0.39.1.linux-amd64"
-EXPECTED = "903090816da68f8bc1a2ff5346dd163a5adacfce4548d003c75df42cd47a9bf4"
-SIZE = 68296864
-CAP = 80 * 1024 * 1024
+BUILDX = (
+    "https://github.com/docker/buildx/releases/download/v0.39.1/buildx-v0.39.1.linux-amd64",
+    68296864,
+    "903090816da68f8bc1a2ff5346dd163a5adacfce4548d003c75df42cd47a9bf4",
+    80,
+)
+BUILDKIT = (
+    "https://github.com/moby/buildkit/releases/download/v0.35.2/buildkit-v0.35.2.linux-amd64.tar.gz",
+    94665900,
+    "4c4f173e211d644cc02b04f6af5701d570888edcc28509e2b2835fa1cff49b67",
+    128,
+)
+COMPOSE = (
+    "https://github.com/docker/compose/releases/download/v5.8.1/docker-compose-linux-x86_64",
+    33692701,
+    "cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359",
+    64,
+)
+KIT_HASH = "9a7693963bf3f3e8b77a6077ede843f7b6d77a5cad2d6cf35da116731d440aeb"
 
 
 def command(args: list[str], env: dict[str, str]) -> str:
@@ -29,120 +48,259 @@ def command(args: list[str], env: dict[str, str]) -> str:
     ).stdout.strip()
 
 
-def download(path: Path) -> None:
+def download(path: Path, asset: tuple[str, int, str, int]) -> None:
+    url, size, expected, mib = asset
     started = time.monotonic()
     count = 0
     value = hashlib.sha256()
-    with urllib.request.urlopen(URL, timeout=120) as source, path.open("xb") as output:
+    with urllib.request.urlopen(url, timeout=120) as source, path.open("xb") as output:
         while chunk := source.read(1024 * 1024):
             count += len(chunk)
-            if count > CAP or time.monotonic() - started > 120:
-                raise ValueError("buildx_download_bound")
+            if count > mib * 1024**2 or time.monotonic() - started > 120:
+                raise ValueError("tool_download_bound")
             output.write(chunk)
             value.update(chunk)
-    if count != SIZE or value.hexdigest() != EXPECTED:
-        raise ValueError("buildx_checksum")
+    if count != size or value.hexdigest() != expected:
+        raise ValueError("tool_checksum")
     path.chmod(0o700)
+
+
+def extract(path: Path, folder: Path) -> None:
+    selected = {"bin/buildkitd", "bin/buildctl", "bin/buildkit-runc"}
+    seen: set[str] = set()
+    expanded = 0
+    started = time.monotonic()
+    with tarfile.open(path, "r:gz") as archive:
+        for index, member in enumerate(archive):
+            parts = member.name.rstrip("/").split("/")
+            if (
+                index >= 256
+                or time.monotonic() - started > 120
+                or member.name.startswith("/")
+                or any(p in ("", ".", "..") for p in parts)
+                or member.name in seen
+                or not (member.isfile() or member.isdir())
+            ):
+                raise ValueError("tool_archive_member")
+            seen.add(member.name)
+            expanded += member.size
+            if expanded > 512 * 1024**2 or member.size < 0:
+                raise ValueError("tool_archive_expansion")
+            if member.name in selected:
+                with archive.extractfile(member) as source, (folder / parts[-1]).open("xb") as out:
+                    shutil.copyfileobj(source, out, length=1024 * 1024)
+                (folder / parts[-1]).chmod(0o700)
+    if not selected <= seen:
+        raise ValueError("tool_archive_missing")
+
+
+def compose_missing(error: subprocess.CalledProcessError) -> bool:
+    # CLI version is local; these exact errors denote absent/unsupported CLI.
+    message = error.stderr.lower()
+    return error.returncode in (1, 125) and any(
+        value in message
+        for value in (
+            "unknown flag: --short",
+            "'compose' is not a docker command",
+            "unknown command: docker compose",
+            'unknown command "compose"',
+            "docker: unknown command: docker compose",
+        )
+    )
+
+
+def protected_helper(name: str, env: dict[str, str]) -> Path:
+    found = shutil.which(name, path=env.get("PATH"))
+    if found is None:
+        raise ValueError("missing_prerequisite_" + name)
+    path = Path(found).resolve()
+    for component in (path, *path.parents):
+        mode = component.stat()
+        if mode.st_uid != 0 or mode.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+            raise ValueError("unprotected_prerequisite_" + name)
+    return path
+
+
+def child_environment(root: Path, original: dict[str, str]) -> dict[str, str]:
+    env = {
+        "PATH": str(root / "bin") + ":" + original.get("PATH", "/usr/bin:/bin"),
+        "HOME": str(root / "home"),
+        "XDG_RUNTIME_DIR": str(root / "runtime"),
+        "TMPDIR": str(root / "tmp"),
+        "LANG": "C.UTF-8",
+    }
+    if "RUNNER_TRACKING_ID" in original:
+        env["RUNNER_TRACKING_ID"] = original["RUNNER_TRACKING_ID"]
+    return env
+
+
+def signal_owned(fd: int, sig: int) -> None:
+    if not select.select([fd], [], [], 0)[0]:
+        signal.pidfd_send_signal(fd, sig)
+
+
+@contextmanager
+def builder(root: Path, env: dict[str, str]) -> Iterator[dict[str, str]]:
+    kit = protected_helper("rootlesskit", env)
+    if (
+        "3.3.0" not in command([str(kit), "--version"], env)
+        or hashlib.sha256(kit.read_bytes()).hexdigest() != KIT_HASH
+    ):
+        raise ValueError("rootlesskit_identity")
+    for helper in ("slirp4netns", "newuidmap", "newgidmap"):
+        path = protected_helper(helper, env)
+        print(
+            "Existing prerequisite:",
+            helper,
+            hashlib.sha256(path.read_bytes()).hexdigest(),
+            flush=True,
+        )
+    command([str(protected_helper("slirp4netns", env)), "--version"], env)
+    for name in ("bin", "home", "runtime", "tmp"):
+        (root / name).mkdir(mode=0o700)
+    download(root / "buildkit.tgz", BUILDKIT)
+    extract(root / "buildkit.tgz", root / "bin")
+    nonce = uuid.uuid4().hex
+    config = {"nonce": nonce, "parent_pidns": os.readlink("/proc/self/ns/pid")}
+    config.update(
+        {"parent_" + n: os.readlink("/proc/self/ns/" + n) for n in ("user", "mnt", "net")}
+    )
+    (root / "namespace.json").write_text(json.dumps(config))
+    child_env = child_environment(root, env)
+    name = "ww-" + nonce
+    argv = [
+        str(kit),
+        "--state-dir=" + str(root / "rootlesskit"),
+        "--pidns",
+        "--reaper=false",
+        "--net=slirp4netns",
+        "--copy-up=/etc",
+        "--copy-up=/run",
+        "--disable-host-loopback",
+        sys.executable,
+        str(Path(__file__).with_name("ci_buildkit_child.py").resolve()),
+        str(root),
+    ]
+    with (root / "builder.log").open("w") as log:
+        process = subprocess.Popen(
+            argv, env=child_env, stdin=subprocess.DEVNULL, stdout=log, stderr=log
+        )
+        fd = os.pidfd_open(process.pid)
+        registered = False
+        try:
+            until = time.monotonic() + 45
+            while True:
+                if process.poll() is not None:
+                    raise ValueError(
+                        "rootless_builder_exited: " + (root / "builder.log").read_text()[-6000:]
+                    )
+                if (root / "buildkit.sock").exists():
+                    break
+                if time.monotonic() >= until:
+                    raise ValueError("rootless_builder_timeout")
+                time.sleep(0.1)
+            marker = json.loads((root / "namespace-ready.json").read_text())
+            if marker["nonce"] != nonce or marker["pidns"] == config["parent_pidns"]:
+                raise ValueError("namespace_ownership")
+            command(
+                [
+                    "docker",
+                    "buildx",
+                    "create",
+                    "--name",
+                    name,
+                    "--driver",
+                    "remote",
+                    "unix://" + str(root / "buildkit.sock"),
+                ],
+                env,
+            )
+            registered = True
+            command(["docker", "buildx", "inspect", "--builder", name, "--bootstrap"], env)
+            yield dict(env, WW_RELEASE_BUILDER=name)
+        finally:
+            removal_error = None
+            try:
+                if registered:
+                    command(["docker", "buildx", "rm", name], env)
+            except Exception as exc:
+                removal_error = exc
+            (root / "stop").touch()
+            try:
+                process.wait(timeout=40)
+            except subprocess.TimeoutExpired:
+                signal_owned(fd, signal.SIGTERM)
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    signal_owned(fd, signal.SIGKILL)
+                    process.wait(timeout=5)
+            finally:
+                os.close(fd)
+            clean = root / "namespace-clean.json"
+            if not clean.exists() or json.loads(clean.read_text()).get("nonce") != nonce:
+                raise ValueError(
+                    "rootless_cleanup_unconfirmed: " + (root / "builder.log").read_text()[-6000:]
+                )
+            if removal_error is not None:
+                raise removal_error
+            # Original protected prerequisite must not have changed.
+            if hashlib.sha256(kit.read_bytes()).hexdigest() != KIT_HASH:
+                raise ValueError("rootlesskit_changed")
 
 
 @contextmanager
 def plugin() -> Iterator[dict[str, str]]:
     if sys.platform != "linux" or platform.machine() not in ("x86_64", "amd64"):
-        raise ValueError("buildx_job_platform")
+        raise ValueError("ci_tool_platform")
     original = os.environ.copy()
     context = original.get("DOCKER_CONTEXT")
-    if context:
-        host = json.loads(
-            command(
-                [
-                    "docker",
-                    "context",
-                    "inspect",
-                    context,
-                    "--format",
-                    "{{json .Endpoints.docker.Host}}",
-                ],
-                original,
-            )
-        )
-    elif original.get("DOCKER_HOST"):
-        host = original["DOCKER_HOST"]
-    else:
-        host = json.loads(
-            command(
-                ["docker", "context", "inspect", "--format", "{{json .Endpoints.docker.Host}}"],
-                original,
-            )
-        )
+    host = original.get("DOCKER_HOST")
+    if context or not host:
+        args = ["docker", "context", "inspect", *([context] if context else [])]
+        host = json.loads(command([*args, "--format", "{{json .Endpoints.docker.Host}}"], original))
     if not isinstance(host, str) or not host.startswith("unix://"):
         raise ValueError("ci_daemon_not_local")
     before = command(["docker", "info", "--format", "{{.ID}}"], original)
-    # Readonly prerequisite facts even when existing Compose is missing.
-    kit = shutil.which("rootlesskit", path=original.get("PATH"))
-    if kit:
-        print("Existing RootlessKit:", command([kit, "--version"], original), flush=True)
-        print("RootlessKit SHA256:", hashlib.sha256(Path(kit).read_bytes()).hexdigest(), flush=True)
-    for helper in ("gvproxy", "vpnkit", "slirp4netns", "newuidmap", "newgidmap"):
-        path = shutil.which(helper, path=original.get("PATH"))
-        print("Existing helper", helper, "present" if path else "absent", flush=True)
-    print(
-        "Daemon driver:",
-        command(["docker", "info", "--format", "{{json .DriverStatus}}"], original),
-        flush=True,
-    )
-    print(
-        "Daemon security:",
-        command(["docker", "info", "--format", "{{json .SecurityOptions}}"], original),
-        flush=True,
-    )
+    compose_version = None
     try:
         compose_version = command(["docker", "compose", "version", "--short"], original)
     except subprocess.CalledProcessError as exc:
-        print("Compose version failure:", exc.stderr[:1000], flush=True)
-        raise
-
+        if not compose_missing(exc):
+            raise
+        print("Approved missing/unusable Compose replacement:", exc.stderr[:1000], flush=True)
     plugins = json.loads(
         command(["docker", "info", "--format", "{{json .ClientInfo.Plugins}}"], original)
     )
     compose = next((p.get("Path") for p in plugins if p.get("Name") == "compose"), None)
-    if not isinstance(compose, str) or not Path(compose).is_file():
-        raise ValueError("existing_compose_path_unknown")
     with tempfile.TemporaryDirectory(
-        prefix="ww-release-cli-", dir=original.get("RUNNER_TEMP")
+        prefix="ww-release-", dir=original.get("RUNNER_TEMP")
     ) as temporary:
-        config = Path(temporary)
+        root = Path(temporary)
+        config = root / "docker"
         folder = config / "cli-plugins"
-        folder.mkdir(mode=0o700)
-        download(folder / "docker-buildx")
-        (folder / "docker-compose").symlink_to(Path(compose).resolve())
+        folder.mkdir(parents=True, mode=0o700)
+        download(folder / "docker-buildx", BUILDX)
+        if compose_version is None:
+            download(folder / "docker-compose", COMPOSE)
+        elif isinstance(compose, str) and Path(compose).is_file():
+            (folder / "docker-compose").symlink_to(Path(compose).resolve())
+        else:
+            raise ValueError("existing_compose_path_unknown")
         env = original.copy()
         env.pop("DOCKER_CONTEXT", None)
-        env["DOCKER_HOST"] = host
-        env["DOCKER_CONFIG"] = str(config)
-        after = command(["docker", "info", "--format", "{{.ID}}"], env)
-        if not before or before != after:
+        env.update(DOCKER_HOST=host, DOCKER_CONFIG=str(config))
+        if command(["docker", "info", "--format", "{{.ID}}"], env) != before:
             raise ValueError("ci_daemon_changed")
-        if command(["docker", "compose", "version", "--short"], env) != compose_version:
+        version = command(["docker", "compose", "version", "--short"], env).lstrip("v")
+        if version != (compose_version.lstrip("v") if compose_version else "5.8.1"):
             raise ValueError("ci_compose_changed")
-        version = command(["docker", "buildx", "version"], env)
-        if "v0.39.1 " not in version:
+        if "v0.39.1 " not in command(["docker", "buildx", "version"], env):
             raise ValueError("ci_buildx_version")
-        print("Pinned Buildx0.39.1 verified; daemon and existing Compose unchanged", flush=True)
-        # Readonly prerequisite evidence for Q114-02; never launch another builder.
-        kit = shutil.which("rootlesskit", path=original.get("PATH"))
-        if kit:
-            print("Existing RootlessKit:", command([kit, "--version"], original), flush=True)
-            print(
-                "RootlessKit SHA256:",
-                hashlib.sha256(Path(kit).read_bytes()).hexdigest(),
-                flush=True,
-            )
-        print(
-            "Daemon driver:",
-            command(["docker", "info", "--format", "{{json .DriverStatus}}"], env),
-            flush=True,
-        )
-        yield env
+        with builder(root, env) as built:
+            yield built
+        if command(["docker", "info", "--format", "{{.ID}}"], env) != before:
+            raise ValueError("ci_daemon_changed")
 
 
 def main() -> int:
@@ -152,16 +310,19 @@ def main() -> int:
     signal.signal(signal.SIGTERM, interrupted)
     with plugin() as env:
         process = subprocess.Popen([sys.executable, "-m", "pytest", "tests/release", "-v"], env=env)
+        fd = os.pidfd_open(process.pid)
         try:
             return process.wait()
         except BaseException:
-            process.terminate()
+            signal_owned(fd, signal.SIGTERM)
             try:
                 process.wait(timeout=30)
             except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
+                signal_owned(fd, signal.SIGKILL)
+                process.wait(timeout=5)
             raise
+        finally:
+            os.close(fd)
 
 
 if __name__ == "__main__":

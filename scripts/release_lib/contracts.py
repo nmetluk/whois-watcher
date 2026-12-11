@@ -1,0 +1,433 @@
+"""Closed typed control records. Hashes are identities, not signatures/authorization."""
+
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+import json
+import re
+from datetime import UTC, datetime
+from pathlib import Path, PurePosixPath
+from types import UnionType
+from typing import Literal, TypeVar, Union, get_args, get_origin, get_type_hints
+
+MAX_JSON = 16 * 1024 * 1024
+T = TypeVar("T", bound="Record")
+HEX = re.compile(r"[0-9a-f]{64}\Z")
+SHA = re.compile(r"[0-9a-f]{40}\Z")
+
+
+class ReleaseError(ValueError):
+    """Stable stage code; never include subprocess/env/SQL/provider payload."""
+
+
+def require(condition: bool, code: str) -> None:
+    if not condition:
+        raise ReleaseError(code)
+
+
+def digest(value: bytes) -> str:
+    return "sha256:" + hashlib.sha256(value).hexdigest()
+
+
+def canonical(value: object) -> bytes:
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False
+    ).encode("ascii")
+
+
+def unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        require(key not in result, "duplicate_key")
+        result[key] = value
+    return result
+
+
+def load_json(path: Path) -> object:
+    require(
+        path.is_file() and not path.is_symlink() and path.stat().st_size <= MAX_JSON,
+        "invalid_record_file",
+    )
+    try:
+        return json.loads(
+            path.read_bytes(),
+            object_pairs_hook=unique,
+            parse_constant=lambda _: (_ for _ in ()).throw(ReleaseError("nonfinite")),
+        )
+    except (UnicodeError, json.JSONDecodeError) as exc:
+        raise ReleaseError("invalid_json") from exc
+
+
+def timestamp(value: str) -> datetime:
+    require(
+        bool(re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|\+00:00)", value)),
+        "invalid_timestamp",
+    )
+    try:
+        result = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ReleaseError("invalid_timestamp") from exc
+    require(result.utcoffset() is not None, "invalid_timestamp")
+    return result
+
+
+def utc_now() -> str:
+    return datetime.now(UTC).isoformat().replace("+00:00", "Z")
+
+
+def hash_value(value: str) -> None:
+    require(value.startswith("sha256:") and bool(HEX.fullmatch(value[7:])), "invalid_digest")
+
+
+def source_sha(value: str) -> None:
+    require(bool(SHA.fullmatch(value)), "invalid_source")
+
+
+def relative(value: str) -> str:
+    require(0 < len(value) <= 240 and value.isascii(), "unsafe_path")
+    parts = PurePosixPath(value).parts
+    require(
+        not value.startswith("/")
+        and "\\" not in value
+        and ":" not in value
+        and "\0" not in value
+        and value == "/".join(parts)
+        and all(
+            p not in ("", ".", "..")
+            and not p.endswith((".", " "))
+            and p.split(".")[0].upper()
+            not in {
+                "CON",
+                "PRN",
+                "AUX",
+                "NUL",
+                *(f"COM{i}" for i in range(10)),
+                *(f"LPT{i}" for i in range(10)),
+            }
+            for p in parts
+        ),
+        "unsafe_path",
+    )
+    return value
+
+
+def _read(annotation: object, value: object) -> object:
+    origin, args = get_origin(annotation), get_args(annotation)
+    if origin is Literal:
+        require(
+            type(value) in (str, int) and any(type(value) is type(v) and value == v for v in args),
+            "invalid_literal",
+        )
+        return value
+    if origin in (UnionType, Union):
+        for candidate in args:
+            try:
+                return _read(candidate, value)
+            except ReleaseError:
+                pass
+        raise ReleaseError("invalid_union")
+    if annotation is type(None):
+        require(value is None, "invalid_null")
+        return None
+    if origin is tuple:
+        require(isinstance(value, list) and len(value) <= 8192, "invalid_list")
+        return tuple(_read(args[0], item) for item in value)
+    if isinstance(annotation, type) and issubclass(annotation, Record):
+        return annotation.read(value)
+    require(annotation in (str, int, bool) and type(value) is annotation, "invalid_type")
+    if isinstance(value, str):
+        require(len(value) <= 4096 and "\0" not in value, "invalid_string")
+    if isinstance(value, int) and not isinstance(value, bool):
+        require(0 <= value <= 64 * 1024**3, "invalid_integer")
+    return value
+
+
+@dataclasses.dataclass(frozen=True)
+class Record:
+    @classmethod
+    def read(cls: type[T], value: object) -> T:
+        require(isinstance(value, dict), "invalid_object")
+        fields = get_type_hints(cls)
+        require(set(value) == set(fields), "record_fields")
+        # Dataclass construction is the one dynamic boundary, after exact typed decoding.
+        result = cls(**{name: _read(kind, value[name]) for name, kind in fields.items()})
+        result.validate()
+        return result
+
+    def validate(self) -> None:
+        pass
+
+    def data(self) -> dict[str, object]:
+        return dataclasses.asdict(self)
+
+
+@dataclasses.dataclass(frozen=True)
+class File(Record):
+    path: str
+    size: int
+    sha256: str
+    mime: Literal["html", "javascript", "css", "font", "binary"]
+
+    def validate(self) -> None:
+        relative(self.path)
+        hash_value(self.sha256)
+
+
+@dataclasses.dataclass(frozen=True)
+class Toolchain(Record):
+    python: str
+    node: str
+    npm: str
+    uv: str
+    buildx: str
+    platform: str
+    bases: tuple[str, ...]
+
+    def validate(self) -> None:
+        require(
+            bool(re.fullmatch(r"3\.12\.\d+", self.python))
+            and bool(re.fullmatch(r"v?22\.\d+\.\d+", self.node)),
+            "toolchain",
+        )
+        require(self.platform in ("linux/amd64", "linux/arm64") and bool(self.bases), "platform")
+        for value in self.bases:
+            hash_value(value)
+        require(
+            all(
+                v and v not in ("unknown", "dev", "exact") for v in (self.npm, self.uv, self.buildx)
+            ),
+            "toolchain",
+        )
+
+
+@dataclasses.dataclass(frozen=True)
+class Frontend(Record):
+    source: str
+    index: str
+    contract: Literal["webapp-v1"]
+    evidence: str
+
+    def validate(self) -> None:
+        source_sha(self.source)
+        hash_value(self.index)
+        require(
+            self.evidence.startswith("https://github.com/nmetluk/whois-watcher/"),
+            "contract_evidence",
+        )
+
+
+@dataclasses.dataclass(frozen=True)
+class History(Record):
+    head: str
+    fingerprint: str
+
+    def validate(self) -> None:
+        hash_value(self.fingerprint)
+        require(bool(re.fullmatch(r"[a-zA-Z0-9_]{1,64}", self.head)), "schema_head")
+
+
+@dataclasses.dataclass(frozen=True)
+class Payload(Record):
+    format: Literal[1]
+    source: str
+    uv_lock: str
+    node_lock: str
+    schema_head: str
+    schema_graph: str
+    predecessors: tuple[str, ...]
+    histories: tuple[History, ...]
+    profile: Literal["ww-intents1-freshness1"]
+    files: tuple[File, ...]
+    retained: tuple[Frontend, ...]
+    intent_protocol: Literal[1]
+    freshness_reader: Literal[0, 1]
+    freshness_writer: Literal[0, 1]
+    probe: Literal[1]
+
+    def validate(self) -> None:
+        source_sha(self.source)
+        for value in (self.uv_lock, self.node_lock, self.schema_graph):
+            hash_value(value)
+        require(
+            bool(self.files) and bool(self.retained) and bool(self.predecessors), "empty_inventory"
+        )
+        names = [f.path.casefold() for f in self.files]
+        require(len(names) == len(set(names)) and "index.html" in names, "inventory_collision")
+        require(sum(f.size for f in self.files) <= 1024**3, "static_cap")
+        require(bool(re.fullmatch(r"[a-zA-Z0-9_]{1,64}", self.schema_head)), "schema_head")
+        require(
+            all(re.fullmatch(r"[a-zA-Z0-9_]{1,64}", v) for v in self.predecessors), "schema_head"
+        )
+        require(
+            {h.head for h in self.histories} == set(self.predecessors)
+            and len(self.histories) == len(self.predecessors),
+            "history_binding",
+        )
+        require(self.freshness_reader == self.freshness_writer, "mixed_freshness")
+        current = next(f for f in self.files if f.path == "index.html")
+        require(
+            any(f.source == self.source and f.index == current.sha256 for f in self.retained),
+            "retained_current",
+        )
+
+    @property
+    def identity(self) -> str:
+        return digest(canonical(self.data()))
+
+    @property
+    def index(self) -> str:
+        return next(f.sha256 for f in self.files if f.path == "index.html")
+
+
+@dataclasses.dataclass(frozen=True)
+class Manifest(Record):
+    format: Literal[1]
+    payload: Payload
+    toolchain: Toolchain
+    archive: str
+    archive_size: int
+    oci_manifest: str
+    image_config: str
+    provenance: str
+    built_at: str
+    release: str
+
+    def validate(self) -> None:
+        for value in (
+            self.archive,
+            self.oci_manifest,
+            self.image_config,
+            self.provenance,
+            self.release,
+        ):
+            hash_value(value)
+        timestamp(self.built_at)
+        require(0 < self.archive_size <= 16 * 1024**3, "image_cap")
+        require(self.release == self.identity, "release_identity")
+
+    @property
+    def identity(self) -> str:
+        value = self.data()
+        value.pop("release")
+        value.pop("built_at")
+        return digest(canonical(value))
+
+
+@dataclasses.dataclass(frozen=True)
+class Verification(Record):
+    format: Literal[1]
+    release: str
+    payload: str
+    archive: str
+    index: str
+    platform: str
+    profile: str
+    control_source: str
+    target: str
+    completed: str
+    results: tuple[str, ...]
+
+    def validate(self) -> None:
+        for value in (self.release, self.payload, self.archive, self.index):
+            hash_value(value)
+        source_sha(self.control_source)
+        timestamp(self.completed)
+        require(
+            self.results == ("oci", "compose", "nginx", "schema", "roles", "recovery"),
+            "verification_results",
+        )
+        require(bool(self.target), "verification_target")
+
+    def matches(self, manifest: Manifest, control: str) -> None:
+        require(
+            (
+                self.release,
+                self.payload,
+                self.archive,
+                self.index,
+                self.platform,
+                self.profile,
+                self.control_source,
+            )
+            == (
+                manifest.release,
+                manifest.payload.identity,
+                manifest.archive,
+                manifest.payload.index,
+                manifest.toolchain.platform,
+                manifest.payload.profile,
+                control,
+            ),
+            "verification_binding",
+        )
+
+
+@dataclasses.dataclass(frozen=True)
+class Database(Record):
+    cluster: str
+    name: str
+    head: str
+
+    def validate(self) -> None:
+        require(self.cluster.isdigit() and bool(self.name) and bool(self.head), "database_identity")
+
+
+@dataclasses.dataclass(frozen=True)
+class Backup(Record):
+    format: Literal[1]
+    plan: str
+    run: str
+    database: Database
+    previous: str
+    path: str
+    sha256: str
+    size: int
+    started: str
+    completed: str
+    toc: str
+
+    def validate(self) -> None:
+        for value in (self.plan, self.previous, self.sha256, self.toc):
+            hash_value(value)
+        require(
+            self.size > 0 and timestamp(self.started) <= timestamp(self.completed),
+            "backup_identity",
+        )
+        require(bool(self.path) and bool(self.run), "backup_identity")
+
+
+@dataclasses.dataclass(frozen=True)
+class Deadlines(Record):
+    build: int
+    transfer: int
+    backup: int
+    migration: int
+    stop: int
+    smoke: int
+
+    def validate(self) -> None:
+        require(all(0 < v <= 3600 for v in dataclasses.astuple(self)), "deadline")
+
+
+@dataclasses.dataclass(frozen=True)
+class Plan(Record):
+    format: Literal[1]
+    release: str
+    target: str
+    previous: str
+    database: Database
+    inventory: str
+    verification: str
+    control_source: str
+    deadlines: Deadlines
+
+    def validate(self) -> None:
+        for value in (self.release, self.previous, self.inventory, self.verification):
+            hash_value(value)
+        source_sha(self.control_source)
+        require(bool(self.target), "target")
+
+    @property
+    def identity(self) -> str:
+        return digest(canonical(self.data()))

@@ -1,13 +1,13 @@
 """Actual daemon capability; only this job opts into owned synthetic Docker work."""
 
-import hashlib
 import json
 import os
 import subprocess
-import tarfile
 import uuid
 
 import pytest
+
+from scripts.release_lib.bundle import inspect_oci
 
 pytestmark = pytest.mark.skipif(
     os.getenv("WW_RELEASE_NATIVE") != "1", reason="owned release-contract Docker job only"
@@ -17,6 +17,9 @@ pytestmark = pytest.mark.skipif(
 def test_owned_oci_export_load_and_compose_identity(tmp_path):
     owner = "ww-release-" + uuid.uuid4().hex
     image_id = None
+    builder_name = os.environ["WW_RELEASE_BUILDER"]
+    payload = "sha256:" + "b" * 64
+    source = "a" * 40
     compose = tmp_path / "compose.json"
 
     def run(*args):
@@ -26,28 +29,37 @@ def test_owned_oci_export_load_and_compose_identity(tmp_path):
 
     (tmp_path / "token").write_text(owner)
     (tmp_path / "Dockerfile").write_text(
-        'FROM scratch\nLABEL ww.release.test="' + owner + '"\nCOPY token /token\n'
+        'FROM scratch\nLABEL ww.release.test="'
+        + owner
+        + '"\n'
+        + 'LABEL org.opencontainers.image.revision="'
+        + source
+        + '"\n'
+        + 'LABEL ww.release.payload="'
+        + payload
+        + '"\nCOPY token /token\n'
     )
     try:
         run("docker", "buildx", "version")
-        builder = json.loads(run("docker", "buildx", "inspect", "--format", "{{json .}}").stdout)
-        assert builder["Driver"] != "docker", "OCI export requires Q114-02 approved remote builder"
+        builder = json.loads(
+            run(
+                "docker", "buildx", "inspect", "--builder", builder_name, "--format", "{{json .}}"
+            ).stdout
+        )
+        assert builder["Driver"] == "remote"
         run(
             "docker",
             "buildx",
             "build",
+            "--builder",
+            builder_name,
             "--provenance=false",
             "--platform=linux/amd64",
             "--output=type=oci,dest=image.tar",
             ".",
         )
-        with tarfile.open(tmp_path / "image.tar") as archive:
-            index = json.load(archive.extractfile("index.json"))
-            descriptor = index["manifests"][0]
-            raw = archive.extractfile("blobs/sha256/" + descriptor["digest"][7:]).read()
-            assert hashlib.sha256(raw).hexdigest() == descriptor["digest"][7:]
-            manifest = json.loads(raw)
-            expected_id = manifest["config"]["digest"]
+        identity = inspect_oci(tmp_path / "image.tar", "linux/amd64", payload, source)
+        expected_id = identity.config
         run("docker", "load", "--input", "image.tar")
         image_id = expected_id
         assert json.loads(run("docker", "image", "inspect", image_id).stdout)[0]["Id"] == image_id

@@ -3,7 +3,7 @@
 ## Активный план — 2026-12-11
 
 Все 19 рекомендаций владельцем приняты: [план развития](PLAN_service_development.md),
-задачи TASK-0104–0131. TASK-0104–0110 приняты в main; аудит TASK-0134 принят с fix-then-go. TASK-0135/0137/0136/0139/0142/0138/0140/0141/0144/0145 приняты; TASK-0146 принят; TASK-0148 принят (A146-01 закрыт); TASK-0149 принят (A146-02 закрыт); следующий шаг — TASK-0113, freshness design gate service-core.
+задачи TASK-0104–0131. TASK-0104–0110 приняты в main; аудит TASK-0134 принят с fix-then-go. TASK-0135/0137/0136/0139/0142/0138/0140/0141/0144/0145 приняты; TASK-0146 принят; TASK-0148 принят (A146-01 закрыт); TASK-0149 принят (A146-02 закрыт); TASK-0113 design gate принят, разрешена phase2 в том же draft PR112 (implementation ещё не принят).
 Актуальные статусы: [handoff/INDEX.md](handoff/INDEX.md).
 Ниже сохранён исторический roadmap релизов; его старые checkbox не заменяют
 актуальные состояния handoff и нового плана.
@@ -13,7 +13,7 @@
 план следующих версий.
 
 Актуальное назначение между сессиями — [handoff/ACTIVE.md](handoff/ACTIVE.md).
-TASK-0133 и TASK-0104–0110 приняты; текущее назначение — TASK-0113 / Issue #111, только freshness design phase1/draft gate.
+TASK-0133 и TASK-0104–0110 приняты; текущее назначение — TASK-0113 / Issue #111, реализация phase2 accepted freshness design в PR112, без production/deploy.
 [Принятый план развития](PLAN_service_development.md) и TASK-0104…0131
 опубликованы в main; PR #66 с add-flow, #72 с настройками, #74 с группами
 и #76 с Wishlist, #78 с импортом/экспортом, #80 с пагинацией/поиском слиты

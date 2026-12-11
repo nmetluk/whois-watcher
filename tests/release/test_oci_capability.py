@@ -5,10 +5,10 @@ import os
 import re
 import subprocess
 import tarfile
-import uuid
 
 import pytest
 
+from scripts.release_lib.build import resolve
 from scripts.release_lib.bundle import file_hash, inspect_oci
 from scripts.release_lib.contracts import ADAPTER
 from scripts.release_lib.runtime import attest
@@ -19,7 +19,7 @@ pytestmark = pytest.mark.skipif(
 
 
 def test_owned_oci_export_load_and_compose_identity(tmp_path):
-    owner = "ww-release-" + uuid.uuid4().hex
+    owner = "ww-release-" + os.environ["WW_RELEASE_JOB_UUID"] + "-oci"
     image_id = None
     builder_name = os.environ["WW_RELEASE_BUILDER"]
     payload = "sha256:" + "b" * 64
@@ -32,8 +32,14 @@ def test_owned_oci_export_load_and_compose_identity(tmp_path):
         )
 
     (tmp_path / "token").write_text(owner)
+    base = "python:3.12-slim-bookworm"
+    base_digest = resolve(base, tmp_path)
     (tmp_path / "Dockerfile").write_text(
-        'FROM scratch\nLABEL ww.release.test="'
+        "FROM "
+        + base
+        + "@"
+        + base_digest
+        + '\nLABEL ww.release.test="'
         + owner
         + '"\n'
         + 'LABEL org.opencontainers.image.revision="'
@@ -43,7 +49,7 @@ def test_owned_oci_export_load_and_compose_identity(tmp_path):
         + payload
         + '"\nLABEL ww.release.runtime-adapter="'
         + ADAPTER
-        + '"\nCOPY token /token\n'
+        + '"\nCOPY token /token\nRUN ["python","-c","print(\'owned normal OCI process sandbox\')"]\n'
     )
     try:
         run("docker", "buildx", "version")
@@ -133,7 +139,34 @@ def test_owned_oci_export_load_and_compose_identity(tmp_path):
     finally:
         if compose.exists():
             run("docker", "compose", "-p", owner, "-f", str(compose), "rm", "--force", "--stop")
-        # Exact label ownership also cleans a load whose config-ID lookup fails.
+        networks = run(
+            "docker",
+            "network",
+            "ls",
+            "--quiet",
+            "--no-trunc",
+            "--filter",
+            "label=com.docker.compose.project=" + owner,
+        ).stdout.split()
+        assert len(networks) <= 1
+        for network in networks:
+            record = json.loads(
+                run(
+                    "docker",
+                    "network",
+                    "inspect",
+                    network,
+                    "--format",
+                    '{"id":{{json .Id}},"name":{{json .Name}},"labels":{{json .Labels}},"containers":{{len .Containers}}}',
+                ).stdout
+            )
+            assert record["id"] == network and record["name"] == owner + "_default"
+            assert (
+                record["labels"]["com.docker.compose.project"] == owner
+                and record["containers"] == 0
+            )
+            run("docker", "network", "rm", network)
+        # Exact label ownership also cleans a load whose runtime proof fails.
         for owned in (owner,):
             candidates = run(
                 "docker",

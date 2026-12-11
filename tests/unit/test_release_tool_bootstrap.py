@@ -82,3 +82,12 @@ def test_compose_transport_permission_errors_do_not_allow_replacement():
     assert ci_release.compose_missing(failure("unknown flag: --short"))
     for message in ("permission denied", "Cannot connect to Docker daemon", "context unavailable"):
         assert not ci_release.compose_missing(failure(message))
+
+
+def test_expanded_stream_cap_applies_before_metadata_allocation():
+    body = io.BytesIO(b"small normal data")
+    reader = ci_release.ExpandedReader(body, limit=5)
+    assert reader.read(3) == b"sma"
+    with pytest.raises(ValueError, match="tool_archive_expansion"):
+        reader.read(3)
+    assert body.tell() == 3

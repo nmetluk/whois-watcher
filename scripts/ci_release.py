@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import os
@@ -53,18 +54,44 @@ def download(path: Path, asset: tuple[str, int, str, int]) -> None:
     started = time.monotonic()
     count = 0
     value = hashlib.sha256()
-    with urllib.request.urlopen(url, timeout=120) as source, path.open("xb") as output:
-        while chunk := source.read(1024 * 1024):
-            count += len(chunk)
-            if count > mib * 1024**2 or time.monotonic() - started > 120:
-                raise ValueError(
-                    f"tool_download_bound bytes={count} elapsed={time.monotonic() - started:.2f}"
-                )
-            output.write(chunk)
-            value.update(chunk)
+
+    def alarm(signum: int, frame: object) -> None:
+        raise TimeoutError("tool_download_deadline")
+
+    previous = signal.signal(signal.SIGALRM, alarm)
+    if signal.getitimer(signal.ITIMER_REAL)[0] != 0:
+        signal.signal(signal.SIGALRM, previous)
+        raise ValueError("unexpected_existing_timer")
+    signal.setitimer(signal.ITIMER_REAL, 120)
+    try:
+        with urllib.request.urlopen(url, timeout=30) as source, path.open("xb") as output:
+            while chunk := source.read(min(1024 * 1024, mib * 1024**2 - count + 1)):
+                count += len(chunk)
+                if count > mib * 1024**2 or time.monotonic() - started > 120:
+                    raise ValueError(
+                        f"tool_download_bound bytes={count} elapsed={time.monotonic() - started:.2f}"
+                    )
+                output.write(chunk)
+                value.update(chunk)
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
     if count != size or value.hexdigest() != expected:
         raise ValueError("tool_checksum")
     path.chmod(0o700)
+
+
+class ExpandedReader:
+    def __init__(self, source, limit=512 * 1024**2):
+        self.source, self.remaining = source, limit
+        self.started = time.monotonic()
+
+    def read(self, size):
+        if size < 0 or size > self.remaining or time.monotonic() - self.started > 120:
+            raise ValueError("tool_archive_expansion")
+        value = self.source.read(size)
+        self.remaining -= len(value)
+        return value
 
 
 def extract(path: Path, folder: Path) -> None:
@@ -72,7 +99,10 @@ def extract(path: Path, folder: Path) -> None:
     seen: set[str] = set()
     expanded = 0
     started = time.monotonic()
-    with tarfile.open(path, "r:gz") as archive:
+    with (
+        gzip.open(path, "rb") as compressed,
+        tarfile.open(fileobj=ExpandedReader(compressed), mode="r|") as archive,
+    ):
         for index, member in enumerate(archive):
             parts = member.name.rstrip("/").split("/")
             if (
@@ -295,7 +325,9 @@ def plugin() -> Iterator[dict[str, str]]:
             raise ValueError("existing_compose_path_unknown")
         env = original.copy()
         env.pop("DOCKER_CONTEXT", None)
-        env.update(DOCKER_HOST=host, DOCKER_CONFIG=str(config))
+        env.update(
+            DOCKER_HOST=host, DOCKER_CONFIG=str(config), WW_RELEASE_JOB_UUID=uuid.uuid4().hex
+        )
         if command(["docker", "info", "--format", "{{.ID}}"], env) != before:
             raise ValueError("ci_daemon_changed")
         version = command(["docker", "compose", "version", "--short"], env).lstrip("v")
@@ -303,6 +335,9 @@ def plugin() -> Iterator[dict[str, str]]:
             raise ValueError("ci_compose_changed")
         if "v0.39.1 " not in command(["docker", "buildx", "version"], env):
             raise ValueError("ci_buildx_version")
+        from ci_release_cleanup import historical_956_network
+
+        historical_956_network(env)
         with builder(root, env) as built:
             yield built
         if command(["docker", "info", "--format", "{{.ID}}"], env) != before:
@@ -315,7 +350,9 @@ def main() -> int:
 
     signal.signal(signal.SIGTERM, interrupted)
     with plugin() as env:
-        process = subprocess.Popen([sys.executable, "-m", "pytest", "tests/release", "-v"], env=env)
+        process = subprocess.Popen(
+            [sys.executable, "-m", "pytest", "tests/release", "-v", "-rP"], env=env
+        )
         fd = os.pidfd_open(process.pid)
         try:
             return process.wait()
@@ -329,6 +366,9 @@ def main() -> int:
             raise
         finally:
             os.close(fd)
+            from ci_release_cleanup import tiny
+
+            tiny("ww-release-" + env["WW_RELEASE_JOB_UUID"] + "-oci", env)
 
 
 if __name__ == "__main__":

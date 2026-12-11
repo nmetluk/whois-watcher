@@ -41,9 +41,16 @@ payload identity/OR fallback/CI-only bypass. Full scope/controls в task; native
 Q114-04: одобрены только native Release contract40min hard/35min controller,
 другие jobs/resources/operation deadlines прежние. Nominal reserve не путать
 с actual cleanup margin после setup. First app defect отдельно исправить,
-fail-fast/full matrix/no weakening сохранить. Отдельно C1 P2: убрать historical
-network cleanup по time/name/version без exact own record (review6295570289),
-unknown оставить/report, не rm; текущий exact-owned cleanup сохранить.
+fail-fast/full matrix/no weakening сохранить. C1 historical fallback fix проверен
+в working PR7434660/e48,4targeted tests PASS/thread resolved; main product
+ещё не merged. Current-own guards и Q5 exact network-ID checks сохранить.
+
+Q114-05: approved CI-only fresh dual network — internal owned для backend/data,
+ordinary ingress только Nginx, два random127.0.0.1 bindings. Exact allocation/
+network IDs persist до attached start, strict membership/empty-network cleanup,
+early tiny actual capability stage до heavy builds. Не production topology/
+public exposure/новые tools/daemon policy. Полный scope/guards/limitations в task.
+Native success/implementation acceptance ещё нет; same task/branch/draft PR114.
 
 ## Очередь и границы
 

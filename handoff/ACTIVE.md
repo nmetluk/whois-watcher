@@ -52,6 +52,14 @@ early tiny actual capability stage до heavy builds. Не production topology/
 public exposure/новые tools/daemon policy. Полный scope/guards/limitations в task.
 Native success/implementation acceptance ещё нет; same task/branch/draft PR114.
 
+Q114-06: approved private light inspect entry/fd singleflight и exact D5
+accounting.120s original/smaller caller, ОДИН20s renew window includingTTLwait,
+max3controller full executions/role TOTAL across startup+renewal; certified
+starting/busy cheap, failed/timeout charged/no fourth. Fatal contradictions
+не retryable: narrow private exit2 mapping allowed, positive predicates unchanged.
+No cached healthy proof/resources/deadline expansion. Full bindings/tests в task.
+Both candidate images должны содержать revised probe; native proof ещё нет.
+
 ## Очередь и границы
 
 Текущая только0114 phase2. Conditional143/147 open/unassigned;0127/0128 и

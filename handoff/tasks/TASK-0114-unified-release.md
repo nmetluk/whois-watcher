@@ -386,6 +386,96 @@ unit controls (negative unknown/foreign history, positive current record) — PA
 C1 thread resolved. Это не merge кода в main/acceptance всей TASK-0114; Q5 exact
 network-ID contract/new tests и полный code/final CI/review ещё обязательны.
 
+### Q114-06 — approved D5 private IPC/singleflight and exact accounting
+
+[Question](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7620508696),
+[published proposal](https://github.com/nmetluk/whois-watcher/blob/4f8db9432d4c2a23c29924d0f689cb0b546bed54/docs/sessions/2026-12-11_task-0114-private-probe-refinement.md)
+approved 2026-12-11 с точными bindings ниже. Это private managed-release
+inspection во всех relevant callers, не resource/timeout expansion или
+подтверждение CPU/OOM причины. Async positive predicates/DB ownership/schema/
+PID/start/nonce/native-key/liveTTL/bot-health проверки сохраняются целиком.
+
+1. Same `python -m src.release_probe` inspect/schema/invalidate-freshness/dump
+   CLI. Разрешена stdlib-light entry +relocation async implementation в
+   src/services/release_probe.py и mechanical callers/tests update. Cheap path
+   только при явно полном managed env. Missing explicit env сохраняет Settings/
+   dotenv semantics; dev не получает новых required settings. Schema/reset/dump
+   делегируют прежний async path, без readiness marker/flock dependency и смены
+   transaction/cancellation/output semantics. Не менять общий get_session.
+2. Closed transient negative IPC: exit1, ровно ready:false и stage из
+   starting|busy|managed_probe. starting — только подтверждённое отсутствие marker;
+   busy — valid owned fd-lock conflict. Первые два не импортируют/не запускают
+   HTTP/Redis/ORM/bot/full runtime и не готовы. managed_probe означает failed
+   FULL observation, не cheap stage. Positive wire unchanged, exit0 обязателен.
+   Unknown/malformed/extra fields/positive-vs-exit mismatch→fatal.
+3. **Обязательная fatal classification:** identity/schema/process/nonce/key/config
+   contradictions, unsafe lock metadata и unknown/programming/protocol errors
+   НЕ прятать под retryable transient. Допускается narrow inspect-entry adapter:
+   те же closed negative fields с stage managed_probe, **exit2=fatal**. Exit1
+   managed_probe повторим только для явно known transient dependency failure.
+   Не использовать прежний catch-all async.main для потери причины/безусловного
+   retry. Positive predicates и schema/reset/dump behavior не менять; узкое
+   exception→private exit classification разрешено, raw exception/SQL/env не IPC.
+4. Один nonblocking exclusive fd flock на private per-container tmpfs lock,
+   acquired ДО heavy runtime import и held через всю full inspect. Local Linux
+   only, O_NOFOLLOW/no truncation, regular/nlink1/currentUID/mode0600; private
+   parent/entry inode стабильны. После acquire и до positive output проверить
+   pathname↔fd device/inode/metadata; replaced/foreign/symlink/hardlink/public→
+   fatal, не chmod/unlink/adopt. FD non-inheritable/no leaked dup; close on
+   success/failure/cancel. Не PID/mtime lock stealing/kill holder. Это advisory
+   inspection serialization, не release-run lock/047 fencing/новая security boundary.
+   Никакого healthy-result cache; busy/missing marker не positive fallback.
+5. Exact controller accounting per `_readiness` call: общий original deadline
+   t0+min(existing caller budget,120s), smaller10/30s callers не увеличивать.
+   После complete FIRST frame всех required roles начинается ОДИН общий renewal
+   window: min(original_deadline, renewal_start+20s), не20s на роль/attempt.
+   Existing >6s TTL wait входит в эти20s. Sleep/exec/parse/poll находятся внутри
+   оставшегося absolute budget; existing10s exec cap clamp remaining. Late result
+   после deadline не принимается. Existing HTTP16-slot/byte/smoke budgets прежние.
+6. Максимум3 controller-initiated FULL executions НА РОЛЬ за весь call, startup+
+   renewal вместе: successes/failures/timeouts/неопределённый transport outcome
+   charged, без сброса counters между frames/roles. Budget reserve ДО dispatch
+   потенциально full command. Только strict certified exit1 starting/busy,
+   guaranteed no full execution, не full slot; это не refund уже failed/full
+   попытки. При3 и недостающем proof больше НЕ вызывать normal inspect даже
+   «для cheap poll»; третья valid success может завершить call, четвёртой нет.
+   Nested helper retries не умножают executions. Cheap polls paced1s только
+   в тех же absolute budgets; no unbounded spin/new timers.
+7. Начальные snapshots можно хранить внутри call как baseline для comparison,
+   не как новую/renewed readiness или cross-call/cache proof. Не переисполнять
+   бесконечно уже sampled роль из-за starting другой, тратя её budget. Renewed
+   success — новые uncached full observations с SAME role/container/runtime/
+   PID/start/nonce/key и positive live renewed TTL. Confirmed immutable change
+   fatal, не начинает новую startup window. starting/busy сами ничего не доказывают.
+8. Counter относится к вызовам controller, не lifetime всех Docker healthchecks.
+   Existing periodic healthchecks не получают новый cadence/retry policy и не
+   используются как бесплатные positive observations/counter refund. Shared
+   per-container flock сериализует их и controller; не заявлять общий cap3 для
+   всех background checks. CLI timeout не доказывает смерть remote exec/освобождение
+   flock: неизвестный in-flight probe charged, no lock stealing/role kill/cache.
+   Все managed runtime inspect entry, включая Docker health и synthetic failure
+   diagnostics, соблюдают тот же flock. Нельзя после failure прямым python -c/
+   import core запустить extra unbudgeted full check; bounded logs/marker/container
+   diagnostics без dependency inspection допустимы. Direct core вызовы в isolated
+   unit tests допустимы, не runtime bypass. Не выдавать automatic diagnostic за
+   «новый call» для сброса attempts/deadline.
+
+9. Tests: starting/busy no forbidden imports/dependency work; actual two-process
+   singleflight/release/cancel/unsafe inode/type/metadata controls; known transient
+   vs fatal classification; per-role3 TOTAL across frames incl successes/timeouts,
+   no fourth delegate despite cheap poll loop; shared20renew budget включаяTTLwait,
+   smaller caller budgets/late output; nonce/schema/key/runtime change fatal;
+   valid positive/schema/dump/reset/cancellation/Settings/caller autospec unchanged.
+   Mutations должны падать именно на целевом guard, не unrelated fixture error.
+
+После published source/components — новые реальные source snapshots A(code) и
+B(docs/evidence) в той же branch, обе содержат revised probe. Same HEAD^/HEAD
+candidate two-bundle rehearsal, не mount новой product code встарый image.
+Это unreleased synthetic candidates, не approved production rollback releases.
+Full native OCI/Compose/Nginx/schema/047/048/recovery/rollback/code/final CI и review
+остаются. Никаких ресурсов/tools/health-key TTL/interval/cron/queue/auth/rate/schema/
+publicAPI/runner/daemon/production изменений. [Отчёт](../../docs/sessions/2026-12-11_architect-q114-06-private-probe.md).
+
 ### Проверки и передача
 
 Выполнить design§8 с positive controls/точными причинами отказа: source export/

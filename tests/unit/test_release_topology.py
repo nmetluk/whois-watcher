@@ -347,3 +347,46 @@ def test_owned_capture_reuses_scoped_retired_oneoff_filter(tmp_path, monkeypatch
     items[1]["Image"] = "sha256:" + "f" * 64
     with pytest.raises(ReleaseError, match="oneoff_image"):
         sandbox._capture(("bot",))
+
+
+@pytest.mark.parametrize("foreign", [False, True])
+def test_failure_diagnostics_never_dispatch_another_full_probe(monkeypatch, foreign):
+    import subprocess
+    from unittest.mock import create_autospec
+
+    sandbox = object.__new__(OwnedSandbox)
+    sandbox.owner, sandbox.project = "own", "project"
+    identity = "a" * 64
+    sandbox.recorded = {identity: "worker"}
+    item = {
+        "Id": identity,
+        "Config": {
+            "Labels": {
+                "ww.release.sandbox": "foreign" if foreign else "own",
+                "com.docker.compose.project": "project",
+            }
+        },
+        "State": {"Running": True, "ExitCode": 0, "OOMKilled": False, "StartedAt": "known"},
+        "HostConfig": {"NanoCpus": 250000000, "Memory": 384 * 1024**2, "PidsLimit": 128},
+    }
+    sandbox.command = create_autospec(sandbox.command, return_value=json.dumps([item]).encode())
+    command = create_autospec(
+        subprocess.run, return_value=subprocess.CompletedProcess([], 0, b"bounded", b"")
+    )
+    monkeypatch.setattr(subprocess, "run", command)
+    sandbox.role_diagnostics(("worker",))
+    if foreign:
+        command.assert_not_called()
+    else:
+        assert command.call_count == 5
+        for call in command.call_args_list:
+            args = call.args[0]
+            assert identity in args and "python" not in args and "src.release_probe" not in args
+            assert call.kwargs["timeout"] == 10
+        assert [c.args[0][1] for c in command.call_args_list] == [
+            "logs",
+            "top",
+            "stats",
+            "exec",
+            "exec",
+        ]

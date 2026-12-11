@@ -222,3 +222,14 @@ def test_exit_body_mismatch_duplicate_extra_or_unknown_packet_is_fatal(
     with pytest.raises(ReleaseError):
         adapter._readiness(("worker",), artifact, 120)
     assert command.call_count == 1
+
+
+def test_exhausted_budget_reports_only_bounded_actual_outcome_counts(observations):
+    adapter, artifact, _, calls, plan = observations
+    plan["worker"] = ["timeout", "managed_probe", "timeout"]
+    with pytest.raises(ReleaseError, match="readiness_attempts") as caught:
+        adapter._readiness(("worker",), artifact, 120)
+    assert len(calls) == 3
+    assert caught.value.__notes__ == [
+        'Managed observation counts: {"worker": {"busy": 0, "managed_probe": 1, "starting": 0, "success": 0, "timeout": 2}}'
+    ]

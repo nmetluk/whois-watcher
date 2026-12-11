@@ -543,12 +543,41 @@ class OwnedSandbox:
                 print(
                     "Owned bootstrap role state:",
                     role,
-                    {k: item["State"][k] for k in ("Running", "ExitCode")},
+                    {
+                        k: item["State"][k]
+                        for k in ("Running", "ExitCode", "OOMKilled", "StartedAt")
+                    },
+                    {k: item["HostConfig"][k] for k in ("NanoCpus", "Memory", "PidsLimit")},
                     flush=True,
                 )
-                args = [["docker", "logs", "--tail", "30", identity]]
+                # Fixed, non-argv process columns and cgroup counters; NO Python/import
+                # or normal inspect dispatch after the exhausted FULL budget.
+                args = [
+                    ["docker", "logs", "--tail", "30", identity],
+                    ["docker", "top", identity, "-eo", "pid,ppid,stat,etimes,time,comm,wchan:32"],
+                    [
+                        "docker",
+                        "stats",
+                        "--no-stream",
+                        "--format",
+                        "{{.CPUPerc}} {{.MemUsage}} {{.PIDs}}",
+                        identity,
+                    ],
+                ]
                 if item["State"]["Running"]:
                     args.append(["docker", "exec", identity, "cat", "/release-runtime/ready.json"])
+                    args.append(
+                        [
+                            "docker",
+                            "exec",
+                            identity,
+                            "cat",
+                            "/sys/fs/cgroup/cpu.stat",
+                            "/sys/fs/cgroup/memory.events",
+                            "/sys/fs/cgroup/pids.current",
+                        ]
+                    )
+
                 for command in args:
                     result = subprocess.run(command, capture_output=True, timeout=10)
                     print(

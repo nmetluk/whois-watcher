@@ -21,6 +21,7 @@ from scripts.release_lib.contracts import (
     ProbeMetadata,
     ProbeNegative,
     ProbeSnapshot,
+    ReleaseError,
     RoleProof,
     canonical,
     digest,
@@ -500,12 +501,28 @@ class Native:
         until = time.monotonic() + min(timeout, 120)
         attempts = {role: 0 for role in roles}  # Shared across BOTH frames.
 
+        outcomes = {
+            role: {kind: 0 for kind in ("starting", "busy", "managed_probe", "timeout", "success")}
+            for role in roles
+        }
+
+        def fail(code: str) -> None:
+            error = ReleaseError(code)
+            # Controlled counts only: no payload, process argv, env, SQL or key material.
+            error.add_note("Managed observation counts: " + json.dumps(outcomes, sort_keys=True))
+            raise error
+
         def live(end: float) -> None:
-            require(time.monotonic() < end, "readiness_timeout")
+            if time.monotonic() >= end:
+                fail("readiness_timeout")
+
+        def budget(pending: list[str] | tuple[str, ...]) -> None:
+            if any(attempts[role] >= 3 for role in pending):
+                fail("readiness_attempts")
 
         def sample(role: str, end: float) -> dict[str, object] | None:
             live(end)
-            require(attempts[role] < 3, "readiness_attempts")
+            budget([role])
             item = self.one(role, deadline=end)
             live(end)
             require(
@@ -522,6 +539,7 @@ class Native:
                     timeout=min(10, end - time.monotonic()),
                 )
             except subprocess.TimeoutExpired:
+                outcomes[role]["timeout"] += 1
                 live(end)
                 return None  # Charged; does NOT establish remote exit/lock release.
             except subprocess.CalledProcessError as error:
@@ -529,11 +547,13 @@ class Native:
                 rejection = ProbeNegative.packet(error.output or b"", error.returncode)
                 live(end)  # Parsing cannot turn a late outcome into an admitted one.
                 require(error.returncode != 2, "readiness_fatal")
+                outcomes[role][rejection.stage] += 1
                 if rejection.stage in ("starting", "busy"):
                     attempts[role] -= 1  # Only this certified NOT-FULL reservation is exempt.
                 return None
             live(end)
             value = ProbeSnapshot.read(probe_packet(raw)).data()
+            outcomes[role]["success"] += 1
             live(end)
             require(
                 value["role"] == role
@@ -558,7 +578,7 @@ class Native:
             while len(values) != len(roles):
                 live(end)
                 pending = [role for role in roles if role not in values]
-                require(all(attempts[role] < 3 for role in pending), "readiness_attempts")
+                budget(pending)
                 # Independent per-role observations share ONE absolute end; never
                 # two controllers/full imports inside the SAME role. No nested retry.
                 with ThreadPoolExecutor(max_workers=len(pending)) as pool:
@@ -570,7 +590,7 @@ class Native:
                 live(end)
                 pending = [role for role in roles if role not in values]
                 if pending:
-                    require(all(attempts[role] < 3 for role in pending), "readiness_attempts")
+                    budget(pending)
                     time.sleep(min(1, max(0, end - time.monotonic())))
             live(end)
             result = tuple(values[role] for role in roles)
@@ -580,7 +600,7 @@ class Native:
 
         first = frame(until)  # Comparison baseline only; do not re-sample ready roles forever.
         if renew and any(role != "bot" for role in roles):
-            require(all(attempts[role] < 3 for role in roles), "readiness_attempts")
+            budget(roles)
             renewal_end = min(until, time.monotonic() + 20)
             require(renewal_end - time.monotonic() > 6.1, "readiness_timeout")
             time.sleep(6.1)  # The existing >6s TTL wait is INSIDE the shared renewal window.

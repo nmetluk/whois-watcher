@@ -12,6 +12,8 @@ from scripts.release_lib.state import Store
 from tests.release_helpers import bundle
 from tests.unit.test_release_portable import target
 
+READONLY = native.readonly
+
 
 @pytest.mark.parametrize("renewal", ["busy_then_valid", "changed_process", "always_busy"])
 def test_renewal_busy_observation_never_relaxes_identity_or_absolute_deadline(
@@ -215,7 +217,7 @@ def test_exit_body_mismatch_duplicate_extra_or_unknown_packet_is_fatal(
             raise subprocess.CalledProcessError(status, args, body)
         return body
 
-    command = create_autospec(native.readonly, side_effect=malformed)
+    command = create_autospec(READONLY, side_effect=malformed)
     monkeypatch.setattr(native, "readonly", command)
     with pytest.raises(ReleaseError):
         adapter._readiness(("worker",), artifact, 120)

@@ -23,6 +23,7 @@ def format_freshness_block(
     subscription: UserDomain | None = None,
     now: datetime | None = None,
     origin: str | None = None,
+    dns_enabled: bool = True,
 ) -> str:
     moment = now or datetime.now(UTC)
     zone = display_timezone(timezone)
@@ -51,6 +52,8 @@ def format_freshness_block(
                 "email_intel": subscription.track_email,
             }.get(kind, False)
         enabled = kind == "whois" or bool(subscription and not subscription.is_muted and tracking)
+        if kind == "dns":
+            enabled = enabled and dns_enabled
         data = observation(
             row, kind, parent if kind == "whois" else original, now=moment, enabled=enabled
         )

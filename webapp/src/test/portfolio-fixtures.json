@@ -62,6 +62,7 @@
           "addedAt": "10.12.2026",
           "freshness": {
             "version": 1,
+            "asOf": "2026-12-10T12:00:00Z",
             "displayTimezone": "UTC",
             "whois": {
               "target": "xn--e1afmkfd.xn--p1ai",
@@ -139,6 +140,7 @@
           "addedAt": "10.12.2026",
           "freshness": {
             "version": 1,
+            "asOf": "2026-12-10T12:00:00Z",
             "displayTimezone": "UTC",
             "whois": {
               "target": "example.com",
@@ -263,6 +265,7 @@
           "addedAt": "10.12.2026",
           "freshness": {
             "version": 1,
+            "asOf": "2026-12-10T12:00:00Z",
             "displayTimezone": "UTC",
             "whois": {
               "target": "xn--e1afmkfd.xn--p1ai",
@@ -611,6 +614,7 @@
           "addedAt": "10.12.2026",
           "freshness": {
             "version": 1,
+            "asOf": "2026-12-10T12:00:00Z",
             "displayTimezone": "UTC",
             "whois": {
               "target": "xn--e1afmkfd.xn--p1ai",
@@ -619,6 +623,125 @@
               "lastAttemptAt": "2026-12-10T12:00:00Z",
               "nextCheckAt": null,
               "state": "unknown",
+              "schedule": "not_scheduled",
+              "work": "unknown",
+              "error": null
+            },
+            "dns": {
+              "target": "xn--e1afmkfd.xn--p1ai",
+              "scope": "original",
+              "lastSuccessAt": null,
+              "lastAttemptAt": null,
+              "nextCheckAt": null,
+              "state": "unknown",
+              "schedule": "disabled",
+              "work": "unknown",
+              "error": null
+            },
+            "ssl": {
+              "target": "xn--e1afmkfd.xn--p1ai",
+              "scope": "original",
+              "lastSuccessAt": null,
+              "lastAttemptAt": null,
+              "nextCheckAt": null,
+              "state": "unknown",
+              "schedule": "disabled",
+              "work": "unknown",
+              "error": null
+            },
+            "email": {
+              "target": "xn--e1afmkfd.xn--p1ai",
+              "scope": "original",
+              "lastSuccessAt": null,
+              "lastAttemptAt": null,
+              "nextCheckAt": null,
+              "state": "unknown",
+              "schedule": "disabled",
+              "work": "unknown",
+              "error": null
+            }
+          },
+          "lastCheck": "10.12.2026"
+        }
+      ],
+      "total": 1,
+      "limit": 50,
+      "offset": 0,
+      "filter": "all",
+      "sort": "expiry",
+      "q": ""
+    }
+  },
+  "fresh_success": {
+    "request": {},
+    "response": {
+      "items": [
+        {
+          "id": 7,
+          "name": "xn--e1afmkfd.xn--p1ai",
+          "unicode": "пример.рф",
+          "noData": false,
+          "isWishlist": false,
+          "registered": "10.12.2025",
+          "expires": "20.12.2026",
+          "updated": "09.12.2026",
+          "daysLeft": 10,
+          "registrar": "Fixture Registrar",
+          "registrarHost": null,
+          "flags": [
+            "clientHold"
+          ],
+          "ssl": {
+            "issuer": "Fixture CA",
+            "validTo": "30.12.2026",
+            "daysLeft": 20,
+            "grade": "A+",
+            "tls": "TLS 1.2"
+          },
+          "dns": {
+            "a": [
+              "192.0.2.1"
+            ],
+            "aaaa": [],
+            "ns": [
+              "ns.example.com"
+            ],
+            "provider": null,
+            "asn": 64512,
+            "asnOrg": null,
+            "dnssec": false
+          },
+          "email": {
+            "mx": "mx.example.com",
+            "hasMX": true,
+            "spf": true,
+            "dkim": true,
+            "dmarc": "reject"
+          },
+          "subCount": 3,
+          "groups": [
+            11
+          ],
+          "health": 46,
+          "notify": {
+            "expiry": true,
+            "ns": false,
+            "registrar": true,
+            "status": true
+          },
+          "cost": 0,
+          "addedAt": "10.12.2026",
+          "freshness": {
+            "version": 1,
+            "asOf": "2026-12-10T12:00:00Z",
+            "displayTimezone": "UTC",
+            "whois": {
+              "target": "xn--e1afmkfd.xn--p1ai",
+              "scope": "registrable",
+              "lastSuccessAt": "2026-12-10T12:00:00Z",
+              "lastAttemptAt": "2026-12-10T12:00:00Z",
+              "nextCheckAt": null,
+              "state": "available",
               "schedule": "not_scheduled",
               "work": "unknown",
               "error": null

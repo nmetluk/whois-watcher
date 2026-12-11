@@ -2169,6 +2169,17 @@ formatting adds no checks. Own durable WHOIS intent may supply a pending hint,
 never successful dates; other work is unknown. Reuse bounded cache batches plus
 one own-intent indexed batch lookup, no global/per-row scan or Redis probes.
 
+### Narrow implementation-review refinement
+
+[R113 review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6291360426)
+adds required FreshnessV1.asOf evaluation metadata to the unreleased DTO, using
+the mapper's server now; client clock is never a coherence reference. It is not
+a new DB/observation timestamp. Whole-block legacy absence remains compatible.
+The design addendum also bounds bot cards by parsed text/semantic blocks (complete
+document fallback for an oversized single block) and supplies actual global DNS
+settings to the read-only formatter. No scheduler/queue/schema expansion; the
+implementation still awaits architectural acceptance.
+
 ### Consequences and gate
 
 Legacy rows stay honestly unknown where outcome/failed-attempt time cannot be

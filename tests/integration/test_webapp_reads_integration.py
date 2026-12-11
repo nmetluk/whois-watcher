@@ -449,12 +449,21 @@ async def test_committed_http_all_read_entrypoints_and_profile_counts(owned, mon
             request[WEBAPP_USER] = await UserRepository(fresh).get_by_id(uid)
         return await handler(request)
 
+    class FrozenEvaluation(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return NOW + timedelta(days=1)
+
+    monkeypatch.setattr(api, "datetime", FrozenEvaluation)
     monkeypatch.setattr(api, "get_session", transaction)
     app = web.Application(middlewares=[auth])
     app.add_routes(api.routes)
     async with TestClient(TestServer(app)) as c:
         stats = await (await c.get("/statistics")).json()
         assert stats == await (await c.get("/dashboard")).json()
+        assert stats["topRisks"][0]["freshness"]["asOf"] == (
+            NOW + timedelta(days=1)
+        ).isoformat().replace("+00:00", "Z")
         assert stats["totalDomains"] == stats["wishlistCount"] == 1
         profile = (await (await c.get("/settings")).json())["profile"]
         assert (

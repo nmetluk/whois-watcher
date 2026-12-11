@@ -20,6 +20,7 @@ from src.bot.handlers import awaiting_arg as awaiting_handler
 from src.bot.keyboards import CmdArgCallback
 from src.bot.middlewares.clear_state_on_command import ClearAwaitingArgOnCommand
 from src.bot.states import AwaitingDomainArg
+from src.config.settings import Settings
 
 
 def _state(initial: dict[str, Any] | None = None) -> MagicMock:
@@ -116,6 +117,7 @@ class TestEndToEndAddFlow:
             arq_redis=MagicMock(),
             redis=MagicMock(),
             limits=MagicMock(),
+            settings=Settings(),
         )
 
         cmd_add_mock.assert_awaited_once()

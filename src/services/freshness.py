@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 from src.db.models import DNSCache, EmailIntelCache, SSLCache, UserDomain, WhoisCache
@@ -48,6 +48,7 @@ class Observation(DTO):
 
 class FreshnessDTO(DTO):
     version: Literal[1] = 1
+    as_of: AwareDatetime
     display_timezone: str
     whois: Observation
     dns: Observation
@@ -278,6 +279,7 @@ def freshness(
     dns_enabled: bool = True,
 ) -> FreshnessDTO:
     return FreshnessDTO(
+        as_of=now.astimezone(UTC),
         display_timezone=display_timezone(timezone),
         whois=observation(whois, "whois", ud.registrable_domain, now=now, pending=pending),
         dns=observation(

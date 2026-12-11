@@ -65,6 +65,7 @@ WHOIS_STATUSES: dict[str, tuple[StatusSeverity, str, str | None]] = {
 LOCALE: dict[str, str] = {
     "freshness.title": "Свежесть сохранённых данных",
     "freshness.missing": "время не записано",
+    "freshness.card_file": "Полная карточка сохранена в HTML-файл: данные превышают лимит сообщения. Кнопки доступны ниже.",
     "freshness.row": "{subsystem} · {target}: {state}\n  Данные: {success}; попытка: {attempt}; следующая: {next} ({schedule})",
     "freshness.origin.cache": "Результат из сохранённого кэша",
     "freshness.origin.live": "Результат текущего запроса не сохранён; даты ниже относятся к кэшу",

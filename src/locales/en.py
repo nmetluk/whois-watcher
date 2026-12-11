@@ -51,6 +51,7 @@ WHOIS_STATUSES: dict[str, tuple[StatusSeverity, str, str | None]] = {
 LOCALE: dict[str, str] = {
     "freshness.title": "Stored data freshness",
     "freshness.missing": "time not recorded",
+    "freshness.card_file": "The complete card is attached as HTML because its data exceeds the message limit. Actions remain available below.",
     "freshness.row": "{subsystem} · {target}: {state}\n  Data: {success}; attempt: {attempt}; next: {next} ({schedule})",
     "freshness.origin.cache": "Result from saved cache",
     "freshness.origin.live": "Current command result is not persisted; dates below describe the cache",

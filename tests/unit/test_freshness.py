@@ -137,6 +137,10 @@ def test_legacy_email_failed_attempt_unknown_and_targets_flags_timezone():
     assert value.whois.work == "pending" and value.ssl.schedule == "disabled"
     assert value.email.target == value.dns.target == "child.example.com"
     assert value.email.error.code == "unknown_error"
+    assert value.as_of == NOW
+    assert value.model_dump(mode="json", by_alias=True)["asOf"] == NOW.isoformat().replace(
+        "+00:00", "Z"
+    )
 
 
 @pytest.mark.parametrize(

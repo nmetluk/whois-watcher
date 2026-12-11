@@ -134,6 +134,7 @@ independent and unchanged in0113.
 type Timestamp = string; // ISO8601 UTC, explicit Z or +00:00; nullable below
 interface FreshnessV1 {
   version: 1;
+  asOf: Timestamp; // required server evaluation instant, never an observation
   displayTimezone: string; // server-validated IANA zone, otherwise UTC
   whois: Observation;
   dns: Observation;
@@ -156,7 +157,8 @@ interface Observation {
 
 Server Pydantic DTO uses aliases and Literal/enum fields, aware UTC dates and
 strict target/scope validation; Python ORM reads use exact model attributes,
-not getattr defaults. No public raw error/message or computed now date.
+not getattr defaults. No public raw error/message or invented observation date.
+The required asOf is evaluation metadata, not success/attempt/next or a DB field.
 Frontend reads from unknown: finite enum/version, all required fields, target/
 scope and ISO/date validity, no coercion of zero/missing/wrong types. A missing
 freshness block is accepted only as old-backend compatibility and rendered
@@ -449,3 +451,32 @@ no chronological CHECK across clocks. Clock metadata does not change scheduler
 or last_changed calculations. All shaping callers including dashboard/top5 use
 at most one added indexed own-intent read per page/detail. Source implementation
 is authorized by the gate; this design is not accepted implementation.
+
+
+## Implementation review addendum — R113-01/02/03 (2026-12-11)
+
+[Architect review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6291360426)
+authorizes this narrow refinement of unreleased version1; no new ADR/schema gate.
+
+FreshnessV1.asOf is required aware ISO UTC, the exact instant used by the mapper
+for all four states (serialized UTC). All client temporal coherence compares
+observations to asOf, never phone Date.now; asOf itself is not compared with the
+phone clock. Missing/null/malformed asOf is invalid present DTO. Legacy whole-block
+absence remains compatible. Available/stale coherent dates after asOf are invalid;
+server future/contradictory observations remain unknown with recorded dates retained.
+No database column or new observation is inferred from this evaluation instant.
+
+The bot composes whole existing HTML formatter blocks using parsed character
+length, not raw HTML length. Fitting cards stay one message even if escaped raw
+HTML exceeds4096; larger cards split between semantic blocks, with existing
+buttons/full-details access on the final message. A single oversized atomic block
+uses an explicitly labeled complete HTML document with those buttons, rather than
+cutting tags/entities or dropping payload/freshness. Send errors propagate through
+the existing bot error path: no automatic replay, subsequent chunks or false
+success acknowledgement. This is bounded formatting, not delivery architecture.
+
+Bot formatters receive the actual dispatcher Settings.dns_enabled through typed
+card entry paths, including callback refresh and awaiting-argument /check. Global
+off, own track off or mute disable DNS scheduling display, matching WebApp; WHOIS
+is unaffected. No added checks/jobs/network probes or scheduling policy changes.
+Five approved nullable columns/one additive revision and all other gate rules stand.

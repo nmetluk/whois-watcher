@@ -285,6 +285,7 @@ async def http_samples(monkeypatch, mounted):
             4,
         ),
         "ssl_whitespace": ({}, [(full, cache)], 1),
+        "fresh_success": ({}, [(full, cache)], 1),
         "empty": ({}, [], 0),
         "past_last": ({"offset": 50}, [], 50),
     }
@@ -295,6 +296,10 @@ async def http_samples(monkeypatch, mounted):
                 ssl_caches[full.domain] = (
                     whitespace_ssl if key == "ssl_whitespace" else ordinary_ssl
                 )
+                cache.last_result_code = "ok" if key == "fresh_success" else None
+                cache.last_successful_fetch_at = NOW if key == "fresh_success" else None
+                cache.fail_count = 0
+                cache.last_error = None
                 repo.page.return_value = (rows, total)
                 repo.wishlist_page.return_value = (rows, total)
                 wishlist.list_with_whois.return_value = (rows, total)

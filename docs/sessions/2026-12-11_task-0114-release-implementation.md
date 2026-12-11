@@ -636,3 +636,21 @@ unmanaged callback order is unchanged. No new transport/runtime/protocol gate.
 Green: all9 bot/both-ARQ lifecycle cases plus transport/auth26passed4.93s;
 Ruff/Black/mypy201 pass. The original source candidate/CI above remains a dated
 component checkpoint, not final candidate or native verification of this change.
+
+Linux component checkpoint B6f07b784f4b34f9591dfbb778779a6f076fd4a98:
+[backend job150227723845](https://github.com/nmetluk/whois-watcher/actions/runs/48854069919/job/150227723845)
+SUCCESS2591passed/7dedicated-native skips556.97s. All3 actual shipping producer/
+listener/CLI/PG/Redis roles passed; committed head/index differences and Redis
+missing/invalid/valid TTL are freshly visible, borrowed pool usable after shutdown.
+Real Linux kernel peer/stdlib-only fresh CLI/client death/authoritative fd/thread/
+slot/path/cancellation/partial-startup controls all passed, not Mac doubles. This
+checkpoint preceded the full-shutdown-chain correction; its old hook test was
+weaker, as documented above. Full native and WebApp were NOT run at this head;
+whole workflow conclusion remains cancelled, not a fully green code gate.
+
+New genuine candidate A(code)=653ca4a8975af95110f05ebe2967ad5690082bbd contains
+the complete callback-chain correction. Its immediate B(docs/evidence) will retain
+the same source. Local3.11 updated lifecycle/transport11passed4.15s and fresh first
+signed strict2passed1.25s; all-files hooks/validate146/diff pass. Repeat Linux backend
+for this revised pair before heavy native; do not mislabel prior checkpoint as
+verification of a later source tree. Historical db6a UNKNOWN remains separate.

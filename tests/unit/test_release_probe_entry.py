@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -217,26 +218,25 @@ def test_noninspect_modes_delegate_without_directory_or_lock(tmp_path, mode):
 
 
 def test_partial_explicit_configuration_still_resolves_settings(tmp_path):
-    source = """
-import runpy,sys,types
-from pathlib import Path
-settings=types.ModuleType('src.config.settings')
-root=Path(sys.argv[1])
-settings.get_settings=lambda:types.SimpleNamespace(ww_release_dir=root,ww_release_manifest=root/'manifest.json')
-sys.modules['src.config.settings']=settings
-sys.argv=['release_probe']
-runpy.run_module('src.release_probe',run_name='__main__')
-"""
+    # Real Settings/dotenv resolution, not a permissive stand-in for the schema.
+    source = "import runpy,sys;sys.argv=['release_probe'];runpy.run_module('src.release_probe',run_name='__main__')"
     env = probe_env(tmp_path)
     del env["WW_RELEASE_ROLE"]
+    env["PYTHONPATH"] = str(Path(__file__).resolve().parents[2])
+    (tmp_path / ".env").write_text(
+        "BOT_TOKEN=123456:owned-synthetic-token\nWW_RELEASE_ROLE=worker\n"
+        "WEBHOOK_BASE_URL=https://owned.invalid\nWEBHOOK_SECRET=owned-synthetic-secret\n"
+        "POSTGRES_PASSWORD=owned-synthetic-password\n"
+    )
     result = subprocess.run(
-        [sys.executable, "-c", source, str(tmp_path)],
+        [sys.executable, "-c", source],
         env=env,
+        cwd=tmp_path,
         capture_output=True,
         text=True,
         timeout=10,
     )
-    assert result.returncode == 1
+    assert result.returncode == 1, result.stderr
     assert json.loads(result.stdout) == {"ready": False, "stage": "starting"}
 
 

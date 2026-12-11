@@ -453,6 +453,13 @@ PID/start/nonce/native-key/liveTTL/bot-health проверки сохраняю�
    per-container flock сериализует их и controller; не заявлять общий cap3 для
    всех background checks. CLI timeout не доказывает смерть remote exec/освобождение
    flock: неизвестный in-flight probe charged, no lock stealing/role kill/cache.
+   Все managed runtime inspect entry, включая Docker health и synthetic failure
+   diagnostics, соблюдают тот же flock. Нельзя после failure прямым python -c/
+   import core запустить extra unbudgeted full check; bounded logs/marker/container
+   diagnostics без dependency inspection допустимы. Direct core вызовы в isolated
+   unit tests допустимы, не runtime bypass. Не выдавать automatic diagnostic за
+   «новый call» для сброса attempts/deadline.
+
 9. Tests: starting/busy no forbidden imports/dependency work; actual two-process
    singleflight/release/cancel/unsafe inode/type/metadata controls; known transient
    vs fatal classification; per-role3 TOTAL across frames incl successes/timeouts,

@@ -142,6 +142,67 @@ BuildKit remote, не его запуск). Это направление для
 нового daemon/driver. Native job остаётся красным до настоящего решения и теста.
 [Отчёт архитектора](../../docs/sessions/2026-12-11_architect-q114-01-buildx.md).
 
+### Q114-02 — approved CI-only rootless builder и missing Compose
+
+[Полный proposal](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7609034134)
+одобрен 2026-12-11 с условиями ниже. Это расширяет Q114-01 только для CI build
+phase: Buildx remote→job-private BuildKit. OCI import/runtime по-прежнему в
+существующий Docker daemon, его endpoint/config/store неизменны. Не shipping
+авто-bootstrap release CLI и не production installation/agent operation.
+
+- Q114-01 Buildx pin сохраняется. [BuildKit v0.35.2](https://github.com/moby/buildkit/releases/tag/v0.35.2):
+  buildkit-v0.35.2.linux-amd64.tar.gz,94665900bytes, SHA256
+  `4c4f173e211d644cc02b04f6af5701d570888edcc28509e2b2835fa1cff49b67`.
+  Download cap128MiB/120s, hash before extraction/execute. Только named regular
+  bin/buildkitd,bin/buildctl,bin/buildkit-runc; reject links/devices/duplicate/
+  traversal, bounded expanded bytes (512MiB)/members/deadline. Не QEMU/CNI.
+- Если существующий Compose отсутствует/непригоден по version/capability probe,
+  разрешён только job-local [Compose v5.8.1](https://github.com/docker/compose/releases/tag/v5.8.1),
+  docker-compose-linux-x86_64,33692701bytes, SHA256
+  `cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359`.
+  Cap64MiB/120s/hash-before-execute/private plugin dir. Working existing Compose
+  сохранить, не shadow silently. Не трактовать произвольный daemon/transport/
+  permission failure как разрешение replacement; exact reason в evidence.
+- Существующий root-owned protected RootlessKit3.3.0/hash
+  `9a7693963bf3f3e8b77a6077ede843f7b6d77a5cad2d6cf35da116731d440aeb`,
+  существующие slirp4netns/newuidmap/newgidmap/subuid/subgid/AppArmor allowance.
+  Проверить path/version/hash/ownership+helper capabilities до запуска, evidence
+  invariance после. Без новых пакетов/RootlessKit replacement/sudo/host settings.
+  Missing/unsupported prerequisites на VDS/hosted fork→fail, не install/reroute.
+- Private user/mount/PID/net namespaces, own state/root/socket/runtime directories;
+  slirp и disable-host-loopback, copy-up/etc/run. Native snapshotter, explicit
+  pinned runc, normal OCI process sandbox, containerd worker disabled. Socket
+  Unix-only/parent0700, explicit per-build builder в private DOCKER_CONFIG;
+  никакого global builder selection. Worker network.host допустим только внутри
+  private RootlessKit net namespace, не host network. Parent HOME/system config
+  не переназначать; task-specific path variables, очищенный child environment.
+- Без privileged/docker-container/security-opt-unconfined/no-process-sandbox,
+  insecure entitlements, Docker.sock/host HOME/auth mounts, registry credentials,
+  new public listener, daemon/store/provisioner/AppArmor/sysctl/systemd changes.
+  Не объявлять rootless namespace новой общей security boundary self-hosted CI.
+- Допустить в child allowlist неизменный **RUNNER_TRACKING_ID**, если выставлен
+  runner: это nonsecret orphan-cleanup marker, не GH/SSH credential. Не очищать/
+  подменять его; не передавать остальные tokens/SSH agent/auth config. Explicit
+  cleanup остаётся обязательным, marker не заменяет lifecycle ownership.
+- Бounded build/cache/disk policy и existing2CPU/6GiB/2048tasks наследуются,
+  без resource exhaustion tests. Track host PID/start/owned PID namespace,
+  SIGTERM→bounded wait→kill только своих подтверждённых потомков. Сначала cleanup
+  mapped-UID state внутри own namespace если требуется; затем stop/wait/remove
+  только своих socket/state/builder registrations/label-owned resources. Не
+  sudo/chown/prune/kill по одному потенциально reused PID. Normal failure и
+  controlled cancellation должны подтвердить отсутствие leaked builder/children.
+  Hard crash cleanup limitations записать честно, не обещать finally послеSIGKILL.
+- Tiny actual positive OCI export→identity validate→existing-daemon load→exact
+  config/image ID и actual Compose command, затем native tests. Version metadata/
+  containerd field не заменяет proof import. Failure→precise evidence/Issue, не
+  Docker archive/tag-only/skip/xfail/insecure sandbox fallback. Test transport,
+  checksums, wrong prerequisite, isolation и cleanup guards с valid controls.
+
+Routing/permissions/timeouts/старые gates/deps/production остаются прежними.
+Новые host capabilities/privilege/protocol departures — вопрос до расширения.
+Native gate ещё не принят: дождаться полного нового code/final CI, затем review.
+[Отчёт/primary sources](../../docs/sessions/2026-12-11_architect-q114-02-rootless-ci.md).
+
 ### Проверки и передача
 
 Выполнить design§8 с positive controls/точными причинами отказа: source export/

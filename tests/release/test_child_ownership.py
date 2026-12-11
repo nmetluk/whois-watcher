@@ -2,6 +2,7 @@
 
 import json
 import os
+import subprocess
 import sys
 from unittest.mock import create_autospec
 
@@ -82,3 +83,27 @@ def test_observer_timeout_preserves_child_and_unknown_result(tmp_path):
         runner.Runner(store, identity).execute(
             [sys.executable, "-c", "raise AssertionError"], "unknown", 5
         )
+
+
+def test_ci_pidfd_cleanup_tracks_own_descendant_without_pid_reuse_signal():
+    from scripts.ci_release_ownership import alive, close, descendants, stop
+
+    source = "import subprocess,sys,time; p=subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)']); print(p.pid,flush=True); time.sleep(30)"
+    parent = subprocess.Popen([sys.executable, "-c", source], stdout=subprocess.PIPE, text=True)
+    tracked = []
+    try:
+        child = int(parent.stdout.readline())
+        tracked = descendants(parent.pid)
+        assert len(tracked) == 1 and tracked[0].pid == child
+        assert alive(tracked) == tracked
+        parent.terminate()
+        parent.wait(timeout=2)
+        stop(tracked)
+        assert alive(tracked) == []
+    finally:
+        if parent.poll() is None:
+            parent.terminate()
+            parent.wait(timeout=2)
+        stop(tracked)
+        close(tracked)
+        parent.stdout.close()

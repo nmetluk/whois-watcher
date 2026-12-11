@@ -223,6 +223,7 @@ def builder(root: Path, env: dict[str, str]) -> Iterator[dict[str, str]]:
         )
         fd = os.pidfd_open(process.pid)
         registered = False
+        tracked = []
         try:
             until = time.monotonic() + 45
             while True:
@@ -253,8 +254,21 @@ def builder(root: Path, env: dict[str, str]) -> Iterator[dict[str, str]]:
             )
             registered = True
             command(["docker", "buildx", "inspect", "--builder", name, "--bootstrap"], env)
+            from ci_release_ownership import descendants
+
+            tracked = descendants(process.pid)
             yield dict(env, WW_RELEASE_BUILDER=name)
         finally:
+            from ci_release_ownership import alive, close, descendants, stop
+
+            if process.poll() is None:
+                more = descendants(process.pid)
+                known = {(item.pid, item.start) for item in tracked}
+                for item in more:
+                    if (item.pid, item.start) in known:
+                        os.close(item.fd)
+                    else:
+                        tracked.append(item)
             removal_error = None
             try:
                 if registered:
@@ -273,6 +287,18 @@ def builder(root: Path, env: dict[str, str]) -> Iterator[dict[str, str]]:
                     process.wait(timeout=5)
             finally:
                 os.close(fd)
+            try:
+                stop(tracked)
+                if alive(tracked):
+                    raise ValueError("owned_descendants_alive")
+                print(
+                    "Owned descendant exit proof:",
+                    len(tracked),
+                    "pidfd-bound processes exited",
+                    flush=True,
+                )
+            finally:
+                close(tracked)
             clean = root / "namespace-clean.json"
             if not clean.exists() or json.loads(clean.read_text()).get("nonce") != nonce:
                 raise ValueError(

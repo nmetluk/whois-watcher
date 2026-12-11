@@ -4,16 +4,38 @@ from __future__ import annotations
 
 import http.client
 import json
+import signal
 import socket
+import threading
+from contextlib import contextmanager
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from scripts.release_lib.bundle import Bundle, file_hash
-from scripts.release_lib.contracts import digest, require
+from scripts.release_lib.contracts import ReleaseError, digest, require
 from scripts.release_lib.profile import Target
 from scripts.release_lib.state import Store, atomic
+
+
+@contextmanager
+def request_deadline(seconds: float):
+    # Native agent/sandbox entry only; never wraps product async I/O or Windows control.
+    require(threading.current_thread() is threading.main_thread(), "smoke_thread")
+    require(0 < seconds <= 5, "smoke_deadline")
+    require(signal.getitimer(signal.ITIMER_REAL)[0] == 0, "smoke_existing_timer")
+
+    def expired(signum: int, frame: object) -> None:
+        raise ReleaseError("smoke_timeout")
+
+    previous = signal.signal(signal.SIGALRM, expired)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -38,8 +60,12 @@ class Smoke:
         self.path = store.runs / (run + "-http.json")
 
     def request(
-        self, base: str, path: str, method: str = "GET"
+        self, base: str, path: str, method: str = "GET", timeout: float = 5
     ) -> tuple[int, dict[str, str], bytes]:
+        with request_deadline(timeout):
+            return self._request(base, path, method)
+
+    def _request(self, base: str, path: str, method: str) -> tuple[int, dict[str, str], bytes]:
         value = (
             json.loads(self.path.read_bytes()) if self.path.exists() else {"count": 0, "bytes": 0}
         )
@@ -76,12 +102,14 @@ class Smoke:
                 connection.close()
 
     def maintenance(self) -> None:
-        checks = [("/api/portfolio", m) for m in ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE")]
+        checks = [
+            ("/api/webapp/portfolio", m) for m in ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE")
+        ]
         checks += [
-            ("/api/import", "POST"),
-            ("/api/export", "GET"),
-            ("/api/export", "HEAD"),
-            ("/webhook", "POST"),
+            ("/api/webapp/import", "POST"),
+            ("/api/webapp/export", "GET"),
+            ("/api/webapp/export", "HEAD"),
+            (self.target.webhook_path, "POST"),
         ]
         for path, method in checks:
             status, headers, _ = self.request(self.target.public_url, path, method)
@@ -139,7 +167,7 @@ class Smoke:
             self.target.public_url, "/app/assets/ww-release-does-not-exist.js"
         )
         require(status == 404, "asset_spa_fallback")
-        status, headers, data = self.request(self.target.public_url, "/api/portfolio")
+        status, headers, data = self.request(self.target.public_url, "/api/webapp/portfolio")
         require(
             status == 401
             and "application/json" in headers.get("content-type", "")

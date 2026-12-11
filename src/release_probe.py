@@ -54,7 +54,11 @@ async def _inspect() -> dict[str, object]:
             async with ClientSession(timeout=ClientTimeout(total=2), trust_env=False) as http:
                 url = f"http://127.0.0.1:{settings.webhook_port}/health"
                 async with http.get(url, allow_redirects=False) as response:
-                    body = await response.content.read(65)
+                    body = b""
+                    async for chunk in response.content.iter_chunked(65):
+                        if len(body) + len(chunk) > 64:
+                            raise ValueError("bot_health_size")
+                        body += chunk
                     if (
                         response.status != 200
                         or len(body) > 64

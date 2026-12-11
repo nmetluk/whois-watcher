@@ -700,6 +700,13 @@ class Native:
             previous.manifest.archive,
         )
         self._readiness(ROLES, previous, 120)
+        bot_environment = dict(
+            item.split("=", 1) for item in self.one("bot")["Config"]["Env"] if "=" in item
+        )
+        require(
+            bot_environment.get("WEBHOOK_PATH", "/webhook") == self.target.webhook_path,
+            "webhook_probe_path",
+        )
         database = self.database()
         require(
             database.head in bundle.manifest.payload.predecessors

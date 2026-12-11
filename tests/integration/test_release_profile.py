@@ -107,38 +107,42 @@ async def test_metadata_only_reset_commits_preserving_observations(real_db_sessi
 
 
 async def test_stdlib_operational_repository_matches_async_profile_on_real_pg(real_db_session):
+    import asyncio
     import os
-    import subprocess
-    from pathlib import Path
+
+    import asyncpg
 
     from scripts.release_lib.contracts import canonical, digest
     from src.db.repositories.release_operational import OperationalRepository
 
-    # Same ordinary synthetic service as the existing PG tests; no Docker/production.
-    binary = "/opt/homebrew/opt/postgresql@16/bin/psql"
-    if not Path(binary).exists():
-        binary = "psql"
-    prefix = [
-        binary,
-        "-h",
-        os.environ.get("POSTGRES_HOST", "127.0.0.1"),
-        "-p",
-        os.environ["POSTGRES_PORT"],
-        "-U",
-        os.environ.get("POSTGRES_USER", "whoiswatcher"),
-        "-d",
-        os.environ.get("POSTGRES_DB", "whoiswatcher"),
-    ]
-    environment = os.environ.copy()
-    environment["PGPASSWORD"] = os.environ["POSTGRES_PASSWORD"]
+    # Exercise exact repository SQL on the same real PG through the frozen driver.
+    # Host psql is not a backend-test prerequisite; actual psql argv/stream behavior
+    # is separately exercised inside the owned native PG16 container.
+    async def query(statement):
+        connection = await asyncpg.connect(
+            host=os.environ.get("POSTGRES_HOST", "127.0.0.1"),
+            port=int(os.environ["POSTGRES_PORT"]),
+            user=os.environ.get("POSTGRES_USER", "whoiswatcher"),
+            password=os.environ["POSTGRES_PASSWORD"],
+            database=os.environ.get("POSTGRES_DB", "whoiswatcher"),
+            timeout=10,
+        )
+        try:
+            value = await connection.fetchval(statement, timeout=10)
+            if isinstance(value, bool):
+                return b"t" if value else b"f"
+            assert isinstance(value, str)
+            return value.encode()
+        finally:
+            await connection.close(timeout=5)
+
+    prefix = ["owned-pg-query"]
 
     def execute(args):
-        return subprocess.run(
-            args, env=environment, check=True, capture_output=True, timeout=10
-        ).stdout
-
-    # Stdlib CLI is sync by contract; keep I/O off the test event loop too.
-    import asyncio
+        assert args[:1] == prefix
+        assert args[1:5] == ["--no-psqlrc", "--tuples-only", "--no-align", "--command"]
+        assert len(args) == 6
+        return asyncio.run(query(args[-1]))
 
     value = await asyncio.to_thread(OperationalRepository(execute, prefix).metadata)
     assert value["database"]["head"] == HEAD

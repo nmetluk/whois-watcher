@@ -23,6 +23,7 @@ class Target(Record):
     nginx_container: str | None
     public_url: str
     private_url: str
+    webhook_path: str
     docker_root: str
     database_service: str
     agent_source: str
@@ -50,6 +51,11 @@ class Target(Record):
             self.agent,
         ):
             require(PurePosixPath(path).is_absolute() and "\0" not in path, "target_path")
+        require(
+            bool(re.fullmatch(r"/[A-Za-z0-9/_.-]{1,255}", self.webhook_path))
+            and ".." not in self.webhook_path.split("/"),
+            "webhook_probe_path",
+        )
         urls = [self.public_url]
         if self.private_url.startswith("unix:"):
             require(

@@ -34,6 +34,7 @@ def target(tmp_path):
         None,
         "http://127.0.0.1:12001",
         "http://127.0.0.1:12002",
+        "/webhook",
         str(tmp_path),
         "postgres",
         SOURCE,

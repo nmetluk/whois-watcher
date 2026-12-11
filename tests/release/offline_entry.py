@@ -1,0 +1,96 @@
+"""Mounted only inside fresh synthetic release containers, never in shipped image.
+
+Real main/worker/ARQ registration, lifecycle, DB and Redis remain in use. Only the
+Telegram and WHOIS transport boundaries are controlled, with signature checks.
+"""
+
+from __future__ import annotations
+
+import importlib
+import runpy
+import sys
+from datetime import UTC, datetime, timedelta
+from typing import cast
+from unittest.mock import create_autospec
+
+from aiogram import Bot
+from aiogram.client.default import DefaultBotProperties
+from aiogram.client.session.aiohttp import AiohttpSession
+from aiogram.enums import ParseMode
+from aiogram.methods.base import TelegramMethod, TelegramType
+from aiogram.types import Chat, Message, User, WebhookInfo
+
+from src.bot import app
+from src.whois.types import WhoisData
+
+
+class OfflineSession(AiohttpSession):
+    async def make_request(
+        self, bot: Bot, method: TelegramMethod[TelegramType], timeout: int | None = None
+    ) -> TelegramType:
+        name = method.__api_method__
+        if name == "getMe":
+            result = User(
+                id=123456, is_bot=True, first_name="Owned release", username="owned_release_bot"
+            )
+        elif name == "getWebhookInfo":
+            result = WebhookInfo(
+                url="https://owned.invalid/webhook",
+                has_custom_certificate=False,
+                pending_update_count=0,
+            )
+        elif name == "sendMessage":
+            result = Message(
+                message_id=1,
+                date=datetime.now(UTC),
+                chat=Chat(id=int(method.chat_id), type="private"),
+                text=method.text,
+            )
+        elif name in (
+            "setWebhook",
+            "deleteWebhook",
+            "setMyCommands",
+            "deleteMyCommands",
+            "answerCallbackQuery",
+        ):
+            result = True
+        else:
+            raise AssertionError("unplanned offline Telegram method")
+        return cast(TelegramType, result)
+
+
+def create_bot(token: str) -> Bot:
+    return Bot(
+        token, session=OfflineSession(), default=DefaultBotProperties(parse_mode=ParseMode.HTML)
+    )
+
+
+async def lookup(domain: str) -> WhoisData:
+    if not domain.endswith(".example.com"):
+        raise AssertionError("unplanned offline WHOIS domain")
+    return WhoisData(
+        domain=domain,
+        is_registered=True,
+        registrar="Owned synthetic registrar",
+        expires_at=datetime.now(UTC) + timedelta(days=90),
+    )
+
+
+def main() -> None:
+    role = sys.argv[1]
+    if role not in ("bot", "worker", "scheduler"):
+        raise ValueError("offline role")
+    app.create_bot = create_autospec(app.create_bot, side_effect=create_bot)
+    client = importlib.import_module("src.whois.client")
+    client.lookup_domain = create_autospec(client.lookup_domain, side_effect=lookup)
+    # Patch the task's imported transport before ARQ captures real task functions.
+    task = importlib.import_module("src.tasks.check_domain")
+    task.lookup_domain = create_autospec(task.lookup_domain, side_effect=lookup)
+    sys.argv = ["src.main" if role == "bot" else "src.worker"]
+    if role == "scheduler":
+        sys.argv.append("--scheduler")
+    runpy.run_module(sys.argv[0], run_name="__main__")
+
+
+if __name__ == "__main__":
+    main()

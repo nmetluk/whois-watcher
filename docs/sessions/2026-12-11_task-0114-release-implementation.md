@@ -350,3 +350,24 @@ source-backed fix before another native launch; no diagnostic result invented.
 Full release/static/own-PG scope226passed14.54s3.12 and226passed13.41s3.11;
 all-files hooks/Ruff/Black/strictmypy198/handoffvalidate146/diff pass. Next complete
 current-head CI/native matrix remains required, claimed/draft/no submit/deploy.
+
+## Actual a440 early Buildx download and real Settings anti-drift control
+
+[Native150028841668](https://github.com/nmetluk/whois-watcher/actions/runs/48798193502/job/150028841668)
+stopped BEFORE builder/tests on fixed120s Buildx tool_download_deadline.
+Work14:03:48.292325UTC/exit14:05:48.532863, no runtime diagnostic observations.
+No pins/download/deadline/resource changes. Full local frozen3.11 at a440:
+2468passed/7dedicated-native skips143.60s. This does not replace native proof.
+
+Mandatory anti-drift test refinement before the next retry: partial managed-env
+fallback now uses actual Settings loading a temporary synthetic .env (role and
+required fake BOT/webhook/DB fields), not a permissive SimpleNamespace schema
+stand-in. First actual fixture correctly failed validation for missing required
+webhook_base_url/webhook_secret/postgres_password; populated those fixture fields,
+without model validation bypass or product change.14entry tests pass1.00s3.12/
+1.85s3.11. Ruff/Black/hooks pass. Source/test snapshot
+fdd8923676d975daede41bb22af784108edc91a2 and this following docs snapshot BOTH
+retain identical deferred-import revised product probe. Future native uses same
+HEAD^/HEAD, no old-code mount replacement. Current origin/main fetched and
+confirmed ancestor; claim/history remain intact. Source frozen pending actual
+native evidence; no new speculative adaptations, ready/submit/acceptance/deploy.

@@ -77,7 +77,30 @@ def plugin() -> Iterator[dict[str, str]]:
     if not isinstance(host, str) or not host.startswith("unix://"):
         raise ValueError("ci_daemon_not_local")
     before = command(["docker", "info", "--format", "{{.ID}}"], original)
-    compose_version = command(["docker", "compose", "version", "--short"], original)
+    # Readonly prerequisite facts even when existing Compose is missing.
+    kit = shutil.which("rootlesskit", path=original.get("PATH"))
+    if kit:
+        print("Existing RootlessKit:", command([kit, "--version"], original), flush=True)
+        print("RootlessKit SHA256:", hashlib.sha256(Path(kit).read_bytes()).hexdigest(), flush=True)
+    for helper in ("gvproxy", "vpnkit", "slirp4netns", "newuidmap", "newgidmap"):
+        path = shutil.which(helper, path=original.get("PATH"))
+        print("Existing helper", helper, "present" if path else "absent", flush=True)
+    print(
+        "Daemon driver:",
+        command(["docker", "info", "--format", "{{json .DriverStatus}}"], original),
+        flush=True,
+    )
+    print(
+        "Daemon security:",
+        command(["docker", "info", "--format", "{{json .SecurityOptions}}"], original),
+        flush=True,
+    )
+    try:
+        compose_version = command(["docker", "compose", "version", "--short"], original)
+    except subprocess.CalledProcessError as exc:
+        print("Compose version failure:", exc.stderr[:1000], flush=True)
+        raise
+
     plugins = json.loads(
         command(["docker", "info", "--format", "{{json .ClientInfo.Plugins}}"], original)
     )

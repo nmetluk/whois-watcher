@@ -731,3 +731,67 @@ actual running container IDs/quotas plus the observed helper, not a steady sum
 presented as peak. Existing runner-unit CPUQuota200%/MemoryMax6G/TasksMax2048 and
 controller limits remain. Source does not prove Docker container ancestry under
 that unit, so no combined host-wide2CPU hard ceiling or CPU SLA is claimed.
+
+### Q114-09 resident FULL refinement (accepted-design, implementation pending review)
+
+[Decision](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7630239268)
+supersedes only Q6 FULL lock location/lifecycle. The same external CLI reads the
+same managed configuration, but performs FULL over the existing role's private
+Unix listener. Complete explicit environment uses only stdlib; partial environment
+retains Settings/dotenv resolution for configuration, never a cold FULL fallback.
+Schema/reset/dump remain standalone. Every FULL freshly reads Manifest/Marker/
+process identity, uses the existing repository/get_session with a NEW session on
+the borrowed role engine, checks Redis PING/PTTL and bot loopback HTTP. It neither
+caches observations nor disposes/replaces the shared engine/sessionmaker.
+
+Wire v1 is one request per connection, a four-byte network-order length followed
+by strict JSON1..4096 bytes in each direction. Closed request keys are version,
+method=inspect, requestId (fresh32hex), deadline_ns, budget_ms and identity. Closed
+identity has role/pid/start/nonce/source/payload/release/health_key; the latter is
+null for bot or the exact instance health key. Closed reply is version/requestId/
+status/body, echo-bound to the request and original ProbeSnapshot/ProbeNegative.
+Duplicate/extra keys, bool integers, wrong types, versions, methods, status-body
+mismatches, bad identity, trailing data and missing EOF fail closed. Client sends
+frame then write-half-close; server requires EOF before FULL, replies once/closes;
+client requires reply EOF. No replay/reconnect/capacity-busy outcome is invented.
+
+Absolute deadline_ns is on the SAME Linux monotonic_ns clock and includes all
+client configuration/lock/connect/read/parse/output work; budget_ms1..10000 cannot
+extend it. Server uses min(accept+10s,client deadline), including framing, work,
+send and cleanup initiation, with no phase reset or late positive. Native original
+120s/smaller callers/10s clamp/one20s renewal including TTLwait/3FULL total remain.
+Only actual missing marker or valid fd conflict certifies starting/busy; malformed,
+overflow, transport, expired or uncertain work remains charged/fatal as before.
+
+The client validates/releases the SAME .probe.lock cheap precheck before IPC.
+Server independently acquires and owns its authoritative noninherited fd through
+actual work, strict result/send and SQL/session/Redis/HTTP cleanup AND already
+running to_thread completion. A cancelled asyncio await/future is not thread death.
+Probe-local strong Work/thread tickets retain the independent real-completion
+event, task, handler slot and fd; uncertain join retains UNKNOWN/no new FULL, never
+force-unlocks or disposes the role engine. No new executor/pool/SQL/parser change.
+At most two live handler slots are reserved synchronously BEFORE scheduling tasks;
+backlog2/one FULL/no FULL queue, including framing/EOF/cleanup lifetime. Overflow
+closes without granting a free busy. The same gate also governs Docker health.
+
+Private fixed inspect.sock is bound without unlink/adoption in the validated
+private parent, mode0600, socket path inode distinct from FD inode. Linux
+SO_PEERCRED binds UID/server PID plus /proc start; server checks same-UID kernel
+peer and its OWN captured instance tuple. Socket/marker/parent/lock inode and
+metadata checks reject replacements, even matching JSON. This is diagnostic
+ownership, not a new same-UID or runner security boundary. No stale unlink/path
+fallback/SCM_RIGHTS/lock transfer. The typed aiohttp/ARQ owner captures its handle
+before first startup await; listener precedes atomic no-replacement marker
+publication, and no FULL is accepted before its exact publication inode exists.
+Shutdown marks closing, removes its exact marker, stops accepts, cancels and
+actually joins owned work, unlinks only its exact socket, then permits ordinary
+owner resource disposal. Partial startup cancellation joins late publication
+threads before exact cleanup; uncertainty retains/reports ownership. Unmanaged
+configuration and admin eligibility remain unchanged, including both ARQ roles.
+
+Linux actual CLI/listener/PG/Redis/process/thread/slot/path/deadline/mutation
+components precede heavy native proof. Both genuine revised A/B images must own
+this listener; no test-only server/cache/source replacement mounts. Existing
+OCI/Compose/Nginx/schema/047/048/recovery/rollback/actualcaps/cold-chart0.25/60s and
+full code/final CI gates remain. Local macOS kernel doubles are not Linux proof;
+historical db6a UNKNOWN is not resolved by another run's successful cleanup.

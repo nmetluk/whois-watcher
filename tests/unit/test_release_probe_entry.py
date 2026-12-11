@@ -55,26 +55,47 @@ runpy.run_module('src.release_probe',run_name='__main__')
 
 PROGRAM = """
 import asyncio,json,runpy,sys,types
+from unittest.mock import create_autospec
+from src import release_ipc as ipc
+from src.services.release_probe import main as actual_main
 kind=sys.argv[1]
 implementation=types.ModuleType('src.services.release_probe')
 async def execute():
-    if kind=='hold':
-        print('entered',flush=True)
-        await asyncio.to_thread(sys.stdin.buffer.read,1)
     if kind=='schema': print(json.dumps({'ready':True}),flush=True)
     return 0
-async def observation():
-    await execute()
-    return 0, {'ready':True,'role':'worker','pid':7,'start':'boot:7',
-        'nonce':'b'*32,'source':'c'*40,'payload':'sha256:'+'d'*64,
-        'release':'sha256:'+'a'*64,'schema':'head','profile':'ww-intents1-freshness1',
-        'health_key':'ww:release:sha256:'+'a'*64+':worker:'+'b'*32,'ttl':5000}
-implementation.inspect_result=observation
-implementation.main=execute
+implementation.main=create_autospec(actual_main,side_effect=execute)
 sys.modules['src.services.release_probe']=implementation
+def observation(context,identity,deadline_ns):
+    if kind=='hold':
+        # A controlled executor double for the lock primitive, NOT a resident
+        # client-death proof (the real shipping server is covered separately).
+        gate=ipc.Context(context.path)
+        assert gate.acquire()
+        print('entered',flush=True)
+        sys.stdin.buffer.read(1)
+        gate.close()
+    packet={'ready':True,**identity.data(),'schema':'head',
+            'profile':'ww-intents1-freshness1','ttl':5000}
+    return 0, packet
+ipc.inspect_client=create_autospec(ipc.inspect_client,side_effect=observation)
 sys.argv=['release_probe']+(['schema'] if kind=='schema' else [])
 runpy.run_module('src.release_probe',run_name='__main__')
 """
+
+
+def marker(directory):
+    value = {
+        "role": "worker",
+        "pid": 7,
+        "start": "boot:7",
+        "nonce": "b" * 32,
+        "source": "c" * 40,
+        "payload": "sha256:" + "d" * 64,
+        "release": "sha256:" + "a" * 64,
+        "health_key": "ww:release:sha256:" + "a" * 64 + ":worker:" + "b" * 32,
+    }
+    (directory / "ready.json").write_text(json.dumps(value))
+    (directory / "ready.json").chmod(0o600)
 
 
 def probe_env(directory):
@@ -103,11 +124,8 @@ def invoke(directory, mode="inspect"):
     )
 
 
-def test_actual_two_process_probe_lock_no_cached_success_and_exit_releases(tmp_path):
-    (tmp_path / "ready.json").write_text(
-        "{}"
-    )  # Full probe is separately covered; stub observes delegation.
-    (tmp_path / "ready.json").chmod(0o600)
+def test_two_process_lock_primitive_exit_releases_before_next_delegation(tmp_path):
+    marker(tmp_path)  # Unit lock/delegation boundary; real resident death is separate.
     first = subprocess.Popen(
         [sys.executable, "-c", PROGRAM, "hold"],
         env=probe_env(tmp_path),
@@ -144,8 +162,7 @@ def test_actual_two_process_probe_lock_no_cached_success_and_exit_releases(tmp_p
 def test_unknown_probe_lock_is_not_followed_adopted_or_chmodded(tmp_path, bad):
     runtime = tmp_path / "runtime"
     runtime.mkdir(mode=0o700)
-    (runtime / "ready.json").write_text("{}")
-    (runtime / "ready.json").chmod(0o600)
+    marker(runtime)
     foreign = tmp_path / "foreign"
     foreign.write_bytes(b"not owned by probe")
     foreign.chmod(0o600)
@@ -176,10 +193,9 @@ def test_schema_mode_still_delegates_without_any_managed_marker(tmp_path):
 def test_replaced_entry_or_parent_cannot_emit_positive_after_full_work(tmp_path, replacement):
     runtime = tmp_path / "runtime"
     runtime.mkdir(mode=0o700)
-    (runtime / "ready.json").write_text("{}")
-    (runtime / "ready.json").chmod(0o600)
+    marker(runtime)
     injected = PROGRAM.replace(
-        "    return 0, {'ready':True",
+        "    return 0, packet",
         "    from pathlib import Path\n"
         "    import os\n"
         "    root=Path(os.environ['WW_RELEASE_DIR'])\n"
@@ -188,9 +204,12 @@ def test_replaced_entry_or_parent_cannot_emit_positive_after_full_work(tmp_path,
             "    (root/'.probe.lock').write_text('replacement')\n"
             "    (root/'.probe.lock').chmod(0o600)\n"
             if replacement == "lock"
-            else "    root.rename(root.with_name('retired'))\n    root.mkdir(mode=0o700)\n"
+            else "    text=(root/'ready.json').read_text()\n"
+            "    root.rename(root.with_name('retired'))\n    root.mkdir(mode=0o700)\n"
+            "    (root/'ready.json').write_text(text)\n"
+            "    (root/'ready.json').chmod(0o600)\n"
         )
-        + "    return 0, {'ready':True",
+        + "    return 0, packet",
     )
     result = subprocess.run(
         [sys.executable, "-c", injected, "inspect"],
@@ -250,8 +269,7 @@ def test_cancelled_observation_closes_owned_fds_without_swallowing_cancel(tmp_pa
     for key, value in env.items():
         if key.startswith("WW_RELEASE_"):
             monkeypatch.setenv(key, value)
-    (tmp_path / "ready.json").write_text("{}")
-    (tmp_path / "ready.json").chmod(0o600)
+    marker(tmp_path)
     monkeypatch.setattr(sys, "argv", ["release_probe"])
     original_close = os.close
     closed = []
@@ -269,7 +287,7 @@ def test_cancelled_observation_closes_owned_fds_without_swallowing_cancel(tmp_pa
     )
     with pytest.raises(asyncio.CancelledError):
         entry.main()
-    assert len(closed) == 2
+    assert len(closed) >= 2  # Parent/lock plus actual marker-read descriptors.
     for fd in closed:
         with pytest.raises(OSError):
             os.fstat(fd)

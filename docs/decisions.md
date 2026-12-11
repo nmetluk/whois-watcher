@@ -2314,3 +2314,18 @@ Steady1.90 is not peak: existing single-backup overlap is configured2.15CPU;
 runner-unit2CPU does not prove daemon/container cgroup coverage. No new concurrency,
 global resource/runner/daemon policy or host CPU SLA. Actual caps/phase/overlap and
 full genuine paired native/code/final CI still gate; no implementation acceptance.
+
+**Q114-09 binding addendum (accepted-design, implementation pending review).**
+[Decision](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7630239268)
+permits private resident FULL in the existing managed role, not a healthy cache.
+Same CLI/stdout/status/predicates/Settings/SQL, new session on borrowed engine,
+never per-probe dispose. Closed capped wire v1 binds requestId, absolute same-clock
+deadline, exact instance and kernel peer, with one frame/EOF each direction.
+Server independently owns SAME fd flock through actual async AND thread cleanup;
+cancelled future is not completion. Two slots reserved before task scheduling,
+no queued FULL/capacity refund; typed owner captures before startup await, listener
+before exact atomic marker publication, exact-only cleanup and UNKNOWN retention.
+No schema/public API/new pool/executor/timeout/resource/health policy change.
+See release-design for exact fields/transitions; Linux components precede both
+genuine revised A/B native proof and full code/final CI. This accepts the design,
+not the current implementation or production rollout; db6a UNKNOWN stays separate.

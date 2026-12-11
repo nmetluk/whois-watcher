@@ -40,6 +40,7 @@ from src.services.webapp_rate_limits import ApiRateLimiter
 from src.tasks.arq_config import get_redis_settings
 
 logger = logging.getLogger(__name__)
+RELEASE_DIAGNOSTICS = web.AppKey[release_diagnostics.ManagedDiagnostics]("release_diagnostics")
 
 
 async def _health(request: web.Request) -> web.Response:
@@ -74,6 +75,9 @@ def create_app(
     ).register(app, path=settings.webhook_path)
 
     setup_application(app, dp, bot=bot)
+    managed = release_diagnostics.create(settings, "bot")
+    if managed is not None:
+        app[RELEASE_DIAGNOSTICS] = managed  # Capture before startup's first await/effect.
 
     async def _on_startup(_app: web.Application) -> None:
         await release_diagnostics.validate(settings, "bot")
@@ -109,10 +113,11 @@ def create_app(
             bot, redis, settings, "bot started", f"environment={settings.environment}"
         )
 
-        await release_diagnostics.start(settings, "bot")
+        if managed is not None:
+            await managed.start()
 
     async def _on_shutdown(_app: web.Application) -> None:
-        await release_diagnostics.stop(settings)
+        await release_diagnostics.stop(_app.get(RELEASE_DIAGNOSTICS))
         await _try_send_info(
             bot, redis, settings, "bot stopping", f"environment={settings.environment}"
         )

@@ -25,10 +25,11 @@ from sqlalchemy.exc import DBAPIError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from scripts.release_lib.contracts import Manifest, load_json
-from src.config.settings import get_settings
+from src.config.settings import Settings, get_settings
 from src.db.repositories.release_status import ReleaseStatusRepository
 from src.db.session import dispose_engine, get_session
 from src.services.release_diagnostics import Marker, start_identity
+from src.services.release_probe_work import to_thread
 
 
 class ProbeTransientError(ValueError):
@@ -90,13 +91,13 @@ async def inspect_result() -> tuple[int, dict[str, object]]:
         return (1 if known_transient(error) else 2), {"ready": False, "stage": "managed_probe"}
 
 
-async def _inspect() -> dict[str, object]:
-    settings = get_settings()
+async def _inspect(settings: Settings | None = None) -> dict[str, object]:
+    settings = settings if settings is not None else get_settings()
     manifest_path, marker_dir = settings.ww_release_manifest, settings.ww_release_dir
     if manifest_path is None or marker_dir is None:
         raise ValueError("unmanaged")
-    manifest = await asyncio.to_thread(lambda: Manifest.read(load_json(manifest_path)))
-    marker = await asyncio.to_thread(
+    manifest = await to_thread(lambda: Manifest.read(load_json(manifest_path)))
+    marker = await to_thread(
         lambda: Marker.model_validate_json((marker_dir / "ready.json").read_bytes())
     )
     if (
@@ -105,7 +106,7 @@ async def _inspect() -> dict[str, object]:
         or marker.payload != manifest.payload.identity
         or marker.role != settings.ww_release_role
         or marker.release != settings.ww_release_id
-        or await asyncio.to_thread(start_identity, marker.pid) != marker.start
+        or await to_thread(lambda: start_identity(marker.pid)) != marker.start
     ):
         raise ValueError("identity")
     async with get_session() as session:

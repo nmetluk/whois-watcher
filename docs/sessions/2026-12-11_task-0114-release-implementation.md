@@ -563,3 +563,56 @@ Manifest read with38actual frontend files5.688ms; no parser/cache change or clai
 of equivalent native timing. SameCLAIMED/DRAFT, no submit/validated SHA/done/deploy/
 production/next task. Dependent implementation/native rerun stops at this gate;
 historical db6a UNKNOWN remains separate. Own local PG/Redis remain stopped.
+
+## Q114-09 approved implementation — component checkpoint
+
+[Architect decision](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7630239268),
+canonical main105be504324cb53ffd798ad29bfa0b8b9326a39c integrated by ordinary
+merge f15fdd5. Existing claim/branch/draft PR114 preserved; no submit/validated SHA.
+Q8 failed native evidence above remains historical evidence, not Q9 verification.
+
+Shipping stdlib codec/client now sends capped closed wire v1 with requestId echo,
+absolute Linux monotonic deadline plus remaining budget and explicit EOF. Existing
+managed role owns its Unix listener and authoritative SAME flock. Typed aiohttp/
+ARQ handles are captured before first await. Server reserves at most2 live slots
+before scheduling tasks, verifies kernel/captured-instance/path bindings, and uses
+fresh existing FULL body/settings/get_session on borrowed role engine. No per-probe
+dispose, extra persistent pool, cached health, parser/SQL or deadline change.
+Probe-local Work owns real thread completion events separately from asyncio future
+state; lock/slot survives client timeout/death or cancelled join while async/thread
+cleanup lives. Startup publication is atomic no-replacement and bound to its exact
+captured inode; shutdown quiesces, removes own marker, joins, then exact-unlinks.
+
+Local3.11 narrow component run93passed/7Linux-only skips9.91s, real lifecycle-hook
+autospec tests9passed3.15s, prior3.12 release/chart/API run331passed/5Linux-only
+skips23.74s before later controls. mypy201source files, Black371files, all-files
+hooks and handoff validate146 passed. These local runs do NOT establish Linux
+SO_PEERCRED/proc/rename/client-death/PG/Redis behavior or native paired success.
+The newly added Linux integration uses actual diagnostic producer/listener/CLI,
+real PG committed head/catalog changes, real Redis key/TTL changes, real bot health
+handler and original get_session with NEW sessions on the borrowed fixture engine;
+it must pass CI before heavy native work. No production/external probe was run.
+
+Three independent temporary mutations FAILED as required, then restored:
+requestId echo removal→DID NOT RAISE; slot admission cap removal→third connection
+not closed (2s timeout); actual thread-event join removal→acquire() unexpectedly
+True while original thread remains live. Each has a valid positive control, not
+an unrelated payload mismatch. Mutation files were restored and only their own
+module pyc files cleared; mutants are not published. Core tests include marker/
+socket replacement with valid identity, request EOF, deadline, overflow, actual
+async/thread cleanup, cancelled future versus real thread, owner-stop cancellation,
+partial startup/foreign socket and all3 real lifecycle-hook roles.
+
+Next: Linux component/PG/Redis proof, then both genuine revised A(code)/B(docs)
+snapshots with image-owned listener and the unchanged complete native matrix.
+Until actual results exist, full Q9/native/code/final CI is pending; CLAIMED/DRAFT.
+No additional resources/tools/health/policy/locks/schema/jobs were changed.
+Historical db6a UNKNOWN is still UNKNOWN; normal cleanup of another run cannot
+close it. Own local PG/Redis remain stopped; Mac kernel doubles are labelled only
+local unit boundaries. No production/mobile/Windows/Telegram-network claim.
+
+Final local checkpoint before publishing Q9 source:3.12 release/chart/transport/
+auth/settings/API514passed/7Linux-only skips38.84s; fresh-process first signed
+strict-warnings2passed on3.11(1.50s) and3.12(1.47s). Source Black/Ruff/mypy,
+all-files hooks, handoff146 and diff checks green. Linux-only real producer/IPC/
+PG/Redis tests have NOT run locally and remain pending before heavy native.

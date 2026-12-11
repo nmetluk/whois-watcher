@@ -47,10 +47,13 @@ def get_redis_settings() -> RedisSettings:
 async def _on_startup(ctx: dict[str, Any]) -> None:
     """Готовит ``ctx`` для всех задач: Bot, Limits, Settings, sync-Redis."""
     settings = get_settings()
+    managed = None
     if settings.ww_release_manifest is not None:
         role = settings.ww_release_role
         if role not in ("worker", "scheduler"):
             raise ValueError("managed_role")
+        managed = release_diagnostics.create(settings, role)
+        ctx["release_diagnostics"] = managed  # Typed object captured before its first await.
         await release_diagnostics.validate(settings, role)
     limits = get_limits()
     bot = create_bot(settings.bot_token.get_secret_value())
@@ -66,7 +69,8 @@ async def _on_startup(ctx: dict[str, Any]) -> None:
         role = settings.ww_release_role
         if role not in ("worker", "scheduler"):
             raise ValueError("managed_role")
-        await release_diagnostics.start(settings, role)
+        assert managed is not None
+        await managed.start()
     logger.info("ARQ worker started")
 
     # Info-алерт в админ-канал — даёт сигнал, что воркер реально стартовал.
@@ -89,7 +93,11 @@ async def _on_startup(ctx: dict[str, Any]) -> None:
 
 async def _on_shutdown(ctx: dict[str, Any]) -> None:
     """Закрывает то, что открыли в startup."""
-    await release_diagnostics.stop(get_settings())
+    managed = ctx.get("release_diagnostics")
+    if managed is not None and not isinstance(managed, release_diagnostics.ManagedDiagnostics):
+        raise TypeError("managed_diagnostics_owner")
+    await release_diagnostics.stop(managed)
+    ctx.pop("release_diagnostics", None)  # Only after confirmed actual join.
     bot = ctx.get("bot")
     sync_redis = ctx.get("sync_redis")
     settings = ctx.get("settings")

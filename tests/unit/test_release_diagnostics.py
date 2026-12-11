@@ -1,5 +1,11 @@
 """Managed identity is fail-closed; ordinary startup stays optional."""
 
+import asyncio
+import socket
+import sys
+import tempfile
+import threading
+from pathlib import Path
 from types import ModuleType
 from unittest.mock import create_autospec
 
@@ -9,6 +15,74 @@ from pydantic import ValidationError
 from src.config.settings import Settings
 from src.services import release_diagnostics as diag
 from tests.release_helpers import bundle
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="actual managed Linux lifecycle")
+@pytest.mark.parametrize("condition", ["cancel_publish", "foreign_socket"])
+async def test_partial_startup_joins_late_publication_and_never_adopts_socket(
+    tmp_path, monkeypatch, condition
+):
+    artifact = bundle(tmp_path)
+    build = ModuleType("src._build_info")
+    build.GIT_COMMIT = artifact.manifest.payload.source
+    build.RELEASE_PAYLOAD = artifact.manifest.payload.identity
+    build.RELEASE_RUNTIME_ADAPTER = artifact.manifest.runtime_identity.adapter
+    monkeypatch.setitem(sys.modules, "src._build_info", build)
+    with tempfile.TemporaryDirectory(prefix="wwstart-", dir="/tmp") as name:
+        root = Path(name)
+        root.chmod(0o700)
+        value = settings(
+            ww_release_manifest=artifact.root / "manifest.json",
+            ww_release_dir=root,
+            ww_release_role="worker",
+            ww_release_id=artifact.manifest.release,
+        )
+        handle = diag.create(value, "worker")
+        assert handle is not None
+        if condition == "foreign_socket":
+            foreign = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            try:
+                foreign.bind(str(root / "inspect.sock"))
+                before = (root / "inspect.sock").stat()
+                with pytest.raises(OSError):
+                    await handle.start()
+                after = (root / "inspect.sock").stat()
+                assert (after.st_dev, after.st_ino) == (before.st_dev, before.st_ino)
+                assert not (root / "ready.json").exists()
+                assert handle.closed
+            finally:
+                foreign.close()
+                (root / "inspect.sock").unlink()  # Explicitly this test's foreign fixture.
+            return
+        entered, release = threading.Event(), threading.Event()
+        original = handle.publish
+
+        def delayed():
+            entered.set()
+            release.wait(5)
+            original()
+
+        monkeypatch.setattr(handle, "publish", create_autospec(original, side_effect=delayed))
+        startup = asyncio.create_task(handle.start())
+        try:
+            async with asyncio.timeout(3):
+                while not entered.is_set():
+                    await asyncio.sleep(0.01)
+            assert (root / "inspect.sock").exists()
+            assert not (root / "ready.json").exists()
+            assert handle.server is not None and not handle.server.handlers
+            startup.cancel()
+            await asyncio.sleep(0.05)
+            assert not startup.done()  # Cancelled await did not certify the live thread.
+            release.set()
+            with pytest.raises(asyncio.CancelledError):
+                await startup
+            assert handle.closed and not handle.server.handlers
+            assert not (root / "ready.json").exists()
+            assert not (root / "inspect.sock").exists()
+        finally:
+            release.set()
+            await handle.stop()
 
 
 def settings(**kwargs):
@@ -23,11 +97,14 @@ def test_ordinary_defaults_and_partial_managed_config():
         settings(ww_release_role="bot")
 
 
+@pytest.mark.skipif(
+    sys.platform != "linux", reason="managed runtime is Linux; real rename/peer/proc lifecycle"
+)
 @pytest.mark.parametrize("role", ["bot", "worker", "scheduler"])
 async def test_real_marker_identity_owned_shutdown_and_replacement(tmp_path, monkeypatch, role):
     artifact = bundle(tmp_path)
     directory = tmp_path / "runtime"
-    directory.mkdir()
+    directory.mkdir(mode=0o700)
     value = settings(
         ww_release_manifest=artifact.root / "manifest.json",
         ww_release_dir=directory,
@@ -39,36 +116,45 @@ async def test_real_marker_identity_owned_shutdown_and_replacement(tmp_path, mon
     build.RELEASE_PAYLOAD = artifact.manifest.payload.identity
     build.RELEASE_RUNTIME_ADAPTER = artifact.manifest.runtime_identity.adapter
     original_import = diag.importlib.import_module
-    importer = create_autospec(original_import, return_value=build)
-    monkeypatch.setattr(diag.importlib, "import_module", importer)
-    monkeypatch.setattr(
-        diag, "start_identity", create_autospec(diag.start_identity, return_value="boot:7")
+    importer = create_autospec(
+        original_import,
+        side_effect=lambda name: build if name == "src._build_info" else original_import(name),
     )
-    marker = await diag.start(value, role)
-    assert marker.role == role
+    monkeypatch.setattr(diag.importlib, "import_module", importer)
+    handle = diag.create(value, role)
+    assert handle is not None
+    await handle.start()
+    marker = handle.marker
+    assert marker is not None and marker.role == role
     assert marker.source == build.GIT_COMMIT
     assert marker.health_key is None if role == "bot" else role in marker.health_key
     assert diag.Marker.model_validate_json((directory / "ready.json").read_bytes()) == marker
-    # An old shutdown cannot remove a marker belonging to a replacement process.
     replacement = marker.model_copy(update={"nonce": "e" * 32})
     (directory / "ready.json").write_text(replacement.model_dump_json())
-    await diag.stop(value)
+    with pytest.raises(ValueError):
+        await diag.stop(handle)  # Unknown marker is retained, no false clean shutdown.
     assert (directory / "ready.json").exists()
-    await diag.start(value, role)
-    await diag.stop(value)
-    await diag.stop(value)
+    assert not (directory / "inspect.sock").exists()  # Own listener still joined.
+    (directory / "ready.json").unlink()  # Explicit cleanup of this test's replacement.
+    next_handle = diag.create(value, role)
+    assert next_handle is not None
+    await next_handle.start()
+    await diag.stop(next_handle)
+    await diag.stop(next_handle)
     assert not (directory / "ready.json").exists()
     build.RELEASE_PAYLOAD = "sha256:" + "0" * 64
+    invalid = diag.create(value, role)
+    assert invalid is not None
     with pytest.raises(ValueError, match="managed_identity"):
-        await diag.start(value, role)
+        await invalid.start()
     assert not (directory / "ready.json").exists()
 
 
 async def test_unmanaged_start_does_not_read_manifest_or_proc(monkeypatch):
     identity = create_autospec(diag.start_identity, side_effect=AssertionError("unexpected"))
     monkeypatch.setattr(diag, "start_identity", identity)
-    assert await diag.start(settings(), "bot") is None
-    await diag.stop(settings())
+    assert diag.create(settings(), "bot") is None
+    await diag.stop(None)
     identity.assert_not_called()
 
 

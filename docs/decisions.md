@@ -2125,7 +2125,14 @@ PR draft, product/schema/tests/config/scripts/locks/workflows не меняют�
 
 ## 048. Per-subsystem freshness (TASK-0113)
 
-**Status: accepted-design, 2026-12-11.**
+**Status: accepted implementation, 2026-12-11.**
+[Acceptance review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6291825541),
+merge `764889eac8f7f9872a4bf3610b13a7f1a2551085` (PR112), CLI done verified.
+R113-01/02/03 closed;2241 backend/417 frontend exact-head CI success.
+Production rollout remains separately gated. Phase1 rationale and gate history
+below document how the design was accepted; the implementation is now in main.
+
+**Design gate (history):**
 [Gate review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6290498508)
 approves phase2 implementation/dev-CI migration, not production or acceptance
 of implementation. Legacy classification/time/query refinements in the design
@@ -2178,9 +2185,9 @@ a new DB/observation timestamp. Whole-block legacy absence remains compatible.
 The design addendum also bounds bot cards by parsed text/semantic blocks (complete
 document fallback for an oversized single block) and supplies actual global DNS
 settings to the read-only formatter. No scheduler/queue/schema expansion; the
-implementation still awaits architectural acceptance.
+implementation was subsequently accepted by the review linked above.
 
-### Consequences and gate
+### Consequences and original gate (history)
 
 Legacy rows stay honestly unknown where outcome/failed-attempt time cannot be
 recovered. Coordinated writer cutover is required before trusting result codes;

@@ -5,9 +5,38 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-11 · TASK-0113 implementation head9179aba рассмотрен: R113-01/02 P2 и R113-03 P3, PR112 возвращён в draft без merge. Исполнителю назначена доработка в той же task/branch/PR. Accepted-design048 сохраняется с narrow asOf/message-budget/config-context amendments. Production не обновлялся.
+**Обновлено:** 2026-12-11 · TASK-0113 принят после исправления R113-01/02/03,
+PR112 merged/CLI done. Назначена только TASK-0114 / Issue113, фаза1 ADR/deployment
+contract. Production не обновлялся.
 
-## Текущее назначение после первого phase2 review — 2026-12-11
+## Приёмка0113 и назначение0114 — 2026-12-11
+
+- [Review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6291825541)
+  принял final `57f184e71d81102983161e4f4e0a3c14345af8d5`, code
+  `083713e40a716215219051e27c57db398c777592`, merge
+  `764889eac8f7f9872a4bf3610b13a7f1a2551085`. CLI done подтвердил merge.
+  [Отчёт](../docs/sessions/2026-12-11_architect-accept-task-0113.md).
+- Exact-head CI48694859516/Handoff48694859509:2241backend/417frontend/PG/Redis/
+  migrations/lint/types/build/icons SUCCESS, actualNode22.23.5/npm10.9.9.
+  Независимо reviewer3.12 targeted109 +HTTP/card2+fetch1,3.11 targeted141;
+  Node26lint0/417tests/tsc/build/icon; validate146/diff чистые. Локальный полный
+  PG/Redis reviewer не повторял, inspected exact-head logs всех11freshness PG cases.
+- R113-01 UTC asOf/server coherence без phone clock coupling; R113-02 parsed
+  char composition/whole blocks/actions/document fallback/controlled errors;
+  R113-03 actual Settings по всем card callers. Все3закрыты. Schema ровно5nullable
+  columns/one revision, ADR047/auth/rate/active Limits/SDK/locks/VDS/assets сохранены.
+- Новое единственное назначение [TASK-0114](tasks/TASK-0114-unified-release.md) /
+  [Issue113](https://github.com/nmetluk/whois-watcher/issues/113): только фаза1,
+  concrete release manifest/CLI/backup/cutover/smoke/failure/rollback contract,
+  proposed ADR и один draft PR/claimed. Source-only docs, не scripts/product/
+  workflows/schema/tests implementation. До письменного gate не submit/in_review/
+  done/validated SHA. Phase2 в той же task/branch/PR после отдельного approval.
+- Production/migration/deploy/restore/live network/mobile/Windows/EXPLAIN не
+  выполнялись и не поручены. Future production требует отдельного поручения и
+  fresh verified manual pg_dump. Restore0127/e2e0128/отдельный0129, conditional
+  143/147/план19 и history0111 сохраняются. GO146 не production-ready утверждение.
+
+## Первое phase2 review — 2026-12-11 (история)
 
 - [Review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6291360426)
   exact head `9179aba60d898111dbfa424b38d0c1bdb8bc240c`;

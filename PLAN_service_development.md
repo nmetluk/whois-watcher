@@ -61,12 +61,13 @@ TASK-0148 принят 2026-12-11: PR #108 / merge `105dcc4`, A146-01 закры
 active settings Limits/lazy fallback/public factories, CI2140backend/380frontend.
 TASK-0149 принят 2026-12-11: PR #110 / merge `410f2ec`, A146-02 закрыт в main:
 owned SDK disposers/React cleanup, CI2140backend/392frontend. Оба low146 закрыты.
-Возврат к service-core очереди: TASK-0113 / Issue #111 / PR112, design gate8ef48e6
-принят; разрешена phase2 (5nullable metadata fields/narrow writers/typed readonly
-freshness/RUEN/TZ/rollout tests). Implementation9179aba reviewed, PR112 draft:
-R113-01/02 P2 (client clock coupling/bot message budget) и R113-03 P3 (DNS context)
-на доработке, без merge. Narrow asOf DTO amendment одобрен, schema5cols прежняя. Далее0114/0127/0128/отдельный
-0129; история0111/notification-clarity scope сохраняется без назначения сейчас.
+TASK-0113 принят 2026-12-11: PR112 / merge `764889e`, все R113-01/02/03
+исправлены;5nullable metadata fields/narrow writers/typed readonly RUEN/TZ/asOf,
+bounded card/read guards. Exact-head CI2241backend/417frontend зелёный.
+Назначена TASK-0114 / Issue113, только фаза1 ADR/deployment contract до
+реализации: paired release identity/backup/cutover/smoke/rollback. Далее0127/
+0128/отдельный0129; история0111/notification-clarity scope сохраняется без
+назначения сейчас. Production этими merge не обновлялся.
 Conditional pytest/AnyIO cap147 и metadata143 сохраняются; scoped audit0 не
 означает нулевой риск или production-ready.
 TASK-0143 сохраняет metadata override removal, TASK-0147 — conditional pytest/AnyIO cap cleanup. Порядок исправлений — ACTIVE/STATE, каждый

@@ -30,7 +30,6 @@
 | TASK-0131 | open | audit | — | audit | Аудит новых мониторингов и интеграций | — |
 | TASK-0143 | open | webapp-audit-followup | — | code | Remove temporary aiohttp override after upstream compatibility | — |
 | TASK-0147 | open | webapp-audit-followup | — | infra | Remove pytest <9.2 AnyIO compatibility cap | — |
-| TASK-0113 | in_review | service-core | — | code | Свежесть данных отдельно для WHOIS/DNS/SSL/email | task/0113-per-subsystem-freshness |
 | TASK-0001 | done | v0.8.1 | 034 | code | Багфикс wishlist ↔ tracked (авто-промоут) | task/0001-wishlist-tracked-fix |
 | TASK-0002 | done | v0.9.0 | 035 | code | PSL — зависимость tldextract + src/utils/domains.py | task/0002-psl-utils-domains |
 | TASK-0003 | done | v0.9.0 | 035 | code | Схема user_domains (registrable_domain, is_subdomain) + WHOIS-джойны | task/0003-subdomain-schema-whois-joins |
@@ -136,6 +135,7 @@
 | TASK-0108 | done | service-core | — | code | WebApp: реальный импорт и экспорт портфеля | task/0108-webapp-import-export |
 | TASK-0109 | done | service-core | — | code | WebApp: пагинация и устойчивый поиск большого портфеля | task/0109-webapp-portfolio |
 | TASK-0110 | done | service-core | — | code | WebApp: реальные счётчики и статистика | task/0110-webapp-statistics |
+| TASK-0113 | done | service-core | — | code | Свежесть данных отдельно для WHOIS/DNS/SSL/email | task/0113-per-subsystem-freshness |
 | TASK-0132 | done | operations | — | infra | CI: пул личных VDS runners и безопасное переключение | task/0132-vds-ci-runners |
 | TASK-0133 | done | workflow | — | infra | Handoff — безопасные статусы и проверка GitHub | task/0133-handoff-verified-transitions |
 | TASK-0134 | done | webapp-core-audit | — | audit | Аудит: WebApp 0104–0110 | task/0134-audit-webapp-0104-0110 |

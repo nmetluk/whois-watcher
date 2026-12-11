@@ -3,45 +3,42 @@
 **Обновлено: 2026-12-11.** Архитектор ведёт постановку/review/merge,
 исполнитель работает отдельно. GitHub — источник правды.
 
-## Исполнителю — доработка TASK-0113 в том же PR112
+## Исполнителю — TASK-0114, только фаза1 design gate
 
-[TASK-0113](tasks/TASK-0113-per-subsystem-freshness.md) / [Issue111](https://github.com/nmetluk/whois-watcher/issues/111)
-/ draft [PR112](https://github.com/nmetluk/whois-watcher/pull/112).
-[Review6291360426](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6291360426)
-head9179aba подтвердил green2218backend/406frontend CI, но нашёл R113-01/02 P2
-и R113-03 P3. Implementation не принят/не merged/done, root вернул PR в draft.
+[TASK-0114](tasks/TASK-0114-unified-release.md) /
+[Issue113](https://github.com/nmetluk/whois-watcher/issues/113).
+Свежий clean main, hooks/frozen environment, новый claim CLI --owner codex,
+branch task/0114-unified-release, один draft PR. Предыдущий0113 завершён.
 
-Существующий claim/branch/PR112 сохранить. CLI in_review→claimed, обычный merge
-свежего main, INDEX CLI, без нового claim/ветки/PR/force push. Phase1/phase2
-reports сохраняются, fixes — новый session. Все3пункта/точные tests в task/review:
+До реализации подготовить concrete docs/release-design.md + proposed ADR:
+один release identity (SHA/image/frontend/schema), manifest/CLI/preflight/manual
+backup gate, coordinated writer/static/migration cutover, bounded smoke и
+failure/rollback/recovery states. Source inventory existing deploy/build/static/
+health/tests и ADR047/048; полный scope/6decision groups/allowed diff в task.
+Только docs/свой task+INDEX/session, не запуск deploy helpers или production SSH.
+Existing automatic baseline CI не доказывает ещё не реализованный протокол.
 
-- R113-01: actual public HTTP success отклоняется при phone clock на1min позади.
-  Разрешено required DTO freshness.asOf (тот же server evaluation now), не
-  новая DB column. Reader temporal checks относительно asOf, не Date.now;
-  strict ISO/relative/state/future guards сохраняются. Update design/ADR/shared
-  producer fixtures/real fetch+App skew positive/negative controls.
-- R113-02: actual /whois sender4105parsed chars после добавления freshness,
-  старые payload blocks3105; Telegram4096limit. Narrow bounded composition/
-  compact or safe semantic/HTML split, preserve useful data/escaping/buttons/
-  controlled failures. Actual sender RUEN/IDN, valid HTML/every message bounded.
-- R113-03: bot scheduled при global DNS off, WebApp disabled. Propagate actual
-  config context/typed bool в read-only formatter; real RUEN/bot entry coverage
-  global off/on + tracking/mute/WHOIS unaffected, no new checks/jobs/policy.
-
-Accepted design gate048 остаётся, schema ровно5nullable columns/one revision;
-остальной approved phase2 package/rollout/privacy/queries/receipt/cancellation
-сохранён. No new history/force-check/queue guarantees/deps/tooling/runner policy.
-Meaningful red→green, full code CI→ready/CLI submit→status commit→final-SHA CI→
-повторное review. Не self-merge/done/deploy/production migration/следующая задача.
+На gate: task claimed/PR draft/ADR proposed, один конкретный Issue comment с
+решениями/evidence/ограничениями и exact docs-head checks. Не submit/in_review/
+done/validated SHA, не implementation до отдельного письменного approval.
+Phase2 затем в той же task/branch/PR, не новый claim/PR.
 
 ## Очередь и границы
 
-Текущая только0113 review fixes. Conditional143/147 open/unassigned;0114/0127/
-0128/отдельный0129 и план19 сохранены, не брать сейчас. A146-01/02 закрыты в
-main, новая freshness implementation ещё не принята. Production не обновлялся;
-future deploy/migration требует отдельного поручения и fresh verified pg_dump.
+Текущая только0114 phase1. Conditional143/147 open/unassigned;0127/0128 и
+отдельный0129/план19 сохранены. Production не обновлялся; будущая выкатка требует
+отдельного поручения и fresh verified manual pg_dump. Никаких production
+migration/deploy/restore и удаления volumes в этом назначении.
 
 ## Завершено
+
+- TASK-0113: [PR112](https://github.com/nmetluk/whois-watcher/pull/112), merge
+  `764889eac8f7f9872a4bf3610b13a7f1a2551085`, CLI done подтвердил merge.
+  [Review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6291825541)
+  закрыл R113-01/02/03; final57f184e exact-head CI2241backend/417frontend/PG/
+  Redis/migrations/lint/types/build/icons/Handoff зелёный. Freshness5nullable
+  columns/retained completed result/typed readonly RUEN/TZ/asOf/bounded reads,
+  card size/config-context guards приняты. Production не обновлялся.
 
 - TASK-0149: [PR #110](https://github.com/nmetluk/whois-watcher/pull/110), merge
   `410f2ec9fd2a7e4a63bc8d41ae88f74fa897730f`. A146-02 закрыт в коде main:

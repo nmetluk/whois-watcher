@@ -1,14 +1,19 @@
-# Per-subsystem freshness — TASK-0113, design gate
+# Per-subsystem freshness — TASK-0113
 
-**Status: accepted-design, 2026-12-11; implementation not yet accepted.**
+**Status: accepted implementation, 2026-12-11.**
+[Acceptance review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6291825541),
+merge `764889eac8f7f9872a4bf3610b13a7f1a2551085`/PR112; R113-01/02/03 closed.
+Production migration/deploy remains separately gated. The phase1 proposal and
+its original gate below are retained as design history.
 [Gate review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6290498508)
 and [phase2 authorization](https://github.com/nmetluk/whois-watcher/issues/111#issuecomment-7604818298). Inspected main
 `106344eeec3d3e5e8ffd62d68f1364f4b2933cee`.
 [Task](../handoff/tasks/TASK-0113-per-subsystem-freshness.md),
 [Issue111](https://github.com/nmetluk/whois-watcher/issues/111),
-[proposed ADR048](decisions.md#048-per-subsystem-freshness-task-0113).
-This document recommends one implementation; it does not authorize product or
-schema changes. Task remains claimed, PR draft; no submit/validated_head_sha.
+[ADR048](decisions.md#048-per-subsystem-freshness-task-0113).
+The original phase1 recommendation and gate conditions below are historical.
+Phase2 and review fixes were implemented and accepted as recorded above; the
+separate production gate remains in force.
 
 ## 1. Recommendation and boundaries
 
@@ -450,7 +455,7 @@ or contradictory v1 times are unknown, never healthy. Known valid dates remain;
 no chronological CHECK across clocks. Clock metadata does not change scheduler
 or last_changed calculations. All shaping callers including dashboard/top5 use
 at most one added indexed own-intent read per page/detail. Source implementation
-is authorized by the gate; this design is not accepted implementation.
+is authorized by the gate; implementation acceptance is recorded in the status above.
 
 
 ## Implementation review addendum — R113-01/02/03 (2026-12-11)

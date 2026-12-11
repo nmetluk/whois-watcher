@@ -1,7 +1,7 @@
 ---
 id: TASK-0113
 title: Свежесть данных отдельно для WHOIS/DNS/SSL/email
-status: in_review
+status: done
 milestone: service-core
 adr: ""
 area: code
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/112
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/111
 validated_head_sha: 083713e40a716215219051e27c57db398c777592
+merge_commit: 764889eac8f7f9872a4bf3610b13a7f1a2551085
 ---
 
 # TASK-0113 — свежесть WHOIS/DNS/SSL/email
@@ -28,7 +29,17 @@ service-core очереди плана:0113 →0114/0127/0128 → отдельн
 
 [Issue #111](https://github.com/nmetluk/whois-watcher/issues/111).
 
-## Действующая доработка после phase2 review — 2026-12-11
+## Приёмка — 2026-12-11
+
+[Повторный review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6291825541) принял final head
+`57f184e71d81102983161e4f4e0a3c14345af8d5`, merge `764889eac8f7f9872a4bf3610b13a7f1a2551085`;
+CLI done подтвердил реальный merge. R113-01/02/03 закрыты. Exact-head CI:
+2241 backend/417 frontend/PG/Redis/migrations/lint/types/build/icons/Handoff.
+[Отчёт архитектора](../../docs/sessions/2026-12-11_architect-accept-task-0113.md).
+Production/migration/deploy не выполнялись. Следующее назначение — TASK-0114,
+только фаза1 ADR/deployment contract, не production release.
+
+## Доработка после первого phase2 review — 2026-12-11 (история)
 
 [Review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6291360426)
 проверил implementation head `9179aba60d898111dbfa424b38d0c1bdb8bc240c` и
@@ -84,7 +95,7 @@ rate/active Limits/SDK cleanup/locks/override/cap/workflows/VDS/assets. Не
 self-merge/done/production migration/deploy/следующая задача. Conditional143/147/
 общий0129/19recommendations сохраняются. Новое material departure — Issue question.
 
-## ФАЗА 2 — ранее утверждённый пакет (действует с доработками выше)
+## ФАЗА 2 — утверждённый и принятый пакет (история назначения)
 
 
 [Архитектурный review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6290498508)

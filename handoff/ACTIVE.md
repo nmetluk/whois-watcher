@@ -74,6 +74,14 @@ steady sum, not peak/global2CPU proof; existing single-helper overlap2.15 accoun
 explicitly in task. docker exec shares containing quota, not per-process0.25.
 Full caps/component/native/code/final CI proof pending, no acceptance/production.
 
+Q114-09: approved managed role-owned fresh inspection через private Unix IPC,
+same CLI/stdout/exit. Same fd теперь authoritative SERVER-owned до actual work+
+cleanup completion; typed lifecycle/peer+inode+instance guards. Closed wire v1,
+requestId+absolute monotonic deadline,2admitted handlers/no queued FULL/no healthy
+cache. Reuse existing engine/new session, no per-probe shared engine disposal.
+Schema/reset/dump standalone;120/10/20+3full/CPU/helpers прежние. Bindings/tests в
+task; full native proof pending, current c169f15 failure не accepted/fixed.
+
 ## Очередь и границы
 
 Текущая только0114 phase2. Conditional143/147 open/unassigned;0127/0128 и

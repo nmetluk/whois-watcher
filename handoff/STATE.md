@@ -9,7 +9,29 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
-## Q114-09 — executor resident-inspector decision requested (2026-12-11)
+## Q114-09 — managed resident inspection approved (2026-12-11)
+
+- [Question](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7629885536),
+  actual genuine A0a3c84b/Bc169f15 native150160878581:1failed/4passed1354.78s,
+  original120s bootstrap timeout, EACH11starting/4busy/3charged timeouts/0positive.
+  No renewal/fourth/direct full diagnostics. Worker/scheduler actual0.40/helper
+  baseline+chart0.25; later bot/backup/reset cap paths NOT reached. Cold chart
+  repeated29.503s/60s/one actual normal PNG+expected photo. No full release proof.
+- Approved same CLI→private role-owned Unix IPC→fresh existing inspection body.
+  Same fd server-owned until actual work/cleanup done incl to_thread; no cached
+  healthy/extra CPU/proactive work. Typed DI lifecycle, same-UID peer/PID/start/
+  nonce/path-inode guards, strict wire v1/requestId/absolute monotonic deadline,
+  2admitted handlers/no queued FULL. No stdout/exit/Native argv change; preserve
+  Settings/dotenv resolution/schema/reset/dump and all120/10/20+3full guards.
+- Borrow same role engine/new session per observation, no per-probe dispose/
+  clearing caches. Existing repository/SQL/DSN/fingerprint/Redis/bot predicates
+  fresh; actual cancel/cleanup join, owner engine disposal only after inspector.
+- [Архитекторский отчёт](../docs/sessions/2026-12-11_architect-q114-09-resident-inspection.md).
+  Source/components/fatal+lock+deadline+slot controls/genuine pair/full native/code/
+  final CI/review pending. Source not implemented/accepted. Same claimed/draft
+  PR114, not submit/done/merge/deploy/next task. db6a UNKNOWN preserved separately.
+
+### Executor Q114-09 question checkpoint — superseded by approval above
 
 Current c169f15/native150160878581: actual Q8 worker/scheduler0.40 and separate
 baseline/chart helpers0.25 confirmed. Cold actual ARQ chart29.503s/60s/one normal
@@ -20,7 +42,7 @@ but not readiness. No further CPU/timeout expansion or unchanged heavy retry.
 same fresh repository/SQL/Redis/identity predicates in existing role via bounded
 private Unix IPC; stdlib client/same external CLI wire, authoritative server-owned
 same fd-lock and typed managed lifecycle. This is a new protocol/lifecycle question,
-NOT implemented/approved or inferred from Q8. Current2517backend/417frontend plus
+not implemented at this question checkpoint; explicit Q9 approval above now governs. Current2517backend/417frontend plus
 Handoff/3VDS green; native not green. Sameclaimed/draft PR114, no submit/validated
 SHA/done/merge/deploy/production/next task. Historical db6a UNKNOWN retained.
 

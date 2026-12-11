@@ -63,7 +63,9 @@ TASK-0149 принят 2026-12-11: PR #110 / merge `410f2ec`, A146-02 закры
 owned SDK disposers/React cleanup, CI2140backend/392frontend. Оба low146 закрыты.
 Возврат к service-core очереди: TASK-0113 / Issue #111 / PR112, design gate8ef48e6
 принят; разрешена phase2 (5nullable metadata fields/narrow writers/typed readonly
-freshness/RUEN/TZ/rollout tests), implementation ещё не принят. Далее0114/0127/0128/отдельный
+freshness/RUEN/TZ/rollout tests). Implementation9179aba reviewed, PR112 draft:
+R113-01/02 P2 (client clock coupling/bot message budget) и R113-03 P3 (DNS context)
+на доработке, без merge. Narrow asOf DTO amendment одобрен, schema5cols прежняя. Далее0114/0127/0128/отдельный
 0129; история0111/notification-clarity scope сохраняется без назначения сейчас.
 Conditional pytest/AnyIO cap147 и metadata143 сохраняются; scoped audit0 не
 означает нулевой риск или production-ready.

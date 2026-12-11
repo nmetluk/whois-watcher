@@ -28,7 +28,64 @@ service-core очереди плана:0113 →0114/0127/0128 → отдельн
 
 [Issue #111](https://github.com/nmetluk/whois-watcher/issues/111).
 
-## ФАЗА 2 — действующее назначение после gate, 2026-12-11
+## Действующая доработка после phase2 review — 2026-12-11
+
+[Review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6291360426)
+проверил implementation head `9179aba60d898111dbfa424b38d0c1bdb8bc240c` и
+вернул тот же PR112 в draft: R113-01/02 P2, R113-03 P3. Implementation не принят,
+не merged/done. Green2218backend/406frontend CI подтверждён, но этих regressions
+в нём нет. [Evidence/report](../../docs/sessions/2026-12-11_architect-task-0113-review.md).
+
+В существующей branch CLI in_review→claimed, ordinary merge актуального
+origin/main, сохранить claim/PR112/phase1+implementation reports; новый
+review-fix session. Не новый claim/ветка/PR/force push. Исправить все3пункта:
+
+1. **R113-01 P2, clock reference.** Один valid immutable public HTTP producer
+   response проходит fetchPortfolio при phone clock=server+60s и падает
+   invalid_response при phone clock=server-60s из Date.now guards. Нельзя
+   зависеть от часов устройства. Архитектор разрешает ровно одно дополнительное
+   обязательное **DTO поле freshness.asOf**: aware ISO UTC server evaluation
+   instant, тот же now, с которым mapper оценивал state. Это read metadata,
+   **не DB column**/не observation time/не backfill. Reader сравнивает temporal
+   coherence с asOf, ни observation dates, ни asOf не сверяет с Date.now.
+   Finite/ISO/required/null/relative/state guards и server future→unknown
+   сохраняются. Unknown может хранить recorded contradictory dates; malformed
+   available timestamps after asOf отвергаются. Обновить unreleased version1
+   contract/design/ADR/producers/shared fixtures/readers. Absent whole freshness
+   legacy compatibility сохранить. Actual producer→HTTP→fetch/App с phone ±1min/
+   большим skew и positive controls; не просто удалить future validation.
+2. **R113-02 P2, message budget.** Actual _send_whois_card с реальными locales/
+   formatters/ORM и согласованными WHOIS-NS даёт4105parsed chars/4295raw HTML,
+   payload blocks без нового freshness3105. Telegram sendMessage limit4096
+   после entities parsing. Нужна narrow bounded composition/компактный вывод
+   или безопасный semantic/HTML split этой карточки: данные/freshness/escaping/
+   кнопки на правильном сообщении сохранить, без raw slicing и false success.
+   Existing full-details access можно сохранить для compact output; не удалять
+   полезный результат молча. Реальный sender RUEN/IDN, все outbound messages
+   в platform bound, valid HTML, boundary controls/controlled send failure.
+   Control12NS:3952parsed/4129raw должен оставаться доступен, не reject по raw
+   HTML length. Не новая Telegram API/queue/delivery architecture или новые
+   гарантии; narrow message budget/split разрешён этим review.
+3. **R113-03 P3, config parity.** Bot formatter не получает global DNS-enabled
+   context: active dns_enabled=False + own track_dns=True/unmuted → WebApp
+   schedule disabled, bot scheduled. Передать фактический settings context/
+   typed flag в read-only formatter, без новых checks/enqueue/policy changes.
+   RUEN с реальным t()/bot entry path: global off/on, own tracking/mute,
+   WHOIS и прочие subsystem flags сохраняются. Grep всех changed callers,
+   spec/autospec; не подменять поведение только formatter mock assertion.
+
+Это narrow amendments к принятому phase2 contract. Schema остаётся **ровно5
+nullable columns**/одна approved migration, остальные gate decisions/invariants
+ниже сохраняются. Design/ADR обновить review addendum без нового ADR/gate.
+Сначала meaningful red→green regressions с positive controls, затем полный
+code CI→ready/CLI submit→status commit→final-SHA CI→повторное review. Сохранять
+2218/406existing tests/guards, migration/receipt/cancellation/query budgets/auth/
+rate/active Limits/SDK cleanup/locks/override/cap/workflows/VDS/assets. Не
+self-merge/done/production migration/deploy/следующая задача. Conditional143/147/
+общий0129/19recommendations сохраняются. Новое material departure — Issue question.
+
+## ФАЗА 2 — ранее утверждённый пакет (действует с доработками выше)
+
 
 [Архитектурный review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6290498508)
 принял design exact docs head `8ef48e64194e2237353e1157965c57f141bf9b06`:

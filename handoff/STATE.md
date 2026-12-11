@@ -5,9 +5,35 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-11 · Design gate TASK-0113 / Issue111 / draft PR112 принят по docs8ef48e6; разрешена phase2 в той же task/branch/PR. Accepted-design, не implementation/merge/done. Conditional143/147 open/unassigned. Production не обновлялся.
+**Обновлено:** 2026-12-11 · TASK-0113 implementation head9179aba рассмотрен: R113-01/02 P2 и R113-03 P3, PR112 возвращён в draft без merge. Исполнителю назначена доработка в той же task/branch/PR. Accepted-design048 сохраняется с narrow asOf/message-budget/config-context amendments. Production не обновлялся.
 
-## Текущее назначение после freshness design gate — 2026-12-11
+## Текущее назначение после первого phase2 review — 2026-12-11
+
+- [Review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6291360426)
+  exact head `9179aba60d898111dbfa424b38d0c1bdb8bc240c`;
+  [отчёт/evidence](../docs/sessions/2026-12-11_architect-task-0113-review.md).
+  Не merged/done, PR112 draft. Branch task in_review→claimed CLI исполнителем,
+  main task metadata до merge исходная; новый claim/ветка/PR не нужен.
+- CI exact head2218backend (437.94s)/406frontend/PG/Redis/migrations/lint/types/
+  build/icons/Handoff зелёный, actualNode22.23.5. Независимо reviewer3.12
+  99targeted tests, Node26 lint0/406tests/build/icon, validate146/diff чистые.
+  Full local PG/Redis reviewer не повторял, inspected migration/writer/test matrix.
+- Temporary ordinary regressions: R113-01 тот же actual HTTP producer success
+  accepted при client server+60s, invalid_response при server-60s; R113-02
+  actual bot sender4105parsed/4295raw vs payload3105; R113-03 RUEN bot/API DNS-off
+  mismatch. Временные файлы удалены, product diff отсутствует. Green CI не
+  покрывает эти случаи; false positive из unrelated mismatch не засчитан.
+- Назначены fixes всех3 в том же PR: required read DTO asOf server reference
+  (не DB), coherent guards без Date.now; narrow safe message budget/composition;
+  formatter active DNS flag parity. Schema5cols/one revision unchanged, design/
+  ADR/fixtures update в разрешённом scope. Preserve migrations/atomic receipt/
+  queries/privacy/auth/rate/SDK/locks/workflows/CI и все2218/406existing tests.
+- Новый review-fix session, ordinary main merge/CLI board, meaningful red→green,
+  full code CI/ready/submit/status/final CI/review. Без self-merge/done/production/
+  deploy/следующая задача. Conditional143/147/0114/0127/0128/общий0129/план19
+  сохранены. Future production требует отдельного поручения и verified pg_dump.
+
+## Назначение после freshness design gate — 2026-12-11 (история)
 
 - [Review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6290498508)
   exact docs head `8ef48e64194e2237353e1157965c57f141bf9b06`, inspected main106344e.

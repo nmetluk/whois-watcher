@@ -3,52 +3,43 @@
 **Обновлено: 2026-12-11.** Архитектор ведёт постановку/review/merge,
 исполнитель работает отдельно. GitHub — источник правды.
 
-## Исполнителю — ФАЗА 2 TASK-0113 разрешена
+## Исполнителю — доработка TASK-0113 в том же PR112
 
 [TASK-0113](tasks/TASK-0113-per-subsystem-freshness.md) / [Issue111](https://github.com/nmetluk/whois-watcher/issues/111)
-/ существующий draft [PR112](https://github.com/nmetluk/whois-watcher/pull/112).
-[Gate review](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6290498508)
-принял design docs head8ef48e6. Это accepted-design, не implementation/merge/done.
-Фаза1 baseline CI2140backend/392frontend зелёный, proposed source не исполнен.
+/ draft [PR112](https://github.com/nmetluk/whois-watcher/pull/112).
+[Review6291360426](https://github.com/nmetluk/whois-watcher/pull/112#pullrequestreview-6291360426)
+head9179aba подтвердил green2218backend/406frontend CI, но нашёл R113-01/02 P2
+и R113-03 P3. Implementation не принят/не merged/done, root вернул PR в draft.
 
-Сохранить существующий claim a762bde/claimed metadata/ветку
-`task/0113-per-subsystem-freshness`/PR112/phase1 session. Обычным merge включить
-свежий origin/main, INDEX пересобрать CLI, без нового claim/ветки/PR/force push.
-На branch сначала отразить accepted-design ADR048 и обязательные уточнения
-review; phase2 вести новый session. Все детали — действующий phase2 scope task.
+Существующий claim/branch/PR112 сохранить. CLI in_review→claimed, обычный merge
+свежего main, INDEX CLI, без нового claim/ветки/PR/force push. Phase1/phase2
+reports сохраняются, fixes — новый session. Все3пункта/точные tests в task/review:
 
-Одобрены:5nullable columns (4typed result codes + email attempt), одна additive
-revision от актуального head/no defaults/backfill/new tables/FK/indexes;
-retained-result/success/partial/negative semantics; narrow4writer/repository/
-client-provenance/first-failure/facade adapters с atomic metadata/receipt;
-tracked-only typed DTO/own-intent pending/bounded reads, readonly card/cache
-reload, bot origin/RUEN/saved timezone/privacy; coordinated writer/read rollout/
-rollback с metadata-only invalidation перед re-enable. Только dev/CI migration
-и rollout tests/docs, production execution не разрешено.
+- R113-01: actual public HTTP success отклоняется при phone clock на1min позади.
+  Разрешено required DTO freshness.asOf (тот же server evaluation now), не
+  новая DB column. Reader temporal checks относительно asOf, не Date.now;
+  strict ISO/relative/state/future guards сохраняются. Update design/ADR/shared
+  producer fixtures/real fetch+App skew positive/negative controls.
+- R113-02: actual /whois sender4105parsed chars после добавления freshness,
+  старые payload blocks3105; Telegram4096limit. Narrow bounded composition/
+  compact or safe semantic/HTML split, preserve useful data/escaping/buttons/
+  controlled failures. Actual sender RUEN/IDN, valid HTML/every message bounded.
+- R113-03: bot scheduled при global DNS off, WebApp disabled. Propagate actual
+  config context/typed bool в read-only formatter; real RUEN/bot entry coverage
+  global off/on + tracking/mute/WHOIS unaffected, no new checks/jobs/policy.
 
-Legacy codes не backfill. Clean read-only legacy available/stale допускается
-лишь по known success+recorded attempt equality+no failure evidence; ambiguous
-unknown/no observation never. V1 contradictions не healthy. Все shaping callers,
-включая dashboard/top5, и query counts проверить; максимум1added indexed intent
-batch/detail lookup. No fake dates из queue/read/now/cancel; no extra lookups
-на GET. Scope не расширяет scheduler/alerts/ADR047 delivery guarantees/общую
-API modernization/tooling/runner policy. Значимое отклонение — Issue question.
-
-Сохранять existing2140backend/392frontend/lint0/icons/auth/ownership/IDs/admission/
-active Limits/SDK cleanup/DTO/CSV/DENIC/ADR047/import guards. Полные PG/Redis/
-migration/producer-fetch/App/bot t()/TZ/query/cancellation regressions и relevant
-3.11/3.12 проверки. Draft/claimed до полной реализации+green code CI, затем
-ready/CLI submit→status commit→final-SHA CI→review. Не self-merge/done/deploy/
-production migration/следующая задача. Legacy phase1 запрет кода снят только
-в конкретном accepted scope phase2, описанном в task и gate review.
+Accepted design gate048 остаётся, schema ровно5nullable columns/one revision;
+остальной approved phase2 package/rollout/privacy/queries/receipt/cancellation
+сохранён. No new history/force-check/queue guarantees/deps/tooling/runner policy.
+Meaningful red→green, full code CI→ready/CLI submit→status commit→final-SHA CI→
+повторное review. Не self-merge/done/deploy/production migration/следующая задача.
 
 ## Очередь и границы
 
-Текущая0113 только указанная phase2. Conditional143/147 open/unassigned,
-0114/0127/0128/отдельный0129 и все19рекомендаций сохранены, не брать сейчас.
-A146-01/02 закрыты в main, новый freshness scope ещё не принят как implementation.
-Production этими merge не обновлялся; отдельное поручение и fresh verified
-pg_dump перед будущим deploy/migration остаются обязательны.
+Текущая только0113 review fixes. Conditional143/147 open/unassigned;0114/0127/
+0128/отдельный0129 и план19 сохранены, не брать сейчас. A146-01/02 закрыты в
+main, новая freshness implementation ещё не принята. Production не обновлялся;
+future deploy/migration требует отдельного поручения и fresh verified pg_dump.
 
 ## Завершено
 
@@ -174,9 +165,8 @@ pg_dump перед будущим deploy/migration остаются обязат
 
 ## Архитектору
 
-Следующее review — реализация TASK-0113 в том же PR112, после code CI/submit/
-status SHA CI. Gate accepted-design не означает accepted code. Проверять5cols/
-atomic writers/legacy state/DTO/readonly card/timezone/privacy/rollout и полный
-behavior matrix; новые schema/protocol departures рассматривать отдельно в Issue.
-Не мержить docs-only PR как завершённую0113. Conditional143/147, общий0129 и
-production backup gate сохранить.
+Следующее review — исправления R113-01/02/03 в том же PR112, после code CI/
+submit/status SHA CI. Проверять server asOf coherence без client clock coupling,
+actual bounded bot message composition и DNS settings parity, прежний полный
+phase2 matrix/schema/atomicity/rollout/DTO/queries. Новые departures — отдельно
+в Issue. Не мержить до приёмки. Conditional143/147/общий0129/backup gate сохранить.

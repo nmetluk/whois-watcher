@@ -9,6 +9,21 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
+## Q114-08 — executor decision requested: owned runtime CPU (2026-12-11)
+
+Current cf23709/native150114512474: Q7 actual cold ARQ job PASSED29590ms/60s,
+normalPNG1428x918/1expected send at unchanged0.25CPU/384MiB. Next boundary:
+bootstrap worker/scheduler readiness120s,13certified starting+1charged timeout
+each,0positive/no renewal. Captured markers/ARQ startup later exist; throttling
+observed/OOM0, sole cause not established. Full native1failed/4passed1433.38s;
+ordinary2489backend/417frontend/Handoff/3VDS smokes green, not full code CI green.
+[Concrete question/evidence](../docs/sessions/2026-12-11_task-0114-runtime-probe-cpu-question.md):
+recommend owned long-lived bot/worker/scheduler0.40CPU only, helpers stay0.25,
+global2CPU and all deadlines/health predicates unchanged. No resource/source
+change or new native retry until explicit decision. Sameclaimed/draft PR114;
+no submit/validated SHA/done/production/next task. Q7 approval below is retained;
+Q8 is a new bounded-resource question, not reopening the approved lazy-chart touch.
+
 ## Q114-07 — localized lazy chart import approved (2026-12-11)
 
 - [Question](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7624104642),

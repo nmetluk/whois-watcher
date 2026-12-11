@@ -456,3 +456,29 @@ This supports tracking propagation, not a confirmed complete resource cleanup;
 post-cancel observation remains UNKNOWN, no confirmed leak or guessed cleanup.
 Prior d362 normal4pidfd cleanup proof is separate. This limitation was recorded in
 Issue113/PR; full cancellation/ownership guards remain mandatory for acceptance.
+
+## Q7 actual first-use passed; Q114-08 runtime allocation decision requested
+
+Exact cf23709 CI48816038105 attempt3/native150114512474:1failed/4passed1433.38s.
+Q7 real cold ARQ first-use PASSED29590ms/60s at actual0.25CPU/384MiB/Pids128,
+1completed/0failed/1expectedphoto,decoded normalPNG1428x918/57038bytes. Both genuine
+revised-source OCI bundles/load/readback/earlyQ5/baseline migrations completed.
+Next failure is previous-A bootstrap worker/scheduler readiness120s:13certified
+starting+1charged timeout per role,0success/no renewal. Markers+actual ARQ startup
+exist in later bounded diagnostics; no positive probe or complete native proof.
+Actual role CPU24.67/24.89%,172.3/169MiB,throttled1287/1289 and1345/1347,OOM0.
+Main Python14CPU seconds over121/129wall; cgroup includes health/probe work, not
+isolated cause attribution. Normal cleanup4pidfd exits,work16:14:29.547636UTC/
+cleanup16:38:40.008363/exit16:38:48.532662. Earlier cancelled-doc UNKNOWN unchanged.
+
+Ordinary current-head2489backend/417frontend +Handoff/3VDS smokes green. Attempt1
+Buildx download socket timeout and attempt2 GHCR base digest network timeout were
+retried only after complete workflow, unchanged SHA/pins/caps. Attempt3 above is
+the actual runtime boundary, no further unchanged heavy retry.
+
+[Q114-08 concrete question](2026-12-11_task-0114-runtime-probe-cpu-question.md)
+requests only owned long-lived runtime0.40CPU instead of0.25, keeping every helper
+including cold chart at0.25 and all deadlines/global2CPU/other guards. Resource
+change is NOT implemented; no source or protocol relaxation. Sameclaimed/draft,
+no ready/submit/validated SHA/done/deploy/production/next task. Dependent native
+rerun waits for explicit architectural decision, not a local inference of permission.

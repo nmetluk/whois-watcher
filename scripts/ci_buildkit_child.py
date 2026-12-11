@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import ctypes
+import hashlib
 import json
 import os
 import shutil
@@ -15,12 +17,23 @@ from pathlib import Path
 def main() -> int:
     root = Path(sys.argv[1])
     config = json.loads((root / "namespace.json").read_text())
-    # Broad descendant signalling is safe ONLY in this newly owned PID namespace.
-    if os.getpid() != 1 or os.readlink("/proc/self/ns/pid") == config["parent_pidns"]:
+    # RootlessKit itself is PID1 and forks the coordinator (upstream createCmd).
+    # Prove this is that private namespace, not host procfs, before any signalling.
+    if (
+        os.getpid() <= 1
+        or os.getppid() != 1
+        or os.readlink("/proc/self/ns/pid") == config["parent_pidns"]
+        or os.readlink("/proc/1/ns/pid") != os.readlink("/proc/self/ns/pid")
+        or hashlib.sha256(Path("/proc/1/exe").read_bytes()).hexdigest() != config["kit_hash"]
+    ):
         raise ValueError("private_pid_namespace_required")
     for name in ("user", "mnt", "net"):
         if os.readlink("/proc/self/ns/" + name) == config["parent_" + name]:
             raise ValueError("private_namespace_required")
+    # Adopt/reap ONLY our descendants; RootlessKit remains the namespace PID1.
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(36, 1, 0, 0, 0) != 0:  # Linux PR_SET_CHILD_SUBREAPER
+        raise OSError(ctypes.get_errno(), "subreaper")
     stopping = False
 
     def stop(signum: int, frame: object) -> None:
@@ -64,7 +77,7 @@ def main() -> int:
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait(timeout=5)
-        # PID1 owns this namespace; no host PID or process group can be targeted.
+        # The verified private PID namespace scopes signals; PID1 and self are excluded.
         os.kill(-1, signal.SIGTERM)
         until = time.monotonic() + 5
         while time.monotonic() < until:

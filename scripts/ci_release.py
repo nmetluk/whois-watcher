@@ -161,7 +161,11 @@ def builder(root: Path, env: dict[str, str]) -> Iterator[dict[str, str]]:
     download(root / "buildkit.tgz", BUILDKIT)
     extract(root / "buildkit.tgz", root / "bin")
     nonce = uuid.uuid4().hex
-    config = {"nonce": nonce, "parent_pidns": os.readlink("/proc/self/ns/pid")}
+    config = {
+        "nonce": nonce,
+        "kit_hash": KIT_HASH,
+        "parent_pidns": os.readlink("/proc/self/ns/pid"),
+    }
     config.update(
         {"parent_" + n: os.readlink("/proc/self/ns/" + n) for n in ("user", "mnt", "net")}
     )

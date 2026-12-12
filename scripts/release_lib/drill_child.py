@@ -1,0 +1,22 @@
+"""Internal async producer barrier entry; never a remote command endpoint."""
+
+from __future__ import annotations
+
+import os
+import sys
+
+from scripts.release_lib.child_gate import permitted
+
+
+def main() -> int:
+    if len(sys.argv) < 3 or sys.argv[2] not in ("pg_dump", "pg_restore", "/usr/bin/ssh"):
+        return 2
+    fd = int(sys.argv[1])
+    if not permitted(fd):
+        return 125
+    os.execvpe(sys.argv[2], sys.argv[2:], os.environ.copy())
+    return 126
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

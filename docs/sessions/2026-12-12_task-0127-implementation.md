@@ -30,3 +30,21 @@ commit gets full exact-final checks without repeated submit/validated-head drift
 ## Validation/evidence
 
 Pending implementation; old c1 baseline2647/417/25native is not new restore proof.
+
+
+### Local foundation checkpoint (not implementation acceptance)
+
+Implemented bounded COPY-byte HMAC/parser/closed records, fixed repository SQL
+projection/catalog/invariants, exported-snapshot repository, safe ordinary store/
+optional private metadata/mixed keep collection and pin/rotation handling. Added
+owned thread/task joins and async pre-exec child barrier/pidfd executor; shared
+049 barrier/exclusion primitives extracted without changing release behavior.
+Config defaults/caps and optional producer are local; task/agent/dispatcher/CI
+integration still pending. No new resource allocation/services/DB/SSH execution.
+
+Local Mac frozen3.12:29 targeted controls passed,5actual Linux pidfd controls
+skipped honestly;24 existing release-state/thread controls passed. New typed
+source modules pass targeted mypy/Ruff/Black. Linux producer tests and real
+PG16.16 capability/migration catalog capture/restore are still pending. No
+catalog digest invented, no restore_schema_profile.json accepted yet. This is a
+local component checkpoint, not codeCI green/ready/submit/full feature proof.

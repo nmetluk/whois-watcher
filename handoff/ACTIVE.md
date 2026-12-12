@@ -12,10 +12,9 @@
 принял docs c1df945/D1–D6/G1–G3, all4 baseline checksSUCCESS/2647backend/
 417frontend/25native. Это accepted-design, НЕ accepted restore/merge/done.
 
-Сохранить existing claim e42d3ae/branch task/0127-backup-restore-drill/PR116/
-phase1 session. Fresh approving main ordinary merge, не новый claim/branch/PR;
-branch claimed metadata не заменять main open. Перенести accepted-design в
-ADR050/design и все bindings task/Issue, новый phase2 session/STATE, затем code.
+Продолжать с существующим claim `e42d3ae` в ветке
+`task/0127-backup-restore-drill` и PR #116. Влить изменения задачи из main
+обычным merge с сохранением статуса и отчётов исполнительской ветки.
 
 Разрешены immutable hourly producer+ordinary fallback/mixedkeep36, same-snapshot
 pg16-rowjson-copy-v1 oracle, closed default-off dispatcher→private agent→NEW
@@ -25,7 +24,12 @@ explicit999/targetnone/approvedcaps/ordinary SOURCE+Redis bridge; G3 specific660
 960/agent900/newCI30-25 и upstream970 marker coupling ВСЕХ jobs. Полные pins/
 resource/time/serialization/test/rollout guards — task, не выбирать fallback.
 
-Actual capability/real restore proof впереди: source+target own synthetic only,
+На `f22ff3b` прошли оба восстановления синтетических данных и закрыты
+R127-01–04. Следующий шаг в этой ветке — изменить лимит загрузки Buildx,
+BuildKit и Compose в Release contract и добавить диагностику отказа.
+[Назначение Q127-01](https://github.com/nmetluk/whois-watcher/issues/115#issuecomment-7659093997).
+
+Для дальнейших проверок: source+target own synthetic only,
 unknown fail closed/no replay/guess cleanup. No production/source-user dumps/
 SSH/store/key provisioning/DDL/offsite/new deps. Existing auth/rate/activeLimits/
 SDK/047/048/049/dependencies/assets/VDS policy/0114 full native сохранить.

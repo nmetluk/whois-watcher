@@ -8,6 +8,20 @@
 **Обновлено:** 2026-12-12 · TASK-0114 принят/merged/done; назначена0127
 только фаза1 source/design gate. Production не обновлялся.
 
+## Executor0127: phase1 proposal, gate pending (2026-12-12)
+
+Отдельная чистая копия от0c85e946, published claim e42d3ae, TASK-0127 claimed.
+[Design](../docs/restore-drill-design.md), proposed ADR050 и
+[session](../docs/sessions/2026-12-12_task-0127-design-phase1.md): один concrete
+вариант D1–D6, явные G1 transport/runtime, G2 isolated PG image/resources,
+G3 per-function/agent/CI admission prerequisites. Только docs/handoff; actual
+restore/product/schema/helpers/services/cron/tooling не реализованы/не запускались.
+Draft PR/exact docs SHA/checks и канонический gate comment публикуются в
+[Issue115](https://github.com/nmetluk/whois-watcher/issues/115).
+Phase2 остановлена до письменного решения архитектора; нет submit/in_review/done/
+validated_head_sha. Existing offline74tests passed, не новый restore proof.
+Исторические UNKNOWN0114/production/0065/0128/0129/143/147 сохранены отдельно.
+
 ## TASK-0114 принят, следующее назначение0127 (2026-12-12)
 
 - [Acceptance](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6311031413),

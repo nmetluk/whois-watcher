@@ -177,3 +177,110 @@ RequestKey strict-warning factories2passed. No skipped Mac/Linux control is
 claimed as real pidfd/kernel proof. New schema capture/real restore/Redis fixture/
 full matrix/G1 installed graph and final CI are still pending. CLAIMED/DRAFT;
 no submit, validated head, merge, production data/access or deployment.
+
+### Next local restore harness checkpoint (not native proof)
+
+Exactfe40 CI48971476280 backend2820passed/26dedicated-native skips561.09s and
+frontend417 passed. Restore138passed before `operational_profile`; actual fixed
+catalog query now executes after fresh migrations. No catalog reference was
+emitted yet. Both fixture and controller cleanup CONFIRMED. The initial Release
+job failed at the unchanged120s tool download deadline before builder/app; after
+workflow completion, the same SHA Release retry150627028233 was started. It is
+not cancelled or treated as runtime success while still running.
+
+The next local code preserves the unchanged049 PROFILE_QUERY/digest while
+evaluating its deparser in its original public-visible context, then restores
+the serializer's strict pg_catalog search_path. The pacing CHECK also contains
+an interval constant: the metadata-only query explicitly uses original `postgres`
+interval rendering, then restores COPY's required `iso_8601`. See primary
+[PG16 IntervalStyle](https://www.postgresql.org/docs/16/runtime-config-client.html)
+and [constraint deparsing](https://www.postgresql.org/docs/16/functions-info.html).
+Neither COPY serialization nor049 signature is changed. This cause/fix needs actual
+PG confirmation; the new integration regression uses the real migrated CI DB.
+Independent schema capture is printed before subsequent compatibility controls,
+so those failures cannot conceal its provenance. No hash is invented.
+
+Added the approved own Redis fixture with persisted exact CID/network/image/
+configuration and .10CPU/64MiB/Pids128/no persistence. Unknown or substituted
+metadata never reaches removal; positive exact-owned cleanup and negative
+foreign/ID/caps/ports/network/mount controls pass locally. Actual Redis admission
+and real ARQ970s marker/normal-finish control are wired into the new native job,
+not claimed as already executed. TARGET remains none/zero ports and is retired
+before allocating the actual restore cluster.
+
+The native round-trip harness now calls the real BackupProducer with actual
+same-snapshot pinned PG16.16 tools through an explicit CI-only process boundary;
+original producer marker/deadline/one-dump/publication code remains real. It seeds
+all17 ORM relations with parent/original IDN, Unicode/controls/JSONB/arrays/nulls,
+independent Wishlist/tracked ownership, a batch and expired047 worker lease,
+legacy/DENIC and partial/no_https048 metadata and a genuine sequence gap. The
+private execution core performs the actual restore/oracle/cleanup. Only external
+shipping authorization of an unmerged source is an explicit autospec boundary
+in this artifact rehearsal, not production admission. The compiled real catalog
+reference and fresh native execution remain prerequisites; this is written
+coverage, not a passed restore. A NEW source connection afterward compares full
+HMAC rows/catalog/invariants, sequence values in the quiescent fixture and pinned
+archive hash. Exact-run repetition is status-only.
+
+Local frozen3.12.13 full unit run2604passed/29platform skips151.88s; additionally
+the newly isolated archive-hash/independence and Redis controls passed. Strict
+mypy217, Ruff and Black462files passed; all-files hooks pass including staged
+new files. Frozen3.11.15 selected current components85passed2.33s. In-memory-only
+mutants removing just final data-oracle comparison, just source/target cluster
+independence, and just pinned archive SHA each fail the intended targeted test;
+valid controls pass and no mutant source is published. The independence test
+now keeps pre/post identity stable to isolate SOURCE reuse, rather than passing
+because a different identity guard rejected it. No Mac skip is Linux proof.
+CLAIMED/DRAFT maintained; no ready/submit/validated SHA or production action.
+
+Exactfe40 same-SHA retry150627028233 completed FAILURE normally:22passed then
+`package_role_identity` in the new read-only inventory hook (2587.02s). The
+original schema-lost-ack cutover returned successfully, then the collector used
+bootstrap's stale CID map after role recreation. It did not weaken a release
+predicate or establish final native acceptance. Cleanup recorded4pidfd exits at
+12:56:46.931UTC, controller exit12:56:47.501796UTC; old historical UNKNOWNs remain
+separate. The fix reuses the already-returned exact typed RoleProof for the
+recreated bot and still checks CID/image/source/release/payload/schema/profile/
+owner/project/running before metadata exec. No extra FULL, label discovery,
+recorded-map adoption or new resource. Local positive with deliberately stale
+bootstrap CID and swapped-proof negative pass. Actual package graph/client
+metadata and the complete native matrix still require a new run.
+
+While exercising reviewed cleanup, a pure boundary regression showed that a
+missing /proc identity plus unavailable kernel proof could reach Docker despite
+an unconfirmed child wait. Fixed only restore's existing ownership contract:
+persisted actual waits remain authority, otherwise reviewed cleanup/retire needs
+a different known identity, kernel ESRCH or ready pidfd. Unknown/denied probe
+retains resources; a live pidfd is not exit. No change to shared049 identity,
+locks/deadlines/pins/daemon policy or process signaling. Red before the fix at
+the Docker boundary, green afterward; real Linux live/own-child controls are
+written and honestly skipped on Mac. All primitive callbacks remain owned.
+
+An additional in-memory cleanup mutant removes ONLY final exact-CID absence
+confirmation after rm rc0; the retained-container test fails as intended.
+Staleness-bound removal separately fails both real RU/EN status controls. Along
+with the earlier fd-exclusion/hash/independence/oracle mutants these cover the
+design's intended sensitive guards. Mutants are process-local, never committed.
+
+The next genuine A/B again isolates the approved client dependency: A contains
+the revised implementation without the new SSH client (unshippable artifact
+baseline, default-off); B restores EXACTu10 and this evidence. Final tree retains
+the sole approved Dockerfile client line. This supplies an actual before/after
+delta after fixing the collector; no production image/package is downgraded or
+deployed. No new dependencies/lock/policy or bypass of full CI is introduced.
+
+Code A:172d4a4. New native harness includes a real separate SOURCE transaction
+committed AFTER export/before pg_dump: only user_domains changes in live SOURCE,
+while the archive and SAME-snapshot source oracle must retain the old rows. The
+actual target must match that old oracle. Before/after the drill, quiescent live
+SOURCE (now legitimately newer than the backup), catalog/sequences and archive
+FD/hash must remain identical. No RPO0 claim. Snapshot argv/file sink/TOC stream/
+original marker identity and single dump are additionally tested at the recorded
+process boundary. Fixed PG CLI C/UTC env makes locale-sensitive TOC metadata
+deterministic without changing COPY settings or normal app environment.
+
+Latest focused controls32passed/9Linux-only skips, additional metadata8passed,
+source-boundary/guardian7passed and cleanup/hash/oracle/status44passed. These
+overlap and are NOT summed as unique coverage. All-files hooks, Ruff and strict
+mypy217 passed on staged A. Native revised harness, real Linux new exit controls,
+compiled schema reference and actual dependency matrix remain pending.

@@ -18,6 +18,16 @@ implementation/tests pending, c1 baseline not rebranded. G1-R01/02 residual and
 all-jobs970 ARQ coupling explicit, independent0129 input preserved. No production/
 real SSH/stores/schema/host edits/other tasks or guessed historical cleanup.
 
+Current implementation checkpoint: exactfe40 CI backend2820/frontend417 passed,
+Restore stopped at operational-profile context after138 controls, no reference
+hash/restore proof. Completed same-SHA Release retry22passed then the new G1
+collector rejected a recreated role against stale bootstrap CID;4pidfd exits
+and normal controller exit confirmed, not native acceptance. Revised code A
+172d4a4 connects actual same-snapshot/concurrent SOURCE commit→newcluster restore
+rehearsal, exact Redis fixture, role-proof-bound metadata and strict unknown-
+exit guards. Compiled actual catalog and fresh complete CI still pending;
+CLAIMED/DRAFT maintained. Details and honest local/Linux limits in session.
+
 ## TASK-0127 — accepted-design D1–D6/G1–G3 (2026-12-12)
 
 - [Gate6311607906](https://github.com/nmetluk/whois-watcher/pull/116#pullrequestreview-6311607906),

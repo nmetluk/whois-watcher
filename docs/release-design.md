@@ -836,3 +836,20 @@ waits/resources remain; component actual entry/child/signal controls precede app
 builds. No deliberate heavy cancel experiment/queued-intent absence assumption.
 Historical db6a and253d75f cancellations remain separately UNKNOWN; component
 proof does not certify GitHub cleanup/SIGKILL survival. [Implementation evidence](sessions/2026-12-12_task-0114-consumer-signals.md).
+
+### Q114-12 CI window/live progress refinement (accepted-design, implementation pending review)
+
+[Decision](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7641711659)
+supersedes historical Q4/Q10 total windows: only Release contract hard60/work55.
+Work includes all bootstrap/download/build/tests; nominal5min is reduced by setup,
+not a minimum cleanup reserve or guaranteed fit. Every smaller deadline, resource,
+transport/ARQ connection policy and full BOTH-scenario native proof stays unchanged.
+The SAME pytest child uses `-u` and `--capture=tee-sys`, preserving strict warnings,
+full reports and error exits. Python sys streams are captured and forwarded; this
+is not arbitrary descriptor/grandchild/lossless logging. Existing explicit capture,
+privacy/byte/file caps remain. Console stages never replace durable release proofs.
+Actual-entry live marker-before-parent-gate plus expected RuntimeError/exit1 must
+pass in the cheap pre-app Linux controls, alongside all original signal/pidfd cases.
+The prior e01 real45min cutoff establishes neither a native phase nor Redis repair;
+historical db6a/253d75f cancellation UNKNOWNs remain separate. Full revised genuine
+A/B artifacts and exact-head native/code/final CI are still mandatory.

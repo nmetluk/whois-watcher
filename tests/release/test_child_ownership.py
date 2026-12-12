@@ -134,3 +134,9 @@ def test_actual_entry_signal_pidfd_before_app_builds(tmp_path, inherited, delive
 
     chain = "uv" if inherited == "ignored" else "shell" if inherited == "custom" else "python"
     run_control(tmp_path / "entry", inherited, delivered, chain)
+
+
+def test_actual_entry_live_stage_before_app_builds(tmp_path, monkeypatch):
+    from tests.release.live_output import run_control
+
+    run_control(tmp_path, monkeypatch)

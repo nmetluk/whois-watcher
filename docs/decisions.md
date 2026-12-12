@@ -2348,3 +2348,13 @@ guard and narrow CI entry INT/TERM ownership/restore/repeated-cancel cleanup.
 entry/owned child controls required before app builds; full unchanged native
 proof still required. Separate db6a/253d75f cancellation UNKNOWNs retained; no
 heuristic repair or GitHub/SIGKILL cleanup guarantee.
+
+**ADR049 Q114-12 addendum (accepted-design, implementation pending review).**
+[Decision7641711659](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7641711659)
+permits only CI Release contract hard60/work55, superseding historical50/45, plus
+the SAME pytest child `-u`/`--capture=tee-sys`. All smaller bounds, resources, ARQ/
+transport/policy/trust and native scenarios stay unchanged. Nominal5min is not a
+minimum reserve. Python live progress is observation-only, never durable proof;
+actual-entry marker-before-gate/expected failure and Linux pre-app controls precede
+heavy tests. Neither this approval nor prior cutoff accepts implementation or
+proves fit/Redis repair; historical cancellation UNKNOWNs remain separate.

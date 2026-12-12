@@ -89,8 +89,8 @@ def cleanup_phase(cancellation: Cancellation) -> Iterator[None]:
 
 
 @contextmanager
-def work_budget(seconds: float = 45 * 60):
-    # Q114-10: nominal5min difference from50min hard limit. Earlier runner setup
+def work_budget(seconds: float = 55 * 60):
+    # Q114-12: nominal5min difference from60min hard limit. Earlier runner setup
     # consumes part of that reserve; report actual lifecycle times, not a minimum.
     print("Release work controller started:", datetime.now(UTC).isoformat(), flush=True)
 

@@ -1,5 +1,85 @@
 # TASK-0127 — phase2 implementation
 
+## Review handoff — implementation code CI verified
+
+Task **in_review**, PR116 **ready**, CLI submit completed2026-12-12 after ALL8
+checks of published code/docs head
+`3fcbd27415bc59197a956677550b7ad2a01f6af3` succeeded.
+`validated_head_sha` remains that exact code head. This separate status/session
+commit requires ALL exact-final checks after push; receipts/results are tracked
+in the [canonical Issue evidence](https://github.com/nmetluk/whois-watcher/issues/115#issuecomment-7648490022)
+and [PR116 checks](https://github.com/nmetluk/whois-watcher/pull/116/checks).
+Do not repeat submit for the status SHA. No self merge/done/deploy.
+
+[Code CI49008109180](https://github.com/nmetluk/whois-watcher/actions/runs/49008109180),
+[Handoff49008109179](https://github.com/nmetluk/whois-watcher/actions/runs/49008109179),
+[VDS49008109178](https://github.com/nmetluk/whois-watcher/actions/runs/49008109178).
+
+| Exact-code gate | Actual result |
+| --- | --- |
+| Backend150740421359 | 2884passed/27dedicated-native skips589.21s; Ruff/Black/mypy217/PG/Redis/baseline migrations success |
+| Frontend150740421511 | 25files/417tests; lint0/types/build/icons success |
+| Restore150740421629 | 204passed396.32s, including TWO actual serial EMPTY/POPULATED native cases |
+| Release150740421585 | 25native passed2955.51s, full unchanged two-loss/recovery/rollback/047/048/roles/smoke/continuity/OCI/readback/Compose/Nginx matrix |
+| Handoff +3VDS smoke | All SUCCESS;8exact-head check-runs SUCCESS |
+
+Actual corrected restore proof: Source STILL
+`sha256:2e57bb06fb1d3d12668d877bfd5924f17e47acd8eb284d13870e7e661c7c1171`;
+normalized target matches it twice in EACH case. The reference was not
+rewritten to force acceptance. Actual custom dump SAME exported snapshot,
+NEW independent pinned PG16.16/C cluster, actual pg_restore, NEWconnection full
+18-relation schema/COPY-HMAC/count/FK/ownership/sequence/047+048 checks passed.
+Nonempty case covers IDN/original+parent, Unicode/arrays/JSONB/70KiB row/null/
+partial/no_https/legacy metadata/retention gap, and a real SOURCE commit AFTER
+snapshot export/before dump. Archive correctly represents the older snapshot;
+no RPO0 live-equality claim. Full SOURCE oracle/sequence and pinned archive
+preservation checked after target cleanup; no application/network jobs run in
+restored DB. Repeated run is status-only.
+
+VERIFIED markers: empty18:13:11.738260UTC, populated18:16:14.249022UTC.
+Own controller cleanup CONFIRMED18:16:33.406972UTC/controller exit
+18:16:33.407294UTC. Release4pidfd descendants exited19:01:42.395279UTC,
+normal controller exit19:01:42.969817UTC before hard60. No cancellation.
+Duplicate pytest captured-output markers are not extra runs.
+
+R127-01/02/03 addressed in publisheda0ac7a8 and actual Linux current checks:
+real journal→RPC/frame after VERIFIED/next run/later failure; wire+Redis receipt
+verification-date coherence and truthful RU/EN output; real public ordinary
+backup/TOC>128 default-off succeeds independently of drill eligibility.
+Corrupt archive/empty TOC/cancel/unknown cleanup remain controlled failures.
+Scoped exact-pair normalization also passed ACTUAL PG DDL reparse equality,
+raw-metadata difference, CHECK weakening/index-predicate negatives, null and
+boundary truth tables, identity/form guards and malformed-shape rejection.
+Definitions/flags outside the two proved pairs are checked unchanged.
+
+Focused guard sensitivity is documented below: archive hash, target identity,
+FD exclusion, full oracle, cleanup absence and status freshness; R127 wrong
+pointer, three independent receipt-date guards, and ordinary-cap coupling.
+All mutants were process-local, restored/no mutant source published. Frozen
+3.11/3.12 unit/fresh signed strict-warnings histories remain below; Mac skips
+are not Linux/native proof. This code's actual Linux/PG jobs are the authority.
+
+Boundaries/limitations for review: default-off v1; actual native admission only
+linux/amd64, arm64 metadata is not execution proof. Registered operator endpoint/
+server/key/policy admission and production enable remain separately authorized.
+Fresh verified MANUAL backup049/3600s gate remains mandatory before production
+work. No production/user dump/live SSH/keys/host edits/production migration or
+deploy performed. No schema/migrations/locks/override/auth/rate/SDK/assets or
+unassigned tasks changed beyond this task's explicit touch list.
+
+Exact G1 clientu10 and actual139→144 OS inventory/SSH-V/offline-G proof remain
+below. G1-R01(CVE2026-60002)/R02(negotiation) are accepted unresolved residuals,
+not security-clean; independent0129 must receive them. MarkerTTL970 for ALL
+ARQ jobs (including default-off) remains the explicitly accepted upstream
+coupling; global execution60/other schedules/queues/retries and047 lease120
+unchanged. Known143/147 and frozen graphs preserved.
+
+Historical db6a/253d75f UNKNOWNs are NOT closed by these later successful runs;
+no guessed cleanup/adoption performed. Remaining decision: architect code
+review/acceptance. ADR050 is accepted-design, not self-accepted implementation.
+
+## Historical implementation checkpoints (preserved)
+
 2026-12-12 Europe/Moscow. Same claim e42d3ae, branch task/0127-backup-restore-drill,
 [draft PR116](https://github.com/nmetluk/whois-watcher/pull/116). Ordinary merge
 approval main f126adfc2d66e45a483527812d52d10da762b162; claimed metadata preserved.

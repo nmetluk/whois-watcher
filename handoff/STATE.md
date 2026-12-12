@@ -9,6 +9,15 @@
 в той же claimed branch/draft PR116. Implementation не accepted/merged/done;
 production не обновлялся.
 
+## Executor0127 phase2 started (2026-12-12)
+
+Same claim/branch/draft PR116 after ordinary merge f126adf.
+[Implementation session](../docs/sessions/2026-12-12_task-0127-implementation.md),
+ADR050/design accepted-design with binding task/Issue amendments. New restore
+implementation/tests pending, c1 baseline not rebranded. G1-R01/02 residual and
+all-jobs970 ARQ coupling explicit, independent0129 input preserved. No production/
+real SSH/stores/schema/host edits/other tasks or guessed historical cleanup.
+
 ## TASK-0127 — accepted-design D1–D6/G1–G3 (2026-12-12)
 
 - [Gate6311607906](https://github.com/nmetluk/whois-watcher/pull/116#pullrequestreview-6311607906),
@@ -36,6 +45,20 @@ production не обновлялся.
   0065/0128/независимый0129/143/147/план19 и historical0114 UNKNOWN сохраняются.
 
 ## История до gate0127 (не текущее назначение)
+
+## Executor0127: phase1 proposal, gate pending (2026-12-12)
+
+Отдельная чистая копия от0c85e946, published claim e42d3ae, TASK-0127 claimed.
+[Design](../docs/restore-drill-design.md), proposed ADR050 и
+[session](../docs/sessions/2026-12-12_task-0127-design-phase1.md): один concrete
+вариант D1–D6, явные G1 transport/runtime, G2 isolated PG image/resources,
+G3 per-function/agent/CI admission prerequisites. Только docs/handoff; actual
+restore/product/schema/helpers/services/cron/tooling не реализованы/не запускались.
+Draft PR/exact docs SHA/checks и канонический gate comment публикуются в
+[Issue115](https://github.com/nmetluk/whois-watcher/issues/115).
+Phase2 остановлена до письменного решения архитектора; нет submit/in_review/done/
+validated_head_sha. Existing offline74tests passed, не новый restore proof.
+Исторические UNKNOWN0114/production/0065/0128/0129/143/147 сохранены отдельно.
 
 ## TASK-0114 принят, следующее назначение0127 (2026-12-12)
 

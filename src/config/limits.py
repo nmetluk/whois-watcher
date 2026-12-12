@@ -14,8 +14,9 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Self
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,6 +29,30 @@ class Limits(BaseSettings):
         case_sensitive=False,
         extra="ignore",
     )
+
+    restore_drill_max_archive_bytes: int = Field(67108864, ge=1, le=67108864)
+    restore_drill_max_source_db_bytes: int = Field(134217728, ge=1, le=134217728)
+    restore_drill_max_oracle_bytes: int = Field(134217728, ge=1, le=134217728)
+    restore_drill_max_oracle_rows: int = Field(1000000, ge=1, le=1000000)
+    restore_drill_max_row_bytes: int = Field(1048576, ge=1, le=1048576)
+    restore_drill_max_metadata_bytes: int = Field(65536, ge=1, le=65536)
+    restore_drill_max_diagnostic_bytes: int = Field(262144, ge=1, le=262144)
+    restore_drill_source_max_age_seconds: int = Field(93600, ge=1, le=93600)
+    restore_drill_clock_skew_seconds: int = Field(30, ge=1, le=30)
+    restore_drill_receive_timeout_seconds: int = Field(120, ge=1, le=120)
+    restore_drill_restore_timeout_seconds: int = Field(360, ge=1, le=360)
+    restore_drill_inspect_timeout_seconds: int = Field(120, ge=1, le=120)
+    restore_drill_total_timeout_seconds: int = Field(900, ge=1, le=900)
+    restore_drill_cleanup_timeout_seconds: int = Field(60, ge=1, le=60)
+    restore_drill_source_timeout_seconds: int = Field(600, ge=1, le=600)
+
+    @model_validator(mode="after")
+    def restore_budget(self) -> Self:
+        if self.restore_drill_total_timeout_seconds <= self.restore_drill_cleanup_timeout_seconds:
+            raise ValueError("restore_drill_cleanup_reserve")
+        if self.restore_drill_max_row_bytes > self.restore_drill_max_oracle_bytes:
+            raise ValueError("restore_drill_row_budget")
+        return self
 
     webapp_import_chunk_size: int = Field(200, ge=1, le=1000)
 

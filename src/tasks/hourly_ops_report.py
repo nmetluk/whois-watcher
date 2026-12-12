@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from typing import Any
@@ -25,6 +26,8 @@ from src.config.limits import get_limits
 from src.config.settings import get_settings
 from src.db.session import get_session
 from src.services.alerts import AlertService
+from src.services.restore_dispatch import RestoreDrillService
+from src.services.restore_reporting import format_restore_ops
 from src.services.whois_intent_health import HEALTH_KEY, ops_summary
 
 logger = logging.getLogger(__name__)
@@ -94,6 +97,15 @@ async def hourly_ops_report(ctx: dict[str, Any]) -> None:
     except Exception:
         intent_summary = "WHOIS intents: unavailable"
     body += "\n" + intent_summary
+    restore = None
+    service = ctx.get("restore_drill_service")
+    if settings.restore_drill_enabled and isinstance(service, RestoreDrillService):
+        try:
+            async with asyncio.timeout(5):
+                restore = await service.refresh()  # One readonly call; no new drill.
+        except Exception:
+            logger.warning("restore_status_unavailable")
+    body += "\n" + format_restore_ops(restore, settings)
 
     alerts = AlertService(bot=bot, redis=redis, settings=settings, limits=get_limits())
     await alerts.send_ops(body)

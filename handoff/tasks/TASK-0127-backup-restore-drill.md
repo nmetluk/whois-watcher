@@ -1,15 +1,15 @@
 ---
 id: TASK-0127
 title: Автоматическая проверка восстановления бекапов
-status: open
+status: claimed
 milestone: service-core
-adr: ""
+adr: 050
 area: code
 depends_on: [TASK-0114]
-branch: ""
-owner: ""
-session: ""
-pr: ""
+branch: task/0127-backup-restore-drill
+owner: codex
+session: docs/sessions/2026-12-12_task-0127-implementation.md
+pr: https://github.com/nmetluk/whois-watcher/pull/116
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/115
 ---

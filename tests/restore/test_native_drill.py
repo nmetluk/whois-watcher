@@ -1,0 +1,125 @@
+"""Own bounded Linux resources only. No existing profile/store/SSH endpoint."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import time
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy.ext.asyncio import create_async_engine
+
+from scripts.release_lib.contracts import canonical, require
+from scripts.release_lib.drill_fixture import SourceFixture, role_run
+from scripts.release_lib.drill_image import PG_REFERENCE
+from scripts.release_lib.drill_postgres import OwnedPostgres
+from src.config.settings import Settings
+from src.db.repositories.restore_inspection import RestoreInspectionRepository
+from src.db.repositories.restore_target_inspection import TargetInspectionRepository
+from src.services.restore_io import owned_thread
+from src.services.restore_schema import SchemaReference, catalog_digest, migration_fingerprint
+from src.utils.restore_sql import CATALOG_QUERY, HEAD
+
+pytestmark = pytest.mark.skipif(
+    os.getenv("WW_RESTORE_NATIVE") != "1", reason="Dedicated owned Restore drill contract CI"
+)
+
+
+async def test_real_native_pg_capability_and_independent_schema_capture() -> None:
+    root = Path(os.environ["WW_RESTORE_TEST_ROOT"])
+    job = os.environ["WW_RESTORE_JOB_UUID"]
+    source = SourceFixture(root / "source", role_run(job, "source"), time.monotonic() + 840)
+    target = OwnedPostgres(root / "target", role_run(job, "target"), time.monotonic() + 840)
+    engine = None
+    try:
+        print("Restore G2: exact admitted image pull", flush=True)
+        await source.command(
+            ["pull", "--platform=linux/amd64", PG_REFERENCE], "image_pull", 120, cap=262144
+        )
+        await source.create()
+        source_tools = await source.boot()
+        assert source.port is not None
+        target.archive.write_bytes(b"capability fixture only: never passed to pg_restore")
+        target.archive.chmod(0o444)
+        await target.create()
+        target_tools = await target.boot()
+        # These are actual before-restore connections; no source app/queue jobs.
+        provisional = SchemaReference(
+            1,
+            HEAD,
+            migration_fingerprint(),
+            "sha256:" + "0" * 64,
+            "0" * 40,
+            "approved synthetic PG16.16: alembic upgrade head",
+        )
+        target_repo = TargetInspectionRepository(target, provisional)
+        target_identity = await target_repo.physical_identity()
+        source_repo = TargetInspectionRepository(source, provisional)
+        source_identity = await source_repo.physical_identity()
+        assert target_identity.cluster != source_identity.cluster
+        print("Restore G2: actual non-root/C/none/ports/caps/tools admitted", flush=True)
+        assert set(target_tools) == set(source_tools)
+        settings = Settings(
+            _env_file=None,
+            bot_token="synthetic",
+            webhook_base_url="https://own.invalid",
+            webhook_secret="synthetic",
+            postgres_host="127.0.0.1",
+            postgres_port=source.port,
+            postgres_user=source.user,
+            postgres_password=source.password,
+            postgres_db=source.database,
+        )
+        # Actual accepted migrations in our newly created synthetic SOURCE, not
+        # a copied production dump or schema learned from arbitrary input.
+        migration_config = Config("alembic.ini")
+        migration_config.set_main_option("path_separator", "os")
+        with patch("src.config.settings.get_settings", autospec=True, return_value=settings):
+            await owned_thread(command.upgrade, migration_config, "head")
+        engine = create_async_engine(settings.postgres_dsn, pool_size=1, max_overflow=0)
+        async with engine.connect() as connection, connection.begin():
+            repo = RestoreInspectionRepository(connection, provisional)
+            await repo.configure()
+            identity = await repo.identity()
+            schema = catalog_digest((await connection.exec_driver_sql(CATALOG_QUERY)).scalar_one())
+            await repo.invariants()
+            await repo.operational_digest()
+        source_sha = (
+            await owned_thread(
+                subprocess.run,
+                ["git", "rev-parse", "HEAD"],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+        ).stdout.strip()
+        captured = SchemaReference(
+            1,
+            HEAD,
+            migration_fingerprint(),
+            schema,
+            source_sha,
+            "approved synthetic PG16.16: alembic upgrade head",
+        )
+        captured.validate()
+        print("RESTORE_SCHEMA_CAPTURE=" + canonical(captured.data()).decode(), flush=True)
+        assert identity.cluster == source_identity.cluster
+        reference = Path("src/db/repositories/restore_schema_profile.json")
+        require(reference.is_file(), "schema_reference_missing_after_real_capture")
+        expected = SchemaReference.read(json.loads(reference.read_bytes()))
+        assert expected.catalog == captured.catalog and expected.migrations == captured.migrations
+    finally:
+        if engine is not None:
+            await engine.dispose()
+        # Controller also reconciles these exact durable IDs after child failure.
+        for owner in (target, source):
+            if owner.resource is not None or isinstance(owner, SourceFixture) and owner.network:
+                owner.deadline = owner.phase_deadline = time.monotonic() + 60
+                assert await owner.cleanup()
+        print("Restore capability cleanup: confirmed", flush=True)

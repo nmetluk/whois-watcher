@@ -6,6 +6,7 @@ import json
 import os
 import selectors
 import subprocess
+import threading
 import time
 from collections.abc import Callable
 from typing import BinaryIO
@@ -31,11 +32,14 @@ class ProcessStream:
         timeout: float,
         stderr_cap: int = 65536,
         stderr_observer: Callable[[bytes], None] | None = None,
+        cancelled: threading.Event | None = None,
+        env: dict[str, str] | None = None,
     ) -> None:
         require(timeout > 0, "readback_deadline")
         self.deadline = time.monotonic() + timeout
+        self.cancelled = cancelled
         self.process = subprocess.Popen(
-            args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+            args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env
         )
         self.selector = selectors.DefaultSelector()
         require(
@@ -49,15 +53,22 @@ class ProcessStream:
         self.stderr_observer = stderr_observer
         self.output_eof = False
 
+    def _events(self):
+        while True:
+            require(self.cancelled is None or not self.cancelled.is_set(), "readback_cancelled")
+            remaining = self.deadline - time.monotonic()
+            require(remaining > 0, "readback_timeout")
+            events = self.selector.select(min(0.1, remaining) if self.cancelled else remaining)
+            if events:
+                return events
+            require(self.cancelled is not None, "readback_timeout")
+
     def read(self, size: int) -> bytes:
         require(size >= 0, "readback_unbounded_read")
         if size == 0:
             return b""
         while not self.output_eof:
-            remaining = self.deadline - time.monotonic()
-            require(remaining > 0, "readback_timeout")
-            events = self.selector.select(remaining)
-            require(bool(events), "readback_timeout")
+            events = self._events()
             result = None
             for key, _ in events:
                 pipe = key.fileobj
@@ -83,10 +94,7 @@ class ProcessStream:
     def finish(self) -> None:
         require(self.output_eof, "readback_incomplete")
         while self.selector.get_map():
-            remaining = self.deadline - time.monotonic()
-            require(remaining > 0, "readback_timeout")
-            events = self.selector.select(remaining)
-            require(bool(events), "readback_timeout")
+            events = self._events()
             for key, _ in events:
                 data = os.read(key.fd, 4096)
                 if not data:
@@ -96,8 +104,16 @@ class ProcessStream:
                     require(self.stderr_size <= self.stderr_cap, "readback_stderr_cap")
                     if self.stderr_observer is not None:
                         self.stderr_observer(data)
-        remaining = self.deadline - time.monotonic()
-        require(remaining > 0 and self.process.wait(timeout=remaining) == 0, "readback_exit")
+        while True:
+            require(self.cancelled is None or not self.cancelled.is_set(), "readback_cancelled")
+            remaining = self.deadline - time.monotonic()
+            require(remaining > 0, "readback_timeout")
+            try:
+                rc = self.process.wait(timeout=min(0.1, remaining) if self.cancelled else remaining)
+                require(rc == 0, "readback_exit")
+                break
+            except subprocess.TimeoutExpired:
+                require(self.cancelled is not None, "readback_timeout")
 
     def close(self) -> None:
         if self.process.poll() is None:
@@ -118,15 +134,35 @@ class ProcessStream:
         self.close()
 
 
-def command(args: list[str]) -> object:
-    result = subprocess.run(args, check=True, capture_output=True, timeout=30)
+def command(args: list[str], timeout: float = 30, *, env: dict[str, str] | None = None) -> object:
+    require(0 < timeout <= 30, "runtime_metadata_deadline")
+    result = subprocess.run(
+        args,
+        check=True,
+        capture_output=True,
+        timeout=timeout,
+        **({"env": env} if env is not None else {}),
+    )
     require(len(result.stdout) <= 16 * 1024**2, "runtime_metadata_cap")
     return json.loads(result.stdout, object_pairs_hook=unique)
 
 
-def engine() -> EngineObservation:
-    version = command(["docker", "version", "--format", "{{json .Server}}"])
-    info = command(
+def engine(
+    *,
+    deadline: float | None = None,
+    cancelled: threading.Event | None = None,
+    env: dict[str, str] | None = None,
+) -> EngineObservation:
+    def observe(args: list[str]) -> object:
+        require(cancelled is None or not cancelled.is_set(), "readback_cancelled")
+        # Existing callers keep30s per command; drill propagates its one parent.
+        options = {"env": env} if env is not None else {}
+        if deadline is None:
+            return command(args, **options)
+        return command(args, min(30, deadline - time.monotonic()), **options)
+
+    version = observe(["docker", "version", "--format", "{{json .Server}}"])
+    info = observe(
         [
             "docker",
             "info",
@@ -134,6 +170,11 @@ def engine() -> EngineObservation:
             '{"DriverStatus":{{json .DriverStatus}},"SecurityOptions":{{json .SecurityOptions}}}',
         ]
     )
+    return engine_metadata(version, info)
+
+
+def engine_metadata(version: object, info: object) -> EngineObservation:
+    """Same closed provenance reader for already-owned async CLI observations."""
     require(isinstance(version, dict) and isinstance(info, dict), "engine_provenance")
     status = info.get("DriverStatus")
     require(

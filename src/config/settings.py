@@ -356,6 +356,21 @@ class Settings(BaseSettings):
         ge=0,
         description="Minimum acceptable dump file size (bytes) for verify to pass.",
     )
+    restore_drill_enabled: bool = False
+    restore_drill_control_profile: Path | None = None
+    restore_drill_hour_utc: int = Field(2, ge=0, le=23)
+    restore_drill_minute_utc: int = Field(30, ge=0, le=59)
+    restore_drill_stale_after_seconds: int = Field(129600, gt=86400, le=129600)
+
+    @model_validator(mode="after")
+    def restore_profile_required(self) -> Self:
+        if self.restore_drill_enabled and (
+            self.restore_drill_control_profile is None
+            or not self.restore_drill_control_profile.is_absolute()
+        ):
+            raise ValueError("restore_drill_private_absolute_profile_required")
+        return self
+
     # Audit log retention (ADR 042, TASK-0061)
     # ------------------------------------------------------------------
     audit_retention_days: int = Field(

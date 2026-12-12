@@ -18,9 +18,13 @@ from src.services.alerts import AlertService
 @pytest.fixture
 def mock_settings() -> Settings:
     """Settings с admin_channel_id."""
-    s = MagicMock(spec=Settings)
-    s.admin_channel_id = -1001234567890
-    return s
+    return Settings(
+        _env_file=None,
+        bot_token="synthetic",
+        webhook_base_url="https://own.invalid",
+        webhook_secret="synthetic",
+        admin_channel_id=-1001234567890,
+    )
 
 
 @pytest.fixture

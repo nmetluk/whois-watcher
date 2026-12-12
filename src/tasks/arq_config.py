@@ -23,6 +23,7 @@ from typing import Any
 from arq.connections import RedisSettings
 from arq.cron import cron
 from arq.typing import WorkerSettingsBase
+from arq.worker import func
 from redis.asyncio import Redis as AsyncRedis
 
 from src.bot.app import create_bot
@@ -65,6 +66,13 @@ async def _on_startup(ctx: dict[str, Any]) -> None:
     ctx["settings"] = settings
     ctx["limits"] = limits
     ctx["sync_redis"] = sync_redis
+    if settings.restore_drill_enabled:
+        from src.db.session import _get_engine
+        from src.services.restore_dispatch import RestoreDrillService
+
+        ctx["restore_drill_service"] = RestoreDrillService(
+            settings, limits, sync_redis, _get_engine
+        )
     if settings.ww_release_manifest is not None:
         role = settings.ww_release_role
         if role not in ("worker", "scheduler"):
@@ -153,6 +161,7 @@ def _build_functions() -> list[Any]:
     from src.tasks.notify_subdomain_changes import notify_subdomain_changes
     from src.tasks.notify_wishlist import send_wishlist_available_notice
     from src.tasks.proxy_health import proxy_health_check
+    from src.tasks.restore_drill import restore_drill
     from src.tasks.rir_health import rir_health_check
     from src.tasks.scheduler import scheduler_tick
     from src.tasks.send_reminders import send_expiry_reminder
@@ -168,7 +177,8 @@ def _build_functions() -> list[Any]:
 
     return [
         webapp_health_check,
-        backup_postgres,
+        func(backup_postgres, timeout=660),
+        func(restore_drill, timeout=960, max_tries=1),
         check_domain,
         check_domain_intent,
         publish_whois_intents,
@@ -226,6 +236,7 @@ def _build_cron_jobs() -> list[Any]:
     from src.tasks.expiry_scheduler import expiry_notification_scheduler
     from src.tasks.hourly_ops_report import hourly_ops_report
     from src.tasks.proxy_health import proxy_health_check
+    from src.tasks.restore_drill import restore_drill
     from src.tasks.rir_health import rir_health_check
     from src.tasks.scheduler import scheduler_tick
     from src.tasks.ssl_reminders_scheduler import ssl_reminders_scheduler
@@ -314,6 +325,16 @@ def _build_cron_jobs() -> list[Any]:
             backup_postgres,
             name="backup_postgres",
             minute={0},
+            timeout=660,
+        ),
+        cron(
+            restore_drill,
+            name="restore_drill",
+            hour=get_settings().restore_drill_hour_utc,
+            minute=get_settings().restore_drill_minute_utc,
+            run_at_startup=False,
+            timeout=960,
+            max_tries=1,
         ),
         # ADR 042, TASK-0059: ежечасный ops-отчёт (статистика + статус бекапа).
         cron(

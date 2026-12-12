@@ -154,6 +154,7 @@ def main() -> int:
                         "tests/unit/test_restore_schema_reference.py",
                         "tests/unit/test_restore_postgres.py",
                         "tests/unit/test_restore_target_inspection.py",
+                        "tests/unit/test_restore_inspection_diagnostics.py",
                         "tests/unit/test_restore_snapshot_ownership.py",
                         "tests/unit/test_restore_readback.py",
                         "tests/unit/test_restore_state.py",

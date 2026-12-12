@@ -8,18 +8,23 @@ from __future__ import annotations
 
 HEAD = "20261211_freshness"
 SERVER_VERSION = 160016
+# Logical pg_dump/restore does not preserve holes in pg_attribute.attnum after
+# DROP COLUMN. Compare the ordinal of every visible column, retaining its exact
+# relative order; raw attnum is still used for catalog joins, never identity.
 _CATALOG_DETAIL = """
 SELECT jsonb_build_object(
  'relations',(SELECT jsonb_agg(jsonb_build_array(c.relname,c.relkind,c.relrowsecurity,
    c.relforcerowsecurity) ORDER BY c.relname)
    FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
    WHERE n.nspname='public' AND c.relkind NOT IN ('i','S','t')),
- 'columns',(SELECT jsonb_agg(jsonb_build_array(c.relname,a.attnum,a.attname,
+ 'columns',(SELECT jsonb_agg(jsonb_build_array(c.relname,a.visible_ordinal,a.attname,
    format_type(a.atttypid,a.atttypmod),a.attnotnull,a.attidentity,a.attgenerated,
    pg_get_expr(d.adbin,d.adrelid),co.collname,tn.nspname,t.typname,t.typtype)
    ORDER BY c.relname,a.attnum)
    FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-   JOIN pg_attribute a ON a.attrelid=c.oid
+   JOIN (SELECT *,row_number() OVER (PARTITION BY attrelid ORDER BY attnum)
+     AS visible_ordinal FROM pg_attribute WHERE attnum>0 AND NOT attisdropped)
+     a ON a.attrelid=c.oid
    JOIN pg_type t ON t.oid=a.atttypid JOIN pg_namespace tn ON tn.oid=t.typnamespace
    LEFT JOIN pg_attrdef d ON d.adrelid=c.oid AND d.adnum=a.attnum
    LEFT JOIN pg_collation co ON co.oid=a.attcollation

@@ -13,6 +13,7 @@ import select
 import struct
 import threading
 import time
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from unittest.mock import patch
 
@@ -35,6 +36,60 @@ from src.services.restore_oracle import OracleBudget
 from src.utils.restore_sql import SEQUENCE_TABLES
 from tests.restore.native_backup import source_tools
 from tests.restore.native_data import seed
+
+
+@contextmanager
+def inspection_diagnostics():
+    """Observe the actual repository, without extra SQL or changing failures.
+
+    Only fixed, reviewed error codes are emitted. Never print an arbitrary
+    exception, SQL, database values, stderr or a provider response.
+    """
+    from contextlib import ExitStack
+
+    from scripts.release_lib.contracts import ReleaseError
+
+    factory = drill_execution.inspection
+    codes = {
+        "source_schema_profile",
+        "independent_cluster",
+        "schema_profile",
+        "data_invariants",
+        "sequence_high_water",
+        "data_oracle_mismatch",
+        "inspection_metadata_limit",
+        "oracle_byte_limit",
+    }
+    with ExitStack() as stack:
+
+        def observed(owner, expected):
+            repo = factory(owner, expected)
+            verify = repo.verify
+
+            async def verify_observed(*args, **kwargs):
+                try:
+                    return await verify(*args, **kwargs)
+                except Exception as error:
+                    code = (
+                        error.args[0]
+                        if isinstance(error, ReleaseError)
+                        and len(error.args) == 1
+                        and isinstance(error.args[0], str)
+                        and error.args[0] in codes
+                        else "unclassified_inspection_error"
+                    )
+                    print("Restore: actual target inspection rejected: " + code, flush=True)
+                    raise
+
+            stack.enter_context(
+                patch.object(repo, "verify", autospec=True, side_effect=verify_observed)
+            )
+            return repo
+
+        stack.enter_context(
+            patch.object(drill_execution, "inspection", autospec=True, side_effect=observed)
+        )
+        yield
 
 
 async def roundtrip(root, source, engine, settings, expected, source_sha, run, *, populated=True):
@@ -201,7 +256,10 @@ async def pinned_roundtrip(root, engine, expected, fixture_id, run, pin, *, popu
             execution = drill_execution.DrillExecution(store, expected, now + 840, now + 900)
             # Only the unmerged source's external shipping authorization is
             # substituted. Actual PG, Docker, reader and repository stay real.
-            with patch.object(drill_execution, "check_source", autospec=True):
+            with (
+                patch.object(drill_execution, "check_source", autospec=True),
+                inspection_diagnostics(),
+            ):
                 value = await execution.drive(
                     value, FdReader(read_fd, transfer_deadline, cancelled)
                 )

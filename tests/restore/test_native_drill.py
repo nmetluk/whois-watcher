@@ -17,13 +17,14 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from scripts.release_lib.contracts import canonical, require
 from scripts.release_lib.drill_fixture import SourceFixture, case_job, role_run
 from scripts.release_lib.drill_image import PG_REFERENCE
-from scripts.release_lib.drill_postgres import OwnedPostgres
+from scripts.release_lib.drill_postgres import SOCKET, OwnedPostgres
 from scripts.release_lib.drill_redis_fixture import RedisFixture
 from scripts.release_lib.state import secure_dir
 from src.config.settings import Settings
 from src.db.repositories.restore_inspection import RestoreInspectionRepository
 from src.db.repositories.restore_target_inspection import TargetInspectionRepository
 from src.services.restore_io import owned_thread
+from src.services.restore_process import ChildFailedError
 from src.services.restore_schema import SchemaReference, catalog_digest, migration_fingerprint
 from src.utils.restore_sql import CATALOG_QUERY, HEAD
 from tests.integration.test_restore_arq import (
@@ -71,6 +72,29 @@ async def test_real_native_pg_capability_and_independent_schema_capture(case) ->
         source_repo = TargetInspectionRepository(source, provisional)
         source_identity = await source_repo.physical_identity()
         assert target_identity.cluster != source_identity.cluster
+        # A corrupt fixture is rejected by the actual tool in this already
+        # admitted capability cluster. No extra container/helper or SOURCE
+        # connection, no migration/repair and no expected failure as success.
+        empty_catalog = await target_repo._json(CATALOG_QUERY)
+        with pytest.raises(ChildFailedError):
+            await target.exec(
+                [
+                    "pg_restore",
+                    "--single-transaction",
+                    "--exit-on-error",
+                    "--no-owner",
+                    "--no-acl",
+                    "--host=" + SOCKET,
+                    "--username=" + target.user,
+                    "--dbname=" + target.database,
+                    "/input.dump",
+                ],
+                "corrupt_restore_control",
+                30,
+            )
+        assert await target_repo.physical_identity() == target_identity
+        assert await target_repo._json(CATALOG_QUERY) == empty_catalog
+        print("Restore G2: actual corrupt archive rejected; target schema unchanged", flush=True)
         print("Restore G2: actual non-root/C/none/ports/caps/tools admitted", flush=True)
         assert set(target_tools) == set(source_tools)
         settings = Settings(

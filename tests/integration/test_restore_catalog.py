@@ -10,6 +10,57 @@ from src.db.repositories.restore_inspection_sql import CATALOG_QUERY
 from src.services.restore_schema import catalog_digest
 
 
+async def test_logical_catalog_preserves_visible_order_without_dropped_attribute_holes(
+    real_db_session,
+):
+    # A query-only mutant isolates the old physical-ordinal identity. It must
+    # observe the mismatch that the logical identity deliberately removes.
+    physical_query = CATALOG_QUERY.replace("a.visible_ordinal,a.attname", "a.attnum,a.attname")
+    async with real_db_session.begin(), real_db_session.begin_nested() as savepoint:
+        # A logical dump recreates visible columns; physical attnum holes from
+        # historical DROP COLUMN are not portable logical schema identity.
+        await real_db_session.execute(
+            text(
+                "CREATE TABLE public.restore_column_hole (id integer PRIMARY KEY, discarded text, value text)"
+            )
+        )
+        await real_db_session.execute(
+            text("ALTER TABLE public.restore_column_hole DROP COLUMN discarded")
+        )
+        with_hole = catalog_digest(
+            (await real_db_session.execute(text(CATALOG_QUERY))).scalar_one()
+        )
+        physical_hole = catalog_digest(
+            (await real_db_session.execute(text(physical_query))).scalar_one()
+        )
+        await real_db_session.execute(text("DROP TABLE public.restore_column_hole"))
+        await real_db_session.execute(
+            text("CREATE TABLE public.restore_column_hole (id integer PRIMARY KEY, value text)")
+        )
+        compact = catalog_digest((await real_db_session.execute(text(CATALOG_QUERY))).scalar_one())
+        assert compact == with_hole
+        physical_compact = catalog_digest(
+            (await real_db_session.execute(text(physical_query))).scalar_one()
+        )
+        assert physical_compact != physical_hole
+        await real_db_session.execute(
+            text("ALTER TABLE public.restore_column_hole ALTER COLUMN value TYPE varchar(10)")
+        )
+        changed_type = catalog_digest(
+            (await real_db_session.execute(text(CATALOG_QUERY))).scalar_one()
+        )
+        assert changed_type != compact
+        await real_db_session.execute(text("DROP TABLE public.restore_column_hole"))
+        await real_db_session.execute(
+            text("CREATE TABLE public.restore_column_hole (value text, id integer PRIMARY KEY)")
+        )
+        reordered = catalog_digest(
+            (await real_db_session.execute(text(CATALOG_QUERY))).scalar_one()
+        )
+        assert reordered != compact  # Column order remains an enforced invariant.
+        await savepoint.rollback()
+
+
 async def test_native_synthetic_corpus_is_legal_orm_state_in_every_relation(real_db_session):
     from sqlalchemy import func, select
 
@@ -51,7 +102,11 @@ async def test_real_copy_oracle_and_scoped_ownership_are_sensitive_with_legal_co
     )
     async with real_db_session.begin():
         await seed(real_db_session)
-        repo = RestoreInspectionRepository(await real_db_session.connection(), expected)
+        # configure() deliberately narrows search_path to pg_catalog. Keep the
+        # subsequent ORM fault injections explicitly scoped to public as well.
+        connection = await real_db_session.connection()
+        await connection.execution_options(schema_translate_map={None: "public"})
+        repo = RestoreInspectionRepository(connection, expected)
         await repo.configure()
         await repo.invariants()
         baseline = await repo.oracle(b"k" * 32, OracleBudget())

@@ -284,3 +284,102 @@ source-boundary/guardian7passed and cleanup/hash/oracle/status44passed. These
 overlap and are NOT summed as unique coverage. All-files hooks, Ruff and strict
 mypy217 passed on staged A. Native revised harness, real Linux new exit controls,
 compiled schema reference and actual dependency matrix remain pending.
+
+### Actual66b reference capture and next local changes
+
+[Restore150643014709](https://github.com/nmetluk/whois-watcher/actions/runs/48977739096/job/150643014709)
+on exact66b06f0cba6bb136ca8089e1b163765153abd01f:158passed122.38s, then the intended
+`schema_reference_missing_after_real_capture`. Actual fresh pinned PG16.16/C
+migrations produced at13:08:07.095UTC:
+
+- catalog `sha256:40338ba68f79e420939251b0a6307c8d6cd602544ee17b955f1237e593fb4ea3`;
+- migrations `sha256:b3b73b373076a3186a1f65e131376407e8920b15798f6e7e06ee852411175a8b`;
+- capture command `approved synthetic PG16.16: alembic upgrade head`;
+- source66b06f0, single head20261211_freshness.
+
+Both duplicate stdout/captured-log records agree. Parsed with strict
+SchemaReference and compared to the local unchanged migration fingerprint before
+writing the compiled JSON. No invented/arbitrary SOURCE hash. The JSON is now
+included in agent_hash; actual file tamper changes that identity and migration
+drift independently rejects. Image/runtime/metadata gates remain mandatory.
+Actual owned Redis7/no-persistence/caps/bridge/loopback/970s marker+normal finish
+and old049 operational signature under restored deparser context passed. Fixture
+and parent cleanup CONFIRMED13:08:45.984896UTC. No actual dump/restore in this head:
+reference admission blocked it before that stage, as intended.
+
+[Backend150643014430](https://github.com/nmetluk/whois-watcher/actions/runs/48977739096/job/150643014430)
+completed2failed/2843passed/26dedicated-native skips613.97s. Both new corpus tests
+failed on the same INSERT fixture: ORM None omitted the server-defaulted
+next_attempt_at, contradicting the terminal retained batch CHECK. Fixed fixture
+to explicit SQL NULL; no model/default/CHECK change. Real DB tests exposed this
+instead of weakening them. All new actual Linux pidfd controls passed, as did
+the real operational-context regression. Frontend417passed. Release remains in
+progress at this checkpoint, so no additional push/cancel is performed.
+
+Closed completed-archive validation now also requires the unchanged047/048
+operational signature, rather than accepting any SHA-shaped value. Independent
+malformed-signature regression was red before that guard and green after it;
+common positive unit fixture now uses the real fixed signature. No wire field,
+schema or migration added. Local current frozen3.11.15 full unit2615passed/
+31platform skips139.81s; current3.12 reference/portable/control60passed2.13s after
+permitted localhost retry (initial sandbox bind denial is not a code result).
+Still no full new restore/installed G1/final CI acceptance or submit.
+
+Next native matrix explicitly has two SERIAL closed cases: empty application
+tables (alembic row retained) and populated/concurrent snapshot. Each allocates
+fresh independent SOURCE/TARGET/Redis under case-separated controller UUIDs;
+all cleanup finishes before the next case, unchanged peak configured1.10CPU/
+1600MiB and all per-container/operation/25min work bounds. Guardian knows only
+these exact paths/IDs, rejects cross-case records/symlinks, no recursive
+discovery/adoption. These cases are prepared, not yet passed native proof.
+
+A bounded70KiB synthetic JSON row exposed a target stream bug in a boundary
+regression: COPY was accidentally given the metadata64KiB transport cap. Red
+`test_stream_hit_metadata_cap`, then green using ONLY the remaining shared data
+budget already approved128MiB (SOURCE portion still deducted). Metadata64KiB,
+row1MiB and diagnostics256KiB unchanged. The actual populated ORM corpus now
+contains that row, so native Source→dump→Target must prove it, not just a double.
+No source/target data is logged. Local oracle/execution12passed and focused
+reference/guardian/store/stream26passed; overlap is not summed. Fresh separate
+first-signed strict-warnings gates:3.11 2passed1.36s,3.12 2passed1.53s.
+
+### Completed66b full Release/G1 evidence
+
+[Release150643014731](https://github.com/nmetluk/whois-watcher/actions/runs/48977739096/job/150643014731)
+SUCCESS:25native passed2938.60s, complete unchanged two-loss/recovery/rollback/
+continuity/047/048/roles/strict smoke/OCI/readback/Compose/Nginx matrix.4pidfd exits
+13:57:00.026UTC, normal controller exit13:57:00.660632UTC before hard cutoff.
+No cancellation or changed resource/deadline. Overall workflow still FAILURE
+because backend corpus fixture and missing-reference Restore gates above failed.
+This successful Release does not certify the still-unexecuted new restore core.
+
+Actual genuine A172d4a4→B66b06f0 package inventory139→144 nodes; no changed or
+removed package. Added amd64 nodes:
+
+| Package | Actual installed version |
+| --- | --- |
+| openssh-client | 1:9.2p1-2+deb12u10 |
+| libedit2:amd64 | 3.1-20221030-2 |
+| libfido2-1:amd64 | 1.12.0-2+b1 |
+| libbsd0:amd64 | 0.11.7-2 |
+| libcbor0.8:amd64 | 0.8.0-2+b1 |
+
+Actual `ssh -V`: `OpenSSH_9.2p1 Debian-2+deb12u10, OpenSSL 3.0.22 25 Aug 2026`.
+Actual fixed offline `-G` policy passed with output identity
+`sha256:ec978749cc51712b40d3053f829d539dfaf2ffb1482d4e5266ccfcf795f91ff9`.
+No SSH connection/key/server probe. Bookworm/amd64 matched, before client absent.
+Before runtime manifest6747cce8538f193bda13b96e6765ac195c69c5ca7b6bcf76469503c0c998b169,
+config625230e08c84dd9ad18fe808193d97720f5c1a358562c8591457236f9f36f614;
+after manifest1fc9a619d230943786a611123169b79bdd2768367a838cf0539c5d42ba0dc5f5,
+config3d99931928c6ecb2930148e669102222a36381a5df6d8bb3e6143ef9df9d7c77.
+Both use accepted docker-containerd-platform-manifest-v1; config digest is
+distinct. Raw bounded package records are in exact job stdout. G1-R01(60002)/
+R02(negotiation) remain accepted, unresolved residuals for independent0129;
+not security-clean, endpoint/server/key/policy admission still separately needed.
+
+Next code C09f556d commits the actual captured reference/agent identity binding,
+explicit SQL NULL corpus fix, fixed operational signature validation and existing
+data-budget stream correction, with serial empty/populated small native cases.
+Following docs D changes no runtime/package/workflow code; later package delta
+may be empty honestly. Fresh full code/native checks still required before
+ready/submit. Task remains CLAIMED/PR DRAFT, production untouched.

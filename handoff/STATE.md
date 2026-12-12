@@ -28,6 +28,14 @@ rehearsal, exact Redis fixture, role-proof-bound metadata and strict unknown-
 exit guards. Compiled actual catalog and fresh complete CI still pending;
 CLAIMED/DRAFT maintained. Details and honest local/Linux limits in session.
 
+Completed66b exact CI: full old Release25native SUCCESS2938.60s plus actual G1
+139→144 package nodes (u10+4dependencies, no changed/removed), offline-V/-G and
+4pidfd exits. New Restore captured real40338ba6… catalog and Redis970 capability,
+then correctly blocked missing reference; backend2fixture failures/2843passed,
+frontend417passed. Code C09f556d binds captured JSON and fixes explicit SQL NULL/
+data-stream cap, adds serial empty/populated restore cases. Full new restore/
+current+final CI still pending; no ready/submit/validated SHA or acceptance.
+
 ## TASK-0127 — accepted-design D1–D6/G1–G3 (2026-12-12)
 
 - [Gate6311607906](https://github.com/nmetluk/whois-watcher/pull/116#pullrequestreview-6311607906),

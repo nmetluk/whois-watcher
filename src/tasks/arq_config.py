@@ -28,6 +28,7 @@ from redis.asyncio import Redis as AsyncRedis
 from src.bot.app import create_bot
 from src.config.limits import Limits, get_limits
 from src.config.settings import Settings, get_settings
+from src.services import release_diagnostics
 from src.services.audit import audit
 
 logger = logging.getLogger(__name__)
@@ -46,6 +47,14 @@ def get_redis_settings() -> RedisSettings:
 async def _on_startup(ctx: dict[str, Any]) -> None:
     """Готовит ``ctx`` для всех задач: Bot, Limits, Settings, sync-Redis."""
     settings = get_settings()
+    managed = None
+    if settings.ww_release_manifest is not None:
+        role = settings.ww_release_role
+        if role not in ("worker", "scheduler"):
+            raise ValueError("managed_role")
+        managed = release_diagnostics.create(settings, role)
+        ctx["release_diagnostics"] = managed  # Typed object captured before its first await.
+        await release_diagnostics.validate(settings, role)
     limits = get_limits()
     bot = create_bot(settings.bot_token.get_secret_value())
     # Отдельный «обычный» Redis-клиент для check_in_progress / pending_add
@@ -56,6 +65,12 @@ async def _on_startup(ctx: dict[str, Any]) -> None:
     ctx["settings"] = settings
     ctx["limits"] = limits
     ctx["sync_redis"] = sync_redis
+    if settings.ww_release_manifest is not None:
+        role = settings.ww_release_role
+        if role not in ("worker", "scheduler"):
+            raise ValueError("managed_role")
+        assert managed is not None
+        await managed.start()
     logger.info("ARQ worker started")
 
     # Info-алерт в админ-канал — даёт сигнал, что воркер реально стартовал.
@@ -78,6 +93,11 @@ async def _on_startup(ctx: dict[str, Any]) -> None:
 
 async def _on_shutdown(ctx: dict[str, Any]) -> None:
     """Закрывает то, что открыли в startup."""
+    managed = ctx.get("release_diagnostics")
+    if managed is not None and not isinstance(managed, release_diagnostics.ManagedDiagnostics):
+        raise TypeError("managed_diagnostics_owner")
+    await release_diagnostics.stop(managed)
+    ctx.pop("release_diagnostics", None)  # Only after confirmed actual join.
     bot = ctx.get("bot")
     sync_redis = ctx.get("sync_redis")
     settings = ctx.get("settings")
@@ -358,6 +378,8 @@ class WorkerSettings(WorkerSettingsBase):
     max_jobs: int = _limits_snapshot.max_concurrent_whois
     job_timeout: int = 60
     keep_result: int = 0
+    health_check_key = release_diagnostics.worker_health_key(get_settings())
+    health_check_interval: int = 5 if get_settings().ww_release_manifest is not None else 3600
 
 
 def _build_settings_for_test() -> Settings:

@@ -1,0 +1,13 @@
+.git
+.env
+.env.*
+!.env.example
+.venv
+**/__pycache__
+**/*.pyc
+.mypy_cache
+.pytest_cache
+.ruff_cache
+webapp/node_modules
+webapp/dist
+release-artifacts

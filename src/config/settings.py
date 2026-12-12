@@ -17,13 +17,15 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Annotated, Literal
+from pathlib import Path
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     Field,
     SecretStr,
     computed_field,
     field_validator,
+    model_validator,
 )
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
@@ -41,6 +43,33 @@ class Settings(BaseSettings):
         case_sensitive=False,
         extra="ignore",
     )
+
+    # Managed release diagnostics are completely inactive in ordinary dev/test.
+    ww_release_manifest: Path | None = None
+    ww_release_dir: Path | None = None
+    ww_release_role: Literal["bot", "worker", "scheduler"] | None = None
+    ww_release_id: str | None = Field(default=None, pattern=r"^sha256:[0-9a-f]{64}$")
+
+    @field_validator(
+        "ww_release_manifest", "ww_release_dir", "ww_release_role", "ww_release_id", mode="before"
+    )
+    @classmethod
+    def diagnostic_unset(cls, value: object) -> object:
+        return None if value == "" else value
+
+    @model_validator(mode="after")
+    def managed_release_complete(self) -> Self:
+        fields = (
+            self.ww_release_manifest,
+            self.ww_release_dir,
+            self.ww_release_role,
+            self.ww_release_id,
+        )
+        if any(value is not None for value in fields) and not all(
+            value is not None for value in fields
+        ):
+            raise ValueError("managed_release_incomplete")
+        return self
 
     # ------------------------------------------------------------------
     # Telegram

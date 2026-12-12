@@ -9,6 +9,64 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
+## Executor R114 fixes submitted — final status CI pending (2026-12-12)
+
+Ready PR114/in_review; CLIvalidated42a55c691287e792a24154f4675943e6ff977364,
+validated_head_sha stays code head. Full CI48927256160 all7checksSUCCESS:
+2647backend/25dedicated-native skips,417frontend,25native2798.10s incl2new real
+Linux process pre-app controls/full BOTH-loss/recovery/rollback/047receipt/048/
+OCI/roles/Nginx/coldchart28795ms under unchanged caps. Source/component preliminary
+review6310417726 no new comments; final independent acceptance pending.
+[Session](../docs/sessions/2026-12-12_task-0114-review-fixes.md),
+[canonical final status CI/evidence](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7643786839).
+Separate status/session head requires full checks; no repeated submit for status
+SHA/no merge/done/deploy/production/next task. Old UNKNOWNs remain separate.
+
+## Prior publication checkpoint (history)
+
+## Executor R114 revised pair publication checkpoint (2026-12-12)
+
+Genuine A e8aed5efd8e4428bb3d223cf4e50920b0c9344ff → B docs prepared locally,
+both pushed together after119703d CI48922856947 completedSUCCESS(2632/417/23native).
+Old green baseline does not close review R114-01/02. Same claimed/draft PR114,
+[review-fix session](../docs/sessions/2026-12-12_task-0114-review-fixes.md).
+Both revised snapshots include atomic fd exclusion/fresh journal/current/children
+checks and local bounded live-index recovery. Six sensitive mutants restored;
+365release units green on each3.11/12; same process controls in Linux pre-app group.
+New full code/native/final CI pending, no submit before green/no done/merge/deploy/
+production/next task. Prior validated5efaa31 and all UNKNOWNs remain historical.
+
+## Executor TASK-0114 — R114-01/02 review fixes (2026-12-12)
+
+[Review6310138129](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6310138129)
+returned119703d for concurrent takeover and stale live-index acceptance. Existing
+CI48922856947 not cancelled; no new push until its completion. Local CLIclaimed/
+samePRdraft/new [session](../docs/sessions/2026-12-12_task-0114-review-fixes.md).
+Real Store/process controls red DOUBLE_DISPATCH; real Native/valid receipts/
+changed live bytes red in4recovery states. Narrow persistent fd exclusion plus
+fresh run/current/child checks and bounded live-index observation added. No new
+protocol/resource/operation/probe budget. Six mutations sensitive/restored;
+365release unit tests pass on3.11/3.12 (22Linux-only skips), Linux pre-app process
+controls/full revised native/code/final CI still mandatory. Old validated5efaa31
+is historical, not validation of fixes. Old UNKNOWNs retained separately; no
+merge/done/deploy/production/next task.
+
+## Prior submitted checkpoint (history, returned by review)
+
+## Executor TASK-0114 — submitted code, final status CI pending (2026-12-12)
+
+PR114 ready, CLI submit validated5efaa31df923760e940b7cca79520a1b08ced6d1;
+in_review, validated_head_sha stays code head. CI48916036943 full SUCCESS:
+2632backend/23dedicated-native skips,417frontend,23native including actual BOTH
+loss/recovery/rollback/047receipt/048/full OCI/roles/Nginx matrix. First native
+chart helper outer120s unknown, unchanged fresh retry success; not sole-cause fix.
+Cold actual chart31302ms/60s/.25CPU/384MiB/Pids128/normalPNG+expected send;
+normal cleanup4pidfd exits, not closure of historical cancellation UNKNOWNs.
+[Session](../docs/sessions/2026-12-12_task-0114-consumer-signals.md),
+[canonical evidence/final status CI](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7641799307).
+Status/session commit requires full exact-head CI before final review handoff;
+no repeated submit for status SHA/no merge/done/production/deploy/next task.
+
 ## Q114-12 — CI60/work55 + live Python capture approved (2026-12-12)
 
 - [Proposal/evidence/prototype](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7641568747),
@@ -27,6 +85,31 @@
   tested/accepted. Source/components/live-stage-before-completion/expected failure/
   Linux controls then genuine pair/full unchanged native/current finalCI/review
   required. Same claim/draft PR114, no submit before full codeCI/merge/deploy/next.
+
+## Executor Q114-12 — dated pre-approval question history
+
+[Prepared question](../docs/sessions/2026-12-12_task-0114-ci-window-q12.md).
+Exacte01c79b/native150415357499 reached actual2700s work timer;19pre-build
+controls passed, unfinished profile progress lost with fd capture, no final
+receipt/matrix proof. Normal cleanup4pidfd exits/controllerexit01:29:24/job
+complete01:29:29UTC beforehard50. Both historicalUNKNOWNs remain separate.
+One proposal ONLYhard60/work55 plus same-pytest live/unbuffered capture; at that checkpoint
+50/45 NOTchanged. Visibility-only local prototype tested, not published/accepted.
+Superseded by canonical Q114-12 approval above; original pending checkpoint: no newheavy retry only
+to repeat knowncutoff, no separate docs cancel loop or transport/policy expansion.
+Sameclaimed/draftPR114, no submit/validatedhead/ready/done/merge/deploy/nexttask.
+
+## Executor Q114-11 source checkpoint (2026-12-12)
+
+[Current implementation/session](../docs/sessions/2026-12-12_task-0114-consumer-signals.md).
+Approved consumer import + CI entry INT/TERM/restore/repeated-cleanup fix prepared.
+Fresh actual entry/real tiny child/deadline/shell→uv chain controls green on3.11/12;
+5targeted mutants fail and are restored. Full3.12 unit2409/22Linux skips; extra
+normal-cleanup guard targeted green, mypy201/hooks/style green. Actual Linux
+pidfd full-entry controls mandatory before OCI/app stage; Mac not kernel proof.
+Both db6a and253d75f cancellation UNKNOWNs unchanged. No new active-heavy cancel
+experiment/docs-only cancel loop. Same claimed/draft PR114; new genuine pair/
+full normal code/native/final CI/review pending, not submit/validated SHA/done.
 
 ## Cancellation addendum253d75f — отдельный UNKNOWN (2026-12-12)
 
@@ -65,6 +148,20 @@
   Source/components/genuine pair/full native/code/final CI/review pending, not
   accepted implementation/submit/done/merge/deploy/next task. db6a UNKNOWN separate.
 
+### Executor Q114-11 question — history, superseded by approval above
+
+[Source/evidence/proposal](../docs/sessions/2026-12-12_task-0114-continuity-import-question.md).
+Native150329132131 at9bc9ca2:1failed/4passed2554.97s; existing30s continuity
+consume exec expires before consume_ready. First lost-static ack rollback/strict
+no-store smoke and second lost-schema ack recovery/resume ACTIVE/roles/continuity
+snapshot reached; receipt/actual stale consumer still unverified. NOT45min work
+timeout. Backend2594/7 and frontend417 green; no full native acceptance.
+Requested product touch outside Q9 exact list: move SAME check_domain import
+inside check_domain_intent AFTER successful SQL Receipt claim, preserving all
+protocol/policy/limits. At original checkpoint NOT implemented; explicit approval above now governs.
+Same claimed/draft PR114, no submit/validated SHA/merge/done/deploy/next task.
+Historical db6a UNKNOWN unchanged. Q10 approved50/45 and other guards retained.
+
 ## Q114-10 — CI-only window hard50/work45 approved (2026-12-12)
 
 - [Question](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7635366693),
@@ -84,6 +181,24 @@
   Source/components/genuine pair/BOTH loss/recovery/rollback/047/048/full native/
   code/final CI/review ещё нужны. Same claim/draft PR114, no submit до full codeCI,
   no accepted implementation/done/merge/deploy/next task.
+
+### Executor Q114-10 question checkpoint — superseded by approval above
+
+[Concrete evidence/proposal](../docs/sessions/2026-12-12_task-0114-native-window-question.md):
+native150284344892 at277806e failed public_auth/rollback_failed after actual401
+JSON without no-store; accepted design/deployment map requires Nginx no-store.
+Ordinary OWNED fixture projection corrected, auth and smoke guard unchanged.
+Backend2593/frontend417/Handoff/VDS green; native1failed/4passed2021.98s, no full
+release proof. All3 bootstrap readiness returned; seed/backup/schema/reset/static
+ack recovery reached, second schema-ack/047-consume scenario not reached.
+
+Separate requested decision: Release contract ONLY hard50/work45 instead of40/35.
+First rollback smoke took33m57.86s of work, leaving62.14s for the still-required
+second scenario. This is observed planning evidence, NOT an actual35min timeout
+or proven future lower bound. At this original question checkpoint50/45 was
+NOT approved/applied; explicit approval above now governs total CI window only. Same claimed/draft PR114, no submit/validated SHA/done/deploy/next task.
+Q9 approval below still governs; ordinary source/components continue, full native
+window decision goes to architect in Issue113. Historical db6a UNKNOWN retained.
 
 ## Q114-09 — managed resident inspection approved (2026-12-11)
 
@@ -107,6 +222,21 @@
   final CI/review pending. Source not implemented/accepted. Same claimed/draft
   PR114, not submit/done/merge/deploy/next task. db6a UNKNOWN preserved separately.
 
+### Executor Q114-09 question checkpoint — superseded by approval above
+
+Current c169f15/native150160878581: actual Q8 worker/scheduler0.40 and separate
+baseline/chart helpers0.25 confirmed. Cold actual ARQ chart29.503s/60s/one normal
+PNG+send again passed. Full native1failed/4passed1354.78s: same bootstrap120s,
+each11starting/4busy/3charged timeout/0positive, no renewal. ARQ/markers present
+but not readiness. No further CPU/timeout expansion or unchanged heavy retry.
+[Concrete proposal/evidence](../docs/sessions/2026-12-11_task-0114-resident-inspector-question.md):
+same fresh repository/SQL/Redis/identity predicates in existing role via bounded
+private Unix IPC; stdlib client/same external CLI wire, authoritative server-owned
+same fd-lock and typed managed lifecycle. This is a new protocol/lifecycle question,
+not implemented at this question checkpoint; explicit Q9 approval above now governs. Current2517backend/417frontend plus
+Handoff/3VDS green; native not green. Sameclaimed/draft PR114, no submit/validated
+SHA/done/merge/deploy/production/next task. Historical db6a UNKNOWN retained.
+
 ## Q114-08 — fresh-owned runtime CPU allocation approved (2026-12-11)
 
 - [Question](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7627650601),
@@ -127,6 +257,22 @@
   review ещё нужны. Same claim/draft PR114, no submit/done/merge/deploy/next task.
   db6a historical UNKNOWN complete cleanup не подменять другим successful run.
 
+### Executor Q114-08 question checkpoint — superseded by approval above
+
+Current cf23709/native150114512474: Q7 actual cold ARQ job PASSED29590ms/60s,
+normalPNG1428x918/1expected send at unchanged0.25CPU/384MiB. Next boundary:
+bootstrap worker/scheduler readiness120s,13certified starting+1charged timeout
+each,0positive/no renewal. Captured markers/ARQ startup later exist; throttling
+observed/OOM0, sole cause not established. Full native1failed/4passed1433.38s;
+ordinary2489backend/417frontend/Handoff/3VDS smokes green, not full code CI green.
+[Concrete question/evidence](../docs/sessions/2026-12-11_task-0114-runtime-probe-cpu-question.md):
+recommend owned long-lived bot/worker/scheduler0.40CPU only, helpers stay0.25,
+runner-unit limits and all deadlines/health predicates unchanged; original
+aggregate claim corrected by canonical approval above. No resource/source
+change at the question checkpoint; explicit approval above now governs. Sameclaimed/draft PR114;
+no submit/validated SHA/done/production/next task. Q7 approval below is retained;
+Q8 is a new bounded-resource question, not reopening the approved lazy-chart touch.
+
 ## Q114-07 — localized lazy chart import approved (2026-12-11)
 
 - [Question](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7624104642),
@@ -145,6 +291,20 @@
   Scope approval, не implementation/native acceptance. Same claimed/draft PR114;
   source/components/genuine revised pair/full native/code/final CI/review ещё
   нужны. No production/next task; Q1–Q6 и остальные protected guards сохраняются.
+
+### Executor question checkpoint — superseded by approval above
+
+Actual d362f3e/native150035762607:1failed/4passed1186.55s, original120s
+readiness_timeout. Q6 certified starting14per role now works, no positive marker.
+Observed own roles at0.25CPU with throttling, no OOM counters; logs show Matplotlib
+cache permission fallback. Actual source registration imports charts/Matplotlib
+before admin-channel guards; isolated import sentinel confirms this linkage.
+No sole native root cause claimed. [Concrete question/proposal](../docs/sessions/2026-12-11_task-0114-cold-chart-import-question.md)
+requests narrow lazy Matplotlib imports inside existing to_thread render/fallback,
+with unchanged API/cron/60s job/resources and first-use PNG compatibility gate.
+Charts product code was unchanged at this question checkpoint; approval above now governs. Same claimed/
+draft PR114,2468backend/417frontend ordinary green, no submit/acceptance/done/
+production. Q1–Q6 approved guards remain; previous sections are preserved history.
 
 ## Q114-06 — private probe IPC/budget semantics approved (2026-12-11)
 
@@ -194,6 +354,20 @@
   dae63d7 — история вопроса; ordinary merge без rewind состояния/force push.
 
 ## Q114-04 — bounded CI window approved, C1 cleanup finding (2026-12-11)
+
+Executor Q114-06: actual79f native149949591950 reaches scheduler ARQ/marker but
+both direct probe children timeout10s; worker still lacks marker. No measured
+CPU/OOM cause or readiness success. Proposed D5 light negative/single-probe entry
+and exact starting/busy vs3full-check/20s-renewal accounting need decision:
+[proposal/evidence](../docs/sessions/2026-12-11_task-0114-private-probe-refinement.md).
+Source prototype is local/unpushed; no proposed variant native run. Sameclaimed/
+draft PR114,2417backend/417frontend green; fullnative still failed.
+
+Executor question [Q114-05](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7616561883):
+actuale48d91d/native149880931641 proves own NginxRunning=true with null host bindings
+on internal-only network, before migration/readiness. Proposed CI-only Nginx ingress
+bridge/exact persisted own network identity requires architect decision; not implemented.
+Taskclaimed/PR114draft; ordinary2391backend/417frontend green, fullnative not passed.
 
 - [Request](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7614753411)
   и [report](../docs/sessions/2026-12-11_architect-q114-04-ci-window.md).

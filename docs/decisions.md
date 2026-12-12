@@ -2201,3 +2201,170 @@ adapters, typed scoped DTO/pending/bounded reads, read-only RUEN/TZ UX and bot
 action boundary, and rollout/rollback/test matrix. Until written approval:
 TASK-0113 claimed, PR draft, ADR proposed; no product/schema/tests changes,
 submit/in_review/done/validated_head_sha or next task. Phase2 stays in same PR.
+
+
+## 049. Immutable paired release and journaled maintenance cutover (TASK-0114)
+
+**Status: accepted-design,2026-12-11.** [Gate review](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6292222115)
+approves phase2 with binding refinements in the design/task. Implementation is
+not accepted; no production deployment/migration permission. Inspected main
+`eb79f07758fae4ad71516455e3d78a1fa51a80a7`;048 is the latest prior ADR.
+[Task](../handoff/tasks/TASK-0114-unified-release.md),
+[Issue113](https://github.com/nmetluk/whois-watcher/issues/113),
+[concrete contract](release-design.md).
+
+### Problem and recommendation
+
+Backend deploy currently pulls main/builds latest/migrates/recreates without a
+machine backup gate. Static deploy separately checks a fresh dump and retains
+assets/atomically replaces index; neither flow proves a backend/schema/frontend
+pair. Build info may be unknown, `/health` is liveness-only, worker health is
+Python exit0, and both worker/scheduler actually run the same cron/consumer
+settings. Tracked source is not evidence of live production identity.
+
+Recommend one build-once platform-specific sealed OCI+frontend bundle with full
+source SHA/frozen-lock/tool/base/migration/static hashes, two-level payload/final
+manifest identity (no circular digest embedding), then a maintenance cutover via
+stdlib cross-platform Python control and a private Linux agent. Readonly plan/
+preflight/recover are separate from mutating apply/resume/rollback. Fresh manual
+custom dump/source identity/hash/nonempty/list verification precedes target
+mutation; no automatic backup substitution or list-as-restore claim.
+
+Persistent local lock/journal records intent and observed evidence around every
+step. Stop bot and BOTH actual old writer/cron processes, preserve047 SQL/Redis
+intent/receipt/lease/download behavior, migrate once in an identified runner,
+start coordinated new writers/readers, publish retained static and verify the
+paired release before opening ingress. Minimal private process/build/schema
+attestations and distinct native ARQ health keys are accepted-design for readiness,
+not new external check jobs or public authentication surfaces.
+
+### Failure and approval boundary
+
+Interrupted/unknown actions are inspected before explicit resume, never blindly
+replayed. Application/static rollback requires an explicitly compatible sealed
+pair and retains expanded schema.048 metadata must be invalidated before
+re-enable after old writers; no scheduler/observation timestamp invention. No
+automatic DB downgrade/restore, exactly-once/zero downtime/lossless Telegram or
+byte-reproducible-build promise. Unknown initial target needs reviewed adoption,
+not a guessed production SHA.0127 restore,0128 e2e and independent0129 stay separate.
+
+Six concrete decisions, exact future interfaces/states/failure table/touch list
+and meaningful future tests are in the design. Phase1 gate approved phase2 in the same claimed task/draft PR. Implementation
+requires full green code CI before submit and separate architectural acceptance. Production still requires a
+new owner instruction and fresh verified manual pg_dump.
+
+
+**Q114-03 binding addendum (accepted-design, implementation pending review).**
+[Decision/evidence](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7609941396)
+selects only docker-containerd-platform-manifest-v1. Final manifest/plan/receipts
+bind runtimeIdentity {adapter,id}, id=direct sealed platform-manifest digest;
+config digest remains independently required. Original OCI archive is loaded,
+then a bounded complete daemon readback verifies raw manifest/config/all layers.
+Descriptor/runtime identity, actual container.Image, platform/source/payload,
+actual engine/API/build/store and EOF/exit/deadline/cancellation are verified.
+Payload/build-info/OCI labels/front may embed adapter NAME, never the ID that
+depends on their own bytes. No OR/config/tag/archive/engine fallback, no production
+authorization and no claim that tiny create proves running role readiness.
+
+
+ADR049 implementation clarification (unreleased format1; acceptance pending):
+final verification carries required typed observed role/container/runtime/PID/
+nonce/native-heartbeat and DB/profile proofs, not only named results. Source CI
+and fresh-target artifact rehearsal remain independent; no shipping test/skip
+flag, automatic install or production alias is introduced. See the role/schema
+receipt section of [release design](release-design.md#q114-03-runtime-proof).
+
+Q114-05 accepted-design adds only the fresh synthetic Nginx dual-network
+topology/early capability stage and exact persisted network-ID cleanup described
+in [release design](release-design.md). No shipping topology or daemon policy
+change; lost/foreign/unknown evidence is retained, no heuristic repair. Native
+implementation and the complete TASK-0114 remain pending architectural acceptance.
+
+
+**Q114-06 binding addendum (accepted-design, implementation pending review).**
+[Decision](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7621304313)
+refines D5 with closed starting/busy/managed_probe IPC, known-transient exit1 vs
+fatal exit2, owned noninheritable fd singleflight before heavy imports, stable
+parent/entry inode checks through output and cancellation cleanup. Maximum3 FULL
+controller executions per role TOTAL across both frames, shared original deadline
+and ONE renewal20s including TTL wait; no cache, fourth cheap attempt or direct
+heavy diagnostic bypass. Full predicates/Settings/helper semantics remain.
+See design refinement and implementation session for controls/limitations; native
+paired verification and architectural code acceptance are still required.
+
+
+**Q114-07 binding addendum (accepted-design, implementation pending review).**
+[Decision](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7624263653)
+allows only localized lazy chart imports/backend selection inside existing render
+to_thread, normal/fallback there with own-figure cleanup. API/data/PNG/fonts/cron/
+60s/caps/cache policy unchanged. Mandatory cold first existing ARQ report under
+actual0.25CPU/384MiB must collect/import/render/controlled send a decoded ordinary
+PNG, not return None/placeholder. No cache/warmup/resource workaround; first-use
+failure requires evidence/decision before expansion. Full native/paired/047/048/
+recovery/rollback/code/final CI/review remains; no implementation acceptance.
+
+**Q114-08 binding addendum (accepted-design, implementation pending review).**
+[Decision](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7627849802)
+allows freshly allocated owned long-lived runtime0.40CPU each; all separately
+created helpers retain explicit0.25, including inherited compose-run paths.
+Closed allocation-bound helper selection changes no shipping Target validation/
+output or public protocol. Exec children share existing container quotas. All
+memory/Pids/deadlines/health/probe predicates and first cold chart0.25/60s remain.
+Steady1.90 is not peak: existing single-backup overlap is configured2.15CPU;
+runner-unit2CPU does not prove daemon/container cgroup coverage. No new concurrency,
+global resource/runner/daemon policy or host CPU SLA. Actual caps/phase/overlap and
+full genuine paired native/code/final CI still gate; no implementation acceptance.
+
+**Q114-09 binding addendum (accepted-design, implementation pending review).**
+[Decision](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7630239268)
+permits private resident FULL in the existing managed role, not a healthy cache.
+Same CLI/stdout/status/predicates/Settings/SQL, new session on borrowed engine,
+never per-probe dispose. Closed capped wire v1 binds requestId, absolute same-clock
+deadline, exact instance and kernel peer, with one frame/EOF each direction.
+Server independently owns SAME fd flock through actual async AND thread cleanup;
+cancelled future is not completion. Two slots reserved before task scheduling,
+no queued FULL/capacity refund; typed owner captures before startup await, listener
+before exact atomic marker publication, exact-only cleanup and UNKNOWN retention.
+No schema/public API/new pool/executor/timeout/resource/health policy change.
+See release-design for exact fields/transitions; Linux components precede both
+genuine revised A/B native proof and full code/final CI. This accepts the design,
+not the current implementation or production rollout; db6a UNKNOWN stays separate.
+
+**Q114-10 binding addendum (accepted-design, implementation pending review).**
+[Decision](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7635486694)
+permits only Release contract CI hard50/work45 instead of historical40/35.
+Nominal5min gap is reduced by setup; actual lifecycle/cleanup outcomes required.
+Same timers/cleanup and full paired BOTH-scenario/047/048/native/code/final CI;
+every smaller operation/resource/probe bound stays. No guaranteed fit or new
+performance/production promise. Owned API no-store map omission is a separate
+fixture correction of existing design/deployment policy, with auth/strict smoke
+unchanged. Neither scope approval nor increased window accepts implementation.
+
+**ADR049 Q114-11 addendum (accepted-design, implementation pending review).**
+[Decision7637552254](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7637552254)
+approves only deferred same intent lookup import after existing SQL Receipt None
+guard and narrow CI entry INT/TERM ownership/restore/repeated-cancel cleanup.
+047 semantics/registration/resources/operation windows unchanged. Actual component
+entry/owned child controls required before app builds; full unchanged native
+proof still required. Separate db6a/253d75f cancellation UNKNOWNs retained; no
+heuristic repair or GitHub/SIGKILL cleanup guarantee.
+
+**ADR049 Q114-12 addendum (accepted-design, implementation pending review).**
+[Decision7641711659](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7641711659)
+permits only CI Release contract hard60/work55, superseding historical50/45, plus
+the SAME pytest child `-u`/`--capture=tee-sys`. All smaller bounds, resources, ARQ/
+transport/policy/trust and native scenarios stay unchanged. Nominal5min is not a
+minimum reserve. Python live progress is observation-only, never durable proof;
+actual-entry marker-before-gate/expected failure and Linux pre-app controls precede
+heavy tests. Neither this approval nor prior cutoff accepts implementation or
+proves fit/Redis repair; historical cancellation UNKNOWNs remain separate.
+
+**ADR049 R114-01/02 implementation safety correction (pending review).**
+[Review6310138129](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6310138129)
+requires kernel-serialized target ownership transfer and fresh journal/current/
+child checks under it, including apply plan preconditions. A persistent private
+fd guard complements, never replaces, durable owner/unknown-child evidence;
+readonly recovery remains readonly. Current bounded live-index hash is required
+for terminal/smoke/gate-off acceptance even with old valid receipts. No automatic
+replay, extra HTTP/FULL budget, new tools/schema/resources/operational deadlines
+or production execution. Concrete rules and limitations are in release-design.

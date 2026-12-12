@@ -33,12 +33,14 @@ from src.bot.webapp.uploads import import_transport_limit
 from src.config.limits import Limits, get_limits
 from src.config.settings import Settings
 from src.db.session import dispose_engine
+from src.services import release_diagnostics
 from src.services.alerts import AlertService
 from src.services.audit import audit
 from src.services.webapp_rate_limits import ApiRateLimiter
 from src.tasks.arq_config import get_redis_settings
 
 logger = logging.getLogger(__name__)
+RELEASE_DIAGNOSTICS = web.AppKey[release_diagnostics.ManagedDiagnostics]("release_diagnostics")
 
 
 async def _health(request: web.Request) -> web.Response:
@@ -66,6 +68,17 @@ def create_app(
     app[WEBAPP_REDIS] = redis
     setup_webapp_on_main(app, settings=settings, rate_limiter=rate_limiter, limits=active_limits)
 
+    managed = release_diagnostics.create(settings, "bot")
+    if managed is not None:
+        app[RELEASE_DIAGNOSTICS] = managed  # Capture before startup's first await/effect.
+
+        async def _stop_managed(_app: web.Application) -> None:
+            await release_diagnostics.stop(_app[RELEASE_DIAGNOSTICS])
+
+        # Must precede aiogram's Bot-session and Dispatcher/FSM shutdown callbacks.
+        # An unknown join must also prevent THOSE owners from disposing resources.
+        app.on_shutdown.append(_stop_managed)
+
     SimpleRequestHandler(
         dispatcher=dp,
         bot=bot,
@@ -75,6 +88,7 @@ def create_app(
     setup_application(app, dp, bot=bot)
 
     async def _on_startup(_app: web.Application) -> None:
+        await release_diagnostics.validate(settings, "bot")
         # ArqRedis-пул создаётся здесь (нужен event loop). Кладём в DI-контейнер
         # Dispatcher'а — хэндлерам доступен как параметр ``arq_redis``.
         arq_redis = await create_pool(get_redis_settings())
@@ -106,6 +120,9 @@ def create_app(
         await _try_send_info(
             bot, redis, settings, "bot started", f"environment={settings.environment}"
         )
+
+        if managed is not None:
+            await managed.start()
 
     async def _on_shutdown(_app: web.Application) -> None:
         await _try_send_info(

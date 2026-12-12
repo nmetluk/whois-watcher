@@ -3,32 +3,39 @@
 **Обновлено: 2026-12-12.** Архитектор ставит задачи/review/merge, исполнитель
 работает отдельно. GitHub — источник правды. Production не обновлялся.
 
-## Исполнителю — TASK-0127, только фаза1 source/design gate
+## Исполнителю — TASK-0127, фаза2 после design gate
 
 [TASK-0127](tasks/TASK-0127-backup-restore-drill.md) /
-[Issue115](https://github.com/nmetluk/whois-watcher/issues/115).
-Предпосылка0114 принята/merged/done; fresh clean origin/main, инструкции/hooks,
-CLI claim и новая branch `task/0127-backup-restore-drill`, один draft PR.
-Не продолжать старую0114 branch. Чужие checkout/сервисы сохранить.
+[Issue115](https://github.com/nmetluk/whois-watcher/issues/115) /
+[draftPR116](https://github.com/nmetluk/whois-watcher/pull/116).
+[Gate6311607906](https://github.com/nmetluk/whois-watcher/pull/116#pullrequestreview-6311607906)
+принял docs c1df945/D1–D6/G1–G3, all4 baseline checksSUCCESS/2647backend/
+417frontend/25native. Это accepted-design, НЕ accepted restore/merge/done.
 
-Сначала прочитать текущие hourly backup/rotation/Redis/admin contracts, ADR042/
-047/048/049 и release ownership/backup mechanics. Предложить один конкретный
-restore-drill design/ADR: immutable completed dump; собственный независимыйPG16;
-bounded restore/ownership/cancel/cleanup; schema/data oracle; default-off
-scheduling/truthful last-success/attempt/admin state; synthetic CI/rollout matrix.
-Полный scope, шесть decision groups и границы в task.
+Сохранить existing claim e42d3ae/branch task/0127-backup-restore-drill/PR116/
+phase1 session. Fresh approving main ordinary merge, не новый claim/branch/PR;
+branch claimed metadata не заменять main open. Перенести accepted-design в
+ADR050/design и все bindings task/Issue, новый phase2 session/STATE, затем code.
 
-Фаза1 — docs/handoff/source review, не новый runnable restore/cleanup/service/
-cron/schema/tooling. Существующий CI/native sandbox сохраняется. Никаких
-production/внешних DB/пользовательских dump stores/данных/probes, новых ad-hoc
-сервисов или ресурсных экспериментов. Draft/CLAIMED/ADR PROPOSED; отдельный
-session+design+один канонический gate comment в Issue115. Зависимая реализация
-останавливается до письменного решения архитектора, не submit/in_review/done/
-validated_head_sha. Фаза2 только в той же task/branch/PR после gate.
+Разрешены immutable hourly producer+ordinary fallback/mixedkeep36, same-snapshot
+pg16-rowjson-copy-v1 oracle, closed default-off dispatcher→private agent→NEW
+isolatedPG actual restore/oracle/cleanup/status. Exact G1 Bookwormu10 с documented
+G1-R01/02 residual и closed options; G2 nativeamd64 PG16.16/C/direct-manifest/
+explicit999/targetnone/approvedcaps/ordinary SOURCE+Redis bridge; G3 specific660/
+960/agent900/newCI30-25 и upstream970 marker coupling ВСЕХ jobs. Полные pins/
+resource/time/serialization/test/rollout guards — task, не выбирать fallback.
+
+Actual capability/real restore proof впереди: source+target own synthetic only,
+unknown fail closed/no replay/guess cleanup. No production/source-user dumps/
+SSH/store/key provisioning/DDL/offsite/new deps. Existing auth/rate/activeLimits/
+SDK/047/048/049/dependencies/assets/VDS policy/0114 full native сохранить.
+Draft/CLAIMED до full codeCI (новый restore job+весь0114), затем ready/submit/
+отдельный status/exact-final CI/review. Не submit/validated по phase1 baseline,
+не self-merge/done/deploy/другие задачи.
 
 ## Очередь и границы
 
-Текущее только0127 phase1. TASK-0065 offsite/encryption остаётся open отдельно;
+Текущее только0127 phase2 после design gate. TASK-0065 offsite/encryption остаётся open отдельно;
 conditional143/147 open/unassigned. Затем0128, после него отдельная независимая
 сессия0129. Все19 рекомендаций и история0111 сохраняются. Не менять очередь
 и не брать другие задачи без назначения.
@@ -181,8 +188,9 @@ uncertain native run ради docs; не делать broad scan/guess cleanup.
 
 ## Архитектору
 
-Следующее review — TASK-0127 phase1 source/design gate в Issue115/draft PR.
-Проверить шесть конкретных decision groups и source evidence, не разрешать
-реализацию/DDL/runtime/tooling до reviewed proposal. После gate — тот же
-task/branch/PR, затем полный current-code/native/status-final CI для приёмки.
-Production и независимый0129 аудит этим назначением не закрываются.
+Следующее review — TASK-0127 implementation в том же PR116 после полного
+current code/native+restore CI и status-final checks. D1–D6/G1–G3/closed argv/
+actual ownership/legacy backup/serializer/schema/data/cleanup/ops/970 markers
+проверять по source/evidence, не только receipt/exit0. G1 residual не security-
+clean и не production enable;0129 обязан пересмотреть actual OS graph/fixes.
+Новые material departures требуют точного Issue question до edits/experiments.

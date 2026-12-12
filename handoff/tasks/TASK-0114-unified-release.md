@@ -270,7 +270,8 @@ commit→final-SHA CI→review. Merge/done только архитектором
 ### Q114-04 — approved CI-only timing window; cleanup finding C1
 
 **Timing history:** 40/35 ниже — прежнее разрешение2026-12-11. Текущие total
-CI limits заменены ONLY Q114-10 на50/45; остальные Q4 guards/C1 сохраняются.
+CI limits позже менялись Q114-10, current window Q114-12 ниже60/55; остальные
+Q4 guards/C1 сохраняются.
 
 [Request/evidence](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7614753411)
 одобрен 2026-12-11: **только Release contract job hard40min и controller
@@ -727,6 +728,9 @@ Historical db6a UNKNOWN remains separate. [Отчёт/primary sources](../../doc
 
 ### Q114-10 — approved CI-only hard50/work45 window (2026-12-12)
 
+**Timing history:** 50/45 ниже — предыдущее разрешение. Current total window
+заменено Q114-12 на60/55; остальные Q10 guards остаются.
+
 [Question](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7635366693),
 [published proposal](https://github.com/nmetluk/whois-watcher/blob/2f6d08c3451665b90062b0670dfc81b3be0a7c77/docs/sessions/2026-12-12_task-0114-native-window-question.md).
 Одобрены ТОЛЬКО два total CI timing значения в existing Release contract job:
@@ -887,6 +891,81 @@ exec-death claim. Historical db6a UNKNOWN remains separate. Routine in-scope
 mechanics без нового gate; следующий material departure требует exact evidence.
 Same claim/draft PR114; full codeCI→ready/CLI submit→status→final-SHA CI→review,
 не self-merge/done/deploy/production/следующая задача. [Отчёт](../../docs/sessions/2026-12-12_architect-q114-11-consumer-import.md).
+
+### Q114-12 — approved CI60/work55 and live Python capture (2026-12-12)
+
+[Canonical proposal/evidence/prototype](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7641568747),
+inspected published head e01c79b5b3e375eb92afc392adc90e6aa0d51c27. Одобрен ONLY
+этот concrete CI variant, в той же task/branch/draft PR114:
+
+- .github/workflows/ci.yml ONLY release-contract timeout-minutes50→60;
+- scripts/ci_release.py work_budget default45*60→55*60;
+- SAME pytest child argv: sys.executable, -u, -m, pytest, tests/release,
+  --capture=tee-sys, прежние -v/-x/-rP и --basetemp/остальные args. Сохранить
+  full trace/strict warnings/fixtures/scenarios/error exits. Only mechanical
+  exact argv caller/test/comment/docs adjustments, не command dispatch change.
+
+Current supersedes historical Q4/Q10/50-45 references ONLY total CI window и
+разрешает указанные два reporting flags. Никаких новых timer/deadline framework/
+hidden overrides/other jobs/provisioner/runner/resource/transport policy changes.
+
+Actual e01/native150415357499/run48906372186:19prebuild controls PASS, native
+profile did NOT return. Existing work timer реально сработал:00:43:58.392993UTC→
+SIGUSR1 01:28:58.397034=2700.004041s. Cleanup01:28:58.425175,4pidfd exits
+01:29:23.794151/controller exit01:29:24.122837/jobcomplete01:29:29, before old hard
+01:33:42 (actual margin253s). Нельзя определить chart/cutover/receipt/048 phase
+из lost fd capture/BuildKit tail, утверждать nearly done/55fits/Redisfixed.
+Historical db6a/253d75f cancellation UNKNOWNs и прежние отдельные failures остаются.
+
+Bindings:
+
+1. Work55 включает all existing bootstrap/download/build/test.60−55 NOMINAL5min,
+   setup/controller startup/cleanup расходуют этот reserve; no minimum5min/
+   zero-leak/SIGKILL promise. Exact timestamps setup/work/signal-or-no-signal/
+   cleanup/exit/job completion/unknown outcomes до hard limit. Signal ownership/
+   previous handler restore/reentrancy/pidfd/namespaces/guardian/tracking/waits/
+   cleanup и bounded0.03s behavior tests сохраняются.
+2. tee-sys forwards AND captures Python sys.stdout/sys.stderr; это не fd-level/
+   arbitrary grandchild live-capture гарантия. -u на ТОМ ЖЕ Python pytest child,
+   без -s/capture disable/replacing pytest/piping around exit status/extra parallel
+   processes. Explicit capsys/capfd fixtures остаются, все source-owned output/
+   error/byte/file caps/privacy/typed proof predicates прежние. Не добавлять raw
+   env/user payload/WHOIS/contact/secret prints; existing safe stages only.
+3. Console progress observation-only: не подменять им durable journal/schema/
+   receipt/ownership/backup/Verification/source+OCI evidence. Marker alone не
+   success/phase completion/recovery authority, особенно при interruption/flush
+   loss. No stdout parsing shortcut для OPEN/done/unknown-as-success.
+4. Before heavy: publish source + functional actual main/budget argv→real tiny
+   pytest control под current project strict-warning config/owned cache/temp.
+   Stage должен быть observable ДО открытия parent gate/child completion, затем
+   SAME expected RuntimeError/full report/exit1. Baseline/ONLY capture removal
+   должны падать именно no-live-stage, не unrelated config/warning fixture.
+   Mechanical exact argv assertions не ослаблять; uninstrumented signal/restore/
+   no-false-success controls и ALL Linux15entry/pidfd cases сохранить. Cheap
+   Linux live-argv check должен подтвердиться в pre-app control group либо
+   эквивалентном явно подтверждённом before-heavy component gate current SHA.
+5. Issue содержит reviewable prototype text, но local unpublished working copy
+   не inspected/tested/accepted архитектором. Author53/15component report не
+   current published code/native proof. После approval ordinary merge main,
+   preserve claim/history, genuine local A(code)/B(docs) batch without docs-only
+   active-cancel loops/skip-ci/path-filter/mandatory-gate weakening.
+6. Full unchanged BOTH lost-ack/recovery/rollback/047/048/roles/strict smoke/actual
+   receipt/continuity/OCI/load/readback/Compose/Nginx/IPC/cold-chart/actualcaps
+   matrix обязательны. No skip/xfail/drop/fake/parallel/cache/prewarm/registry/
+   tag/trust/source replacement/extra FULL workaround. Не увеличивать ANY
+   per-operation build/transfer/backup/migration/recover/smoke/readback/helper/
+   download120s/HTTP16-slot/bytes; probe120/10/smaller callers/one20s renewal
+   incl TTLwait/3FULLtotal/healthTTL/cadence/coldchart60s/helper120s и CPU0.40/
+   helpers0.25/memory/Pids/Q8 accounting прежние. ARQ conn_timeout/pool/retry/
+   cron/Settings/runtime graph/auth/rate/schema/dependencies/locks/fork routing/
+   permissions/daemon/credentials/production НЕ менять.
+
+Window/reporting variant не исправляет прежний Redis/chart failure и не обещает
+fit/SLA. If next material failure, precise stage/error/cleanup evidence before
+further departure, no silent bigger window. Routine in-scope mechanics без нового
+gate. Same claimed/draft PR114, full codeCI→ready/CLI submit→status→final-SHA CI→
+architect review; not self-merge/done/deploy/production/next task.
+[Архитекторский отчёт/primary sources](../../docs/sessions/2026-12-12_architect-q114-12-ci-window-progress.md).
 
 ### Проверки и передача
 

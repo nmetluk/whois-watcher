@@ -38,7 +38,7 @@ bounded independent daemon readback/Compose observed ID proof. No circular
 payload identity/OR fallback/CI-only bypass. Full scope/controls в task; native
 успех/acceptance пока не заявлены.
 
-Q114-04 (history, current window Q114-10 ниже): Release contract40min hard/
+Q114-04 (history, current window Q114-12 ниже): Release contract40min hard/
 35min controller,
 другие jobs/resources/operation deadlines прежние. Nominal reserve не путать
 с actual cleanup margin после setup. First app defect отдельно исправить,
@@ -83,7 +83,7 @@ cache. Reuse existing engine/new session, no per-probe shared engine disposal.
 Schema/reset/dump standalone;120/10/20+3full/CPU/helpers прежние. Bindings/tests в
 task; full native proof pending, current c169f15 failure не accepted/fixed.
 
-Q114-10: current Release contract ONLY hard50min/work_budget default45min,
+Q114-10 (history, superseded by Q114-12): hard50min/work_budget default45min,
 в двух прежних CI местах, supersedes historical40/35. Per-operation/probe/HTTP/
 job/TTL/resource/routing guards прежние; nominal5min не minimum. Actual work
 до first rollback smoke33m57.86s, second mandatory scenario ещё не запускался;
@@ -95,7 +95,7 @@ Q114-11: approved ONLY whois_intents.py same check_domain import moved AFTER
 non-None Receipt guard, before exact existing await. UUID/epoch/SQL claim/commit/
 receipt/CAS/parent_busy/exceptions/registry неизменны. Fresh import + actual valid/
 stale PG/ARQ controls/mutation; fixture сохраняет реальный publisher и stale6 vs
-seed7, не negative early-return. Consume30s/nested20s/current50-45/caps прежние.
+seed7, не negative early-return. Consume30s/nested20s/caps прежние; total window Q12.
 First rollback и second cutover достигнуты, final receipt/stale proof ещё нет.
 
 Q114-11 cancellation addendum:253d75f/docs CI48890673056 cancelled AFTER Owned
@@ -103,6 +103,13 @@ start, final cleanup receipt отсутствует → UNKNOWN отдельно
 heavy: bounded actual entry/signal/owned cleanup regressions; narrow CI-only
 SIGINT+SIGTERM/restore/reentrancy fix allowed в task bounds, не новые timers/
 resources/repair permissions. No more docs-only active-cancel loops/skip CI.
+
+Q114-12: CURRENT ONLY Release contract hard60min/work default55min + SAME
+pytest child -u/--capture=tee-sys, all other args/strict warnings/capture fixtures/
+error exits/scenarios/bounds unchanged. Work55 includes all bootstrap/build/test,
+nominal5min не minimum. Actual45min cutoff confirmed, unfinished native phase
+unknown; neither55fits nor Redisfix claimed. Before-heavy actual argv live-marker/
+expected-failure control, then full unchanged matrix/current SHA CI обязательны.
 
 ## Очередь и границы
 

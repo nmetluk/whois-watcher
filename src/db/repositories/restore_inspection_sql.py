@@ -101,6 +101,24 @@ CATALOG_QUERY = (
     "FROM (" + _CATALOG_DETAIL + ") AS catalog(data) CROSS JOIN LATERAL jsonb_each(catalog.data)"
 )
 
+# Fixed read-only diagnostics for the approved synthetic fidelity rehearsal.
+# No expressions/row data leave PG: identify each logical object and hash its
+# definition separately from the other already-checked catalog fields.
+CATALOG_OBJECT_QUERY = (
+    "SELECT jsonb_build_object("
+    + ",".join(
+        "'" + section + "',(SELECT jsonb_agg(jsonb_build_array(obj->>0,obj->>1,"
+        "encode(sha256(convert_to((obj->" + str(index) + ")::text,'UTF8')),'hex'),"
+        "encode(sha256(convert_to((obj-" + str(index) + ")::text,'UTF8')),'hex'),"
+        "length(obj->>" + str(index) + ")) ORDER BY obj->>0,obj->>1) "
+        "FROM jsonb_array_elements(data->'" + section + "') AS objects(obj))"
+        for section, index in (("constraints", 3), ("indexes", 2))
+    )
+    + ") FROM ("
+    + _CATALOG_DETAIL
+    + ") AS catalog(data)"
+)
+
 IDENTITY_QUERY = """
 SELECT jsonb_build_object('cluster',system_identifier::text,'database',current_database(),
  'version',current_setting('server_version_num')::integer,
@@ -468,7 +486,7 @@ def sequence_query(name: str) -> str:
 
 def inspection_script(query: str, *, binary: bool = False) -> bytes:
     """Fixed local read-only session; no server-default serializer settings."""
-    allowed = {CATALOG_QUERY, CLUSTER_QUERY, IDENTITY_QUERY, INVARIANTS_QUERY}
+    allowed = {CATALOG_QUERY, CATALOG_OBJECT_QUERY, CLUSTER_QUERY, IDENTITY_QUERY, INVARIANTS_QUERY}
     allowed.update(sequence_query(name) for name in SEQUENCE_TABLES)
     copies = {copy_query(name) for name, _, _ in RELATIONS}
     if (binary and query not in copies) or (not binary and query not in allowed):

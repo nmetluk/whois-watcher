@@ -28,12 +28,16 @@ from src.services.restore_io import owned_thread
 from src.services.restore_process import ChildFailedError
 from src.services.restore_schema import SchemaReference, catalog_digest, migration_fingerprint
 from src.tasks.backup_postgres import backup_postgres
-from src.utils.restore_sql import CATALOG_QUERY, HEAD
+from src.utils.restore_sql import CATALOG_OBJECT_QUERY, CATALOG_QUERY, HEAD
 from tests.integration.test_restore_arq import (
     test_real_ordinary_marker_has_970s_even_default_off_and_normal_finish_removes_it as marker_control,
 )
 from tests.restore.native_backup import source_tools as source_tool_processes
-from tests.restore.native_roundtrip import catalog_diagnostics, roundtrip
+from tests.restore.native_roundtrip import (
+    catalog_diagnostics,
+    catalog_object_diagnostics,
+    roundtrip,
+)
 
 pytestmark = pytest.mark.skipif(
     os.getenv("WW_RESTORE_NATIVE") != "1", reason="Dedicated owned Restore drill contract CI"
@@ -125,6 +129,9 @@ async def test_real_native_pg_capability_and_independent_schema_capture(case) ->
             catalog = (await connection.exec_driver_sql(CATALOG_QUERY)).scalar_one()
             catalog_diagnostics("SOURCE", catalog)
             schema = catalog_digest(catalog)
+            catalog_object_diagnostics(
+                "SOURCE", (await connection.exec_driver_sql(CATALOG_OBJECT_QUERY)).scalar_one()
+            )
             await repo.invariants()
         source_sha = (
             await owned_thread(

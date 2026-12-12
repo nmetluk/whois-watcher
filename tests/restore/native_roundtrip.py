@@ -34,7 +34,8 @@ from src.services.backup_producer import BackupProducer, SnapshotEnrichment
 from src.services.restore_contracts import ProducerIdentity
 from src.services.restore_io import owned_task, owned_thread
 from src.services.restore_oracle import OracleBudget
-from src.utils.restore_sql import CATALOG_QUERY, SEQUENCE_TABLES
+from src.services.restore_schema import catalog_digest
+from src.utils.restore_sql import CATALOG_OBJECT_QUERY, CATALOG_QUERY, RELATIONS, SEQUENCE_TABLES
 from tests.restore.native_backup import source_tools
 from tests.restore.native_data import seed
 
@@ -86,6 +87,13 @@ def inspection_diagnostics():
                         and error.args[0] in codes
                         else "unclassified_inspection_error"
                     )
+                    if code == "schema_profile":
+                        try:
+                            catalog_object_diagnostics(
+                                "TARGET", await read_json(CATALOG_OBJECT_QUERY)
+                            )
+                        except Exception:
+                            print("Restore: catalog object diagnostics unavailable", flush=True)
                     print("Restore: actual target inspection rejected: " + code, flush=True)
                     raise
 
@@ -146,7 +154,42 @@ def catalog_diagnostics(role, value):
                 if isinstance(sha, str) and re.fullmatch("[0-9a-f]{64}", sha):
                     sections[name] = sha
     if sections:
+        print("RESTORE_" + role + "_CATALOG_DIGEST=" + catalog_digest(value), flush=True)
         print("RESTORE_" + role + "_CATALOG_SECTIONS=" + canonical(sections).decode(), flush=True)
+
+
+def catalog_object_diagnostics(role, value):
+    from scripts.release_lib.contracts import require
+
+    require(role in ("SOURCE", "TARGET"), "fixture_catalog_role")
+    require(len(canonical(value)) <= 65536, "fixture_object_metadata_limit")
+    tables = {name for name, _, _ in RELATIONS}
+    result = {}
+    if isinstance(value, dict):
+        for section in ("constraints", "indexes"):
+            rows = value.get(section)
+            if not isinstance(rows, list):
+                continue
+            safe = []
+            for row in rows:
+                if (
+                    isinstance(row, list)
+                    and len(row) == 5
+                    and isinstance(row[0], str)
+                    and row[0] in tables
+                    and isinstance(row[1], str)
+                    and re.fullmatch("[a-z][a-z0-9_]{0,62}", row[1])
+                    and all(
+                        isinstance(v, str) and re.fullmatch("[0-9a-f]{64}", v) for v in row[2:4]
+                    )
+                    and isinstance(row[4], int)
+                    and not isinstance(row[4], bool)
+                    and 0 <= row[4] <= 65536
+                ):
+                    safe.append(row)
+            result[section] = safe
+    if result:
+        print("RESTORE_" + role + "_CATALOG_OBJECTS=" + canonical(result).decode(), flush=True)
 
 
 async def roundtrip(root, source, engine, settings, expected, source_sha, run, *, populated=True):

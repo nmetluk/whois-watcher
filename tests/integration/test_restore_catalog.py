@@ -6,8 +6,28 @@ reference still comes only from the dedicated approved native fixture.
 
 from sqlalchemy import text
 
-from src.db.repositories.restore_inspection_sql import CATALOG_QUERY
+from src.db.repositories.restore_inspection_sql import CATALOG_OBJECT_QUERY, CATALOG_QUERY
 from src.services.restore_schema import catalog_digest
+
+
+async def test_fixed_object_hash_diagnostics_are_readonly_bounded_and_do_not_return_definitions(
+    real_db_session,
+):
+    import re
+
+    from scripts.release_lib.contracts import canonical
+
+    async with real_db_session.begin():
+        value = (await real_db_session.execute(text(CATALOG_OBJECT_QUERY))).scalar_one()
+        assert set(value) == {"constraints", "indexes"}
+        assert len(canonical(value)) <= 65536
+        for rows in value.values():
+            assert rows
+            for row in rows:
+                assert len(row) == 5 and all(isinstance(s, str) for s in row[:4])
+                assert all(re.fullmatch("[0-9a-f]{64}", s) for s in row[2:4])
+                assert isinstance(row[4], int) and row[4] > 0
+        await real_db_session.rollback()
 
 
 async def test_logical_catalog_preserves_visible_order_without_dropped_attribute_holes(

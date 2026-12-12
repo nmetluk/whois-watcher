@@ -16,6 +16,7 @@ from src.services.restore_contracts import PhysicalIdentity
 from src.services.restore_oracle import COPY_HEADER, OracleBudget
 from src.services.restore_schema import SchemaReference
 from src.utils.restore_sql import (
+    CATALOG_OBJECT_QUERY,
     CATALOG_QUERY,
     CLUSTER_QUERY,
     IDENTITY_QUERY,
@@ -31,7 +32,13 @@ from tests.unit.test_backup_store import HASH, archive
 
 
 def test_fixed_scripts_set_and_verify_every_setting_and_reject_arbitrary_sql() -> None:
-    for query in (CATALOG_QUERY, CLUSTER_QUERY, IDENTITY_QUERY, INVARIANTS_QUERY):
+    for query in (
+        CATALOG_QUERY,
+        CATALOG_OBJECT_QUERY,
+        CLUSTER_QUERY,
+        IDENTITY_QUERY,
+        INVARIANTS_QUERY,
+    ):
         script = inspection_script(query).decode()
         assert script.startswith("BEGIN READ ONLY;") and script.endswith("COMMIT;")
         for name, value in SESSION_SETTINGS:

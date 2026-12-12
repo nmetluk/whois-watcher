@@ -654,3 +654,17 @@ incrementally under the existing60s/source600s time bounds without retaining a
 whole listing; absent total stdout cap is legal only with a sink. The drill
 profile's TOC byte ceiling controls eligibility after ordinary readability.
 All other byte/deadline/ownership/cancellation bounds remain unchanged.
+
+PG16 logical-catalog implementation addendum: native c8 fresh-migration→dump→
+restore exposed two byte-different deparser spellings with identical remaining
+metadata: ck_intent_target nested immutable AND (131→129chars), and the fixed
+severity partial-index varchar-array/text-array coercion (213→219). All FOUR
+strings are bound to actual observed hashes/lengths in
+[the structured fixture](../tests/fixtures/restore/pg16-definition-observations.json).
+The literal profile canonicalizes only these exact forms at their exact two
+object identities to the SOURCE spelling. All other fields/definitions remain
+fully hashed, unknown forms reject; no general normalizer or new schema/ref
+field. The compiled source signature is not rewritten from inference; actual
+next Source capture must still equal2e57..., and actual full target/data oracle
+must pass. Real-PG DDL reparse/semantic negative/truth-table controls accompany
+this correction. Mechanism implementation remains under review, not accepted.

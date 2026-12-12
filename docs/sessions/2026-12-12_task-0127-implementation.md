@@ -708,3 +708,67 @@ Current full catalog comparison remains strict; next data must identify the
 constraints/indexes object differences before selecting a narrow correction.
 No new profile hash inferred, no timeout/resource expansion, no ready/submit/
 validated-head change. Task CLAIMED/PR DRAFT, historical UNKNOWNs unchanged.
+
+
+###c8 exact cause: two pg16 dump/reparse deparser spellings
+
+[Restore150722577714](https://github.com/nmetluk/whois-watcher/actions/runs/49002587016/job/150722577714)
+201passed/1failed192.61s, cleanup CONFIRMED17:22:28.973921UTC. Actual metadata
+shows66constraints/54indexes in BOTH schemas. Only these definitions differ;
+their names/type/validation/deferrability/valid-ready fields match exactly:
+
+| Object | Source length / definition SHA | Target length / definition SHA |
+| --- | --- | --- |
+| whois_check_intents.ck_intent_target | 131 / ec2dccf87a298a7fecae5d99bee0efb653c5492048b4520d3013d3cacd0f0ab6 | 129 / 8c59b9f23ca8525d4a3b923e1e7e6604f122de35b51bdc89bd601487fe7744e1 |
+| system_events.ix_system_events_severity_created | 213 / 177cfcdcf28f9ac8a5c1d732df6ac2f34030d15389519ded9ee8ae412bba1057 | 219 / f0ac13aa9a2b485bf754ddeac475e3c16e74e2941a3c87a4e0397b085e1f7b17 |
+
+Source full digest2e57...; raw restored digest
+sha256:d786a8105fbb8c3d86a621ee4f397f61e6c49bb3659e2e6c46a640e94cbad7b7.
+The FOUR exact strings reconstructed from PUBLIC accepted migration expressions
+each match the observed JSON-string SHA and length. No raw runtime SQL/schema
+payload was printed. CHECK nested immutable AND from BETWEEN is flattened on
+reparse; the fixed varchar-array→text[] cast is distributed over literal
+elements in the partial index. Source code/structured observation fixture bind
+these facts to exactc8 source, PG160016/head/migration fingerprint/job.
+
+Selected narrow correction within existing literal logical catalog: exact
+equivalence pairs scoped ONLY to those two known object identities. Both known
+forms map to original SOURCE definition; unknown definitions stay verbatim and
+are still rejected by full hash. All inventories/order/types/defaults/flags and
+remaining definitions remain hashed unchanged. No general SQL/whitespace/cast
+stripping, no schema/migration/protocol/ref fields, no new hash or trust input.
+Compiled source2e57 is expected unchanged and MUST be reconfirmed by next actual
+fresh capture; target then must match it AND full data oracle. This is not a
+claim of already passing restore fidelity.
+
+Prepared codedd4b0b9 includes actual own-PG DDL reparse equality for full catalog
+with raw metadata difference, upper-bound weakening/index predicate negatives,
+AND/null/domain-boundary and severity/null truth tables. A pure fixed SQL
+projection control requires exact table/object/form, preserves empty null
+arrays and rejects malformed scalar shape. All DDL stays in own synthetic
+transaction/savepoints and rolls back; no shipping DDL/migration. These PG
+controls await CI. Independent observed4hash/length/identity unit fixture
+passes on frozen3.12/3.11 with40other reader/privacy/stdlib controls (41total,
+0.55s/0.64s); Ruff/Black/hooks/mypy217/diff green. No arbitrary-source learning.
+
+C8 full backend150722577586 SUCCESS2880passed/27skips579.22s; new actual own-PG
+object-hash syntax/shape/64KiB test passed. Frontend success; current Release
+150722577296 continues normally and is not cancelled. No push until completion,
+then genuine code/docs pair and full CI. Task CLAIMED/PR DRAFT/no submit/validated
+head; historical UNKNOWNs and G1 residuals remain.
+
+
+### Completedc8 checkpoint; exact-pair correction publication
+
+CI49002587016 completed normally overall FAILURE solely on remaining Restore
+raw definition mismatch. Release150722577296 SUCCESS25native2773.08s, complete
+unchanged matrix.4pidfd descendants exited18:03:27.725274UTC; normal controller
+exit18:03:28.357637UTC before hard60. Backend2880passed/27skips579.22s, frontend/
+Handoff/all3VDS checks success. No started run cancelled.
+
+Prepared codedd4b0b9 plus this docs-only child can now be published together.
+Next actual Source capture MUST retain source2e57 and actual normalized target
+must match it; no signature is replaced from an inference. Both actual full
+empty/populated data oracles/source preservation/cleanup and all new code CI
+remain mandatory before ready/submit. Task CLAIMED/PR DRAFT, no validated-head
+update/merge/deploy or historical UNKNOWN repair.

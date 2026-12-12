@@ -140,3 +140,40 @@ suite168passed/7Linux-only skips, strict mypy213 and hooks passed. This remains
 incomplete: public operation routing, dispatcher/ARQ/ops wiring, compiled actual
 catalog reference, actual dump/restore and the full native matrix are pending.
 Task remains CLAIMED, PR DRAFT, no submit/validated head or production action.
+
+### Exact729e52f result and next implementation pair
+
+[CI48964323890](https://github.com/nmetluk/whois-watcher/actions/runs/48964323890)
+completed normally: backend2775passed/26dedicated-native skips575.06s;
+frontend417passed; old full Release25passed2792.69s,4pidfd exits at
+11:26:51.993UTC. Overall FAILURE is the new Restore group only. No cancellation
+or extra timeout/resource policy. Restore97passed then actual migrated PG16.16
+catalog query failed: nonexistent `pg_language.lanhandler`. Both fixture and
+parent cleanup CONFIRMED. No reference hash or restore proof was produced.
+Fixed to actual PG16 `lanplcallfoid` per primary catalog; added real disposable
+CI PostgreSQL query/extra-type rollback regression, not a string-only test.
+
+Code A `6b564861f4aaa3e0e09d3900e293132de6198a38` connects closed private operation
+routing, exact-run status-before-mutation dispatch, typed borrowed DI, joined
+source pins/streams/cleanup, positive tightening-only wire bounds, terminal
+metadata compaction intent, direct+cron660/960 registration, explicit970s marker
+coupling controls and RU/EN timezone/privacy/dedup reporting. Real PG/Redis
+normal-finish and own pidfd worker-loss/047lease120 tests are written but not yet
+executed in current-code CI. Product/schema migrations/locks remain unchanged.
+
+G1 after-pair B adds the single approved `openssh-client=1:9.2p1-2+deb12u10` line;
+A intentionally lacks that line. Same existing two-bundle/role/lost-ack/recovery/
+rollback/047/048 native matrix remains mandatory, with bounded read-only OS/dpkg/
+offline client metadata from already-owned roles. No new helper container/FULL
+probe/SSH connection or production keys. Actual dependency delta/pin/effective
+options still require native evidence; known G1-R01/R02 explicitly remain open.
+
+Local frozen3.12.13 full unit run with permitted own loopback sockets:
+2587passed/29platform skips149.95s. Initial sandbox-limited run could not bind
+sockets and is not correctness evidence. Subsequent targeted changed components:
+174passed/7Linux-only skips, strict mypy217 and all-files hooks green. Separate
+own frozen3.11.15 selected suite168passed/7Linux skips, fresh first signed typed
+RequestKey strict-warning factories2passed. No skipped Mac/Linux control is
+claimed as real pidfd/kernel proof. New schema capture/real restore/Redis fixture/
+full matrix/G1 installed graph and final CI are still pending. CLAIMED/DRAFT;
+no submit, validated head, merge, production data/access or deployment.

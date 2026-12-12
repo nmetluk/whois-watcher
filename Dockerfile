@@ -50,6 +50,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         curl \
         tini \
         ca-certificates \
+        openssh-client=1:9.2p1-2+deb12u10 \
         gnupg \
         wget \
     && wget --quiet -O - https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor -o /usr/share/keyrings/postgresql-keyring.gpg \

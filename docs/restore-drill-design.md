@@ -579,3 +579,46 @@ G3 matrix refinement accepted from7646635657 will be carried to eventual docs: a
 
 
 Architect preliminary decisions now recorded: [D1/D4/G3](https://github.com/nmetluk/whois-watcher/issues/115#issuecomment-7646635657), [G2 topology/metadata](https://github.com/nmetluk/whois-watcher/issues/115#issuecomment-7646790951), [G1 residual decision](https://github.com/nmetluk/whois-watcher/issues/115#issuecomment-7646930840). G1-R01=60002 remains unpatched by pin/UpdateHostKeys; G1-R02=negotiation residual, not security-clean or proven unreachable. Preserve OS dependency delta/residual matrix for independent0129. Operator-controlled single registered049 endpoint only; host/server/key/policy actual admission separate/unavailable when unknown. Profile hash is private file identity, NOT a new signing framework. G2 v1 native execution/evidence only actual-tested linux/amd64; arm64 metadata confirmed but execution unproved, no new QEMU/binfmt/emulators/runners. G1/G2 numerical/profile decisions remain subject to the unified full gate/task; no phase2 before that written decision and completed c1 baseline. No more triage/new package variant required without material facts.
+
+## Phase2 implementation notes (unreleased v1, still in review)
+
+The approved phase2 gate above supersedes dated phase1 pending-gate notes. Current
+code is not accepted implementation and the task remains claimed/draft.
+
+The closed `drill` request carries a required `DrillBounds` record copied from
+active Limits. Every field is positive and at most the approved v1 ceiling;
+read-only/retire requests carry null bounds. These fields only tighten existing
+byte/row/metadata/diagnostic/phase/total/cleanup/age limits, never select resource
+shape, paths, SQL, commands or tools. The agent validates before allocation and
+uses the same absolute total/work instants throughout. Source oracle eligibility
+reserves half the combined source+target stream/row budget. No DB/schema change.
+
+Before a mutation, the source dispatcher queries status for that exact run ID.
+Any existing attempt, including FAILED/UNKNOWN, returns status without pinning or
+transferring another archive. Failure/ambiguity of this read does not authorize a
+mutation. The separate host fd guard/journal remains authoritative if contenders
+race after an absent read. Automatic IDs bind profile+UTC day on both sides;
+manual new IDs require explicit intent. Redis is disposable telemetry only.
+
+Terminal metadata compaction uses a private typed exact-inode/hash intent,
+written before any metadata unlink and resumed after interruption. It never
+runs a process/Docker command or removes live resources. The terminal receipt
+must already prove data/cleanup outcome; unknown entries, replacement inodes and
+all nonterminal/UNKNOWN recovery material remain retained. Receipt age/count
+retention remains distinct from ordinary36-file backup rotation.
+
+G1 code adds only the approved exact apt line. Existing genuine A/B release
+rehearsal additionally reads bounded dpkg/OS metadata from its already-owned bot
+role and, when present, offline `ssh -V/-G` using null config/identity/known-host
+paths. No SSH connection/key generation/new container or managed FULL probe.
+The first pair intentionally has A before this single apt line and B after it,
+so actual OS package delta can be recorded; later status/docs pairs may have
+zero delta. A missing client in that before-image is not called client proof.
+Candidate B must have exact u10 and effective closed options. This is not a
+production endpoint admission or a security-clean verdict; G1-R01/R02 remain.
+
+Catalog language-handler projection uses PG16 `lanplcallfoid`, not nonexistent
+`lanhandler` ([primary PG16 catalog](https://www.postgresql.org/docs/16/catalog-pg-language.html)).
+The exact compiled reference must still be captured from the approved own
+PG16.16/C migrated baseline, never invented. Actual dump/restore/new-session
+oracle/cleanup and the complete native negative matrix remain pending.

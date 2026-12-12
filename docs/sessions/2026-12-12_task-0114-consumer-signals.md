@@ -1,3 +1,90 @@
+# TASK-0114 — submitted implementation; final status-head CI pending
+
+Дата:2026-12-12 Europe/Moscow. Existing PR114 is ready for architect review;
+CLI submit completed against full-green code head
+**5efaa31df923760e940b7cca79520a1b08ced6d1** (validated_head_sha remains this code
+head). Task now in_review. This status/session commit requires its own full CI;
+final exact SHA/results are recorded in [canonical Issue evidence](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7641799307)
+without another submit/status-hash loop. No merge/done/deploy/production/next task.
+ADR049 remains accepted-design, implementation awaiting independent acceptance.
+
+## Result and verification
+
+Sealed paired backend OCI/frontend/schema release, stdlib control/private Linux
+agent, explicit fresh manual backup gate, durable journal/unknown recovery,
+coordinated maintenance/all-writer stop/cutover and compatible app rollback are
+implemented. Native image-owned resident diagnostics use fresh observations and
+strict IPC/identity/lock/cancellation rules; existing ADR047/048 and all protected
+auth/admission/SDK/runtime guards remain. Q1–Q12 approvals/design/history linked
+below; production bootstrap/adoption and release are not authorized.
+
+Genuine local A **d6c5ba9a8c73bccfcc268143c8a6d359e06fbc01** → B/code head
+**5efaa31df923760e940b7cca79520a1b08ced6d1** pushed together. Both include approved
+resident probe/lazy charts/Q11 and Q12 hard60/work55/live Python capture. Every
+smaller deadline/resource/transport/ARQ connection policy/Settings/trust unchanged.
+Current [CI48916036943](https://github.com/nmetluk/whois-watcher/actions/runs/48916036943)
+SUCCESS, all7exact-head check-runs SUCCESS:
+
+- Backend actual Linux/PG/Redis/migrations/Ruff/Black/mypy: **2632passed,
+  23dedicated-native skips537.71s**. All15real Linux entry/pidfd cases and actual
+  live-marker-before-parent-gate/expected RuntimeError/exit1 test PASS.
+- WebApp: **417tests**, lint0/types/build/icons green; actual CI Node22.
+- Handoff48916037007 and VDS48916036935 green.
+- [Native retry150450360394](https://github.com/nmetluk/whois-watcher/actions/runs/48916036943/job/150450360394):
+  **23passed2596.33s**, all20pre-app ownership/signal/pidfd/live controls, genuine
+  A/B build/seal/OCI exact load+independent readback/Compose/Nginx real topology,
+  existing PostgreSQL baseline migration/down/roundtrip. Real profile invokes
+  lost-static-ack→read-only recover→ROLLED_BACK/old roles/strict smoke/SQL continuity;
+  lost-schema-ack→read-only recover→resume ACTIVE/no repeated schema child/original
+  backup preserved/new role proofs/SQL continuity. Then actual publisher/worker
+  completes epoch7 receipt/cache/freshness, stale6 delivery ignored with unchanged
+  snapshot; typed Verification matches source/artifact and round-trips real reader.
+  Test path: tests/release/test_native_profile.py → verify_artifact →
+  OwnedSandbox.rollback_after_lost_static_ack/cutover_after_lost_schema_ack.
+- Cold first actual existing ARQ chart: **31302ms/60000**, cold=true,1complete/
+  0failed/1expected controlled Bot.send_photo, normal decoded **1428×918 PNG,
+  57096bytes**, SHA25603e86f953287510568f6364cac72d970520344de1efa236b6c0fdca4120a9986.
+  Actual helper0.25CPU/402653184bytes/Pids128; acknowledged stopped/exact ID removed
+  before normal roles. No prepared cache/prewarm. Actual roles bot/worker/scheduler
+  each0.40CPU/402653184bytes/Pids128; separate helpers0.25. Existing backup overlap
+  configured2.15CPU is not a host-wide2CPU hard ceiling. Exec shares role quota.
+  Baseline worker+scheduler renewed91395ms; bot INITIAL83072ms, not bot renewal.
+- Actual observed engine29.10.1/API1.57/min1.40/build54cd494/containerd snapshotter/
+  linux-amd64/rootless; metadata alone not image proof. Direct sealed platform
+  manifest adapter and full independent manifest/config/layer graph checks remain.
+
+Native UTC lifecycle: jobsetup02:16:48; work02:17:04.557500; no work deadline or
+cancellation signal; cleanup03:00:37.395264;4pidfd exits03:00:46.019086;
+controllerexit03:00:46.630453; jobcomplete03:00:53 beforehard03:16:48. Observed
+margin15m55s in this successful run, not guaranteed/minimum5min/SLA. Work includes
+all bootstrap/download/build/test. Owned normal reconcile returned without error,
+not an independent daemon-wide leak absence/GitHub cancellation certificate.
+
+First native attempt150443149001 on SAME SHA failed at outer120s chart helper
+wait despite captured return/proof line and Running=true inspect. Current fresh
+retry succeeded under identical source/pins/120/60/caps/policy; no claimed sole
+cause/fix of old uncertainty. This does not reclassify that first operation or
+old db6a/253d75f cancellation UNKNOWNs; all retained separately in Issue/history.
+
+## Checks, risks and handoff limits
+
+Frozen local3.12/3.11 current narrow29passed/15Linux skips each; ONLYcapture-removal
+mutation fails intended STAGE_WAS_NOT_LIVE, restored and positive rechecked.
+Linux pre-app same helper PASS in actual native run. All-files hooks/CLIvalidate146/
+links/diff pass. Source/local/kernel boundaries and all earlier mutations/evidence
+remain dated below; no old Linux/native proof silently transferred.
+
+Synthetic owned two-candidate rehearsal is not production adoption/old-production
+rollback, full independent restore0127/e2e0128/audit0129/mobile/Windows/live Telegram
+proof. No production/user data/external load probes. Historical cancellation
+UNKNOWNs remain separate, not fixed by later normal cleanup; no guessed historical
+repair/foreign cleanup/zero-leak/SIGKILL promise. Python tee-sys observation is not
+arbitrary fd/grandchild/lossless logging or durable journal/receipt authority.
+Full code CI was necessary for submit; final status-head full CI remains mandatory.
+No self-merge/done/deploy/production migration/next task; architect reviews result.
+
+## Earlier dated implementation/checkpoints (history; current result above)
+
 # TASK-0114 — Q114-12 revised genuine pair, full CI pending
 
 Дата:2026-12-12 Europe/Moscow. Same claimed/draft PR114, original owner/claim

@@ -9,16 +9,19 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
-## Executor Q114-12 implementation checkpoint (2026-12-12)
+## Executor TASK-0114 — submitted code, final status CI pending (2026-12-12)
 
-Approved scope applied in genuine A d6c5ba9a8c73bccfcc268143c8a6d359e06fbc01;
-B docs/evidence prepared locally, both pushed together. SAME functional live
-argv helper runs in Linux pre-app group;29passed/15Linux skips on each local
-3.11/3.12, capture-only mutant intended red/restored, hooks/validate146 green.
-[Current session](../docs/sessions/2026-12-12_task-0114-consumer-signals.md).
-Full exact-head Linux/native/code/final CI pending, not implementation acceptance.
-Same claim/draft, no submit/validated SHA/done/merge/deploy/production/next task;
-old cancellation UNKNOWNs remain separate. No transport/resource/policy expansion.
+PR114 ready, CLI submit validated5efaa31df923760e940b7cca79520a1b08ced6d1;
+in_review, validated_head_sha stays code head. CI48916036943 full SUCCESS:
+2632backend/23dedicated-native skips,417frontend,23native including actual BOTH
+loss/recovery/rollback/047receipt/048/full OCI/roles/Nginx matrix. First native
+chart helper outer120s unknown, unchanged fresh retry success; not sole-cause fix.
+Cold actual chart31302ms/60s/.25CPU/384MiB/Pids128/normalPNG+expected send;
+normal cleanup4pidfd exits, not closure of historical cancellation UNKNOWNs.
+[Session](../docs/sessions/2026-12-12_task-0114-consumer-signals.md),
+[canonical evidence/final status CI](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7641799307).
+Status/session commit requires full exact-head CI before final review handoff;
+no repeated submit for status SHA/no merge/done/production/deploy/next task.
 
 ## Q114-12 — CI60/work55 + live Python capture approved (2026-12-12)
 

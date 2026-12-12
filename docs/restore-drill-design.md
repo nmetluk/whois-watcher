@@ -622,3 +622,15 @@ Catalog language-handler projection uses PG16 `lanplcallfoid`, not nonexistent
 The exact compiled reference must still be captured from the approved own
 PG16.16/C migrated baseline, never invented. Actual dump/restore/new-session
 oracle/cleanup and the complete native negative matrix remain pending.
+
+
+Catalog fidelity clarification from phase2 source review: the full column
+section records visible ordinal order, names/types/defaults/nullability and all
+existing fields. Physical pg_attribute.attnum holes after DROP COLUMN are not
+logical dump identity: accepted20260530 migration drops is_wishlist, whereas
+pg_dump recreates only visible columns. Catalog joins retain raw attnum; the
+ordinal comparison preserves relative order and rejects reordered columns.
+No actual schema/migration or serializer bytes change. The independently
+captured reference must be recaptured on the approved fresh PG16.16/C baseline
+when this query changes; neither a SOURCE-derived runtime reference nor a
+manually invented replacement digest is allowed.

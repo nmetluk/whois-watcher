@@ -383,3 +383,82 @@ data-budget stream correction, with serial empty/populated small native cases.
 Following docs D changes no runtime/package/workflow code; later package delta
 may be empty honestly. Fresh full code/native checks still required before
 ready/submit. Task remains CLAIMED/PR DRAFT, production untouched.
+
+
+###67c first actual restore and follow-up (workflow still in progress)
+
+Restore150659545678:163passed/1failed169.08s. The real same-snapshot producer
+completed exactly one custom dump73621B, SOURCE full COPY oracle and eligible
+publication. Real NEW-cluster pg_restore returned success, then INSPECTING
+failed with the closed stage inspection_failed. Exact inner guard was not
+observed in this head; no verified restore or populated-case success claimed.
+Own cleanup CONFIRMED14:04:12.534394UTC. Release150659545461 is allowed to finish
+normally; no active native is cancelled for this checkpoint.
+
+Backend150659545718:2850passed/27skipped/1failed641.52s. New real-PG oracle
+fault injection used unqualified ORM UPDATE after repo.configure intentionally
+set search_path=pg_catalog. Fixture connection now translates ORM tables to
+explicit public, leaving serializer settings unchanged. Existing explicit SQL
+NULL corpus correction passed. Frontend150659545722 succeeded:25files/417tests, lint0/types/build/icons
+confirmed in the actual log.
+
+Source-backed catalog defect: accepted20260530 migration drops is_wishlist,
+leaving physical attnum holes that logical pg_dump does not preserve. Full
+column identity now uses visible ordinal order while retaining every name/type/
+default/constraint/catalog check and raw attnum for joins. New real-PG control
+compares DROP COLUMN vs logical recreation and rejects reordered columns.
+This source counterexample is established; exact native failure causality
+remains unconfirmed pending next diagnostics. Existing40338... reference is
+historical capture and is expected to reject the normalized query. Replace
+only after new real approved synthetic migration capture, never invent a hash.
+
+Private CI diagnostics observe the actual repository with no additional SQL
+and rethrow the original exception; only fixed allowlisted error codes may
+be emitted. Real-repository/spec-transport controls verify exact query count,
+restoration of the method and original exception identity, and redact arbitrary
+ReleaseError/provider text. Target/oracle/source-admission production behavior
+is unchanged. Local focused diagnostics/target/source adapter11passed1.44s;
+strict mypy217 succeeded. These are not new native proof.
+
+No ready/submit/status change until complete green code CI, including both
+serial small restore cases and unchanged0114 full native. Historical UNKNOWNs,
+accepted G1 residuals and no-production boundary remain.
+
+Follow-up code39d8240 adds query-only physical-ordinal mutation evidence in
+the real-PG regression: old physical catalogs must differ after logical
+recreation, normalized catalogs must match, while reordered columns and changed
+types still differ. The main semantic equality is checked before the mutant
+negative, with no source-text precondition masking it. Execution awaits CI.
+
+Private diagnostic pre-app controls now include unhashable arbitrary error args:
+no diagnostic can mask the original exception. Current focused20passed0.50s
+on3.12 and20passed0.58s on3.11; these overlap prior focused checks, not additive.
+The same diagnostic controls are in the Linux pre-app Restore group.
+
+A tiny actual corrupt-archive pg_restore control is added to the already-owned
+capability target after actual image/caps/tools/isolation admission. Expected
+nonzero tool exit must leave physical identity and full empty catalog unchanged.
+No extra container/helper/concurrency or resource/deadline is introduced; that
+capability target still retires before the real restore target is allocated.
+Local collection2skipped (dedicated Linux-only), NOT executed or claimed passed.
+
+
+### Completed67c workflow; publication may proceed without cancellation
+
+[CI48982859344](https://github.com/nmetluk/whois-watcher/actions/runs/48982859344)
+completed normally overall FAILURE. Release150659545461 SUCCESS25native2869.77s
+with unchanged complete matrix.4pidfd-bound descendants exited14:49:03.569155UTC,
+normal controller exit14:49:04.214367UTC before hard60min. No cancellation.
+Actual package inventory144→144, no added/changed/removed nodes; exact u10,
+SSH-V and offline-G policy remained correct. Earlier66b genuine before/after
+package addition proof remains the recorded G1 delta, not recreated here.
+Handoff plus all three VDS smoke checks succeeded; backend/Restore failures
+above are the only failed checks. All417 frontend tests/lint0/types/build/icons
+passed. This does not certify the still-unverified new restore oracle.
+
+Next genuine pair: code39d8240 plus this docs-only child. Compiled old schema
+reference is deliberately not rewritten from inference; next Restore must
+produce the independently observed normalized catalog and reject an old
+compiled hash. Only that actual capture may authorize the follow-up reference
+commit, after the next started workflow finishes normally. No weakened gate,
+extra resource, timeout expansion, submit or production operation.

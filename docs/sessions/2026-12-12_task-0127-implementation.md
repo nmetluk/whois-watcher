@@ -117,3 +117,26 @@ mutations (no source-file edits) independently removed only response binding and
 only child flock: their targeted tests failed for accepted wrong reply and two
 concurrent OWNED entries respectively. Original positive controls pass. Full
 final gates and all implementation work remain pending; CLAIMED/DRAFT maintained.
+
+### Exact0239 result and lifecycle checkpoint
+
+[CI48962438548](https://github.com/nmetluk/whois-watcher/actions/runs/48962438548),
+exact0239c0eb43fe8bb9f25bdcf62b34f18e35bc0dda, completed without cancellation.
+Backend/frontend succeeded. Release failed before builder/app with the unchanged
+120s `tool_download_deadline`; no runtime verdict or increased bound. Restore
+[150594505147](https://github.com/nmetluk/whois-watcher/actions/runs/48962438548/job/150594505147)
+passed86 controls, then SOURCE host connection failed because initdb's default
+HBA contains only loopback while Docker forwards through the owned bridge.
+Fixture and controller cleanup both CONFIRMED. No schema capture/restore proof.
+
+Code checkpoint ffce811 adds only the CI SOURCE's own database/user SCRAM rule
+for directly connected interfaces (`samenet`), after exact owned-network check.
+Shipping TARGET retains no host rule/listener/network. Also adds the fixed
+source-authorization child, actual private journal last-attempt/physical identity,
+and one restore lifecycle with shared deadlines, retained uncertain spool,
+joined receive/cleanup and cancellation propagation. Container/repository boundary
+unit doubles are autospec; actual journal/files/pipes run locally. Local selected
+suite168passed/7Linux-only skips, strict mypy213 and hooks passed. This remains
+incomplete: public operation routing, dispatcher/ARQ/ops wiring, compiled actual
+catalog reference, actual dump/restore and the full native matrix are pending.
+Task remains CLAIMED, PR DRAFT, no submit/validated head or production action.

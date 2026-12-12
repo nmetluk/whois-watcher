@@ -63,3 +63,25 @@ def test_tightening_preserves_cleanup_and_row_reserves() -> None:
         Limits(_env_file=None, restore_drill_total_timeout_seconds=60)
     with pytest.raises(ValidationError, match="row_budget"):
         Limits(_env_file=None, restore_drill_max_oracle_bytes=1024)
+
+
+def test_active_limits_are_closed_wire_bounds_and_can_only_tighten():
+    from dataclasses import replace
+
+    from src.services.restore_contracts import DrillBounds
+    from src.services.restore_dispatch import request_bounds
+
+    active = Limits(
+        _env_file=None,
+        restore_drill_restore_timeout_seconds=7,
+        restore_drill_cleanup_timeout_seconds=11,
+    )
+    bounded = request_bounds(active)
+    assert bounded.restore_timeout_seconds == 7 and bounded.cleanup_timeout_seconds == 11
+    assert DrillBounds.read(bounded.data()) == bounded
+    with pytest.raises(ValueError, match="drill_bound"):
+        replace(bounded, restore_timeout_seconds=361).validate()
+    raw = bounded.data()
+    raw["max_archive_bytes"] = True
+    with pytest.raises(ValueError, match="invalid_type"):
+        DrillBounds.read(raw)

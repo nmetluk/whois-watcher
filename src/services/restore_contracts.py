@@ -47,6 +47,42 @@ RUN = re.compile(r"[0-9a-f]{32}\Z")
 
 
 @dataclass(frozen=True)
+class DrillBounds(Record):
+    max_archive_bytes: int = 67108864
+    max_source_db_bytes: int = 134217728
+    max_oracle_bytes: int = 134217728
+    max_oracle_rows: int = 1000000
+    max_row_bytes: int = 1048576
+    max_metadata_bytes: int = 65536
+    max_diagnostic_bytes: int = 262144
+    source_max_age_seconds: int = 93600
+    clock_skew_seconds: int = 30
+    receive_timeout_seconds: int = 120
+    restore_timeout_seconds: int = 360
+    inspect_timeout_seconds: int = 120
+    total_timeout_seconds: int = 900
+    cleanup_timeout_seconds: int = 60
+
+    def validate(self) -> None:
+        from dataclasses import fields
+
+        ceilings = DrillBounds()
+        for field in fields(self):
+            value = getattr(self, field.name)
+            require(
+                isinstance(value, int)
+                and not isinstance(value, bool)
+                and 0 < value <= getattr(ceilings, field.name),
+                "drill_bound",
+            )
+        require(
+            self.total_timeout_seconds > self.cleanup_timeout_seconds
+            and self.max_row_bytes <= self.max_oracle_bytes,
+            "drill_bound_reserve",
+        )
+
+
+@dataclass(frozen=True)
 class PhysicalIdentity(Record):
     cluster: str
     database: str

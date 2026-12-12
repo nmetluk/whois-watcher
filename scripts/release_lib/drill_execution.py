@@ -11,13 +11,15 @@ import importlib.util
 import json
 import threading
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 from scripts.release_lib.contracts import canonical, digest, require, unique
+from scripts.release_lib.drill_authorization import check_source
 from scripts.release_lib.drill_postgres import SOCKET, OwnedPostgres
 from scripts.release_lib.drill_state import DrillRun, DrillStore
 from scripts.release_lib.drill_transfer import FdReader, SourcePin, discard, receive
 from scripts.release_lib.state import Child, process_identity
-from src.services.restore_contracts import ErrorCode, Phase
+from src.services.restore_contracts import DrillBounds, ErrorCode, Phase
 from src.services.restore_control import private_file
 from src.services.restore_io import owned_task, owned_thread
 from src.services.restore_oracle import OracleBudget
@@ -25,24 +27,27 @@ from src.services.restore_schema import SchemaReference
 
 ROOT = Path(__file__).resolve().parents[2]
 
+if TYPE_CHECKING:
+    from src.db.repositories.restore_target_inspection import TargetInspectionRepository
 
-def inspection(owner: OwnedPostgres, expected: SchemaReference):
+
+def inspection(owner: OwnedPostgres, expected: SchemaReference) -> TargetInspectionRepository:
     path = ROOT / "src/db/repositories/restore_target_inspection.py"
     spec = importlib.util.spec_from_file_location("_ww_drill_target_repository", path)
     require(spec is not None and spec.loader is not None, "restore_repository_unavailable")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.TargetInspectionRepository(owner, expected)
+    return cast("TargetInspectionRepository", module.TargetInspectionRepository(owner, expected))
 
 
-def termination(root: Path) -> str:
+def termination(root: Path, *, reviewed: bool = False) -> str:
     values = []
     folder = root / "children"
     for path in sorted(folder.iterdir()):
         value = Child.read(json.loads(private_file(path, 65536), object_pairs_hook=unique))
         require(
             value.operation + ".json" == path.name
-            and value.rc is not None
+            and (value.rc is not None or reviewed)
             and process_identity(value.pid) != value.start,
             "drill_child_unknown",
         )
@@ -68,9 +73,15 @@ class DrillExecution:
         reference: SchemaReference,
         work_deadline: float,
         total_deadline: float,
+        bounds: DrillBounds = DrillBounds(),
     ) -> None:
         require(store.locked, "drill_not_owned")
-        require(0 < total_deadline - work_deadline <= 60, "drill_cleanup_reserve")
+        bounds.validate()
+        require(
+            0 < total_deadline - work_deadline <= bounds.cleanup_timeout_seconds,
+            "drill_cleanup_reserve",
+        )
+        self.bounds = bounds
         self.store, self.reference = store, reference
         self.work_deadline, self.total_deadline = work_deadline, total_deadline
         self.value: DrillRun | None = None
@@ -106,8 +117,11 @@ class DrillExecution:
                 self.owner = OwnedPostgres(
                     self.store.path(value.run), value.run, self.work_deadline
                 )
+                self.owner.metadata_cap = self.bounds.max_metadata_bytes
+                self.owner.diagnostic_cap = self.bounds.max_diagnostic_bytes
 
             await owned_thread(build)
+            await check_source(self.owner, value.archive.producer.source)
             require(
                 value.archive.schema == self.reference.catalog
                 and value.archive.migrations == self.reference.migrations,
@@ -116,7 +130,8 @@ class DrillExecution:
             source_bytes = sum(table.copy_bytes for table in value.archive.tables)
             source_rows = sum(table.rows for table in value.archive.tables)
             require(
-                source_bytes * 2 <= 134217728 and source_rows * 2 <= 1000000,
+                source_bytes * 2 <= self.bounds.max_oracle_bytes
+                and source_rows * 2 <= self.bounds.max_oracle_rows,
                 "combined_oracle_limit",
             )
             await self.step("RECEIVING")
@@ -136,9 +151,12 @@ class DrillExecution:
             before = await repo.physical_identity()
             require(before.cluster != value.archive.database.cluster, "independent_cluster")
             await self.step("RESTORING", resource=self.owner.resource, physical=before)
-            with self.owner.window(360):
+            with self.owner.window(self.bounds.restore_timeout_seconds):
                 toc = await self.owner.exec(
-                    ["pg_restore", "--list", "/input.dump"], "toc", 60, cap=262144
+                    ["pg_restore", "--list", "/input.dump"],
+                    "toc",
+                    60,
+                    cap=self.bounds.max_diagnostic_bytes,
                 )
                 require(digest(toc) == value.archive.toc_sha256, "source_toc")
                 self.restore_attempted = True
@@ -155,18 +173,20 @@ class DrillExecution:
                         "/input.dump",
                     ],
                     "restore",
-                    360,
+                    self.bounds.restore_timeout_seconds,
                 )
             self.restore_confirmed = True
             await self.step("INSPECTING")
-            with self.owner.window(120):
+            with self.owner.window(self.bounds.inspect_timeout_seconds):
                 key = await owned_thread(private_file, self.owner.root / "oracle.key", 32)
                 target = await repo.verify(
                     value.archive,
                     key,
                     before,
                     OracleBudget(
-                        max_bytes=134217728 - source_bytes, max_rows=1000000 - source_rows
+                        max_bytes=self.bounds.max_oracle_bytes - source_bytes,
+                        max_rows=self.bounds.max_oracle_rows - source_rows,
+                        max_row_bytes=self.bounds.max_row_bytes,
                     ),
                 )
                 self.owner.remaining(120)  # No late proof from a completed read.
@@ -178,7 +198,9 @@ class DrillExecution:
             self.uncertain = self.restore_attempted and not self.restore_confirmed
         except Exception:
             phase = self.value.state
-            if phase == "RECEIVING":
+            if phase == "ADMITTED":
+                self.error = "admission_unavailable"
+            elif phase == "RECEIVING":
                 self.error = "receive_failed"
             elif phase in ("ALLOCATING", "ALLOCATED", "STARTING"):
                 self.error = "capability_unavailable"
@@ -206,7 +228,12 @@ class DrillExecution:
         owner = self.owner
         # Work never receives another budget. Only cleanup can use the original
         # remaining total, bounded by its separate60s phase.
-        owner.deadline = owner.phase_deadline = self.total_deadline
+        import time
+
+        owner.deadline = self.total_deadline
+        owner.phase_deadline = min(
+            self.total_deadline, time.monotonic() + self.bounds.cleanup_timeout_seconds
+        )
         try:
             if owner.resource is not None and owner.resource.cid is None:
                 self.uncertain = True  # Never recover a lost create acknowledgement by discovery.
@@ -241,6 +268,7 @@ class DrillExecution:
                 )
 
             await owned_thread(finish)
+            await owned_thread(self.store.compact, self.value)
         except asyncio.CancelledError:
             raise
         except Exception:

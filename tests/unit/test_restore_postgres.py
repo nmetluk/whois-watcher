@@ -217,3 +217,55 @@ async def test_recorded_absent_cid_uses_no_name_lookup_or_removal(target):
     ):
         assert await target.cleanup() is True
     assert target.resource.state == "REMOVED" and command.await_count == 2
+
+
+@pytest.mark.parametrize("unknown", [False, True])
+async def test_cleanup_escalates_only_joined_stop_failure_on_same_owned_cid(target, unknown):
+    import dataclasses
+
+    from scripts.release_lib.state import Child, atomic
+    from src.services.restore_process import ChildFailedError, ChildOutcomeUnknownError
+
+    target.deadline = target.phase_deadline = 1000
+    resource = dataclasses.replace(
+        target._plan("sha256:" + "c" * 64), cid="b" * 64, state="STARTED"
+    )
+    target._save(resource)
+    child = Child("create_" + "a" * 32, 111, "synthetic:1", None, 0)
+    atomic(target.children / (child.operation + ".json"), child.data())
+    calls = []
+
+    async def command(args, stage, timeout, **kwargs):
+        calls.append((args, stage))
+        if stage == "exists":
+            return (resource.cid + "\n").encode()
+        if stage == "stop":
+            if unknown:
+                raise ChildOutcomeUnknownError("unjoined actual child")
+            raise ChildFailedError(1)
+        return b""
+
+    with (
+        patch.object(pg.time, "monotonic", autospec=True, return_value=100),
+        patch.object(target, "daemon", autospec=True),
+        patch.object(
+            target,
+            "inspect",
+            autospec=True,
+            side_effect=[
+                {"State": {"Running": True}},
+                {"State": {"Running": True}},
+                {"State": {"Running": False}},
+            ],
+        ),
+        patch.object(target, "command", autospec=True, side_effect=command),
+    ):
+        if unknown:
+            with pytest.raises(ChildOutcomeUnknownError):
+                await target.cleanup()
+            assert not any(stage in ("kill", "remove") for _, stage in calls)
+        else:
+            assert await target.cleanup()
+            assert (["kill", "--signal=KILL", resource.cid], "kill") in calls
+            assert (["rm", resource.cid], "remove") in calls
+            assert target.resource.state == "REMOVED"

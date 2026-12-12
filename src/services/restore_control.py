@@ -25,7 +25,7 @@ from scripts.release_lib.contracts import (
     unique,
 )
 from scripts.release_lib.profile import Target
-from src.services.restore_contracts import RUN, CompletedArchive, ErrorCode, Phase
+from src.services.restore_contracts import RUN, CompletedArchive, DrillBounds, ErrorCode, Phase
 
 OPTIONS: tuple[str, ...] = (
     "BatchMode=yes",
@@ -226,6 +226,7 @@ class DrillRequest(Record):
     run: str
     ack: Literal["automatic", "manual", "readonly", "reviewed"]
     archive: CompletedArchive | None
+    bounds: DrillBounds | None = None
 
     def validate(self) -> None:
         hash_value(self.profile)
@@ -251,6 +252,24 @@ class DrillRequest(Record):
         )
         if self.archive is not None:
             self.archive.validate()
+            require(self.bounds is not None, "drill_bounds_required")
+            assert self.bounds is not None
+            self.bounds.validate()
+            require(
+                self.archive.size <= self.bounds.max_archive_bytes
+                and self.archive.database.size <= self.bounds.max_source_db_bytes
+                and sum(table.copy_bytes for table in self.archive.tables) * 2
+                <= self.bounds.max_oracle_bytes
+                and sum(table.rows for table in self.archive.tables) * 2
+                <= self.bounds.max_oracle_rows,
+                "drill_source_limits",
+            )
+            require(
+                len(canonical(self.data())) <= self.bounds.max_metadata_bytes,
+                "drill_metadata_limit",
+            )
+        else:
+            require(self.bounds is None, "drill_readonly_bounds")
 
 
 def frame(value: Record) -> bytes:
@@ -295,12 +314,14 @@ class AgentAttempt(Record):
 
     def validate(self) -> None:
         require(bool(RUN.fullmatch(self.run)) and self.sequence >= 0, "attempt_identity")
-        timestamp(self.started_at)
+        started = timestamp(self.started_at)
         for value in (self.finished_at, self.verified_at):
             if value is not None:
                 timestamp(value)
         if self.receipt is not None:
             hash_value(self.receipt)
+        if self.finished_at is not None:
+            require(timestamp(self.finished_at) >= started, "attempt_times")
         if self.state == "VERIFIED":
             require(
                 self.error is None
@@ -309,6 +330,7 @@ class AgentAttempt(Record):
                 and self.finished_at is not None,
                 "attempt_not_verified",
             )
+            require(self.verified_at == self.finished_at, "attempt_times")
         else:
             require(self.verified_at is None, "attempt_not_verified")
         if self.state in ("FAILED", "UNKNOWN", "CANCELLED"):
@@ -371,9 +393,25 @@ class AgentResponse(Record):
                 self.requested_run == "latest" or self.attempt.run == self.requested_run,
                 "response_attempt",
             )
+            require(
+                all(
+                    value is None or timestamp(value) <= timestamp(self.as_of)
+                    for value in (
+                        self.attempt.started_at,
+                        self.attempt.finished_at,
+                        self.attempt.verified_at,
+                    )
+                ),
+                "response_times",
+            )
         if self.last_verified is not None:
             self.last_verified.validate()
             require(self.last_verified.target == self.target, "response_success_target")
+            require(
+                self.last_verified.profile == self.profile
+                and timestamp(self.last_verified.verified_at) <= timestamp(self.as_of),
+                "response_success_binding",
+            )
 
 
 def decode_response(raw: bytes, request: DrillRequest, profile: ClientProfile) -> AgentResponse:

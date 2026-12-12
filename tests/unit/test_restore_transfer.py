@@ -141,3 +141,46 @@ def test_output_blocked_deadline_restores_fd_mode_and_never_reports_late_success
     finally:
         os.close(read)
         os.close(write)
+
+
+def test_cancelled_blocked_emit_joins_thread_restores_fd_and_emits_no_late_frame():
+    read, write = os.pipe()
+    previous = os.get_blocking(write)
+    os.set_blocking(write, False)
+    try:
+        while True:
+            os.write(write, b"x" * 4096)
+    except BlockingIOError:
+        pass
+    os.set_blocking(write, previous)
+    cancelled, done = threading.Event(), threading.Event()
+    errors = []
+
+    def send():
+        try:
+            emit(write, b"private frame", time.monotonic() + 2, cancelled)
+        except ValueError as error:
+            errors.append(str(error))
+        finally:
+            done.set()
+
+    child = threading.Thread(target=send)
+    child.start()
+    try:
+        cancelled.set()
+        child.join(timeout=1)
+        assert done.is_set() and not child.is_alive()
+        assert errors == ["drill_emit_cancelled"]
+        assert os.get_blocking(write) is previous
+        os.close(write)
+        write = None
+        remaining = bytearray()
+        while chunk := os.read(read, 65536):
+            remaining.extend(chunk)
+        assert b"private frame" not in remaining
+    finally:
+        cancelled.set()
+        child.join(timeout=1)
+        os.close(read)
+        if write is not None:
+            os.close(write)

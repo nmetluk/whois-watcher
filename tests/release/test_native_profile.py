@@ -2,6 +2,7 @@
 
 import os
 import subprocess
+from unittest.mock import patch
 
 import pytest
 
@@ -9,6 +10,7 @@ from scripts.release_lib.build import prepare
 from scripts.release_lib.contracts import Verification, canonical
 from scripts.release_lib.owned import OwnedSandbox
 from scripts.release_lib.sandbox import SandboxSpec, verify_artifact
+from tests.release.restore_runtime_inventory import collect
 
 pytestmark = pytest.mark.skipif(
     os.getenv("WW_RELEASE_NATIVE") != "1", reason="owned release-contract Linux job only"
@@ -61,7 +63,31 @@ def test_owned_real_pair_schema_ack_recovery_continuity_roles_and_nginx(tmp_path
         + source
         + "/webapp/src/App.portfolio-contract.test.tsx",
     )
-    evidence = verify_artifact(artifact, root, SandboxSpec(1, str(previous.root)))
+    original_bootstrap = OwnedSandbox.bootstrap
+    original_cutover = OwnedSandbox.cutover_after_lost_schema_ack
+    inventories, adapters = {}, {}
+
+    def bootstrap(owner, candidate):
+        adapter = original_bootstrap(owner, candidate)
+        adapters[owner.owner] = adapter
+        inventories["before"] = collect(owner, adapter, owner.previous, required=False)
+        return adapter
+
+    def cutover(owner, candidate):
+        result = original_cutover(owner, candidate)
+        inventories["after"] = collect(owner, adapters[owner.owner], candidate, required=True)
+        return result
+
+    # Metadata from the existing two genuine roles; no new container/resource,
+    # normal inspect/FULL probe, SSH connection or replacement runtime source.
+    with (
+        patch.object(OwnedSandbox, "bootstrap", autospec=True, side_effect=bootstrap),
+        patch.object(
+            OwnedSandbox, "cutover_after_lost_schema_ack", autospec=True, side_effect=cutover
+        ),
+    ):
+        evidence = verify_artifact(artifact, root, SandboxSpec(1, str(previous.root)))
+    print("RESTORE_CLIENT_INVENTORY=" + canonical(inventories).decode(), flush=True)
     evidence.matches(artifact.manifest, source)
     assert tuple(v.role for v in evidence.roles) == ("bot", "worker", "scheduler")
     assert evidence.roles[1].health_key != evidence.roles[2].health_key

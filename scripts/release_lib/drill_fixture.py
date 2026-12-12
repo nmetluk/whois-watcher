@@ -218,6 +218,10 @@ class SourceFixture(OwnedPostgres):
             and item["Name"] == "/" + value.name
             and item["Image"] == config["Image"] == PG_ID
             and config["User"] == "999:999"
+            and config["Entrypoint"] == ["/usr/bin/sleep"]
+            and config["Cmd"] == ["infinity"]
+            and config["Env"] == self.expected_environment
+            and not config.get("Healthcheck")
             and config["Labels"]
             == {
                 "ww.restore.run": self.run,
@@ -230,6 +234,7 @@ class SourceFixture(OwnedPostgres):
             host["NanoCpus"] == 500000000
             and host["Memory"] == 536870912
             and host["PidsLimit"] == 128
+            and host["RestartPolicy"] == {"Name": "no", "MaximumRetryCount": 0}
             and host["ReadonlyRootfs"] is True
             and host["Privileged"] is False
             and host["CapDrop"] == ["ALL"]

@@ -79,6 +79,7 @@ async def execute(
     env: dict[str, str],
     deadline: float,
     stdout_cap: int = 262144,
+    stderr_cap: int = 262144,
     input_stream: AsyncIterator[bytes] | None = None,
     stdout_sink: Callable[[bytes], Awaitable[None]] | None = None,
 ) -> bytes:
@@ -91,6 +92,7 @@ async def execute(
     )
     require(
         program in ("pg_dump", "pg_restore", "/usr/bin/ssh", "docker", "source_authorization")
+        and 0 < stderr_cap <= 262144
         and len(args) <= 128
         and all(isinstance(a, str) and len(a) <= 4096 and "\0" not in a for a in args),
         "child_arguments",
@@ -171,7 +173,7 @@ async def execute(
 
         async with asyncio.timeout_at(deadline):
             output = asyncio.create_task(read(process.stdout, stdout_cap, True))
-            error = asyncio.create_task(read(process.stderr, 262144, False))
+            error = asyncio.create_task(read(process.stderr, stderr_cap, False))
             writer = asyncio.create_task(write())
             tasks.extend((output, error, writer))
             # Keep all tasks strongly owned through cancellation and actual close.

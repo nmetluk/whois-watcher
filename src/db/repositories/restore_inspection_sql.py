@@ -69,7 +69,7 @@ SELECT jsonb_build_object(
  'extended_statistics',(SELECT count(*) FROM pg_statistic_ext s
    JOIN pg_namespace n ON n.oid=s.stxnamespace WHERE n.nspname='public'),
  'languages',(SELECT jsonb_agg(jsonb_build_array(lanname,lanpltrusted,
-   lanhandler::regprocedure::text,laninline::regprocedure::text,lanvalidator::regprocedure::text)
+   lanplcallfoid::regprocedure::text,laninline::regprocedure::text,lanvalidator::regprocedure::text)
    ORDER BY lanname) FROM pg_language),
  'public_operators',(SELECT count(*) FROM pg_operator o JOIN pg_namespace n ON n.oid=o.oprnamespace WHERE n.nspname='public'),
  'public_collations',(SELECT count(*) FROM pg_collation c JOIN pg_namespace n ON n.oid=c.collnamespace WHERE n.nspname='public'),

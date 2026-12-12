@@ -3,9 +3,31 @@
 from __future__ import annotations
 
 import sys
+import time
+import uuid
+from typing import TYPE_CHECKING
 
 from scripts.release_lib.contracts import source_sha
 from scripts.release_lib.gates import SourceGate
+from src.services.restore_process import environment, execute
+
+if TYPE_CHECKING:
+    from scripts.release_lib.drill_postgres import OwnedPostgres
+
+
+async def check_source(owner: OwnedPostgres, source: str) -> None:
+    source_sha(source)
+    operation = "source_authorization_" + uuid.uuid4().hex
+    await execute(
+        "source_authorization",
+        [source],
+        marker=owner.children / (operation + ".json"),
+        operation=operation,
+        env=environment(),
+        deadline=time.monotonic() + owner.remaining(120),
+        stdout_cap=65536,
+        stderr_cap=owner.diagnostic_cap,
+    )
 
 
 def main() -> int:

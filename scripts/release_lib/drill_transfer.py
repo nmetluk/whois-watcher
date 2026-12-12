@@ -60,17 +60,23 @@ class FdReader:
         require(not self.read(1), "drill_receive_trailing")
 
 
-def emit(fd: int, data: bytes, deadline: float) -> None:
+def emit(fd: int, data: bytes, deadline: float, cancelled: threading.Event | None = None) -> None:
     require(0 < len(data) <= 65540, "drill_emit_limit")
     previous = os.get_blocking(fd)
     os.set_blocking(fd, False)
     try:
         offset = 0
         while offset < len(data):
+            require(cancelled is None or not cancelled.is_set(), "drill_emit_cancelled")
             remaining = deadline - time.monotonic()
             require(remaining > 0, "drill_emit_deadline")
-            _, writable, _ = select.select([], [fd], [], remaining)
-            require(bool(writable) and time.monotonic() < deadline, "drill_emit_deadline")
+            _, writable, _ = select.select(
+                [], [fd], [], min(0.1, remaining) if cancelled is not None else remaining
+            )
+            if not writable:
+                continue
+            require(cancelled is None or not cancelled.is_set(), "drill_emit_cancelled")
+            require(time.monotonic() < deadline, "drill_emit_deadline")
             try:
                 count = os.write(fd, data[offset : offset + 65536])
             except BlockingIOError:

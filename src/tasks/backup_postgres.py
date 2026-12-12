@@ -12,6 +12,7 @@ from redis.asyncio import Redis
 from src.config.limits import Limits, get_limits
 from src.config.settings import Settings, get_settings
 from src.services.backup_producer import BackupProducer, SnapshotEnrichment
+from src.services.restore_dispatch import RestoreDrillService
 
 logger = structlog.get_logger(__name__)
 
@@ -24,6 +25,9 @@ async def backup_postgres(ctx: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(limits, Limits):
         limits = get_limits()
     enrichment = ctx.get("restore_backup_enrichment")
+    service = ctx.get("restore_drill_service")
+    if settings.restore_drill_enabled and isinstance(service, RestoreDrillService):
+        enrichment = await service.enrichment()
     producer = BackupProducer(
         settings, limits, enrichment if isinstance(enrichment, SnapshotEnrichment) else None
     )

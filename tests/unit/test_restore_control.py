@@ -213,6 +213,8 @@ def test_exact_typed_agent_response_and_no_cross_operation_or_identity_fallback(
         raw[field] = wrong
         if field == "target":
             raw["last_verified"]["target"] = wrong
+        if field == "profile":
+            raw["last_verified"]["profile"] = wrong
         if field == "requested_run":
             raw["attempt"]["run"] = wrong
         # Foreign values form valid envelopes; only the request/agent binding

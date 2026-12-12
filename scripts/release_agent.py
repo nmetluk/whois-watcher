@@ -37,6 +37,11 @@ def emit(value: object) -> None:
 
 def main() -> int:
     require(sys.platform == "linux", "agent_linux_only")
+    if sys.argv[1:]:
+        require(len(sys.argv) == 3 and sys.argv[1] == "--restore-profile", "agent_arguments")
+        from scripts.release_lib.drill_rpc import entry
+
+        return entry(Path(sys.argv[2]))
     request = Request.read(read_json(sys.stdin.buffer))
     target = request.target
     require(Path(target.agent).resolve() == Path(__file__).resolve(), "agent_path")

@@ -338,6 +338,7 @@ class DrillStore:
                 continue
             if value.finished_at is None or timestamp(value.finished_at) >= cutoff:
                 continue
+            self.compact(value)
             # Agent removes its exact known resource/child/spool records only
             # after final receipt. Unexpected recovery material is never pruned.
             require(
@@ -356,6 +357,11 @@ class DrillStore:
                 )
                 file.unlink()
             path.rmdir()
+
+    def compact(self, value: DrillRun) -> None:
+        from scripts.release_lib.drill_retention import compact
+
+        compact(self, value)
 
     def admit(self, run: str, profile: str, archive: CompletedArchive) -> tuple[DrillRun, bool]:
         require(self.locked, "drill_not_owned")

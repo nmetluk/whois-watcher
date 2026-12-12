@@ -15,7 +15,7 @@ from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from scripts.release_lib.contracts import load_json, require
+from scripts.release_lib.contracts import canonical, load_json, require
 from scripts.release_lib.state import Child, file_guard
 from src.config.limits import Limits
 from src.config.settings import Settings
@@ -208,7 +208,14 @@ class BackupProducer:
             dump_marker = children / (self.draft.id + "-dump.json")
             self.markers.append(dump_marker)
             await execute(
-                "pg_dump", args, marker=dump_marker, operation="dump", env=env, deadline=deadline
+                "pg_dump",
+                args,
+                marker=dump_marker,
+                operation="dump",
+                env=env,
+                deadline=deadline,
+                stdout_cap=self.limits.restore_drill_max_diagnostic_bytes,
+                stderr_cap=self.limits.restore_drill_max_diagnostic_bytes,
             )
             stat = await owned_thread(self.store.verify_draft, self.draft)
             require(stat.st_size >= self.settings.backup_min_bytes, "backup_too_small")
@@ -222,6 +229,8 @@ class BackupProducer:
                 operation="toc",
                 env=environment(),
                 deadline=min(deadline, time.monotonic() + 60),
+                stdout_cap=self.limits.restore_drill_max_diagnostic_bytes,
+                stderr_cap=self.limits.restore_drill_max_diagnostic_bytes,
             )
             require(bool(toc.strip()), "backup_toc_empty")
             self.readable = True  # Never means full restore or data verification.
@@ -232,8 +241,8 @@ class BackupProducer:
                     )
                     self.key = os.urandom(32)
                     budget = OracleBudget(
-                        self.limits.restore_drill_max_oracle_bytes,
-                        self.limits.restore_drill_max_oracle_rows,
+                        self.limits.restore_drill_max_oracle_bytes // 2,
+                        self.limits.restore_drill_max_oracle_rows // 2,
                         self.limits.restore_drill_max_row_bytes,
                     )
                     tables = await repo.oracle(self.key, budget)
@@ -257,6 +266,12 @@ class BackupProducer:
                         uuid.uuid4().hex,
                         tables,
                         True,
+                    )
+                    require(
+                        self.manifest.database.size <= self.limits.restore_drill_max_source_db_bytes
+                        and len(canonical(self.manifest.data()))
+                        <= self.limits.restore_drill_max_metadata_bytes,
+                        "source_profile_limit",
                     )
                 except Exception:
                     self.manifest = None

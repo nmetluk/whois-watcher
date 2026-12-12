@@ -19,6 +19,7 @@ from typing import Literal
 
 from scripts.release_lib.contracts import Record, canonical, digest, hash_value, require, unique
 from scripts.release_lib.drill_image import PG_ID
+from scripts.release_lib.drill_image import metadata as pg_image_metadata
 from scripts.release_lib.drill_readback import attest
 from scripts.release_lib.state import Child, atomic, process_identity, secure_dir
 from src.services.restore_control import private_file
@@ -93,6 +94,9 @@ class OwnedPostgres:
         self.env = docker_environment()
         self.image_proof: dict[str, object] | None = None
         self.phase_deadline = deadline
+        self.metadata_cap = 65536
+        self.diagnostic_cap = 262144
+        self.expected_environment = json.loads(pg_image_metadata().config_bytes)["config"]["Env"]
 
     def remaining(self, ceiling: float, deadline: float | None = None) -> float:
         value = (
@@ -135,7 +139,8 @@ class OwnedPostgres:
             operation=operation,
             env=self.env,
             deadline=time.monotonic() + self.remaining(timeout),
-            stdout_cap=cap,
+            stdout_cap=min(cap, self.metadata_cap) if sink is None else cap,
+            stderr_cap=self.diagnostic_cap,
             input_stream=chunks() if input_bytes is not None else None,
             stdout_sink=sink,
         )
@@ -284,6 +289,10 @@ class OwnedPostgres:
             and item["Image"] == PG_ID
             and config["Image"] == PG_ID
             and config["User"] == "999:999"
+            and config["Entrypoint"] == ["/usr/bin/sleep"]
+            and config["Cmd"] == ["infinity"]
+            and config["Env"] == self.expected_environment
+            and not config.get("Healthcheck")
             and config["Labels"].get("ww.restore.run") == self.run
             and config["Labels"].get("ww.restore.nonce") == value.nonce
             and config["Labels"].get("ww.restore.kind") == "target",
@@ -298,6 +307,7 @@ class OwnedPostgres:
             and host["NanoCpus"] == 500000000
             and host["Memory"] == 1073741824
             and host["PidsLimit"] == 128
+            and host["RestartPolicy"] == {"Name": "no", "MaximumRetryCount": 0}
             and host["Tmpfs"] == TMPFS,
             "resource_caps",
         )
@@ -556,7 +566,15 @@ class OwnedPostgres:
         if ids:
             observed = await self.inspect()
             if observed["State"]["Running"]:
-                await self.command(["stop", "--time=10", cid], "stop", 20)
+                try:
+                    await self.command(["stop", "--time=10", cid], "stop", 20)
+                except (ChildFailedError, TimeoutError):
+                    # The CLI child has actually joined. Its Docker RPC may
+                    # have failed/lost ACK; inspect the SAME immutable CID.
+                    # An unjoined ChildOutcomeUnknownError is never caught.
+                    observed = await self.inspect()
+                    if observed["State"]["Running"]:
+                        await self.command(["kill", "--signal=KILL", cid], "kill", 10)
             require((await self.inspect())["State"]["Running"] is False, "resource_running")
             await self.command(["rm", cid], "remove", 10)
             await self.daemon()

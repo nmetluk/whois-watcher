@@ -14,6 +14,7 @@ from scripts.release_lib import drill_execution as flow
 from scripts.release_lib import drill_state
 from scripts.release_lib.contracts import digest
 from scripts.release_lib.drill_postgres import PG_ID, OwnedPostgres, Resource
+from scripts.release_lib.state import atomic
 from src.db.repositories.restore_target_inspection import TargetInspectionRepository
 from src.services.backup_store import BackupStore
 from src.services.restore_contracts import PhysicalIdentity, TargetIdentity
@@ -51,12 +52,15 @@ def scenario(tmp_path):
 
             async def create():
                 owner.resource = resource
+                atomic(root / "resource.json", resource.data())
 
             async def boot():
                 owner.resource = dataclasses.replace(resource, state="STARTED")
+                atomic(root / "resource.json", owner.resource.data())
 
             async def cleanup():
                 owner.resource = dataclasses.replace(resource, state="REMOVED")
+                atomic(root / "resource.json", owner.resource.data())
                 return True
 
             owner.create.side_effect = create
@@ -94,6 +98,7 @@ def scenario(tmp_path):
                 with (
                     patch.object(flow, "OwnedPostgres", autospec=True, return_value=owner),
                     patch.object(flow, "inspection", autospec=True, return_value=repo),
+                    patch.object(flow, "check_source", autospec=True),
                 ):
                     yield (
                         store,

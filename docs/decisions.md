@@ -2358,3 +2358,13 @@ minimum reserve. Python live progress is observation-only, never durable proof;
 actual-entry marker-before-gate/expected failure and Linux pre-app controls precede
 heavy tests. Neither this approval nor prior cutoff accepts implementation or
 proves fit/Redis repair; historical cancellation UNKNOWNs remain separate.
+
+**ADR049 R114-01/02 implementation safety correction (pending review).**
+[Review6310138129](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6310138129)
+requires kernel-serialized target ownership transfer and fresh journal/current/
+child checks under it, including apply plan preconditions. A persistent private
+fd guard complements, never replaces, durable owner/unknown-child evidence;
+readonly recovery remains readonly. Current bounded live-index hash is required
+for terminal/smoke/gate-off acceptance even with old valid receipts. No automatic
+replay, extra HTTP/FULL budget, new tools/schema/resources/operational deadlines
+or production execution. Concrete rules and limitations are in release-design.

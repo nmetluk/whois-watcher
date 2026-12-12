@@ -9,6 +9,23 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
+## Executor TASK-0114 — R114-01/02 review fixes (2026-12-12)
+
+[Review6310138129](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6310138129)
+returned119703d for concurrent takeover and stale live-index acceptance. Existing
+CI48922856947 not cancelled; no new push until its completion. Local CLIclaimed/
+samePRdraft/new [session](../docs/sessions/2026-12-12_task-0114-review-fixes.md).
+Real Store/process controls red DOUBLE_DISPATCH; real Native/valid receipts/
+changed live bytes red in4recovery states. Narrow persistent fd exclusion plus
+fresh run/current/child checks and bounded live-index observation added. No new
+protocol/resource/operation/probe budget. Six mutations sensitive/restored;
+365release unit tests pass on3.11/3.12 (22Linux-only skips), Linux pre-app process
+controls/full revised native/code/final CI still mandatory. Old validated5efaa31
+is historical, not validation of fixes. Old UNKNOWNs retained separately; no
+merge/done/deploy/production/next task.
+
+## Prior submitted checkpoint (history, returned by review)
+
 ## Executor TASK-0114 — submitted code, final status CI pending (2026-12-12)
 
 PR114 ready, CLI submit validated5efaa31df923760e940b7cca79520a1b08ced6d1;

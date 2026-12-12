@@ -853,3 +853,29 @@ pass in the cheap pre-app Linux controls, alongside all original signal/pidfd ca
 The prior e01 real45min cutoff establishes neither a native phase nor Redis repair;
 historical db6a/253d75f cancellation UNKNOWNs remain separate. Full revised genuine
 A/B artifacts and exact-head native/code/final CI are still mandatory.
+
+### R114-01/02 D2/D6 safety correction (implementation awaiting review)
+
+[Review6310138129](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6310138129)
+found concurrent ownership takeover and stale live-index acceptance despite the
+native happy/recovery matrix passing. Target-local `ownership.guard` is one
+persistent private regular inode, never unlinked during run unlock. Nonblocking
+fd flock covers public apply preflight/plan/current/backup checks and all resume/
+rollback reconciliation/claim/drive. Fresh Run must equal the supplied journal
+record under exclusion; current/owner/process/daemon-child evidence is rechecked.
+Loser fails without journal/target effects. Invalid guard metadata fails closed;
+exact fd closes on exceptions/cancellation. Kernel exclusion is not durability:
+the existing run/owner/children files still retain uncertainty after process death.
+Readonly recover creates no guard, claims nothing and writes no journal. This is
+the Linux target's existing exclusive-ownership contract, not a new control
+transport/platform service or automatic stale-lock repair.
+
+Smoke/gate_off recovery additionally observes the current local live index with
+bounded bytes/exact expected size/hash/regular-file and inode consistency. Valid
+old receipts plus healthy roles do not certify replaced/missing/unsafe live bytes.
+Rejecting recovery neither replays static publish nor spends another HTTP/FULL
+attempt; unchanged receipts, journal and owner remain intact. Terminal ACTIVE and
+pending smoke/gate_off all require this current-pair evidence before acceptance/
+unlock. Existing known-not-switched static classification and rollback's previous
+index check stay. No resource/deadline/backup/source/schema/probe-policy expansion;
+new concurrent-process and changed-live-index controls plus full CI are required.

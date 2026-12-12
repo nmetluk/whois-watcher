@@ -5,7 +5,10 @@ from __future__ import annotations
 import dataclasses
 import os
 import re
+import stat
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
 
@@ -176,6 +179,43 @@ class Store:
         secure_dir(root)
         self.runs = root / "runs"
         secure_dir(self.runs)
+
+    @contextmanager
+    def exclusive(self) -> Iterator[None]:
+        """Serialize Linux target controllers on one persistent, never-unlinked inode.
+
+        The durable run lock still records uncertainty and live children. This fd
+        only makes its validation/ownership transfer atomic between contenders.
+        """
+        import fcntl
+
+        path = self.root / "ownership.guard"
+        fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+        try:
+
+            def validate() -> None:
+                observed = os.fstat(fd)
+                named = path.lstat()
+                require(
+                    stat.S_ISREG(observed.st_mode)
+                    and observed.st_nlink == 1
+                    and stat.S_IMODE(observed.st_mode) == 0o600
+                    and observed.st_uid == os.getuid()
+                    and (observed.st_dev, observed.st_ino) == (named.st_dev, named.st_ino),
+                    "ownership_guard_unsafe",
+                )
+
+            validate()
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise ReleaseError("release_busy") from exc
+            validate()
+            yield
+        finally:
+            # Closing the exact owned fd releases exclusion, including cancellation.
+            # Never unlink: another process may already have this inode open.
+            os.close(fd)
 
     def current(self) -> Current:
         require((self.root / "current.json").exists(), "unmanaged_target")

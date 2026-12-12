@@ -77,7 +77,13 @@ class Engine:
         # Shipping always refreshes real merged-source checks; no profile/test flag can skip it.
         for source in dict.fromkeys((bundle.manifest.payload.source, plan.control_source)):
             self.source.shipping(source)
-        self.ops.preflight(bundle)
+        with self.store.exclusive():
+            self.ops.preflight(bundle)
+            return self._begin_verified(plan, evidence, receipt, bundle)
+
+    def _begin_verified(
+        self, plan: Plan, evidence: Verification, receipt: Backup, bundle: Bundle
+    ) -> Run:
         verification(bundle, evidence, plan.control_source)
         require(plan.verification == digest(canonical(evidence.data())), "plan_verification")
         require(
@@ -86,9 +92,13 @@ class Engine:
             and plan.engine == evidence.image_proof.engine,
             "plan_release",
         )
-        return self._begin(plan, receipt, bundle)
+        return self._begin_locked(plan, receipt, bundle)
 
     def _begin(self, plan: Plan, receipt: Backup, bundle: Bundle) -> Run:
+        with self.store.exclusive():
+            return self._begin_locked(plan, receipt, bundle)
+
+    def _begin_locked(self, plan: Plan, receipt: Backup, bundle: Bundle) -> Run:
         # Shared mechanics only: shipping uses begin above. Artifact rehearsal calls
         # this solely after allocating a NEW OwnedSandbox, never an operator Target.
         require(
@@ -174,6 +184,10 @@ class Engine:
         # Readonly: classification never steals the lock or invokes an action.
         self.store.assert_recoverable(run)
         require(self.ops.children_stopped(run), "child_alive")
+        self._current_recovery(run)
+        return self._classify(run, bundle)
+
+    def _current_recovery(self, run: Run) -> None:
         current = self.store.current()
         require(current.active_run in (None, run.id), "current_run")
         if current.active_run is None:
@@ -186,6 +200,8 @@ class Engine:
                 == (run.plan.inventory if run.state == "PREPARED" else self.ops.inventory()),
                 "current_run",
             )
+
+    def _classify(self, run: Run, bundle: Bundle) -> State:
         if run.action is None:
             if run.state in ("ACTIVE", "ROLLED_BACK"):
                 if run.state == "ACTIVE":
@@ -242,6 +258,13 @@ class Engine:
     def _resume(
         self, run: Run, bundle: Bundle, expected: State, renewal: Backup | None = None
     ) -> Run:
+        with self.store.exclusive():
+            require(self.store.read(run.id) == run, "run_changed")
+            return self._resume_locked(run, bundle, expected, renewal)
+
+    def _resume_locked(
+        self, run: Run, bundle: Bundle, expected: State, renewal: Backup | None = None
+    ) -> Run:
         observed = self.recover(run, bundle)
         require(observed == expected, "recovery_state_changed")
         identity = process_identity(os.getpid())
@@ -296,6 +319,11 @@ class Engine:
         return self._rollback(run, bundle, previous_id)
 
     def _rollback(self, run: Run, bundle: Bundle, previous_id: str) -> Run:
+        with self.store.exclusive():
+            require(self.store.read(run.id) == run, "run_changed")
+            return self._rollback_locked(run, bundle, previous_id)
+
+    def _rollback_locked(self, run: Run, bundle: Bundle, previous_id: str) -> Run:
         # Shared fresh-sandbox mechanics; the public shipping entry above always
         # checks merged source authorization. No request/profile can select this.
         require(run.state not in ("ACTIVE", "ROLLED_BACK"), "rollback_requires_unfinished_run")
@@ -303,6 +331,7 @@ class Engine:
         previous = self.store.bundle(previous_id)
         self.store.assert_recoverable(run)
         require(self.ops.children_stopped(run), "child_alive")
+        self._current_recovery(run)
         self._backup(run, bundle.manifest.payload.schema_head)
         identity = process_identity(os.getpid())
         require(identity is not None, "owner_unknown")

@@ -140,3 +140,10 @@ def test_actual_entry_live_stage_before_app_builds(tmp_path, monkeypatch):
     from tests.release.live_output import run_control
 
     run_control(tmp_path, monkeypatch)
+
+
+@pytest.mark.parametrize("second_mode", ["resume", "rollback"])
+def test_concurrent_takeover_before_app_builds(tmp_path, monkeypatch, second_mode):
+    from tests.unit.test_release_takeover import test_only_one_process_can_take_over_and_dispatch
+
+    test_only_one_process_can_take_over_and_dispatch(tmp_path, monkeypatch, second_mode)

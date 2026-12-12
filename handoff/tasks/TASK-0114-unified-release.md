@@ -1,14 +1,14 @@
 ---
 id: TASK-0114
 title: Единый выпуск backend, миграций и WebApp
-status: in_review
+status: claimed
 milestone: service-core
 adr: ""
 area: code
 depends_on: [TASK-0104, TASK-0113]
 branch: task/0114-unified-release
 owner: codex
-session: docs/sessions/2026-12-12_task-0114-consumer-signals.md
+session: docs/sessions/2026-12-12_task-0114-review-fixes.md
 pr: https://github.com/nmetluk/whois-watcher/pull/114
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/113

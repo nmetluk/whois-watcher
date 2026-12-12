@@ -7,6 +7,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import time
 import uuid
@@ -15,6 +16,7 @@ from pathlib import Path
 
 from scripts.release_lib.bundle import Bundle, file_hash
 from scripts.release_lib.contracts import (
+    MAX_JSON,
     Backup,
     Database,
     Plan,
@@ -721,6 +723,30 @@ class Native:
         proof.matches(expected)
         return proof.cleared and self.freshness_cleared()
 
+    def _live_index(self, bundle: Bundle) -> bool:
+        """Bounded local observation, never replay HTTP/static or spend FULL attempts."""
+        path = Path(self.target.static) / "index.html"
+        expected = next(item for item in bundle.manifest.payload.files if item.path == "index.html")
+        try:
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            with os.fdopen(fd, "rb") as source:
+                before = os.fstat(source.fileno())
+                if not stat.S_ISREG(before.st_mode) or before.st_size != expected.size:
+                    return False
+                html = source.read(MAX_JSON + 1)
+                after = os.fstat(source.fileno())
+            named = path.lstat()
+        except OSError:
+            return False  # Missing/unreadable/unsafe bytes cannot certify the live pair.
+        return (
+            len(html) == expected.size
+            and len(html) <= MAX_JSON
+            and digest(html) == bundle.manifest.payload.index
+            and (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns)
+            == (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns)
+            == (named.st_dev, named.st_ino, named.st_size, named.st_mtime_ns)
+        )
+
     def confirmed(self, action: Action, run: Run, bundle: Bundle) -> bool:
         require(observed_engine() == run.plan.engine, "unverified_engine")
         if action != "stage":
@@ -786,7 +812,7 @@ class Native:
             from scripts.release_lib.contracts import load_json
 
             proof = self.store.runs / (run.id + "-assets.json")
-            if not proof.is_file():
+            if not proof.is_file() or not self._live_index(bundle):
                 return False
             AssetProof.read(load_json(proof)).matches(
                 bundle.manifest, (bundle.root / "frontend/index.html").read_bytes()
@@ -806,7 +832,8 @@ class Native:
         if action == "gate_off":
             proof = self.store.runs / (run.id + "-open.json")
             return (
-                not Path(self.target.gate).exists()
+                self._live_index(bundle)
+                and not Path(self.target.gate).exists()
                 and proof.is_file()
                 and json.loads(proof.read_bytes())
                 == {

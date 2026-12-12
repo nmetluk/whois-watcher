@@ -1,3 +1,36 @@
+# TASK-0114 — Q114-12 revised genuine pair, full CI pending
+
+Дата:2026-12-12 Europe/Moscow. Same claimed/draft PR114, original owner/claim
+and session history preserved. [Explicit approval7641711659](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7641711659)
+main224fa058d0d95cbd20c6e5392dc53ecf23eb70ae integrated ordinary merge5c435e1.
+Genuine A(code) **d6c5ba9a8c73bccfcc268143c8a6d359e06fbc01** → B(this docs head)
+prepared locally and pushed together; BOTH snapshots contain approved60/55 and
+same-pytest live/unbuffered reporting plus full resident probe/lazy charts/Q11.
+This is not code/native acceptance: no ready/submit/validated SHA/done/merge/
+deploy/production/next task. [Q12 detailed evidence/history](2026-12-12_task-0114-ci-window-q12.md).
+
+Only Release contract hard50→60/work default45→55 changed; every smaller bound,
+resource/ARQ connection policy/Settings/trust unchanged. Same child adds -u and
+--capture=tee-sys, preserving all scenarios, strict warnings, failure reports and
+exit status. Shared actual main/budget→real tiny pytest control proves live stage
+BEFORE parent gate/completion then SAME expected RuntimeError/report/exit1. Frozen
+3.12:29passed/15Linux skips3.68s;3.11:29passed/15skips3.30s. ONLY capture removal
+mutant red at STAGE_WAS_NOT_LIVE; restored positive1passed0.28s. All-files hooks/
+CLI validate146/diff green. Cheap SAME helper now in native pre-app control group;
+all15actual Linux entry/pidfd cases retained. Local Mac skips not Linux proof.
+
+Python sys-stream observation is not arbitrary fd/grandchild/lossless logging or
+durable journal/schema/receipt/backup/Verification/source/artifact evidence. Full
+unchanged native BOTH losses/recovery/rollback/047/048/roles/strict smoke/continuity/
+actualcaps/coldchart/OCI/readback/Compose/Nginx/IPC and full current-head CI pending.
+60−55 NOMINAL5min, not minimum reserve or fit guarantee; actual lifecycle evidence
+required. e01 reached real45min cutoff; its unfinished native phase unknown, no
+nearly-done/Redis repair claim. Historical db6a/253d75f cancellation UNKNOWNs stay
+separate. Baseline e01 backend2631/22 skips and frontend417 were green, not proof
+of this new pair. Exact run/results will be linked in canonical Issue113.
+
+## Prior Q114-11 implementation and dated checkpoints (history)
+
 # TASK-0114 — Q114-11 consumer and cancellation implementation
 
 Дата:2026-12-12 Europe/Moscow. Исполнитель codex, прежний claim8610726/branch

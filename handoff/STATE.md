@@ -9,6 +9,17 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
+## Executor Q114-12 implementation checkpoint (2026-12-12)
+
+Approved scope applied in genuine A d6c5ba9a8c73bccfcc268143c8a6d359e06fbc01;
+B docs/evidence prepared locally, both pushed together. SAME functional live
+argv helper runs in Linux pre-app group;29passed/15Linux skips on each local
+3.11/3.12, capture-only mutant intended red/restored, hooks/validate146 green.
+[Current session](../docs/sessions/2026-12-12_task-0114-consumer-signals.md).
+Full exact-head Linux/native/code/final CI pending, not implementation acceptance.
+Same claim/draft, no submit/validated SHA/done/merge/deploy/production/next task;
+old cancellation UNKNOWNs remain separate. No transport/resource/policy expansion.
+
 ## Q114-12 — CI60/work55 + live Python capture approved (2026-12-12)
 
 - [Proposal/evidence/prototype](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7641568747),

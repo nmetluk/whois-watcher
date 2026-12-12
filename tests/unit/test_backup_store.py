@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from scripts.release_lib.schema import PROFILE_DIGEST
 from src.db.repositories.restore_inspection_sql import RELATIONS
 from src.services.backup_store import BackupStore
 from src.services.restore_contracts import CompletedArchive, ProducerIdentity, SnapshotIdentity
@@ -44,7 +45,7 @@ def archive(store: BackupStore) -> CompletedArchive:
         ),
         HASH,
         HASH,
-        HASH,
+        PROFILE_DIGEST,
         "pg16-rowjson-copy-v1",
         "1" * 32,
         tuple(tables),
@@ -148,6 +149,13 @@ def test_completed_record_roundtrip_and_pinned_mutation_rejected(tmp_path: Path)
             pinned.verify()
     finally:
         pinned.close()
+
+
+def test_wrong_047_048_signature_is_not_an_eligible_completed_record(tmp_path):
+    value = archive(BackupStore(tmp_path))
+    value.validate()
+    with pytest.raises(ValueError, match="operational_profile"):
+        dataclasses.replace(value, operational="sha256:" + "0" * 64).validate()
 
 
 def test_pinned_hash_guard_rejects_wrong_digest_without_inode_size_or_time_change(tmp_path):

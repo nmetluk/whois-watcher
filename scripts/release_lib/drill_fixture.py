@@ -60,6 +60,13 @@ def role_run(job: str, role: Literal["source", "target"]) -> str:
     return hashlib.sha256(("ww-restore-ci/" + job + "/" + role).encode("ascii")).hexdigest()[:32]
 
 
+def case_job(job: str, case: Literal["empty", "populated"]) -> str:
+    require(
+        bool(re.fullmatch(r"[0-9a-f]{32}", job)) and case in ("empty", "populated"), "fixture_case"
+    )
+    return hashlib.sha256(("ww-restore-case/" + job + "/" + case).encode("ascii")).hexdigest()[:32]
+
+
 class SourceFixture(OwnedPostgres):
     """One fixed source role with its own immutable allocation/inspection checks."""
 

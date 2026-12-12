@@ -15,10 +15,11 @@ from alembic.config import Config
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from scripts.release_lib.contracts import canonical, require
-from scripts.release_lib.drill_fixture import SourceFixture, role_run
+from scripts.release_lib.drill_fixture import SourceFixture, case_job, role_run
 from scripts.release_lib.drill_image import PG_REFERENCE
 from scripts.release_lib.drill_postgres import OwnedPostgres
 from scripts.release_lib.drill_redis_fixture import RedisFixture
+from scripts.release_lib.state import secure_dir
 from src.config.settings import Settings
 from src.db.repositories.restore_inspection import RestoreInspectionRepository
 from src.db.repositories.restore_target_inspection import TargetInspectionRepository
@@ -35,9 +36,11 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-async def test_real_native_pg_capability_and_independent_schema_capture() -> None:
-    root = Path(os.environ["WW_RESTORE_TEST_ROOT"])
-    job = os.environ["WW_RESTORE_JOB_UUID"]
+@pytest.mark.parametrize("case", ["empty", "populated"])
+async def test_real_native_pg_capability_and_independent_schema_capture(case) -> None:
+    root = Path(os.environ["WW_RESTORE_TEST_ROOT"]) / case
+    secure_dir(root)
+    job = case_job(os.environ["WW_RESTORE_JOB_UUID"], case)
     source = SourceFixture(root / "source", role_run(job, "source"), time.monotonic() + 840)
     target = OwnedPostgres(root / "target", role_run(job, "target"), time.monotonic() + 840)
     redis = RedisFixture(source)
@@ -136,7 +139,14 @@ async def test_real_native_pg_capability_and_independent_schema_capture() -> Non
         target.deadline = target.phase_deadline = time.monotonic() + 60
         assert await target.cleanup()
         await roundtrip(
-            root, source, engine, settings, expected, source_sha, role_run(job, "target")
+            root,
+            source,
+            engine,
+            settings,
+            expected,
+            source_sha,
+            role_run(job, "target"),
+            populated=case == "populated",
         )
     finally:
         if engine is not None:

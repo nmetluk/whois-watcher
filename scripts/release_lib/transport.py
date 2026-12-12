@@ -108,6 +108,7 @@ def agent_hash(root: Path) -> str:
         root / "src/db/repositories/release_operational.py",
         root / "src/db/repositories/restore_inspection_sql.py",
         root / "src/db/repositories/restore_target_inspection.py",
+        root / "src/db/repositories/restore_schema_profile.json",
         root / "src/services/restore_contracts.py",
         root / "src/services/restore_control.py",
         root / "src/services/restore_io.py",

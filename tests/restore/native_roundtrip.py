@@ -37,10 +37,11 @@ from tests.restore.native_backup import source_tools
 from tests.restore.native_data import seed
 
 
-async def roundtrip(root, source, engine, settings, expected, source_sha, run):
+async def roundtrip(root, source, engine, settings, expected, source_sha, run, *, populated=True):
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     async with sessions() as session, session.begin():
-        await seed(session)
+        if populated:
+            await seed(session)
 
     async def sequence_values():
         async with engine.connect() as connection, connection.begin():
@@ -113,11 +114,24 @@ async def roundtrip(root, source, engine, settings, expected, source_sha, run):
         ),
     )
     print("Restore: same-snapshot actual custom dump + full source COPY oracle", flush=True)
-    with source_tools(source, before_dump=concurrent_commit) as dumps:
+    with source_tools(source, before_dump=concurrent_commit if populated else None) as dumps:
         result = await producer.run()
-    assert len(dumps) == len(mutated) == 1 and result.ok and result.drill_eligible
+    assert (
+        len(dumps) == 1 and len(mutated) == int(populated) and result.ok and result.drill_eligible
+    )
     assert producer.store is not None and producer.manifest is not None
-    assert all(table.rows > 0 for table in producer.manifest.tables)
+    if populated:
+        assert all(table.rows > 0 for table in producer.manifest.tables)
+    else:
+        assert all(
+            table.rows == (1 if table.table == "public.alembic_version" else 0)
+            for table in producer.manifest.tables
+        )
+        assert all(
+            table.copy_bytes == 21
+            for table in producer.manifest.tables
+            if table.table != "public.alembic_version"
+        )
     pin = None
 
     def capture_pin():
@@ -129,21 +143,21 @@ async def roundtrip(root, source, engine, settings, expected, source_sha, run):
         # cancellation of its await must not lose a late acquired pin.
         await owned_thread(capture_pin)
         assert pin is not None
-        await pinned_roundtrip(root, engine, expected, fixture_id, run, pin)
+        await pinned_roundtrip(root, engine, expected, fixture_id, run, pin, populated=populated)
         assert await sequence_values() == before_sequences
     finally:
         if pin is not None:
             await owned_thread(pin.close)
 
 
-async def pinned_roundtrip(root, engine, expected, fixture_id, run, pin):
+async def pinned_roundtrip(root, engine, expected, fixture_id, run, pin, *, populated):
     async with engine.connect() as connection, connection.begin():
         repo = RestoreInspectionRepository(connection, expected)
         await repo.configure()
         live_before = await repo.oracle(pin.key(), OracleBudget())
     # The completed backup/oracle names the old SAME snapshot. A concurrent
     # commit is legitimate, and must not be mistaken for RPO0 live equality.
-    assert live_before != pin.manifest.tables
+    assert (live_before != pin.manifest.tables) is populated
     assert [v for v in live_before if v.table != "public.user_domains"] == [
         v for v in pin.manifest.tables if v.table != "public.user_domains"
     ]

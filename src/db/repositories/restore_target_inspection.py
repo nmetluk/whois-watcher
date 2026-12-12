@@ -75,8 +75,12 @@ class TargetInspectionRepository:
                 async def consume(chunk: bytes, stream: CopyOracle = parser) -> None:
                     await owned_thread(stream.feed, chunk)
 
+                # This is bounded data, not <=64KiB JSON metadata. Each table
+                # receives only the remaining shared target-side byte budget.
+                remaining = budget.max_bytes - budget.used_bytes
+                require(remaining >= 21, "oracle_byte_limit")
                 await self.transport.sql(
-                    inspection_script(copy_query(table), binary=True), sink=consume
+                    inspection_script(copy_query(table), binary=True), sink=consume, cap=remaining
                 )
                 values.append(await owned_thread(parser.finish))
         return tuple(values)

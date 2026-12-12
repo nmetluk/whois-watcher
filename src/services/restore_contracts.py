@@ -174,6 +174,9 @@ class CompletedArchive(Record):
         require(0 < self.size <= 64 * 1024**2, "archive_size")
         for value in (self.sha256, self.toc_sha256, self.schema, self.migrations, self.operational):
             hash_value(value)
+        from scripts.release_lib.schema import PROFILE_DIGEST
+
+        require(self.operational == PROFILE_DIGEST, "operational_profile")
         start, snap, end = map(timestamp, (self.started_at, self.snapshot_at, self.completed_at))
         require(start <= snap <= end, "archive_times")
         self.producer.validate()

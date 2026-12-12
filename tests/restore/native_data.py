@@ -7,6 +7,7 @@ created SOURCE session; this module never creates tables or opens a connection.
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
+from sqlalchemy import null
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db.models import (
@@ -142,7 +143,13 @@ async def seed(session: AsyncSession) -> None:
                 new_value={"registrar": "Synthetic"},
                 detected_at=now,
             ),
-            SystemEvent(event_type="synthetic_restore", severity="info", details={"test": True}),
+            # Above metadata64KiB, safely below existing row1MiB/data128MiB
+            # limits. This synthetic content is never printed or logged.
+            SystemEvent(
+                event_type="synthetic_restore",
+                severity="info",
+                details={"test": True, "payload": "x" * 70000},
+            ),
             AuditLog(
                 level="info",
                 category="other",
@@ -162,7 +169,9 @@ async def seed(session: AsyncSession) -> None:
                 id=UUID(int=131),
                 initial_count=3,
                 next_ordinal=3,
-                next_attempt_at=None,
+                # ORM None omits an INSERT column with a server default. This
+                # retained terminal header requires an actual SQL NULL.
+                next_attempt_at=null(),
                 initial_done_at=now,
             ),
         ]

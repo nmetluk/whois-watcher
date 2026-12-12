@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.ci_release import cancellation_signals, work_budget
 from scripts.ci_release_ownership import close, descendants, stop
 from scripts.release_lib.contracts import require, unique
-from scripts.release_lib.drill_fixture import FixtureNetwork, SourceFixture, role_run
+from scripts.release_lib.drill_fixture import FixtureNetwork, SourceFixture, case_job, role_run
 from scripts.release_lib.drill_postgres import OwnedPostgres, Resource
 from scripts.release_lib.drill_state import DrillStore
 from scripts.release_lib.state import Child, process_identity, secure_dir
@@ -31,6 +31,24 @@ from src.services.restore_process import environment
 
 
 async def reconcile(root: Path, job: str) -> bool:
+    complete = await _reconcile_root(root, job)
+    for case in ("empty", "populated"):
+        path = root / case
+        if not path.exists() and not path.is_symlink():
+            continue
+        st = path.lstat()
+        require(
+            stat.S_ISDIR(st.st_mode)
+            and not path.is_symlink()
+            and st.st_uid == os.getuid()
+            and st.st_mode & 0o077 == 0,
+            "restore_ci_case_root",
+        )
+        complete = await _reconcile_root(path, case_job(job, case)) and complete
+    return complete
+
+
+async def _reconcile_root(root: Path, job: str) -> bool:
     """Only exact durable allocation records; unknown/lost CID is retained."""
     complete = True
     allocations = [
@@ -133,6 +151,7 @@ def main() -> int:
                         "tests/unit/test_restore_io.py",
                         "tests/unit/test_restore_control.py",
                         "tests/unit/test_restore_image.py",
+                        "tests/unit/test_restore_schema_reference.py",
                         "tests/unit/test_restore_postgres.py",
                         "tests/unit/test_restore_target_inspection.py",
                         "tests/unit/test_restore_snapshot_ownership.py",

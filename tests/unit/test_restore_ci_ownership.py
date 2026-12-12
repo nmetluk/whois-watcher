@@ -8,7 +8,7 @@ from unittest.mock import patch
 import pytest
 
 from scripts import ci_restore
-from scripts.release_lib.drill_fixture import role_run
+from scripts.release_lib.drill_fixture import case_job, role_run
 from scripts.release_lib.drill_postgres import PG_ID, Resource
 from scripts.release_lib.drill_state import DrillStore
 from scripts.release_lib.state import Child, atomic
@@ -117,3 +117,41 @@ async def test_exact_native_agent_path_is_owned_and_foreign_resource_never_clean
             assert owner.call_args.kwargs == {"existing": True}
             assert owner.return_value.resource == resource
             owner.return_value.cleanup.assert_awaited_once_with(reviewed=True)
+
+
+@pytest.mark.parametrize("case", ["empty", "populated"])
+async def test_closed_case_guardian_rejects_resource_from_other_case_before_docker(tmp_path, case):
+    root = tmp_path / case
+    target = root / "target"
+    target.mkdir(mode=0o700, parents=True)
+    root.chmod(0o700)
+    other = "populated" if case == "empty" else "empty"
+    wrong = role_run(case_job(JOB, other), "target")
+    resource = Resource(
+        1,
+        wrong,
+        "a" * 32,
+        "ww-restore-" + wrong + "-" + "a" * 32,
+        HASH,
+        PG_ID,
+        HASH,
+        "b" * 64,
+        "CREATED",
+    )
+    atomic(target / "resource.json", resource.data())
+    with (
+        patch.object(ci_restore, "OwnedPostgres", autospec=True) as owner,
+        pytest.raises(ValueError, match="restore_ci_foreign_allocation"),
+    ):
+        await ci_restore.reconcile(tmp_path, JOB)
+    owner.assert_not_called()
+
+
+async def test_closed_case_guardian_does_not_follow_case_symlink(tmp_path):
+    (tmp_path / "empty").symlink_to(tmp_path / "not-owned-missing")
+    with (
+        patch.object(ci_restore, "OwnedPostgres", autospec=True) as owner,
+        pytest.raises(ValueError, match="restore_ci_case_root"),
+    ):
+        await ci_restore.reconcile(tmp_path, JOB)
+    owner.assert_not_called()

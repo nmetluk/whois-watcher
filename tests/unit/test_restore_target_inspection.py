@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import struct
 from unittest.mock import create_autospec
 
 import pytest
@@ -115,3 +116,40 @@ async def test_full_fixed_target_oracle_has_sensitive_identity_and_content_contr
             inspection_script(copy_query(name), binary=True) for name, _, _ in RELATIONS
         ]
         assert repo.catalog.await_count == 2
+
+
+async def test_data_copy_stream_uses_shared_data_budget_instead_of_metadata_cap():
+    expected = SchemaReference(
+        1,
+        "20261211_freshness",
+        HASH,
+        HASH,
+        "b" * 40,
+        "approved synthetic PG16.16: alembic upgrade head",
+    )
+    transport = create_autospec(InspectionTransport, instance=True)
+    row = b'{"payload":"' + b"x" * 70000 + b'"}'
+    large = COPY_HEADER + struct.pack("!hi", 1, len(row)) + row + b"\xff\xff"
+    calls = []
+
+    async def sql(script, sink=None, cap=65536):
+        wire = (
+            large
+            if script == inspection_script(copy_query("users"), binary=True)
+            else COPY_HEADER + b"\xff\xff"
+        )
+        assert sink is not None
+        calls.append(cap)
+        if len(wire) > cap:
+            raise ValueError("test_stream_hit_metadata_cap")
+        for offset in range(0, len(wire), 65536):
+            await sink(wire[offset : offset + 65536])
+        return b""
+
+    transport.sql.side_effect = sql
+    budget = OracleBudget(max_bytes=1024**2)
+    result = await TargetInspectionRepository(transport, expected).oracle(b"k" * 32, budget)
+    assert next(t for t in result if t.table == "public.users").copy_bytes == len(large)
+    assert sum(t.rows for t in result) == 1
+    assert calls == sorted(calls, reverse=True) and calls[0] == 1024**2
+    assert budget.used_bytes == len(large) + 21 * (len(RELATIONS) - 1)

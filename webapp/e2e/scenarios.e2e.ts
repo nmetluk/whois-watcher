@@ -1,4 +1,4 @@
-import { test, expect, sdk } from './fixture';
+import { test, expect, sdk, assertSdkBoot } from './fixture';
 import type { Harness, Identity, Snapshot } from './fixture';
 import type { Page, TestInfo } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
@@ -13,11 +13,18 @@ function snapshot(app: Harness, identity: Identity, other = false) {
     invalidTelegramId: identity.invalidTelegramId,
   });
 }
-async function home(page: Page, app: Harness, m: Messages) {
-  const loaded = page.waitForResponse(r => new URL(r.url()).pathname === '/api/webapp/portfolio');
-  await page.goto(app.origin + '/app/');
-  expect((await loaded).status()).toBe(200);
-  await expect(page.getByRole('button', { name: m.addDomainTitle, exact: true })).toBeVisible();
+async function home(page: Page, app: Harness, m: Messages, sdkTimeout = 10_000) {
+  const responses: number[] = [];
+  const observed = (response: import('@playwright/test').Response) => {
+    if (new URL(response.url()).pathname === '/api/webapp/portfolio') responses.push(response.status());
+  };
+  page.on('response', observed);
+  try {
+    await page.goto(app.origin + '/app/');
+    await assertSdkBoot(page, sdkTimeout);
+    await expect.poll(() => responses[0], { message: 'initial_portfolio_api_not_successful' }).toBe(200);
+    await expect(page.getByRole('button', { name: m.addDomainTitle, exact: true })).toBeVisible();
+  } finally { page.off('response', observed); }
 }
 async function add(page: Page, app: Harness, m: Messages, domain: string) {
   await page.getByRole('button', { name: m.addDomainTitle, exact: true }).click();
@@ -56,6 +63,41 @@ test('mobile /app/ shows the real initial portfolio after assets and API', async
   expect((await snapshot(app, identity)).domains).toEqual([]);
   console.log('Browser:', browser.version(), 'mobile viewport390x844', 'real API/PG/Redis initial screen');
   await page.screenshot({ path: info.outputPath('initial-mobile.png') });
+});
+
+test('startup guard rejects an HTML page with the real SDK tag removed', async ({ appPage: page, app }, info) => {
+  let removed = false;
+  await page.route(app.origin + '/app/', async route => {
+    const response = await route.fetch();
+    const html = await response.text();
+    const tag = /<script src="https:\/\/telegram\.org\/js\/telegram-web-app\.js"><\/script>/g;
+    expect(html.match(tag), 'control requires exactly one real SDK tag').toHaveLength(1);
+    removed = true;
+    await route.fulfill({ response, body: html.replace(tag, '') });
+  });
+  await expect(home(page, app, messages(info), 1000)).rejects.toThrow('sdk_script_not_requested');
+  expect(removed).toBe(true);
+  expect(await page.evaluate(() => Boolean((window as Window & { Telegram?: unknown }).Telegram))).toBe(false);
+  expect((await browserApi(page, '/settings')).status).toBe(401);
+});
+
+test('startup guard rejects removal of the actual compiled ready call', async ({ appPage: page, app }, info) => {
+  let removed = 0;
+  await page.route(app.origin + '/app/assets/*.js', async route => {
+    const response = await route.fetch();
+    const body = await response.text();
+    const call = /\b[$\w]+\.ready\?\.\(\),/g;
+    const matches = body.match(call);
+    if (matches) {
+      expect(matches, 'control requires one actual initTelegram ready call').toHaveLength(1);
+      removed += matches.length;
+    }
+    await route.fulfill({ response, body: body.replace(call, '') });
+  });
+  await expect(home(page, app, messages(info), 1000)).rejects.toThrow('sdk_ready_not_called');
+  expect(removed).toBe(1);
+  // SDK script and signed API still work; rejection is specifically missing ready.
+  expect((await browserApi(page, '/settings')).status).toBe(200);
 });
 
 test('add, duplicate, reload and reopen the saved domain card', async ({ appPage: page, app, identity }, info) => {
@@ -219,6 +261,7 @@ test('real auth, ownership and input-preserving manual retry have no extra write
       const denied = await context.newPage();
       const observed = await sdk(denied, signature, app.origin);
       await denied.goto(app.origin + '/app/');
+      await assertSdkBoot(denied);
       const response = await browserApi(denied, '/settings');
       expect(response.status).toBe(401);
       expect(observed.unexpected).toEqual([]); expect(observed.pageErrors).toEqual([]);

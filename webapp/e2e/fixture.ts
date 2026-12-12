@@ -130,27 +130,46 @@ export const test = base.extend<{ identity: Identity; appPage: Page }, { app: Ha
 });
 export { expect };
 
+interface SdkEvidence { executed: boolean; readyCalls: number }
+const sdkRequests = new WeakMap<Page, { count: number }>();
+
+// Called by the response body of the REAL SDK script request, never addInitScript.
+function installSdk(initData: string) {
+  const back = new Set<() => void>(), theme = new Set<() => void>();
+  const evidence: SdkEvidence = { executed: true, readyCalls: 0 };
+  Object.assign(window, { __wwSdkEvidence: evidence, Telegram: { WebApp: {
+    initData, initDataUnsafe: { user: { language_code: 'ru' } }, colorScheme: 'light',
+    ready() { evidence.readyCalls += 1; }, expand() {}, enableClosingConfirmation() {},
+    onEvent(name: string, fn: () => void) { if (name === 'themeChanged') theme.add(fn); },
+    offEvent(name: string, fn: () => void) { if (name === 'themeChanged') theme.delete(fn); },
+    BackButton: { show() {}, hide() {}, onClick(fn: () => void) { back.add(fn); }, offClick(fn: () => void) { back.delete(fn); } },
+    MainButton: { hide() {} }, HapticFeedback: { notificationOccurred() {}, impactOccurred() {} },
+  } } });
+}
+
+export async function assertSdkBoot(page: Page, timeout = 10_000) {
+  await expect.poll(() => sdkRequests.get(page)?.count ?? 0,
+    { timeout, message: 'sdk_script_not_requested' }).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => (window as Window & { __wwSdkEvidence?: SdkEvidence }).__wwSdkEvidence?.executed ?? false),
+    { timeout, message: 'sdk_script_not_executed' }).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as Window & { __wwSdkEvidence?: SdkEvidence }).__wwSdkEvidence?.readyCalls ?? 0),
+    { timeout, message: 'sdk_ready_not_called' }).toBeGreaterThan(0);
+}
+
 export async function sdk(page: Page, signed: string, origin: string) {
   const unexpected: string[] = [];
   const pageErrors: string[] = [];
+  const requested = { count: 0 };
+  sdkRequests.set(page, requested);
   page.on('pageerror', error => pageErrors.push(error.name));
   await page.context().route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.href === 'https://telegram.org/js/telegram-web-app.js') {
-      await route.fulfill({ contentType: 'application/javascript', body: '/* browser-only SDK double */' });
+      requested.count += 1;
+      await route.fulfill({ contentType: 'application/javascript',
+        body: `(${installSdk.toString()})(${JSON.stringify(signed)});` });
     } else if (url.origin === origin) await route.continue();
     else { unexpected.push(url.origin); await route.abort(); }
   });
-  await page.addInitScript((initData: string) => {
-    const back = new Set<() => void>(), theme = new Set<() => void>();
-    Object.assign(window, { Telegram: { WebApp: {
-      initData, initDataUnsafe: { user: { language_code: 'ru' } }, colorScheme: 'light',
-      ready() {}, expand() {}, enableClosingConfirmation() {},
-      onEvent(name: string, fn: () => void) { if (name === 'themeChanged') theme.add(fn); },
-      offEvent(name: string, fn: () => void) { if (name === 'themeChanged') theme.delete(fn); },
-      BackButton: { show() {}, hide() {}, onClick(fn: () => void) { back.add(fn); }, offClick(fn: () => void) { back.delete(fn); } },
-      MainButton: { hide() {} }, HapticFeedback: { notificationOccurred() {}, impactOccurred() {} },
-    } } });
-  }, signed);
   return { unexpected, pageErrors };
 }

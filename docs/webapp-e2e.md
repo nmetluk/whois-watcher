@@ -44,10 +44,13 @@ loopback ports/tmpfs; принятая VDS/fork routing policy сохранен�
 
 ## Что проверяется
 
-Семь сценариев выполняются отдельно с сохранёнными RU и EN (14 tests):
+Семь пользовательских сценариев и два отрицательных startup controls выполняются
+отдельно с сохранёнными RU и EN (18 tests):
 
 - Видимый первый экран на mobile viewport 390×844: assets/CSS, API 200,
   настоящий empty state, навигация, отсутствие горизонтального overflow.
+  До этого проверяются запрос настоящего SDK script из HTML, исполнение его
+  локального ответа и вызов приложением `WebApp.ready()`.
 - Добавление, duplicate, reload и повторное открытие карточки.
 - Пользовательские timezone/hour=0 и domain notify_expiry=false после
   повторной загрузки и чтения нового сеанса БД.
@@ -71,7 +74,15 @@ Failure fixture меняет ровно свой user write-budget key на не
 Подписанные initData создаёт существующий HMAC helper для тестового Bot
 токена. Токен генерируется в private child env **после** frontend build,
 не из production env; дополнительно проверяется его отсутствие в JS bundle.
-SDK double существует только в браузере, production validation не меняется.
+SDK double и signed initData устанавливаются **только телом локального ответа
+на настоящий запрос** `telegram-web-app.js` из страницы. `addInitScript` не
+используется. Отсутствие тега даёт `sdk_script_not_requested`, отсутствие
+исполнения — `sdk_script_not_executed`, удаление реального compiled ready-call —
+`sdk_ready_not_called`. Оба отрицательных RU/EN controls читают настоящий
+HTML/JS response и удаляют ровно один тег/call только для своей страницы;
+исходные dist/source не изменяются. В ready-control SDK и signed API остаются
+рабочими (settings200), поэтому отказ не маскируется auth ошибкой. Production
+validation не меняется.
 Saved EN проверяется при SDK language_code=ru. Bot transport допускает только
 startup/shutdown методы без Telegram network. Python audit guard блокирует
 внешние socket/DNS attempts, браузер блокирует внешние origins; единственное
@@ -83,7 +94,7 @@ Private fixture control идёт через stdin/stdout, не HTTP. Репор�
 method/path/status. Подписи/headers/body не выводятся. Trace/HAR/video
 отключены. `test-results/` игнорируется git; там только UI screenshots и
 синтетический CSV. Начальный RU/EN screenshot сохраняется всегда, failure
-screenshot — при отказе. CI log с exact SHA и 14 outcomes — каноническое
+screenshot — при отказе. CI log с exact SHA и 18 outcomes — каноническое
 автоматическое доказательство; локальный screenshot сам по себе CI не заменяет.
 
 Локально проверено Chromium Headless Shell **160.0.8195.19** (Playwright

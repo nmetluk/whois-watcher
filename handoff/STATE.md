@@ -12,6 +12,19 @@
 сбоя. Слияние ожидает полного CI кода и конечного коммита.
 [Решение Q127-01](https://github.com/nmetluk/whois-watcher/issues/115#issuecomment-7659093997).
 
+## Executor0127 resubmitted for review (2026-12-13 Europe/Moscow)
+
+Repeated CLI submit verified published0d954889 after ALL8 code checks SUCCESS:
+backend2901/frontend417/Restore210 (both REAL cases)/Release25native2691.37s.
+PR116 ready/task in_review/validated_head_sha=0d954889. Separate status/session
+commit requires ALL exact-final checks, including Restore AND Release; no
+repeat submit for status SHA. [Current session](../docs/sessions/2026-12-12_task-0127-review-fix-r127-04.md),
+[canonical final evidence](https://github.com/nmetluk/whois-watcher/issues/115#issuecomment-7648490022).
+R127-01/02/03/04 accepted/resolved by architect; FULL implementation acceptance
+still requires final CI/review. Q127-01 exact180 helper/diagnostics implemented;
+no other bounds/pins/policy changed. No merge/done/deploy/production/other tasks;
+historical UNKNOWN/G1 residual/ARQ970 coupling preserved.
+
 ## Executor0127 Q127-01 implementation checkpoint (2026-12-12)
 
 Architect accepted R127-04 on f22ff3b; all6 Linux controls and actual Restore210

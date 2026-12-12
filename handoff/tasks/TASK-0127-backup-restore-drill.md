@@ -1,7 +1,7 @@
 ---
 id: TASK-0127
 title: Автоматическая проверка восстановления бекапов
-status: claimed
+status: in_review
 milestone: service-core
 adr: 050
 area: code
@@ -12,7 +12,7 @@ session: docs/sessions/2026-12-12_task-0127-review-fix-r127-04.md
 pr: https://github.com/nmetluk/whois-watcher/pull/116
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/115
-validated_head_sha: 3fcbd27415bc59197a956677550b7ad2a01f6af3
+validated_head_sha: 0d954889f71b3ec1fa97203ec66a0d2431485b9f
 ---
 
 # TASK-0127 — Автоматическая проверка восстановления бекапов

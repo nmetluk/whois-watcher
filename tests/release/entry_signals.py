@@ -39,7 +39,7 @@ class Payload(real_popen):
         return super().wait(*args,**kwargs)
 def spawn(args,**kwargs):
     global child
-    assert args[1:4]==['-m','pytest','tests/release']
+    assert args[:5]==[sys.executable,'-u','-m','pytest','tests/release']
     assert kwargs['start_new_session'] is True
     payload="import signal,sys,time; signal.signal(signal.SIGTERM,lambda *_:sys.exit(0)); print('PAYLOAD_READY',flush=True); "
     payload+="sys.exit(0)" if delivery in ('normal','cleanup') else "time.sleep(8)"

@@ -477,9 +477,11 @@ def run(cancellation: Cancellation) -> int:
         process = subprocess.Popen(
             [
                 sys.executable,
+                "-u",
                 "-m",
                 "pytest",
                 "tests/release",
+                "--capture=tee-sys",
                 "-v",
                 "-x",
                 "-rP",

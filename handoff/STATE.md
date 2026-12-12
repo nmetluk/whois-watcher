@@ -9,6 +9,19 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
+## Executor Q114-12 — actual45min cutoff, proposed window decision pending
+
+[Prepared question](../docs/sessions/2026-12-12_task-0114-ci-window-q12.md).
+Exacte01c79b/native150415357499 reached actual2700s work timer;19pre-build
+controls passed, unfinished profile progress lost with fd capture, no final
+receipt/matrix proof. Normal cleanup4pidfd exits/controllerexit01:29:24/job
+complete01:29:29UTC beforehard50. Both historicalUNKNOWNs remain separate.
+One proposal ONLYhard60/work55 plus same-pytest live/unbuffered capture; current
+50/45 NOTchanged. Visibility-only local prototype tested, not published/accepted.
+Await exact prior architect decision for total window; no newheavy retry only
+to repeat knowncutoff, no separate docs cancel loop or transport/policy expansion.
+Sameclaimed/draftPR114, no submit/validatedhead/ready/done/merge/deploy/nexttask.
+
 ## Executor Q114-11 source checkpoint (2026-12-12)
 
 [Current implementation/session](../docs/sessions/2026-12-12_task-0114-consumer-signals.md).

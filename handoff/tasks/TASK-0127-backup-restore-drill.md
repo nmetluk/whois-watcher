@@ -1,13 +1,13 @@
 ---
 id: TASK-0127
 title: Автоматическая проверка восстановления бекапов
-status: open
+status: claimed
 milestone: service-core
 adr: ""
 area: code
 depends_on: [TASK-0114]
-branch: ""
-owner: ""
+branch: task/0127-backup-restore-drill
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-08

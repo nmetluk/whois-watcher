@@ -1,0 +1,8 @@
+{
+  "capture_command": "approved synthetic PG16.16: alembic upgrade head",
+  "capture_source": "9ea99dabc753151853b3cddf6fba3e3b2ab1ccc1",
+  "catalog": "sha256:2e57bb06fb1d3d12668d877bfd5924f17e47acd8eb284d13870e7e661c7c1171",
+  "format": 1,
+  "head": "20261211_freshness",
+  "migrations": "sha256:b3b73b373076a3186a1f65e131376407e8920b15798f6e7e06ee852411175a8b"
+}

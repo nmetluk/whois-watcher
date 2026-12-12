@@ -20,7 +20,7 @@ import time
 import urllib.request
 import uuid
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -42,6 +42,8 @@ COMPOSE = (
     "cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359",
     64,
 )
+TOOL_DOWNLOAD_SECONDS = 180  # Q127-01; extraction remains independently bounded at120s.
+
 KIT_HASH = "9a7693963bf3f3e8b77a6077ede843f7b6d77a5cad2d6cf35da116731d440aeb"
 
 
@@ -133,23 +135,74 @@ def download(path: Path, asset: tuple[str, int, str, int]) -> None:
     if signal.getitimer(signal.ITIMER_REAL)[0] != 0:
         signal.signal(signal.SIGALRM, previous)
         raise ValueError("unexpected_existing_timer")
-    signal.setitimer(signal.ITIMER_REAL, 120)
+    label = next(
+        (
+            name
+            for name, spec in (("buildx", BUILDX), ("buildkit", BUILDKIT), ("compose", COMPOSE))
+            if url == spec[0]
+        ),
+        "unknown",  # Fixed sentinel for synthetic/unrecognized specs; never a caller string.
+    )
+    stage = "open"
     try:
-        with urllib.request.urlopen(url, timeout=30) as source, path.open("xb") as output:
-            while chunk := source.read(min(1024 * 1024, mib * 1024**2 - count + 1)):
-                count += len(chunk)
-                if count > mib * 1024**2 or time.monotonic() - started > 120:
-                    raise ValueError(
-                        f"tool_download_bound bytes={count} elapsed={time.monotonic() - started:.2f}"
-                    )
-                output.write(chunk)
-                value.update(chunk)
-    finally:
-        signal.setitimer(signal.ITIMER_REAL, 0)
-        signal.signal(signal.SIGALRM, previous)
-    if count != size or value.hexdigest() != expected:
-        raise ValueError("tool_checksum")
-    path.chmod(0o700)
+        try:
+            signal.setitimer(signal.ITIMER_REAL, TOOL_DOWNLOAD_SECONDS)
+            with urllib.request.urlopen(url, timeout=30) as source, path.open("xb") as output:
+                while True:
+                    stage = "read"
+                    chunk = source.read(min(1024 * 1024, mib * 1024**2 - count + 1))
+                    if not chunk:
+                        break
+                    # Count returned application bytes, not unobserved wire traffic.
+                    count += len(chunk)
+                    stage = "bounds"
+                    if count > mib * 1024**2 or time.monotonic() - started > TOOL_DOWNLOAD_SECONDS:
+                        raise ValueError(
+                            f"tool_download_bound bytes={count} elapsed={time.monotonic() - started:.2f}"
+                        )
+                    stage = "write"
+                    output.write(chunk)
+                    value.update(chunk)
+        finally:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, previous)
+        stage = "checksum"
+        if count != size or value.hexdigest() != expected:
+            raise ValueError("tool_checksum")
+        stage = "permissions"
+        path.chmod(0o700)
+    except BaseException as exc:
+        category = next(
+            (
+                name
+                for kind, name in (
+                    (KeyboardInterrupt, "cancelled"),
+                    (TimeoutError, "timeout"),
+                    (OSError, "io"),
+                    (ValueError, "validation"),
+                )
+                if isinstance(exc, kind)
+            ),
+            "unexpected",
+        )
+        # A broken diagnostic stream cannot replace the original failure/cancellation.
+        with suppress(Exception):
+            print(
+                "Tool download failure: "
+                + json.dumps(
+                    {
+                        "tool": label,
+                        "bytes_returned": count,
+                        "expected_bytes": size,
+                        "elapsed_seconds": round(time.monotonic() - started, 3),
+                        "stage": stage,
+                        "category": category,
+                    },
+                    separators=(",", ":"),
+                ),
+                flush=True,
+            )
+        raise
 
 
 class ExpandedReader:

@@ -12,6 +12,73 @@
 сбоя. Слияние ожидает полного CI кода и конечного коммита.
 [Решение Q127-01](https://github.com/nmetluk/whois-watcher/issues/115#issuecomment-7659093997).
 
+## Executor0127 resubmitted for review (2026-12-13 Europe/Moscow)
+
+Repeated CLI submit verified published0d954889 after ALL8 code checks SUCCESS:
+backend2901/frontend417/Restore210 (both REAL cases)/Release25native2691.37s.
+PR116 ready/task in_review/validated_head_sha=0d954889. Separate status/session
+commit requires ALL exact-final checks, including Restore AND Release; no
+repeat submit for status SHA. [Current session](../docs/sessions/2026-12-12_task-0127-review-fix-r127-04.md),
+[canonical final evidence](https://github.com/nmetluk/whois-watcher/issues/115#issuecomment-7648490022).
+R127-01/02/03/04 accepted/resolved by architect; FULL implementation acceptance
+still requires final CI/review. Q127-01 exact180 helper/diagnostics implemented;
+no other bounds/pins/policy changed. No merge/done/deploy/production/other tasks;
+historical UNKNOWN/G1 residual/ARQ970 coupling preserved.
+
+## Executor0127 Q127-01 implementation checkpoint (2026-12-12)
+
+Architect accepted R127-04 on f22ff3b; all6 Linux controls and actual Restore210
+passed, backend2890/frontend417 green. Release stopped before builder on
+pinned tool downloads; five exact attempts/stages/exits preserved in Issue115.
+[Q127-01](https://github.com/nmetluk/whois-watcher/issues/115#issuecomment-7659093997)
+approves ONLY download180 for both guards + bounded returned-byte diagnostics.
+Ordinary merge1bee40e preserved claim/PR116/history; local controls/mutations
+and limits in [current session](../docs/sessions/2026-12-12_task-0127-review-fix-r127-04.md).
+Full new code/native→submit/status/final CI still pending; CLAIMED/DRAFT, no
+acceptance/merge/done/deploy or further policy/resource changes.
+
+## Executor0127 R127-04 review fix (2026-12-12)
+
+[Review6314993223](https://github.com/nmetluk/whois-watcher/pull/116#pullrequestreview-6314993223)
+accepted/resolved R127-01/02/03 on cbe826b; new P1 installed-child lookup from
+unrelated cwd is being fixed in SAME claim/branch/draft PR116. CLI returned
+in_review→claimed; [new session](../docs/sessions/2026-12-12_task-0127-review-fix-r127-04.md).
+Absolute installed Python entry/sibling paths with local sys.path bootstrap;
+no cwd/env/relative-backup-path semantics changes. Fresh stdlib subprocess
+controls avoid editable-install masking; real Linux execute/public backup
+controls run in pre-app CI. New full code CI→submit→status→final CI required;
+old3fc/cbe evidence is history, not verification of the new fix. Default-off,
+G1-R01/02/970 coupling/historical UNKNOWN/production boundaries unchanged.
+
+## Historical executor phase2 checkpoints (superseded by current review fix)
+
+## Executor0127 phase2 started (2026-12-12)
+
+Same claim/branch/draft PR116 after ordinary merge f126adf.
+[Implementation session](../docs/sessions/2026-12-12_task-0127-implementation.md),
+ADR050/design accepted-design with binding task/Issue amendments. New restore
+implementation/tests pending, c1 baseline not rebranded. G1-R01/02 residual and
+all-jobs970 ARQ coupling explicit, independent0129 input preserved. No production/
+real SSH/stores/schema/host edits/other tasks or guessed historical cleanup.
+
+Current implementation checkpoint: exactfe40 CI backend2820/frontend417 passed,
+Restore stopped at operational-profile context after138 controls, no reference
+hash/restore proof. Completed same-SHA Release retry22passed then the new G1
+collector rejected a recreated role against stale bootstrap CID;4pidfd exits
+and normal controller exit confirmed, not native acceptance. Revised code A
+172d4a4 connects actual same-snapshot/concurrent SOURCE commit→newcluster restore
+rehearsal, exact Redis fixture, role-proof-bound metadata and strict unknown-
+exit guards. Compiled actual catalog and fresh complete CI still pending;
+CLAIMED/DRAFT maintained. Details and honest local/Linux limits in session.
+
+Completed66b exact CI: full old Release25native SUCCESS2938.60s plus actual G1
+139→144 package nodes (u10+4dependencies, no changed/removed), offline-V/-G and
+4pidfd exits. New Restore captured real40338ba6… catalog and Redis970 capability,
+then correctly blocked missing reference; backend2fixture failures/2843passed,
+frontend417passed. Code C09f556d binds captured JSON and fixes explicit SQL NULL/
+data-stream cap, adds serial empty/populated restore cases. Full new restore/
+current+final CI still pending; no ready/submit/validated SHA or acceptance.
+
 ## TASK-0127 — accepted-design D1–D6/G1–G3 (2026-12-12)
 
 - [Gate6311607906](https://github.com/nmetluk/whois-watcher/pull/116#pullrequestreview-6311607906),
@@ -39,6 +106,20 @@
   0065/0128/независимый0129/143/147/план19 и historical0114 UNKNOWN сохраняются.
 
 ## История до gate0127 (не текущее назначение)
+
+## Executor0127: phase1 proposal, gate pending (2026-12-12)
+
+Отдельная чистая копия от0c85e946, published claim e42d3ae, TASK-0127 claimed.
+[Design](../docs/restore-drill-design.md), proposed ADR050 и
+[session](../docs/sessions/2026-12-12_task-0127-design-phase1.md): один concrete
+вариант D1–D6, явные G1 transport/runtime, G2 isolated PG image/resources,
+G3 per-function/agent/CI admission prerequisites. Только docs/handoff; actual
+restore/product/schema/helpers/services/cron/tooling не реализованы/не запускались.
+Draft PR/exact docs SHA/checks и канонический gate comment публикуются в
+[Issue115](https://github.com/nmetluk/whois-watcher/issues/115).
+Phase2 остановлена до письменного решения архитектора; нет submit/in_review/done/
+validated_head_sha. Existing offline74tests passed, не новый restore proof.
+Исторические UNKNOWN0114/production/0065/0128/0129/143/147 сохранены отдельно.
 
 ## TASK-0114 принят, следующее назначение0127 (2026-12-12)
 

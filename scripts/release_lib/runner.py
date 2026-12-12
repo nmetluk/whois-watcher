@@ -9,6 +9,7 @@ import sys
 import time
 from pathlib import Path
 
+from scripts.release_lib.child_gate import permitted
 from scripts.release_lib.contracts import ReleaseError, require
 from scripts.release_lib.state import Child, Store, atomic, process_identity
 
@@ -43,9 +44,7 @@ class Runner:
             os.close(write_fd)
             os.setsid()
             try:
-                permitted = os.read(read_fd, 1)
-                os.close(read_fd)
-                if permitted != b"1":
+                if not permitted(read_fd):
                     os._exit(125)
                 out = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
                 err = os.open(error, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)

@@ -2368,3 +2368,88 @@ readonly recovery remains readonly. Current bounded live-index hash is required
 for terminal/smoke/gate-off acceptance even with old valid receipts. No automatic
 replay, extra HTTP/FULL budget, new tools/schema/resources/operational deadlines
 or production execution. Concrete rules and limitations are in release-design.
+
+## 050. Disposable PostgreSQL restore verification (TASK-0127)
+
+**Status: ACCEPTED-DESIGN (implementation not accepted),2026-12-12 — phase1 design gate only.**
+[Task](../handoff/tasks/TASK-0127-backup-restore-drill.md),
+[Issue115](https://github.com/nmetluk/whois-watcher/issues/115),
+[concrete design](restore-drill-design.md).
+Inspected main0c85e946d690d6bb4eaf64a28d1870cbdfae4ee3.049 was the last numbered
+ADR; open PR29/44/45/46/47/48/60 patches did not reserve050. No restore product,
+helpers/services/cron/schema/tooling or production data were changed/run in phase1.
+
+### Problem and one recommended decision
+
+Hourly backup currently establishes custom archive rc/size/TOC and disposable
+Redis status. It lacks immutable completion/rotation pin/source identity and data
+oracle; list is not actual restore. Manual049 release Backup/3600s/original
+recovery snapshot remains separate and cannot be replaced by a drill receipt.
+
+Recommend a default-off thin async ARQ dispatcher to one closed existing private
+Linux agent operation, using portable stdlib control/framing and049 ownership/
+child/hash primitives. No Docker socket in app, arbitrary SQL/DSN/command API or
+second generic release framework. Dedicated private forced-command SSH admission
+and exact tool/resource/timeout gates are explicit prerequisites, not assumed.
+
+Hourly producer publishes immutable completed archive+sidecar last with source
+identity/current single head20261211_freshness and same-exported-snapshot bounded
+full-content oracle. Private per-backup HMAC key protects row fingerprints.
+Rotation still keeps36; pinned FDs survive unlink, mutable/partial/legacy sources
+are not silently eligible. Necessary producer publication/cancellation/timeout
+changes are reviewed explicitly, not hidden0065 offsite/crypto work.
+
+Only a NEW owned PG16 container/network-none/Unix socket/no app jobs receives a
+read-only copied archive; no source credentials/network/mount, no reused volumes,
+no arbitrary --clean target. Real restore and NEW-connection schema/content/
+FK/ownership/sequence/047+048 checks must pass. No automatic migration/repair,
+legacy timestamp backfill or reset of epochs/leases. Bounded caps may give honest
+unsupported/over-limit rather than a partial green claim.
+
+Persistent private fd exclusion/journal/child barriers/exact CID+image+nonce
+checks govern all effects. Known failure/cancel joins actual owned work; unknown
+create/commit/cleanup/dead owner retains evidence and blocks new execution.
+Readonly status plus reviewed exact-own retirement, never blind replay/guess
+cleanup/prune. Logical success without confirmed cleanup is not verified success.
+
+Redis is telemetry; last dispatch, last agent attempt and last verified success
+are different. Default-off daily schedule, real RU/EN unavailable/stale/UNKNOWN
+and bounded deduplicated errors/hourly status; no raw row/SQL/stderr/DSN/key output.
+A retained success receipt certifies only its identified archive/profile/time,
+not current source equality, offsite/encryption, PITR/global roles/ACL or RPO/RTO.
+
+### Concrete approval boundary
+
+Architect must decide D1–D6 in design, including immutable producer semantics,
+independent target, ownership/cancel/cleanup, full bounded oracle, truthful ops
+and rollout matrix. Before dependent changes, explicit G1 SSH/runtime metadata/
+forced-command gate, G2 PG image+isolation/resource metadata/capability gate and
+G3 new per-function/agent/CI windows gate are required. No fabricated exact package
+pin/catalog hash/production capability proof in phase1. Current0114 native matrix,
+60/55 and all its lesser bounds/resources/trust/routing remain unchanged.
+
+Task stays CLAIMED, PR DRAFT, ADR PROPOSED. No submit/in_review/done/
+validated_head_sha. Phase2 only after separate written Issue/task approval in the
+same claim/branch/PR. Production access/restore/adoption/deploy/migration remains
+separate owner authorization plus fresh verified manual backup.0065/0128/0129/
+143/147 and historical0114 UNKNOWNs are not taken or repaired by this proposal.
+
+
+### Unified gate accepted — 2026-12-12
+
+[Review6311607906](https://github.com/nmetluk/whois-watcher/pull/116#pullrequestreview-6311607906),
+[decision](https://github.com/nmetluk/whois-watcher/issues/115#issuecomment-7647159445),
+[design binding amendments](restore-drill-design.md#9-binding-accepted-design-gate-amendments)
+and normative TASK-0127 phase2 supersede pending gate language above. D1 ordinary
+0755/one mixed keep36/ONEdump, D4 pg16-rowjson-copy-v1, G3 actual direct+cron
+660/960+all-jobs970marker coupling/SQLlease120, G1 exactu10/closed argv and explicit
+G1-R01(60002)/G1-R02(negotiation) residual, G2 PG16.16/C/amd64/999/none/caps/own
+ordinary bridge source+Redis are binding. Profile hash is private identity, no
+new signing framework. Full metadata/primary advisory matrix remains in design
+and is an input to independent0129, not security-clean or production enable.
+
+Phase2 uses same claim/branch/PR116 and only its approved synthetic resources.
+Accepted-design is not accepted implementation; actual restore/new connection/
+oracle/cleanup/full new CI+old0114 matrix/review remain required. No schema/new
+server/daemon/production/store/real SSH/adoption/deploy; residual/unsupported
+source/unknown operator host admission stays explicit. All old UNKNOWNs retained.

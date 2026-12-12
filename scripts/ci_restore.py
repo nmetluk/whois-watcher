@@ -4,13 +4,16 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
 import time
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -18,27 +21,69 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.ci_release import cancellation_signals, work_budget
 from scripts.ci_release_ownership import close, descendants, stop
-from scripts.release_lib.contracts import load_json, require
-from scripts.release_lib.drill_fixture import FixtureNetwork, SourceFixture
+from scripts.release_lib.contracts import require, unique
+from scripts.release_lib.drill_fixture import FixtureNetwork, SourceFixture, role_run
 from scripts.release_lib.drill_postgres import OwnedPostgres, Resource
-from scripts.release_lib.state import secure_dir
+from scripts.release_lib.state import Child, process_identity, secure_dir
+from src.services.restore_control import private_file
 from src.services.restore_process import environment
 
 
-async def reconcile(root: Path) -> bool:
+async def reconcile(root: Path, job: str) -> bool:
     """Only exact durable allocation records; unknown/lost CID is retained."""
     complete = True
     for role, cls in (("target", OwnedPostgres), ("source", SourceFixture)):
         folder = root / role
+        if folder.exists() or folder.is_symlink():
+            st = folder.lstat()
+            require(
+                stat.S_ISDIR(st.st_mode)
+                and not folder.is_symlink()
+                and st.st_uid == os.getuid()
+                and st.st_mode & 0o077 == 0,
+                "restore_ci_role_root",
+            )
+        expected = role_run(job, role)
         record = folder / "resource.json"
         network = folder / "network.json"
-        if not record.exists() and not network.exists():
+        has_resource = record.exists() or record.is_symlink()
+        has_network = network.exists() or network.is_symlink()
+        if not has_resource and not has_network:
+            children = folder / "children"
+            if children.exists() or children.is_symlink():
+                st = children.lstat()
+                require(
+                    stat.S_ISDIR(st.st_mode)
+                    and not children.is_symlink()
+                    and st.st_uid == os.getuid()
+                    and st.st_mode & 0o077 == 0,
+                    "restore_ci_children",
+                )
+                for path in children.iterdir():
+                    value = Child.read(
+                        json.loads(private_file(path, 65536), object_pairs_hook=unique)
+                    )
+                    if value.rc is None or process_identity(value.pid) == value.start:
+                        complete = False  # Even pre-allocation child UNKNOWN is retained.
             continue
         # No discovery by name/label/time, no replacement of missing IDs.
-        resource = Resource.read(load_json(record)) if record.exists() else None
-        net = FixtureNetwork.read(load_json(network)) if network.exists() else None
+        resource = (
+            Resource.read(json.loads(private_file(record, 65536), object_pairs_hook=unique))
+            if has_resource
+            else None
+        )
+        net = (
+            FixtureNetwork.read(json.loads(private_file(network, 65536), object_pairs_hook=unique))
+            if has_network
+            else None
+        )
+        require(
+            (resource is None or resource.run == expected)
+            and (net is None or net.owner == expected),
+            "restore_ci_foreign_allocation",
+        )
         run = resource.run if resource is not None else net.owner
-        owner = cls(folder, run, time.monotonic() + 60)
+        owner = cls(folder, run, time.monotonic() + 60, existing=True)
         owner.resource = resource
         if isinstance(owner, SourceFixture):
             owner.network = net
@@ -54,7 +99,8 @@ def main() -> int:
     for key in ("HOME", "DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG", "XDG_RUNTIME_DIR"):
         if key in os.environ:
             env[key] = os.environ[key]
-    env.update(WW_RESTORE_NATIVE="1", WW_RESTORE_TEST_ROOT=str(root))
+    job = uuid.uuid4().hex
+    env.update(WW_RESTORE_NATIVE="1", WW_RESTORE_TEST_ROOT=str(root), WW_RESTORE_JOB_UUID=job)
     tracked = []
     child = None
     fd = None
@@ -74,6 +120,11 @@ def main() -> int:
                         "tests/unit/test_restore_image.py",
                         "tests/unit/test_restore_postgres.py",
                         "tests/unit/test_restore_target_inspection.py",
+                        "tests/unit/test_restore_snapshot_ownership.py",
+                        "tests/unit/test_restore_readback.py",
+                        "tests/unit/test_restore_state.py",
+                        "tests/unit/test_restore_transfer.py",
+                        "tests/unit/test_restore_ci_ownership.py",
                         "tests/release/entry_signals.py",
                         "tests/restore",
                         "--capture=tee-sys",
@@ -107,7 +158,7 @@ def main() -> int:
                 print("Restore owned cleanup started:", datetime.now(UTC).isoformat(), flush=True)
                 try:
                     stop(tracked)
-                    clean = asyncio.run(reconcile(root))
+                    clean = asyncio.run(reconcile(root, job))
                     require(clean, "restore_ci_cleanup_unknown")
                 finally:
                     close(tracked)

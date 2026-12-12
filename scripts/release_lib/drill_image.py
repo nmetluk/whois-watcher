@@ -24,6 +24,8 @@ def metadata() -> OCI:
     require(
         isinstance(value, dict)
         and set(value) == {"format", "platform", "manifest", "config"}
+        and isinstance(value["format"], int)
+        and not isinstance(value["format"], bool)
         and value["format"] == 1
         and value["platform"] == "linux/amd64",
         "pg_profile",
@@ -49,6 +51,7 @@ def metadata() -> OCI:
         require(
             isinstance(row, dict)
             and isinstance(row["size"], int)
+            and not isinstance(row["size"], bool)
             and 0 < row["size"] < 1024**3
             and row["mediaType"]
             in (
@@ -64,21 +67,7 @@ def metadata() -> OCI:
     return OCI(PG_ID, PG_CONFIG, "linux/amd64", 0, manifest, config, tuple(blobs))
 
 
-def attest(
-    timeout: float, cancelled: threading.Event | None = None, env: dict[str, str] | None = None
-) -> dict[str, object]:
-    require(0 < timeout <= 120, "pg_image_deadline")
-    deadline = time.monotonic() + timeout
-    image = metadata()
-    observed_engine = engine(deadline=deadline, cancelled=cancelled, env=env)
-    require(
-        observed_engine.os == "linux" and observed_engine.architecture == "amd64",
-        "pg_native_platform",
-    )
-    require(cancelled is None or not cancelled.is_set(), "readback_cancelled")
-    values = command(
-        ["docker", "image", "inspect", PG_ID], min(30, deadline - time.monotonic()), env=env
-    )
+def validate_inspected(values: object, image: OCI) -> None:
     require(isinstance(values, list) and len(values) == 1, "pg_image_missing")
     value = values[0]
     require(isinstance(value, dict), "pg_image_metadata")
@@ -107,6 +96,24 @@ def attest(
         and not actual.get("User"),
         "pg_image_config",
     )
+
+
+def attest(
+    timeout: float, cancelled: threading.Event | None = None, env: dict[str, str] | None = None
+) -> dict[str, object]:
+    require(0 < timeout <= 120, "pg_image_deadline")
+    deadline = time.monotonic() + timeout
+    image = metadata()
+    observed_engine = engine(deadline=deadline, cancelled=cancelled, env=env)
+    require(
+        observed_engine.os == "linux" and observed_engine.architecture == "amd64",
+        "pg_native_platform",
+    )
+    require(cancelled is None or not cancelled.is_set(), "readback_cancelled")
+    values = command(
+        ["docker", "image", "inspect", PG_ID], min(30, deadline - time.monotonic()), env=env
+    )
+    validate_inspected(values, image)
     cap = sum(blob.size for blob in image.blobs) + 16 * 1024**2
     with ProcessStream(
         ["docker", "image", "save", "--platform", "linux/amd64", PG_ID],

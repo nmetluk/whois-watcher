@@ -223,6 +223,7 @@ class BackupProducer:
                 env=environment(),
                 deadline=min(deadline, time.monotonic() + 60),
             )
+            require(bool(toc.strip()), "backup_toc_empty")
             self.readable = True  # Never means full restore or data verification.
             if repo is not None and self.enrichment is not None:
                 try:

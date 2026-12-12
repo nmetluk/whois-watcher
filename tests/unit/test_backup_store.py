@@ -147,3 +147,26 @@ def test_completed_record_roundtrip_and_pinned_mutation_rejected(tmp_path: Path)
             pinned.verify()
     finally:
         pinned.close()
+
+
+def test_unknown_orphan_blocks_new_enrichment_without_blocking_ordinary_keep(tmp_path):
+    store = BackupStore(tmp_path)
+    completed = archive(store)
+    orphan = store.metadata / ("f" * 32 + ".key")
+    orphan.write_bytes(b"orphan secret fixture, not a key")
+    orphan.chmod(0o600)
+    with pytest.raises(ValueError, match="backup_metadata_incomplete"):
+        store.private()
+    # Existing independently complete snapshot remains exportable, no promotion
+    # or destructive age/prefix cleanup of unknown companion data.
+    pinned = store.pin(NOW)
+    pinned.close()
+    old = store.root / completed.name
+    os.utime(old, ns=(1, 1))
+    draft = store.begin(NOW)
+    draft.partial.write_bytes(b"ordinary readable fixture")
+    store.publish(draft)
+    os.utime(draft.final, ns=(2, 2))
+    store.rotate(1)
+    assert list(store.root.glob("*.dump")) == [draft.final]
+    assert orphan.exists() and orphan.read_bytes() == b"orphan secret fixture, not a key"

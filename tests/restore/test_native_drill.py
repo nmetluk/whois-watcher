@@ -6,7 +6,6 @@ import json
 import os
 import subprocess
 import time
-import uuid
 from pathlib import Path
 from unittest.mock import patch
 
@@ -16,7 +15,7 @@ from alembic.config import Config
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from scripts.release_lib.contracts import canonical, require
-from scripts.release_lib.drill_fixture import SourceFixture
+from scripts.release_lib.drill_fixture import SourceFixture, role_run
 from scripts.release_lib.drill_image import PG_REFERENCE
 from scripts.release_lib.drill_postgres import OwnedPostgres
 from src.config.settings import Settings
@@ -33,8 +32,9 @@ pytestmark = pytest.mark.skipif(
 
 async def test_real_native_pg_capability_and_independent_schema_capture() -> None:
     root = Path(os.environ["WW_RESTORE_TEST_ROOT"])
-    source = SourceFixture(root / "source", uuid.uuid4().hex, time.monotonic() + 840)
-    target = OwnedPostgres(root / "target", uuid.uuid4().hex, time.monotonic() + 840)
+    job = os.environ["WW_RESTORE_JOB_UUID"]
+    source = SourceFixture(root / "source", role_run(job, "source"), time.monotonic() + 840)
+    target = OwnedPostgres(root / "target", role_run(job, "target"), time.monotonic() + 840)
     engine = None
     try:
         print("Restore G2: exact admitted image pull", flush=True)
@@ -77,8 +77,10 @@ async def test_real_native_pg_capability_and_independent_schema_capture() -> Non
         )
         # Actual accepted migrations in our newly created synthetic SOURCE, not
         # a copied production dump or schema learned from arbitrary input.
+        migration_config = Config("alembic.ini")
+        migration_config.set_main_option("path_separator", "os")
         with patch("src.config.settings.get_settings", autospec=True, return_value=settings):
-            await owned_thread(command.upgrade, Config("alembic.ini"), "head")
+            await owned_thread(command.upgrade, migration_config, "head")
         engine = create_async_engine(settings.postgres_dsn, pool_size=1, max_overflow=0)
         async with engine.connect() as connection, connection.begin():
             repo = RestoreInspectionRepository(connection, provisional)

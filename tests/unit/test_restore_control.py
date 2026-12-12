@@ -152,3 +152,80 @@ def test_private_control_repository_contracts_import_in_fresh_stdlib_process() -
         timeout=5,
     )
     assert result.returncode == 0, result.stderr.decode()[:1024]
+
+
+@pytest.mark.parametrize("token", ["%h", "${HOME}", "~", '"', "\\n", "\\x7f", "*", "?"])
+def test_ssh_path_expansion_or_config_tokens_are_rejected_before_file_access(tmp_path, token):
+    value = profile(tmp_path)
+    token = {"\\n": "\n", "\\x7f": "\x7f"}.get(token, token)
+    changed = dataclasses.replace(value, known_hosts=str(tmp_path / ("known" + token)))
+    with pytest.raises(ValueError, match="control_path"):
+        changed.validate()
+
+
+def test_spaced_private_path_is_one_quoted_known_hosts_filename(tmp_path):
+    folder = tmp_path / "private control files"
+    folder.mkdir(mode=0o700)
+    value = profile(folder)
+    args = value.argv()
+    assert 'UserKnownHostsFile="' + Path(value.known_hosts).as_posix() + '"' in args
+    assert args[args.index("-i") + 1] == Path(value.identity_file).as_posix()
+
+
+def test_exact_typed_agent_response_and_no_cross_operation_or_identity_fallback(tmp_path):
+    from src.services.restore_control import (
+        AgentAttempt,
+        AgentResponse,
+        AgentSuccess,
+        decode_response,
+    )
+
+    settings = profile(tmp_path)
+    request = DrillRequest(
+        1, "restore_request_v1", "drill-status", "own", HASH, "1" * 32, "readonly", None
+    )
+    date = "2026-12-12T12:00:00+00:00"
+    attempt = AgentAttempt("1" * 32, 9, "VERIFIED", None, date, date, HASH, date)
+    success = AgentSuccess(attempt.run, "own", HASH, HASH, date)
+    value = AgentResponse(
+        1,
+        "restore_response_v1",
+        "drill-status",
+        "own",
+        HASH,
+        "1" * 32,
+        settings.agent_source,
+        settings.agent_hash,
+        date,
+        attempt,
+        success,
+    )
+    assert decode_response(frame(value), request, settings) == value
+    for field, wrong in (
+        ("operation", "drill"),
+        ("target", "other"),
+        ("profile", "sha256:" + "c" * 64),
+        ("requested_run", "2" * 32),
+        ("control_source", "c" * 40),
+        ("control_hash", "sha256:" + "c" * 64),
+    ):
+        raw = value.data()
+        raw[field] = wrong
+        if field == "target":
+            raw["last_verified"]["target"] = wrong
+        if field == "requested_run":
+            raw["attempt"]["run"] = wrong
+        # Foreign values form valid envelopes; only the request/agent binding
+        # rejects them, rather than an unrelated item/envelope mismatch.
+        AgentResponse.read(raw)
+        payload = json.dumps(raw).encode()
+        with pytest.raises(ValueError):
+            decode_response(struct.pack("!I", len(payload)) + payload, request, settings)
+    for key in ("verified_at", "receipt", "finished_at"):
+        raw = value.data()
+        raw["attempt"][key] = None
+        payload = json.dumps(raw).encode()
+        with pytest.raises(ValueError):
+            decode_response(struct.pack("!I", len(payload)) + payload, request, settings)
+    with pytest.raises(ValueError, match="response_trailing"):
+        decode_response(frame(value) + b"\n", request, settings)

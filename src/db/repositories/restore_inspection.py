@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from typing import Protocol, cast
+from typing import Literal, Protocol, cast
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
@@ -29,7 +29,7 @@ from src.db.repositories.restore_inspection_sql import (
     sequence_query,
 )
 from src.services.restore_contracts import SnapshotIdentity
-from src.services.restore_io import owned_thread
+from src.services.restore_io import owned_task, owned_thread
 from src.services.restore_oracle import CopyOracle, OracleBudget, TableOracle
 from src.services.restore_schema import SchemaReference, catalog_digest
 
@@ -105,29 +105,44 @@ class RestoreInspectionRepository:
 
 
 @asynccontextmanager
+async def _read_connection(
+    engine: AsyncEngine, isolation: Literal["REPEATABLE READ", "READ COMMITTED"]
+) -> AsyncIterator[AsyncConnection]:
+    # Capture the actual connection before its first await. A cancelled connect
+    # cannot lose a late pool checkout; close and pool return are actually joined.
+    original = engine.connect()
+    try:
+        await owned_task(asyncio.create_task(original.start()))
+        connection = await original.execution_options(isolation_level=isolation)
+        transaction = connection.begin()
+        await owned_task(asyncio.create_task(transaction.start()))
+        await connection.execute(text("SET TRANSACTION READ ONLY"))
+        yield connection
+    finally:
+        await owned_task(asyncio.create_task(original.close()))
+
+
+@asynccontextmanager
 async def exported_snapshot(
     engine: AsyncEngine,
     expected: SchemaReference,
 ) -> AsyncIterator[tuple[RestoreInspectionRepository, str]]:
-    async with engine.connect() as original:
-        connection = await original.execution_options(isolation_level="REPEATABLE READ")
-        async with connection.begin():
-            await connection.execute(text("SET TRANSACTION READ ONLY"))
-            repo = RestoreInspectionRepository(connection, expected)
-            await repo.configure()
-            await connection.exec_driver_sql(LOCK_QUERY)
-            await repo.verify_catalog()
-            await repo.identity()
-            await repo.invariants()
-            snapshot = (
-                await connection.execute(text("SELECT pg_catalog.pg_export_snapshot()"))
-            ).scalar_one()
-            require(isinstance(snapshot, str) and len(snapshot) <= 128, "snapshot_id")
-            yield repo, snapshot
-            # Fresh connection sees concurrent DDL committed after our snapshot;
-            # don't label an old snapshot with a new schema. Snapshot lock remains
-            # held until both dump and content oracle have completed.
-            async with engine.connect() as fresh, fresh.begin():
-                other = RestoreInspectionRepository(fresh, expected)
-                await other.configure()
-                await other.verify_catalog()
+    async with _read_connection(engine, "REPEATABLE READ") as connection:
+        repo = RestoreInspectionRepository(connection, expected)
+        await repo.configure()
+        await connection.exec_driver_sql(LOCK_QUERY)
+        await repo.identity()
+        await repo.verify_catalog()
+        await repo.invariants()
+        snapshot = (
+            await connection.execute(text("SELECT pg_catalog.pg_export_snapshot()"))
+        ).scalar_one()
+        require(isinstance(snapshot, str) and len(snapshot) <= 128, "snapshot_id")
+        yield repo, snapshot
+    # Dump and oracle have both finished before the exporter is released. The
+    # post-check uses a NEW transaction after returning that connection to the
+    # borrowed pool, so a one-connection pool cannot wait on itself.
+    async with _read_connection(engine, "READ COMMITTED") as fresh:
+        other = RestoreInspectionRepository(fresh, expected)
+        await other.configure()
+        await other.verify_catalog()

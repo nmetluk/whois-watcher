@@ -177,3 +177,17 @@ async def test_active_settings_and_limits_do_not_eagerly_read_global(
             {"settings": mock_settings, "limits": Limits(_env_file=None)}
         )
     assert result["ok"] is True
+
+
+async def test_empty_toc_is_not_an_ordinary_success_and_never_repeats_dump(mock_settings):
+    async def empty_toc(program, args, **kwargs):
+        if program == "pg_dump":
+            return await execute_ok(program, args, **kwargs)
+        return b" \n"
+
+    with patch(
+        "src.services.backup_producer.execute", autospec=True, side_effect=empty_toc
+    ) as command:
+        result = await backup_postgres({"settings": mock_settings})
+    assert result["ok"] is False and result["drill_eligible"] is False
+    assert [call.args[0] for call in command.await_args_list] == ["pg_dump", "pg_restore"]

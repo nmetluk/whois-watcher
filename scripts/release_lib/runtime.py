@@ -170,6 +170,11 @@ def engine(
             '{"DriverStatus":{{json .DriverStatus}},"SecurityOptions":{{json .SecurityOptions}}}',
         ]
     )
+    return engine_metadata(version, info)
+
+
+def engine_metadata(version: object, info: object) -> EngineObservation:
+    """Same closed provenance reader for already-owned async CLI observations."""
     require(isinstance(version, dict) and isinstance(info, dict), "engine_provenance")
     status = info.get("DriverStatus")
     require(

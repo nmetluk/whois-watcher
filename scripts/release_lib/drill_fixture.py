@@ -7,6 +7,7 @@ Only its non-root PostgreSQL bootstrap and owned child transport are reused.
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import json
 import re
 import secrets
@@ -51,11 +52,19 @@ class FixtureNetwork(Record):
         require((self.state == "PLANNED") == (self.id is None), "fixture_network_state")
 
 
+def role_run(job: str, role: Literal["source", "target"]) -> str:
+    require(
+        bool(re.fullmatch(r"[0-9a-f]{32}", job)) and role in ("source", "target"),
+        "fixture_job_identity",
+    )
+    return hashlib.sha256(("ww-restore-ci/" + job + "/" + role).encode("ascii")).hexdigest()[:32]
+
+
 class SourceFixture(OwnedPostgres):
     """One fixed source role with its own immutable allocation/inspection checks."""
 
-    def __init__(self, root: Path, run: str, deadline: float) -> None:
-        super().__init__(root, run, deadline)
+    def __init__(self, root: Path, run: str, deadline: float, *, existing: bool = False) -> None:
+        super().__init__(root, run, deadline, existing=existing)
         self.network: FixtureNetwork | None = None
         self.network_record = root / "network.json"
         self.port: int | None = None
@@ -265,6 +274,8 @@ class SourceFixture(OwnedPostgres):
     async def cleanup(self, *, reviewed: bool = False) -> bool:
         with self.window(60):
             complete = await super().cleanup(reviewed=reviewed)
+            if not complete:
+                return False  # Lost create acknowledgement retains its known network too.
             if self.network is None or self.network.id is None:
                 return False
             value = self.network

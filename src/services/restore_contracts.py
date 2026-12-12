@@ -10,6 +10,38 @@ from scripts.release_lib.contracts import Record, hash_value, require, source_sh
 from src.services.restore_oracle import TableOracle
 from src.utils.restore_sql import HEAD, RELATIONS, SERVER_VERSION
 
+Phase = Literal[
+    "ADMITTED",
+    "RECEIVING",
+    "SOURCE_PINNED",
+    "ALLOCATING",
+    "ALLOCATED",
+    "STARTING",
+    "RESTORING",
+    "INSPECTING",
+    "DATA_VERIFIED",
+    "CLEANING",
+    "VERIFIED",
+    "FAILED",
+    "CANCELLED",
+    "UNKNOWN",
+    "RETIRED",
+]
+ErrorCode = Literal[
+    "admission_unavailable",
+    "source_invalid",
+    "receive_failed",
+    "capability_unavailable",
+    "resource_unknown",
+    "restore_failed",
+    "inspection_failed",
+    "data_mismatch",
+    "cleanup_unknown",
+    "owner_lost",
+    "cancelled",
+    "capacity_unavailable",
+]
+
 NAME = re.compile(r"ww-\d{8}-\d{6}(?:-[0-9a-f]{32})?\.dump\Z")
 RUN = re.compile(r"[0-9a-f]{32}\Z")
 

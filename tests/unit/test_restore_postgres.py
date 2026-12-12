@@ -109,3 +109,80 @@ async def test_query_metadata_checks_consume_the_same_five_second_window(target)
     ):
         await target.sql(b"SELECT 1;")
     child.assert_not_awaited()
+
+
+def test_recorded_owner_never_recreates_missing_child_evidence(tmp_path):
+    root = tmp_path / "recorded"
+    root.mkdir(mode=0o700)
+    with pytest.raises(FileNotFoundError):
+        pg.OwnedPostgres(root, "a" * 32, 1000, existing=True)
+    assert not (root / "children").exists()
+
+
+async def test_empty_child_evidence_blocks_cleanup_before_any_docker_command(target):
+    target.resource = pg.Resource(
+        1,
+        target.run,
+        "c" * 32,
+        "ww-restore-" + target.run + "-" + "c" * 32,
+        "sha256:" + "d" * 64,
+        pg.PG_ID,
+        "sha256:" + "e" * 64,
+        "b" * 64,
+        "CREATED",
+    )
+    with (
+        patch.object(pg.time, "monotonic", autospec=True, return_value=100),
+        patch.object(pg, "execute", autospec=True) as command,
+        pytest.raises(ValueError, match="resource_child_evidence_missing"),
+    ):
+        await target.cleanup(reviewed=True)
+    command.assert_not_awaited()
+
+
+async def test_recorded_absent_cid_uses_no_name_lookup_or_removal(target):
+    import os
+
+    from scripts.release_lib.contracts import canonical, digest
+    from scripts.release_lib.state import Child, atomic
+
+    daemon = {
+        "id": "own-synthetic-daemon",
+        "root": "/own-synthetic-store",
+        "driver": [["driver-type", "io.containerd.snapshotter.v1"]],
+        "security": ["name=rootless"],
+    }
+    target.resource = pg.Resource(
+        1,
+        target.run,
+        "c" * 32,
+        "ww-restore-" + target.run + "-" + "c" * 32,
+        digest(canonical(daemon)),
+        pg.PG_ID,
+        "sha256:" + "e" * 64,
+        "b" * 64,
+        "CREATED",
+    )
+    creation = Child("create_" + "c" * 32, os.getpid(), "previous-boot:1", None, 0)
+    atomic(target.children / (creation.operation + ".json"), creation.data())
+
+    async def execute(program, args, **kwargs):
+        assert program == "docker"
+        if args[0] == "info":
+            return json.dumps(daemon).encode()
+        assert args == [
+            "container",
+            "ls",
+            "--all",
+            "--no-trunc",
+            "--filter=id=" + "b" * 64,
+            "--format={{.ID}}",
+        ]
+        return b""
+
+    with (
+        patch.object(pg.time, "monotonic", autospec=True, return_value=100),
+        patch.object(pg, "execute", autospec=True, side_effect=execute) as command,
+    ):
+        assert await target.cleanup() is True
+    assert target.resource.state == "REMOVED" and command.await_count == 2

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 HEAD = "20261211_freshness"
 SERVER_VERSION = 160016
-CATALOG_QUERY = """
+_CATALOG_DETAIL = """
 SELECT jsonb_build_object(
  'relations',(SELECT jsonb_agg(jsonb_build_array(c.relname,c.relkind,c.relrowsecurity,
    c.relforcerowsecurity) ORDER BY c.relname)
@@ -42,8 +42,60 @@ SELECT jsonb_build_object(
    WHERE n.nspname='public'),
  'triggers',(SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
    JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND NOT t.tgisinternal),
- 'extensions',(SELECT jsonb_agg(extname ORDER BY extname) FROM pg_extension))
+ 'extensions',(SELECT jsonb_agg(extname ORDER BY extname) FROM pg_extension),
+ 'schemas',(SELECT jsonb_agg(nspname ORDER BY nspname) FROM pg_namespace
+   WHERE nspname !~ '^pg_' AND nspname <> 'information_schema'),
+ 'sequence_ownership',(SELECT jsonb_agg(jsonb_build_array(s.relname,n.nspname,t.relname,
+   a.attname,d.deptype) ORDER BY s.relname,n.nspname,t.relname,a.attname)
+   FROM pg_depend d JOIN pg_class s ON s.oid=d.objid
+   JOIN pg_namespace sn ON sn.oid=s.relnamespace
+   JOIN pg_class t ON t.oid=d.refobjid JOIN pg_namespace n ON n.oid=t.relnamespace
+   JOIN pg_attribute a ON a.attrelid=t.oid AND a.attnum=d.refobjsubid
+   WHERE sn.nspname='public' AND s.relkind='S' AND d.classid='pg_class'::regclass
+     AND d.refclassid='pg_class'::regclass AND d.deptype IN ('a','i')),
+ 'nonrow_types',(SELECT jsonb_agg(jsonb_build_array(t.typname,t.typtype) ORDER BY t.typname)
+   FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace
+   WHERE n.nspname='public' AND t.typrelid=0 AND t.typelem=0),
+ 'casts',(SELECT jsonb_agg(jsonb_build_array(format_type(c.castsource,NULL),
+   format_type(c.casttarget,NULL),c.castfunc::regprocedure::text,c.castcontext,c.castmethod)
+   ORDER BY format_type(c.castsource,NULL),format_type(c.casttarget,NULL)) FROM pg_cast c),
+ 'event_triggers',(SELECT count(*) FROM pg_event_trigger),
+ 'large_objects',(SELECT count(*) FROM pg_largeobject_metadata),
+ 'security_labels',(SELECT count(*) FROM pg_seclabel),
+ 'policies',(SELECT count(*) FROM pg_policy),
+ 'inheritance',(SELECT count(*) FROM pg_inherits i
+   JOIN pg_class c ON c.oid=i.inhrelid JOIN pg_namespace n ON n.oid=c.relnamespace
+   WHERE n.nspname='public'),
+ 'extended_statistics',(SELECT count(*) FROM pg_statistic_ext s
+   JOIN pg_namespace n ON n.oid=s.stxnamespace WHERE n.nspname='public'),
+ 'languages',(SELECT jsonb_agg(jsonb_build_array(lanname,lanpltrusted,
+   lanhandler::regprocedure::text,laninline::regprocedure::text,lanvalidator::regprocedure::text)
+   ORDER BY lanname) FROM pg_language),
+ 'public_operators',(SELECT count(*) FROM pg_operator o JOIN pg_namespace n ON n.oid=o.oprnamespace WHERE n.nspname='public'),
+ 'public_collations',(SELECT count(*) FROM pg_collation c JOIN pg_namespace n ON n.oid=c.collnamespace WHERE n.nspname='public'),
+ 'public_rules',(SELECT count(*) FROM pg_rewrite r JOIN pg_class c ON c.oid=r.ev_class JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'),
+ 'foreign_servers',(SELECT count(*) FROM pg_foreign_server),
+ 'foreign_wrappers',(SELECT count(*) FROM pg_foreign_data_wrapper),
+ 'publications',(SELECT count(*) FROM pg_publication),
+ 'subscriptions',(SELECT count(*) FROM pg_subscription),
+ 'public_textsearch',jsonb_build_array(
+   (SELECT count(*) FROM pg_ts_config c JOIN pg_namespace n ON n.oid=c.cfgnamespace WHERE n.nspname='public'),
+   (SELECT count(*) FROM pg_ts_dict d JOIN pg_namespace n ON n.oid=d.dictnamespace WHERE n.nspname='public'),
+   (SELECT count(*) FROM pg_ts_parser p JOIN pg_namespace n ON n.oid=p.prsnamespace WHERE n.nspname='public'),
+   (SELECT count(*) FROM pg_ts_template t JOIN pg_namespace n ON n.oid=t.tmplnamespace WHERE n.nspname='public')))
 """
+# SHA256 of each complete fixed section keeps the wire metadata below64KiB
+# without dropping metadata, truncation or arbitrary-source schema learning.
+# Core PG16 sha256(bytea), no pgcrypto extension:
+# https://www.postgresql.org/docs/16/functions-binarystring.html
+CATALOG_QUERY = (
+    "SELECT jsonb_object_agg(key,jsonb_build_object('type',jsonb_typeof(value),'count',"
+    "CASE WHEN jsonb_typeof(value)='array' THEN jsonb_array_length(value) "
+    "WHEN value='null'::jsonb THEN 0 ELSE 1 END,'sha256',"
+    "encode(sha256(convert_to(value::text,'UTF8')),'hex')) ORDER BY key) "
+    "FROM (" + _CATALOG_DETAIL + ") AS catalog(data) CROSS JOIN LATERAL jsonb_each(catalog.data)"
+)
+
 IDENTITY_QUERY = """
 SELECT jsonb_build_object('cluster',system_identifier::text,'database',current_database(),
  'version',current_setting('server_version_num')::integer,

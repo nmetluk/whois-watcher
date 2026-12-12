@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import io
 import ipaddress
 import json
 import os
@@ -12,7 +13,7 @@ import stat
 import struct
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import BinaryIO, Literal
+from typing import Literal, Protocol
 
 from scripts.release_lib.contracts import (
     Record,
@@ -20,10 +21,11 @@ from scripts.release_lib.contracts import (
     hash_value,
     require,
     source_sha,
+    timestamp,
     unique,
 )
 from scripts.release_lib.profile import Target
-from src.services.restore_contracts import RUN, CompletedArchive
+from src.services.restore_contracts import RUN, CompletedArchive, ErrorCode, Phase
 
 OPTIONS: tuple[str, ...] = (
     "BatchMode=yes",
@@ -125,7 +127,14 @@ class ClientProfile(Record):
                 "control_host",
             )
         for value in (self.identity_file, self.known_hosts):
-            require(Path(value).is_absolute() and "\0" not in value, "control_path")
+            normalized = Path(value).as_posix()
+            require(
+                Path(value).is_absolute()
+                and len(normalized) <= 4096
+                and all(ord(c) >= 32 and ord(c) != 127 for c in normalized)
+                and not any(c in normalized for c in '%$~"\\*?[]'),
+                "control_path",
+            )
         require(self.identity_file != self.known_hosts, "control_files")
         require(Path(self.identity_file).parent == Path(self.known_hosts).parent, "control_files")
         for value in (
@@ -171,9 +180,9 @@ class ClientProfile(Record):
             os.devnull,
             "-T",
             "-i",
-            self.identity_file,
+            Path(self.identity_file).as_posix(),
             "-o",
-            "UserKnownHostsFile=" + self.known_hosts,
+            'UserKnownHostsFile="' + Path(self.known_hosts).as_posix() + '"',
             "-o",
             "GlobalKnownHostsFile=" + os.devnull,
         ]
@@ -251,7 +260,11 @@ def frame(value: Record) -> bytes:
     return struct.pack("!I", len(raw)) + raw
 
 
-def read_frame(stream: BinaryIO) -> object:
+class FrameReader(Protocol):
+    def read(self, size: int) -> bytes: ...
+
+
+def read_frame(stream: FrameReader) -> object:
     def exact(size: int) -> bytes:
         result = bytearray()
         while len(result) < size:
@@ -267,3 +280,124 @@ def read_frame(stream: BinaryIO) -> object:
         object_pairs_hook=unique,
         parse_constant=lambda _: (_ for _ in ()).throw(ValueError("drill_nonfinite")),
     )
+
+
+@dataclass(frozen=True)
+class AgentAttempt(Record):
+    run: str
+    sequence: int
+    state: Phase
+    error: ErrorCode | None
+    started_at: str
+    finished_at: str | None
+    receipt: str | None
+    verified_at: str | None
+
+    def validate(self) -> None:
+        require(bool(RUN.fullmatch(self.run)) and self.sequence >= 0, "attempt_identity")
+        timestamp(self.started_at)
+        for value in (self.finished_at, self.verified_at):
+            if value is not None:
+                timestamp(value)
+        if self.receipt is not None:
+            hash_value(self.receipt)
+        if self.state == "VERIFIED":
+            require(
+                self.error is None
+                and self.receipt is not None
+                and self.verified_at is not None
+                and self.finished_at is not None,
+                "attempt_not_verified",
+            )
+        else:
+            require(self.verified_at is None, "attempt_not_verified")
+        if self.state in ("FAILED", "UNKNOWN", "CANCELLED"):
+            require(self.error is not None, "attempt_error")
+        if self.state in ("VERIFIED", "FAILED", "CANCELLED", "RETIRED"):
+            require(self.finished_at is not None, "attempt_not_finished")
+
+
+@dataclass(frozen=True)
+class AgentSuccess(Record):
+    run: str
+    target: str
+    profile: str
+    receipt: str
+    verified_at: str
+
+    def validate(self) -> None:
+        require(bool(RUN.fullmatch(self.run)) and bool(self.target), "success_identity")
+        hash_value(self.profile)
+        hash_value(self.receipt)
+        timestamp(self.verified_at)
+
+
+@dataclass(frozen=True)
+class AgentResponse(Record):
+    version: Literal[1]
+    kind: Literal["restore_response_v1"]
+    operation: Literal["drill", "drill-status", "drill-retire"]
+    target: str
+    profile: str
+    requested_run: str
+    control_source: str
+    control_hash: str
+    as_of: str
+    attempt: AgentAttempt | None
+    last_verified: AgentSuccess | None
+    availability: Literal["available", "busy", "unavailable"] = "available"
+    error: ErrorCode | Literal["drill_busy"] | None = None
+
+    def validate(self) -> None:
+        source_sha(self.control_source)
+        hash_value(self.control_hash)
+        hash_value(self.profile)
+        timestamp(self.as_of)
+        if self.availability == "available":
+            require(self.error is None, "response_availability")
+        elif self.availability == "busy":
+            require(self.error == "drill_busy" and self.attempt is None, "response_availability")
+        else:
+            require(self.error is not None, "response_availability")
+        require(bool(re.fullmatch(r"[a-z][a-z0-9_-]{0,62}", self.target)), "control_target")
+        require(
+            bool(RUN.fullmatch(self.requested_run))
+            or (self.requested_run == "latest" and self.operation == "drill-status"),
+            "response_run",
+        )
+        if self.attempt is not None:
+            self.attempt.validate()
+            require(
+                self.requested_run == "latest" or self.attempt.run == self.requested_run,
+                "response_attempt",
+            )
+        if self.last_verified is not None:
+            self.last_verified.validate()
+            require(self.last_verified.target == self.target, "response_success_target")
+
+
+def decode_response(raw: bytes, request: DrillRequest, profile: ClientProfile) -> AgentResponse:
+    require(4 < len(raw) <= 65540, "response_limit")
+    stream = io.BytesIO(raw)
+    value = AgentResponse.read(read_frame(stream))
+    require(not stream.read(1), "response_trailing")
+    require(
+        (
+            value.operation,
+            value.target,
+            value.profile,
+            value.requested_run,
+            value.control_source,
+            value.control_hash,
+        )
+        == (
+            request.operation,
+            request.target,
+            request.profile,
+            request.run,
+            profile.agent_source,
+            profile.agent_hash,
+        ),
+        "response_binding",
+    )
+    return value

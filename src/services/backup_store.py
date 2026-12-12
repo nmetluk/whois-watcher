@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 from scripts.release_lib.contracts import canonical, require, timestamp, unique
-from src.services.restore_contracts import NAME, CompletedArchive
+from src.services.restore_contracts import NAME, RUN, CompletedArchive
 
 
 @dataclass(frozen=True)
@@ -133,9 +133,36 @@ class BackupStore:
             os.close(fd)  # Persistent inode, never unlink/recreate a held guard.
 
     def private(self) -> None:
+        with self.guard():
+            self._private_checked()
+
+    def _private_checked(self) -> None:
         require(not self.metadata.is_symlink(), "backup_metadata")
         self.metadata.mkdir(mode=0o700, exist_ok=True)
         self._directory(self.metadata, private=True)
+        # One unresolved companion/partial stops further enrichment, not ordinary
+        # backup or rotation. Never grow an unbounded orphan-key collection or
+        # guess ownership from a prefix/age after a crash.
+        for path in self.metadata.iterdir():
+            require(
+                path.suffix in (".key", ".json") and bool(RUN.fullmatch(path.stem)),
+                "backup_metadata_incomplete",
+            )
+            self._file(path, private=True)
+            if path.suffix == ".key":
+                require(
+                    path.stat().st_size == 32 and (self.metadata / (path.stem + ".json")).is_file(),
+                    "backup_metadata_incomplete",
+                )
+            else:
+                value = self._manifest(path)
+                require(value.id == path.stem, "backup_metadata_incomplete")
+                key = self.metadata / (value.id + ".key")
+                require(self._file(key, private=True).st_size == 32, "backup_metadata_incomplete")
+                require(
+                    self._file(self.root / value.name, private=True).st_size == value.size,
+                    "backup_metadata_incomplete",
+                )
 
     def begin(self, now: datetime) -> Draft:
         identifier = uuid.uuid4().hex
@@ -206,7 +233,7 @@ class BackupStore:
         value.validate()
         require(len(key) == 32, "archive_key")
         with self.guard():
-            self.private()
+            self._private_checked()
             archive = self.root / value.name
             require(self._file(archive, private=True).st_size == value.size, "archive_size")
             self._write(self.metadata / (value.id + ".key"), key)

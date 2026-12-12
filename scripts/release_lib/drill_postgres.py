@@ -9,7 +9,6 @@ import os
 import re
 import secrets
 import stat
-import threading
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
@@ -19,9 +18,11 @@ from pathlib import Path
 from typing import Literal
 
 from scripts.release_lib.contracts import Record, canonical, digest, hash_value, require, unique
-from scripts.release_lib.drill_image import PG_ID, attest
+from scripts.release_lib.drill_image import PG_ID
+from scripts.release_lib.drill_readback import attest
 from scripts.release_lib.state import Child, atomic, process_identity, secure_dir
-from src.services.restore_io import owned_task, owned_thread
+from src.services.restore_control import private_file
+from src.services.restore_io import owned_thread
 from src.services.restore_process import ChildFailedError, environment, execute
 
 DATA = "/var/lib/postgresql/data"
@@ -68,12 +69,22 @@ def docker_environment() -> dict[str, str]:
 
 
 class OwnedPostgres:
-    def __init__(self, root: Path, run: str, deadline: float) -> None:
+    def __init__(self, root: Path, run: str, deadline: float, *, existing: bool = False) -> None:
         require(bool(re.fullmatch(r"[0-9a-f]{32}", run)), "drill_run")
-        secure_dir(root)
         self.root, self.run, self.deadline = root, run, deadline
         self.children = root / "children"
-        secure_dir(self.children)
+        for folder in (root, self.children):
+            if existing:
+                observed = folder.lstat()
+                require(
+                    stat.S_ISDIR(observed.st_mode)
+                    and not folder.is_symlink()
+                    and observed.st_uid == os.getuid()
+                    and observed.st_mode & 0o077 == 0,
+                    "resource_recorded_directory",
+                )
+            else:
+                secure_dir(folder)
         self.record = root / "resource.json"
         self.archive = root / "input.dump"
         self.resource: Resource | None = None
@@ -131,15 +142,39 @@ class OwnedPostgres:
 
     async def daemon(self) -> str:
         raw = await self.command(
-            ["info", "--format", '{"id":{{json .ID}},"root":{{json .DockerRootDir}}}'], "daemon", 30
+            [
+                "info",
+                "--format",
+                '{"id":{{json .ID}},"root":{{json .DockerRootDir}},"driver":{{json .DriverStatus}},"security":{{json .SecurityOptions}}}',
+            ],
+            "daemon",
+            30,
         )
         value = json.loads(raw, object_pairs_hook=unique)
         require(
             isinstance(value, dict)
-            and set(value) == {"id", "root"}
-            and all(isinstance(v, str) and v for v in value.values()),
+            and set(value) == {"id", "root", "driver", "security"}
+            and isinstance(value["id"], str)
+            and bool(value["id"])
+            and isinstance(value["root"], str)
+            and bool(value["root"]),
             "daemon_identity",
         )
+        require(
+            isinstance(value["driver"], list)
+            and all(
+                isinstance(row, list)
+                and len(row) == 2
+                and all(isinstance(item, str) for item in row)
+                for row in value["driver"]
+            )
+            and ["driver-type", "io.containerd.snapshotter.v1"] in value["driver"]
+            and isinstance(value["security"], list)
+            and all(isinstance(item, str) for item in value["security"]),
+            "resource_store",
+        )
+        value["driver"] = sorted(value["driver"])
+        value["security"] = sorted(value["security"])
         actual = digest(canonical(value))
         if self.resource is not None:
             require(actual == self.resource.daemon, "daemon_changed")
@@ -184,9 +219,8 @@ class OwnedPostgres:
         self.resource = value  # Transfer into owner scope before thread completion/cancellation.
 
     async def _attest_image(self) -> None:
-        stop = threading.Event()
-        proof = asyncio.create_task(asyncio.to_thread(attest, self.remaining(120), stop, self.env))
-        self.image_proof = await owned_task(proof, stop.set)
+        with self.window(120):
+            self.image_proof = await attest(self)
 
     async def create(self) -> None:
         require(self.resource is None, "resource_already_exists")
@@ -491,12 +525,20 @@ class OwnedPostgres:
     async def _cleanup(self, *, reviewed: bool) -> bool:
         if self.resource is None or self.resource.cid is None:
             return False  # No guessing/discovery of lost create acknowledgements.
-        for path in self.children.iterdir():
-            child = Child.read(json.loads(path.read_bytes(), object_pairs_hook=unique))
+        records = list(self.children.iterdir())
+        require(bool(records), "resource_child_evidence_missing")
+        creation = False
+        for path in records:
+            child = Child.read(json.loads(private_file(path, 65536), object_pairs_hook=unique))
+            require(path.name == child.operation + ".json", "resource_child_binding")
             require(
                 (child.rc is not None or reviewed) and process_identity(child.pid) != child.start,
                 "resource_child_unknown",
             )
+            if re.fullmatch(r"(?:source_)?create_[0-9a-f]{32}", child.operation):
+                require(child.rc == 0, "resource_create_evidence")
+                creation = True
+        require(creation, "resource_create_evidence")
         await self.daemon()
         cid = self.resource.cid
         raw = await self.command(

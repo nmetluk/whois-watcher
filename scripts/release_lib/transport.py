@@ -106,6 +106,19 @@ def agent_hash(root: Path) -> str:
         root / "scripts/release.py",
         root / "scripts/release_agent.py",
         root / "src/db/repositories/release_operational.py",
+        root / "src/db/repositories/restore_inspection_sql.py",
+        root / "src/db/repositories/restore_target_inspection.py",
+        root / "src/services/restore_contracts.py",
+        root / "src/services/restore_control.py",
+        root / "src/services/restore_io.py",
+        root / "src/services/restore_oracle.py",
+        root / "src/services/restore_process.py",
+        root / "src/services/restore_schema.py",
+        root / "src/utils/restore_sql.py",
+        root / "src/__init__.py",
+        root / "src/services/__init__.py",
+        root / "src/utils/__init__.py",
+        root / "scripts/release_lib/drill_pg_image.json",
     ]
     files.extend(sorted((root / "scripts/release_lib").glob("*.py")))
     return digest(canonical({p.relative_to(root).as_posix(): file_hash(p) for p in files}))

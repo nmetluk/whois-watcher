@@ -36,6 +36,7 @@ from src.services.restore_control import (
     read_frame,
 )
 from src.services.restore_io import owned_task, owned_thread
+from src.services.restore_process import confirmed_exit
 from src.services.restore_schema import reference
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -193,7 +194,7 @@ async def retire(store: DrillStore, request: DrillRequest, deadline: float) -> N
     if value.state in ("VERIFIED", "FAILED", "CANCELLED", "RETIRED"):
         return
     require(
-        process_identity(value.owner_pid) != value.owner_start,
+        confirmed_exit(value.owner_pid, value.owner_start, process_identity(value.owner_pid)),
         "drill_owner_alive",
     )
     root = store.path(value.run)

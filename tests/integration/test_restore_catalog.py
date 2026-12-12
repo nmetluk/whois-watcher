@@ -10,6 +10,106 @@ from src.db.repositories.restore_inspection_sql import CATALOG_QUERY
 from src.services.restore_schema import catalog_digest
 
 
+async def test_native_synthetic_corpus_is_legal_orm_state_in_every_relation(real_db_session):
+    from sqlalchemy import func, select
+
+    from src.db.models import Base
+    from src.utils.restore_sql import RELATIONS
+    from tests.restore.native_data import seed
+
+    async with real_db_session.begin():
+        await seed(real_db_session)
+        for name, _, _ in RELATIONS:
+            table = Base.metadata.tables.get(name)
+            if table is not None:
+                assert (
+                    await real_db_session.execute(select(func.count()).select_from(table))
+                ).scalar_one() > 0
+        await real_db_session.rollback()
+
+
+async def test_real_copy_oracle_and_scoped_ownership_are_sensitive_with_legal_corpus(
+    real_db_session,
+):
+    import pytest
+    from sqlalchemy import select, update
+
+    from src.db.models import DomainGroup, User, UserDomain, WhoisCheckIntent
+    from src.db.repositories.restore_inspection import RestoreInspectionRepository
+    from src.services.restore_oracle import OracleBudget
+    from src.services.restore_schema import SchemaReference
+    from src.utils.restore_sql import HEAD
+    from tests.restore.native_data import seed
+
+    expected = SchemaReference(
+        1,
+        HEAD,
+        "sha256:" + "a" * 64,
+        "sha256:" + "a" * 64,
+        "a" * 40,
+        "approved synthetic PG16.16: alembic upgrade head",
+    )
+    async with real_db_session.begin():
+        await seed(real_db_session)
+        repo = RestoreInspectionRepository(await real_db_session.connection(), expected)
+        await repo.configure()
+        await repo.invariants()
+        baseline = await repo.oracle(b"k" * 32, OracleBudget())
+        assert baseline == await repo.oracle(b"k" * 32, OracleBudget())
+        assert baseline != await repo.oracle(b"w" * 32, OracleBudget())
+        async with real_db_session.begin_nested() as savepoint:
+            await real_db_session.execute(update(UserDomain).values(note="changed synthetic cell"))
+            altered = await repo.oracle(b"k" * 32, OracleBudget())
+            assert [v for v in baseline if v.table != "public.user_domains"] == [
+                v for v in altered if v.table != "public.user_domains"
+            ]
+            assert baseline != altered
+            await savepoint.rollback()
+        assert baseline == await repo.oracle(b"k" * 32, OracleBudget())
+        async with real_db_session.begin_nested() as savepoint:
+            foreign = (
+                await real_db_session.execute(select(User.id).where(User.telegram_id == 127002))
+            ).scalar_one()
+            await real_db_session.execute(update(DomainGroup).values(user_id=foreign))
+            with pytest.raises(ValueError, match="data_invariants"):
+                await repo.invariants()
+            await savepoint.rollback()
+        async with real_db_session.begin_nested() as savepoint:
+            # Existing cache/FK, but the wrong registrable identity for owner.
+            await real_db_session.execute(
+                update(WhoisCheckIntent).values(target_domain="example.de")
+            )
+            with pytest.raises(ValueError, match="data_invariants"):
+                await repo.invariants()
+            await savepoint.rollback()
+        await repo.invariants()
+        await real_db_session.rollback()
+
+
+async def test_existing_operational_profile_uses_its_context_then_restores_serializer(
+    real_db_session,
+):
+    from scripts.release_lib.schema import PROFILE_DIGEST
+    from src.db.repositories.restore_inspection import RestoreInspectionRepository
+    from src.services.restore_schema import SchemaReference
+    from src.utils.restore_sql import HEAD
+
+    expected = SchemaReference(
+        1,
+        HEAD,
+        "sha256:" + "a" * 64,
+        "sha256:" + "a" * 64,
+        "a" * 40,
+        "approved synthetic PG16.16: alembic upgrade head",
+    )
+    connection = await real_db_session.connection()
+    repo = RestoreInspectionRepository(connection, expected)
+    await repo.configure()
+    assert await repo.operational_digest() == PROFILE_DIGEST
+    assert (await connection.execute(text("SHOW search_path"))).scalar_one() == "pg_catalog"
+    assert (await connection.execute(text("SHOW IntervalStyle"))).scalar_one() == "iso_8601"
+
+
 async def test_real_catalog_query_has_stable_language_handlers_and_detects_extra_type(
     real_db_session,
 ):

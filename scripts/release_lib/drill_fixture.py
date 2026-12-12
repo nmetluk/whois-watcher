@@ -68,6 +68,7 @@ class SourceFixture(OwnedPostgres):
         self.network: FixtureNetwork | None = None
         self.network_record = root / "network.json"
         self.port: int | None = None
+        self.redis_cid: str | None = None
         self.password = secrets.token_hex(32)  # Synthetic only; never print DSN/password.
 
     def _initial_password(self) -> str:
@@ -200,6 +201,8 @@ class SourceFixture(OwnedPostgres):
         )
         members = row["Containers"]
         allowed = {self.resource.cid} if self.resource is not None and self.resource.cid else set()
+        if self.redis_cid is not None:
+            allowed.add(self.redis_cid)
         require(isinstance(members, dict) and set(members) <= allowed, "fixture_foreign_member")
         require(not empty or not members, "fixture_network_not_empty")
         return row
@@ -292,6 +295,14 @@ class SourceFixture(OwnedPostgres):
 
     async def cleanup(self, *, reviewed: bool = False) -> bool:
         with self.window(60):
+            redis_record = self.root / "redis.json"
+            if redis_record.exists() or redis_record.is_symlink():
+                from scripts.release_lib.drill_redis_fixture import RedisFixture
+
+                redis = RedisFixture(self)
+                await owned_thread(redis.load)
+                if not await redis.cleanup(reviewed=reviewed):
+                    return False
             complete = await super().cleanup(reviewed=reviewed)
             if not complete:
                 return False  # Lost create acknowledgement retains its known network too.

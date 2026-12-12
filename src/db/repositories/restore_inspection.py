@@ -74,7 +74,17 @@ class RestoreInspectionRepository:
         return actual
 
     async def operational_digest(self) -> str:
-        value: object = (await self.connection.exec_driver_sql(PROFILE_QUERY)).scalar_one()
+        # Existing049's deparser uses visible public names and the PG default
+        # interval rendering. Its pacing CHECK contains a one-second interval.
+        # Restore these metadata-only contexts, not the unchanged signature;
+        # full row COPY always returns to its explicit serializer settings.
+        await self.connection.execute(text("SET LOCAL search_path=pg_catalog,public"))
+        await self.connection.execute(text("SET LOCAL IntervalStyle=postgres"))
+        try:
+            value: object = (await self.connection.exec_driver_sql(PROFILE_QUERY)).scalar_one()
+        finally:
+            await self.connection.execute(text("SET LOCAL search_path=pg_catalog"))
+            await self.connection.execute(text("SET LOCAL IntervalStyle=iso_8601"))
         actual = await owned_thread(catalog_digest, value)
         require(actual == PROFILE_DIGEST, "operational_profile")
         return actual

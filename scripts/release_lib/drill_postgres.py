@@ -24,7 +24,7 @@ from scripts.release_lib.drill_readback import attest
 from scripts.release_lib.state import Child, atomic, process_identity, secure_dir
 from src.services.restore_control import private_file
 from src.services.restore_io import owned_thread
-from src.services.restore_process import ChildFailedError, environment, execute
+from src.services.restore_process import ChildFailedError, confirmed_exit, environment, execute
 
 DATA = "/var/lib/postgresql/data"
 SOCKET = "/run/postgresql"
@@ -366,7 +366,14 @@ class OwnedPostgres:
             item = await self.inspect()
             require(item["State"]["Running"] is True, "resource_stopped")
             assert self.resource is not None and self.resource.cid is not None
-            prefix = ["exec", "--user=999:999", "--env=PGPASSFILE=" + SOCKET + "/pgpass"]
+            prefix = [
+                "exec",
+                "--user=999:999",
+                "--env=PGPASSFILE=" + SOCKET + "/pgpass",
+                "--env=LANG=C",
+                "--env=LC_ALL=C",
+                "--env=TZ=UTC",
+            ]
             if input_bytes is not None:
                 prefix.append("--interactive")
             return await self.command(
@@ -547,7 +554,10 @@ class OwnedPostgres:
             child = Child.read(json.loads(private_file(path, 65536), object_pairs_hook=unique))
             require(path.name == child.operation + ".json", "resource_child_binding")
             require(
-                (child.rc is not None or reviewed) and process_identity(child.pid) != child.start,
+                (child.rc is not None or reviewed)
+                and confirmed_exit(
+                    child.pid, child.start, process_identity(child.pid), waited=child.rc is not None
+                ),
                 "resource_child_unknown",
             )
             if re.fullmatch(r"(?:source_)?create_[0-9a-f]{32}", child.operation):

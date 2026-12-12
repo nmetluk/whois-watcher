@@ -5,16 +5,46 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
 from scripts.release_lib.state import Child, process_identity
-from src.services.restore_process import environment, execute
+from src.services.restore_process import confirmed_exit, environment, execute
 
 linux = pytest.mark.skipif(sys.platform != "linux", reason="actual Linux pidfd execution")
+
+
+def test_unknown_identity_permission_error_is_not_a_reviewed_exit_certificate():
+    with (
+        patch("src.services.restore_process.sys.platform", "linux"),
+        patch.object(os, "pidfd_open", create=True, side_effect=PermissionError),
+    ):
+        assert not confirmed_exit(os.getpid(), "fixture:1", None)
+    assert confirmed_exit(os.getpid(), "fixture:1", None, waited=True)
+    assert not confirmed_exit(os.getpid(), "fixture:1", "fixture:1", waited=True)
+    assert confirmed_exit(os.getpid(), "fixture:1", "different:2")
+
+
+@linux
+def test_actual_pidfd_live_process_is_not_exited_when_proc_observation_is_unknown():
+    assert not confirmed_exit(os.getpid(), "fixture:1", None)
+
+
+@linux
+def test_actual_owned_child_normal_exit_is_confirmed_without_a_guessed_pid():
+    child = subprocess.Popen([sys.executable, "-c", "pass"], env=environment())
+    try:
+        assert child.wait(timeout=5) == 0
+        assert confirmed_exit(child.pid, "fixture:1", None)
+    finally:
+        if child.poll() is None:
+            child.kill()
+            child.wait(timeout=5)
 
 
 def fake_pg(tmp_path: Path) -> dict[str, str]:

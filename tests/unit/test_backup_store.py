@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import os
 from datetime import UTC, datetime
@@ -145,6 +146,29 @@ def test_completed_record_roundtrip_and_pinned_mutation_rejected(tmp_path: Path)
         (tmp_path / value.name).write_bytes(b"rewritten-same-inode")
         with pytest.raises(ValueError, match="archive_changed"):
             pinned.verify()
+    finally:
+        pinned.close()
+
+
+def test_pinned_hash_guard_rejects_wrong_digest_without_inode_size_or_time_change(tmp_path):
+    store = BackupStore(tmp_path)
+    archive(store)
+    pinned = store.pin(NOW)
+    try:
+        original = pinned.manifest
+        before = os.fstat(pinned.archive.fileno())
+        pinned.manifest = dataclasses.replace(original, sha256="sha256:" + "0" * 64)
+        with pytest.raises(ValueError, match="archive_changed"):
+            pinned.verify()
+        after = os.fstat(pinned.archive.fileno())
+        assert (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns) == (
+            before.st_dev,
+            before.st_ino,
+            before.st_size,
+            before.st_mtime_ns,
+        )
+        pinned.manifest = original
+        pinned.verify()
     finally:
         pinned.close()
 

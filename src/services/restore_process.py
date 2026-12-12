@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import os
+import select
 import signal
 import sys
 import time
@@ -43,6 +44,33 @@ class LinuxSignal(Protocol):
         siginfo: None = None,
         flags: int = 0,
     ) -> None: ...
+
+
+def confirmed_exit(pid: int, start: str, observed: str | None, *, waited: bool = False) -> bool:
+    """Unknown /proc reads are not death proof for a reviewed orphan.
+
+    A persisted actual wait is sufficient unless contradicted by the SAME live
+    identity. Otherwise require a different known identity, ESRCH, or a ready
+    pidfd. Opening/polling this FD never signals a possibly reused PID.
+    """
+    if observed is not None:
+        return observed != start
+    if waited:
+        return True
+    if sys.platform != "linux" or not hasattr(os, "pidfd_open"):
+        return False
+    try:
+        fd = cast(LinuxOS, os).pidfd_open(pid)
+    except ProcessLookupError:
+        return True
+    except OSError:
+        return False
+    try:
+        return bool(select.select([fd], [], [], 0)[0])
+    except OSError:
+        return False
+    finally:
+        os.close(fd)
 
 
 def environment(password: str | None = None) -> dict[str, str]:

@@ -75,7 +75,10 @@ def test_owned_real_pair_schema_ack_recovery_continuity_roles_and_nginx(tmp_path
 
     def cutover(owner, candidate):
         result = original_cutover(owner, candidate)
-        inventories["after"] = collect(owner, adapters[owner.owner], candidate, required=True)
+        proof = next(role for role in result[2] if role.role == "bot")
+        inventories["after"] = collect(
+            owner, adapters[owner.owner], candidate, required=True, proof=proof
+        )
         return result
 
     # Metadata from the existing two genuine roles; no new container/resource,

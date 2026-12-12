@@ -18,12 +18,17 @@ from scripts.release_lib.contracts import canonical, require
 from scripts.release_lib.drill_fixture import SourceFixture, role_run
 from scripts.release_lib.drill_image import PG_REFERENCE
 from scripts.release_lib.drill_postgres import OwnedPostgres
+from scripts.release_lib.drill_redis_fixture import RedisFixture
 from src.config.settings import Settings
 from src.db.repositories.restore_inspection import RestoreInspectionRepository
 from src.db.repositories.restore_target_inspection import TargetInspectionRepository
 from src.services.restore_io import owned_thread
 from src.services.restore_schema import SchemaReference, catalog_digest, migration_fingerprint
 from src.utils.restore_sql import CATALOG_QUERY, HEAD
+from tests.integration.test_restore_arq import (
+    test_real_ordinary_marker_has_970s_even_default_off_and_normal_finish_removes_it as marker_control,
+)
+from tests.restore.native_roundtrip import roundtrip
 
 pytestmark = pytest.mark.skipif(
     os.getenv("WW_RESTORE_NATIVE") != "1", reason="Dedicated owned Restore drill contract CI"
@@ -35,6 +40,7 @@ async def test_real_native_pg_capability_and_independent_schema_capture() -> Non
     job = os.environ["WW_RESTORE_JOB_UUID"]
     source = SourceFixture(root / "source", role_run(job, "source"), time.monotonic() + 840)
     target = OwnedPostgres(root / "target", role_run(job, "target"), time.monotonic() + 840)
+    redis = RedisFixture(source)
     engine = None
     try:
         print("Restore G2: exact admitted image pull", flush=True)
@@ -88,7 +94,6 @@ async def test_real_native_pg_capability_and_independent_schema_capture() -> Non
             identity = await repo.identity()
             schema = catalog_digest((await connection.exec_driver_sql(CATALOG_QUERY)).scalar_one())
             await repo.invariants()
-            await repo.operational_digest()
         source_sha = (
             await owned_thread(
                 subprocess.run,
@@ -109,17 +114,44 @@ async def test_real_native_pg_capability_and_independent_schema_capture() -> Non
         )
         captured.validate()
         print("RESTORE_SCHEMA_CAPTURE=" + canonical(captured.data()).decode(), flush=True)
+        await redis.create()
+        await redis.boot()
+        assert redis.port is not None
+        await marker_control("redis://127.0.0.1:" + str(redis.port) + "/0")
+        await redis.inspect()
+        print("Restore G3: actual owned Redis marker970 + normal finish admitted", flush=True)
+        # Capture provenance remains independently visible if a later existing
+        # operational-profile compatibility gate fails. Neither gate is skipped.
+        async with engine.connect() as connection, connection.begin():
+            repo = RestoreInspectionRepository(connection, captured)
+            await repo.configure()
+            await repo.operational_digest()
         assert identity.cluster == source_identity.cluster
         reference = Path("src/db/repositories/restore_schema_profile.json")
         require(reference.is_file(), "schema_reference_missing_after_real_capture")
         expected = SchemaReference.read(json.loads(reference.read_bytes()))
         assert expected.catalog == captured.catalog and expected.migrations == captured.migrations
+        # The capability cluster is retired before allocating a distinct actual
+        # restore cluster, preserving the approved single TARGET resource cap.
+        target.deadline = target.phase_deadline = time.monotonic() + 60
+        assert await target.cleanup()
+        await roundtrip(
+            root, source, engine, settings, expected, source_sha, role_run(job, "target")
+        )
     finally:
         if engine is not None:
             await engine.dispose()
         # Controller also reconciles these exact durable IDs after child failure.
+        cleanup_errors = []
         for owner in (target, source):
-            if owner.resource is not None or isinstance(owner, SourceFixture) and owner.network:
-                owner.deadline = owner.phase_deadline = time.monotonic() + 60
-                assert await owner.cleanup()
+            try:
+                if owner.resource is not None or isinstance(owner, SourceFixture) and owner.network:
+                    owner.deadline = owner.phase_deadline = time.monotonic() + 60
+                    assert await owner.cleanup()
+            except BaseException as error:
+                cleanup_errors.append(error)
+        if cleanup_errors:
+            # Try both independently recorded roles before surfacing cleanup
+            # failure. The parent still reconciles exact IDs on child failure.
+            raise BaseExceptionGroup("Restore capability cleanup unconfirmed", cleanup_errors)
         print("Restore capability cleanup: confirmed", flush=True)

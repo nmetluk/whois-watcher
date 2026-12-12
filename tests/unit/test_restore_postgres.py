@@ -142,6 +142,33 @@ async def test_query_metadata_checks_consume_the_same_five_second_window(target)
     child.assert_not_awaited()
 
 
+async def test_reviewed_cleanup_requires_exit_proof_when_proc_identity_is_unknown(target):
+    import dataclasses
+    import os
+
+    from scripts.release_lib.state import Child, atomic
+
+    target.resource = dataclasses.replace(
+        target._plan("sha256:" + "c" * 64), cid="b" * 64, state="CREATED"
+    )
+    for operation, rc in (("create_" + "a" * 32, 0), ("unconfirmed_" + "b" * 32, None)):
+        value = Child(operation, os.getpid(), "fixture:1", None, rc)
+        atomic(target.children / (operation + ".json"), value.data())
+    with (
+        patch.object(pg.time, "monotonic", autospec=True, return_value=100),
+        patch.object(pg, "process_identity", autospec=True, return_value=None),
+        patch("src.services.restore_process.process_identity", autospec=True, return_value=None),
+        patch.object(pg.os, "pidfd_open", create=True, side_effect=PermissionError),
+        patch.object(
+            target, "daemon", autospec=True, side_effect=AssertionError("unknown reached Docker")
+        ),
+        patch.object(target, "command", autospec=True) as command,
+        pytest.raises(ValueError, match="resource_child_unknown"),
+    ):
+        await target.cleanup(reviewed=True)
+    command.assert_not_awaited()
+
+
 def test_recorded_owner_never_recreates_missing_child_evidence(tmp_path):
     root = tmp_path / "recorded"
     root.mkdir(mode=0o700)
@@ -219,8 +246,10 @@ async def test_recorded_absent_cid_uses_no_name_lookup_or_removal(target):
     assert target.resource.state == "REMOVED" and command.await_count == 2
 
 
-@pytest.mark.parametrize("unknown", [False, True])
-async def test_cleanup_escalates_only_joined_stop_failure_on_same_owned_cid(target, unknown):
+@pytest.mark.parametrize("unknown,retained", [(False, False), (True, False), (False, True)])
+async def test_cleanup_escalates_only_joined_stop_failure_on_same_owned_cid(
+    target, unknown, retained
+):
     import dataclasses
 
     from scripts.release_lib.state import Child, atomic
@@ -243,6 +272,8 @@ async def test_cleanup_escalates_only_joined_stop_failure_on_same_owned_cid(targ
             if unknown:
                 raise ChildOutcomeUnknownError("unjoined actual child")
             raise ChildFailedError(1)
+        if stage == "removed" and retained:
+            return (resource.cid + "\n").encode()
         return b""
 
     with (
@@ -264,6 +295,11 @@ async def test_cleanup_escalates_only_joined_stop_failure_on_same_owned_cid(targ
             with pytest.raises(ChildOutcomeUnknownError):
                 await target.cleanup()
             assert not any(stage in ("kill", "remove") for _, stage in calls)
+        elif retained:
+            with pytest.raises(ValueError, match="resource_retained"):
+                await target.cleanup()
+            assert (["rm", resource.cid], "remove") in calls
+            assert target.resource.state == "STARTED"
         else:
             assert await target.cleanup()
             assert (["kill", "--signal=KILL", resource.cid], "kill") in calls

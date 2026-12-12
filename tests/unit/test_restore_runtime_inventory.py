@@ -4,10 +4,67 @@ from unittest.mock import create_autospec
 
 import pytest
 
+from scripts.release_lib.contracts import RoleProof
 from scripts.release_lib.native import Native
 from scripts.release_lib.owned import OwnedSandbox
 from tests.release.restore_runtime_inventory import VERSION, collect, packages, validate_effective
 from tests.release_helpers import bundle
+
+
+@pytest.mark.parametrize("swapped", [False, True])
+def test_recreated_role_uses_exact_existing_cutover_proof_not_bootstrap_cid(tmp_path, swapped):
+    artifact = bundle(tmp_path)
+    owner = create_autospec(OwnedSandbox, instance=True)
+    adapter = create_autospec(Native, instance=True)
+    owner.owner, owner.project = "1" * 32, "own-project"
+    owner.recorded = {"a" * 64: "bot"}  # Old bootstrap CID is deliberately stale.
+    identity = "b" * 64
+    manifest = artifact.manifest
+    proof = RoleProof(
+        "bot",
+        "c" * 64 if swapped else identity,
+        manifest.runtime_identity,
+        manifest.release,
+        manifest.payload.identity,
+        manifest.payload.source,
+        manifest.payload.schema_head,
+        manifest.payload.profile,
+        1,
+        "00000000-0000-0000-0000-000000000000:1",
+        "d" * 32,
+        None,
+        None,
+        False,
+        True,
+    )
+    adapter.containers.return_value = [
+        {
+            "Id": identity,
+            "Image": manifest.runtime_identity.id,
+            "Config": {
+                "Labels": {
+                    "ww.release.sandbox": owner.owner,
+                    "com.docker.compose.project": owner.project,
+                }
+            },
+            "State": {"Running": True},
+        }
+    ]
+    owner.command.side_effect = [
+        b"ID=debian\nVERSION_CODENAME=bookworm\n",
+        b"libc6\t2.36-9+deb12u13\tamd64\n",
+    ]
+    if swapped:
+        with pytest.raises(ValueError, match="package_role_identity"):
+            collect(owner, adapter, artifact, required=False, proof=proof)
+        owner.command.assert_not_called()
+    else:
+        value = collect(owner, adapter, artifact, required=False, proof=proof)
+        assert value["source"] == manifest.payload.source
+        assert value["runtimeIdentity"] == manifest.runtime_identity.data()
+        assert value["sshVersion"] is None
+        assert owner.command.call_count == 2
+    assert owner.recorded == {"a" * 64: "bot"}  # No discovered-container adoption.
 
 
 @pytest.mark.parametrize("foreign", ["id", "owner", "project", "image"])

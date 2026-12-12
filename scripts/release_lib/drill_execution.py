@@ -23,6 +23,7 @@ from src.services.restore_contracts import DrillBounds, ErrorCode, Phase
 from src.services.restore_control import private_file
 from src.services.restore_io import owned_task, owned_thread
 from src.services.restore_oracle import OracleBudget
+from src.services.restore_process import confirmed_exit
 from src.services.restore_schema import SchemaReference
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -48,7 +49,9 @@ def termination(root: Path, *, reviewed: bool = False) -> str:
         require(
             value.operation + ".json" == path.name
             and (value.rc is not None or reviewed)
-            and process_identity(value.pid) != value.start,
+            and confirmed_exit(
+                value.pid, value.start, process_identity(value.pid), waited=value.rc is not None
+            ),
             "drill_child_unknown",
         )
         values.append(value.data())

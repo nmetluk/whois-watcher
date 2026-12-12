@@ -75,15 +75,32 @@ def validate_effective(raw):
     return digest(raw)
 
 
-def collect(owner, adapter, bundle, *, required):
+def collect(owner, adapter, bundle, *, required, proof=None):
     items = adapter.containers("bot")
     require(len(items) == 1, "package_role_identity")
     item = items[0]
     identity = item["Id"]
     labels = item["Config"]["Labels"]
+    if proof is None:
+        require(owner.recorded.get(identity) == "bot", "package_role_identity")
+    else:
+        # Cutover recreated the role in the SAME known owned sandbox. Reuse its
+        # already returned exact RoleProof, not the bootstrap's stale CID map,
+        # label discovery/adoption, another FULL or a relaxed image predicate.
+        proof.validate()
+        require(
+            proof.role == "bot"
+            and proof.container == identity
+            and proof.runtime_identity == bundle.manifest.runtime_identity
+            and proof.release == bundle.manifest.release
+            and proof.payload == bundle.manifest.payload.identity
+            and proof.source == bundle.manifest.payload.source
+            and proof.schema == bundle.manifest.payload.schema_head
+            and proof.profile == bundle.manifest.payload.profile,
+            "package_role_identity",
+        )
     require(
-        owner.recorded.get(identity) == "bot"
-        and labels.get("ww.release.sandbox") == owner.owner
+        labels.get("ww.release.sandbox") == owner.owner
         and labels.get("com.docker.compose.project") == owner.project
         and item["Image"] == bundle.manifest.runtime_identity.id
         and item["State"]["Running"] is True,

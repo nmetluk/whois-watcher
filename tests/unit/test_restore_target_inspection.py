@@ -61,6 +61,9 @@ async def test_full_fixed_target_oracle_has_sensitive_identity_and_content_contr
     before = PhysicalIdentity("654321", "new_target", 160016, "UTF8", "C", "C", "c", None)
     identity = {**before.data(), "head": source.database.head, "size": 8192}
     if fault == "same_cluster":
+        # Stable pre/post identity, but it belongs to SOURCE: this isolates
+        # independence rather than accidentally failing the changed-ID guard.
+        before = dataclasses.replace(before, cluster=source.database.cluster)
         identity["cluster"] = source.database.cluster
     if fault == "changed_cluster":
         identity["cluster"] = "654322"

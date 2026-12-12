@@ -10,7 +10,10 @@ import pytest
 from scripts import ci_restore
 from scripts.release_lib.drill_fixture import role_run
 from scripts.release_lib.drill_postgres import PG_ID, Resource
+from scripts.release_lib.drill_state import DrillStore
 from scripts.release_lib.state import Child, atomic
+from src.services.backup_store import BackupStore
+from tests.unit.test_backup_store import archive
 
 HASH = "sha256:" + "a" * 64
 JOB = "1" * 32
@@ -70,3 +73,47 @@ async def test_unknown_resource_symlink_is_not_followed_or_silently_removed(tmp_
         await ci_restore.reconcile(tmp_path, JOB)
     command.assert_not_awaited()
     assert path.is_symlink()
+
+
+@pytest.mark.parametrize("foreign", [False, True])
+async def test_exact_native_agent_path_is_owned_and_foreign_resource_never_cleaned(
+    tmp_path, foreign
+):
+    store = DrillStore(tmp_path / "agent", create=True)
+    run = role_run(JOB, "target")
+    with (
+        store.exclusive(),
+        patch(
+            "scripts.release_lib.drill_state.process_identity",
+            autospec=True,
+            return_value="fixture:1",
+        ),
+    ):
+        value, _ = store.admit(run, HASH, archive(BackupStore(tmp_path / "backups")))
+    path = store.path(value.run)
+    (path / "children").mkdir(mode=0o700)
+    resource_run = "f" * 32 if foreign else run
+    resource = Resource(
+        1,
+        resource_run,
+        "a" * 32,
+        "ww-restore-" + resource_run + "-" + "a" * 32,
+        HASH,
+        PG_ID,
+        HASH,
+        "b" * 64,
+        "CREATED",
+    )
+    atomic(path / "resource.json", resource.data())
+    with patch.object(ci_restore, "OwnedPostgres", autospec=True) as owner:
+        owner.return_value.cleanup.return_value = True
+        if foreign:
+            with pytest.raises(ValueError, match="restore_ci_foreign_allocation"):
+                await ci_restore.reconcile(tmp_path, JOB)
+            owner.assert_not_called()
+        else:
+            assert await ci_restore.reconcile(tmp_path, JOB)
+            assert owner.call_args.args[:2] == (path, run)
+            assert owner.call_args.kwargs == {"existing": True}
+            assert owner.return_value.resource == resource
+            owner.return_value.cleanup.assert_awaited_once_with(reviewed=True)

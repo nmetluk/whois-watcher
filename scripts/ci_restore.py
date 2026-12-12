@@ -24,6 +24,7 @@ from scripts.ci_release_ownership import close, descendants, stop
 from scripts.release_lib.contracts import require, unique
 from scripts.release_lib.drill_fixture import FixtureNetwork, SourceFixture, role_run
 from scripts.release_lib.drill_postgres import OwnedPostgres, Resource
+from scripts.release_lib.drill_state import DrillStore
 from scripts.release_lib.state import Child, process_identity, secure_dir
 from src.services.restore_control import private_file
 from src.services.restore_process import environment
@@ -32,8 +33,22 @@ from src.services.restore_process import environment
 async def reconcile(root: Path, job: str) -> bool:
     """Only exact durable allocation records; unknown/lost CID is retained."""
     complete = True
-    for role, cls in (("target", OwnedPostgres), ("source", SourceFixture)):
-        folder = root / role
+    allocations = [
+        (root / "target", "target", OwnedPostgres),
+        (root / "source", "source", SourceFixture),
+    ]
+    agent = root / "agent"
+    if agent.exists() or agent.is_symlink():
+        # A single predetermined native execution run; no directory discovery,
+        # arbitrary journal adoption or replacement of a missing resource ID.
+        store = DrillStore(agent)
+        run = role_run(job, "target")
+        path = store.path(run)
+        if path.exists() or path.is_symlink():
+            value = store.read(run)
+            require(value.run == run, "restore_ci_foreign_allocation")
+            allocations.insert(0, (path, "target", OwnedPostgres))
+    for folder, role, cls in allocations:
         if folder.exists() or folder.is_symlink():
             st = folder.lstat()
             require(
@@ -125,6 +140,7 @@ def main() -> int:
                         "tests/unit/test_restore_state.py",
                         "tests/unit/test_restore_transfer.py",
                         "tests/unit/test_restore_ci_ownership.py",
+                        "tests/unit/test_restore_redis_fixture.py",
                         "tests/unit/test_restore_execution.py",
                         "tests/unit/test_restore_authorization.py",
                         "tests/unit/test_restore_rpc.py",

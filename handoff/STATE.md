@@ -9,6 +9,10 @@
 
 На конечном коммите `1893bb4` зелёные все восемь проверок. Restore подтвердил содержимое пустой и заполненной баз через новые соединения и очистку тестовых ресурсов. Release прошёл на второй попытке, Restore на третьей. Ранее неустановленные исходы отмены и генерации графика остаются в журнале. Проверка восстановления выключена по умолчанию. [Приёмка PR #116](https://github.com/nmetluk/whois-watcher/pull/116#pullrequestreview-6315971590) · [Итог CI](https://github.com/nmetluk/whois-watcher/actions/runs/49027405335) · [Архитекторский отчёт](../docs/sessions/2026-12-13_architect-task-0127-accepted-task-0128.md).
 
+## TASK-0128 в работе
+
+PR #118, коммит `e33fb62`. В независимом тестовом окружении архитектора 18 сценариев прошли и с локальным Chromium, и с отдельным процессом сервера Playwright. На третьем Linux VDS системный загрузчик остановил Chromium до старта тестов. Исполнителю назначена проверка браузера в официальном образе на всём пуле. [Ревью первого экрана](https://github.com/nmetluk/whois-watcher/pull/118#pullrequestreview-6316224298) · [Решение по окружению CI](https://github.com/nmetluk/whois-watcher/issues/117#issuecomment-7662341828).
+
 ## История TASK-0127 до приёмки
 
 ## Executor0127 resubmitted for review (2026-12-13 Europe/Moscow)

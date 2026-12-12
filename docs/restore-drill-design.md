@@ -643,3 +643,14 @@ head20261211_freshness, unchanged migration fingerprintb3b73b... .
 failed at the intended old compiled-reference comparison, with confirmed cleanup.
 This is independent reference provenance, not successful restore/oracle proof.
 The full compiled-reference roundtrip and all final checks remain mandatory.
+
+D1/D5 implementation review clarifications (R127-01/02/03, no wire/schema change):
+last-success is a pointer; target/profile come from its verified bound receipt.
+One repeated run/receipt cannot have two verification instants across response/
+saved telemetry; invalid data cannot supply a displayed verified date. Ordinary
+backup readability is successful pg_restore-list exit plus nonempty TOC, not
+restore success and not a drill diagnostic-size gate. TOC is hashed/counted
+incrementally under the existing60s/source600s time bounds without retaining a
+whole listing; absent total stdout cap is legal only with a sink. The drill
+profile's TOC byte ceiling controls eligibility after ordinary readability.
+All other byte/deadline/ownership/cancellation bounds remain unchanged.

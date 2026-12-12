@@ -529,3 +529,98 @@ including both restore cases and the full unchanged0114 matrix.
 Normalized-reference focused controls also passed frozen3.11:12passed0.62s.
 All-files hooks/handoff146/diff succeeded. No submit/validated-head change;
 Task CLAIMED/PR DRAFT. Historical UNKNOWNs remain separate.
+
+
+### R127-01/02/03 intermediate review fixes (same task/claim/PR)
+
+[Review6313704473](https://github.com/nmetluk/whois-watcher/pull/116#pullrequestreview-6313704473)
+and [assignment](https://github.com/nmetluk/whois-watcher/issues/115#issuecomment-7654398221)
+remain canonical. Received during current a8e CI, which is not cancelled.
+
+R127-01 red:6 real private-RPC framed-decoder cases failed AttributeError on
+LatestSuccess.profile: latest, completed success and NEW run, before/after
+a subsequent FAILED attempt. Tests create real private DrillStore, use ordinary
+finish/receipt/hash/journal path, then actual rpc.rpc and typed frame reader.
+Status now obtains target/profile from the receipt, rechecks its VERIFIED state/
+digest/time against last-success and journal, and keeps status readonly. Same
+6cases pass, historical success retained and next-run preflight available.
+No receipt/journal schema or protocol fields added.
+
+R127-02 red: actual frame→decode_response→report accepted a modified recent
+last_verified timestamp for the SAME48h-old run/receipt.2RU/EN cases failed,
+6fresh/stale/another-run FAILED positives passed. Shared typed coherence now
+requires matching run/receipt/verification instant in wire AND saved telemetry.
+Formatter validates before displaying a verification date; contradictions show
+unavailable with no invented recent confirmation. Legitimate previous success
+of a different run survives subsequent failure. Existing future-time and
+request-binding controls were given internally coherent fixtures, preserving
+their intended rejection rather than unrelated receipt mismatch.
+
+R127-03 red: public backup_postgres with diagnostic128 discarded readable
+ordinary backup both default-off and unavailable-enrichment (2failed). Ordinary
+TOC is now an owned-thread incremental count/hash/nonempty stream with no
+complete listing retained. Existing TOC60s/source600s/actual child join/cancel
+are unchanged. Shared executor accepts no total stdout cap ONLY with a sink;
+the sole production caller is ordinary TOC. All other stdout caps and hard
+stderr256KiB remain unchanged. Drill-specific TOC byte ceiling is enforced for
+eligibility afterward; oversized listing leaves ordinary archive readable,
+marks drill-ineligible and skips expensive oracle. Empty TOC/tool failure and
+cancellation still cannot publish or record Redis success. No second dump.
+
+Public-entry controls cover off/on unavailable enrichment, valid exported
+snapshot with ineligible TOC/no oracle, empty/corrupt/failure/cancel and ordinary
+rotation/status. Actual pinned PG/public-entry/real TOC>128 control is added to
+BOTH existing owned native cases; no extra container/helper/concurrency/cap or
+new services. Test adapter preserves both buffered and streamed TOC semantics,
+actual bytes/markers/deadlines/snapshot identity. Linux pre-app group includes
+ordinary task, adapter, RPC and receipt-coherence regressions. Real Linux pidfd
+stream control checks no retained listing and rejects missing sink before spawn.
+Actual new native execution still pending, not inferred from Mac unit results.
+
+In-memory-only sensitivity: R1 wrong pointer fails6; R2 wire guard, saved Redis
+guard and formatter validation removal EACH fail intended2cases with6positives
+passing; R3 coupling ordinary TOC to diagnostic128 fails3 public-entry cases.
+No mutant source written/published. Logs remain local diagnostics, not artifacts
+claiming external/production proof.
+
+Local broad intermediate verification: frozen3.12 unit2642passed/32platform
+skips150.75s; frozen3.11 same2642/32 in135.99s. Final small formatter/adapter
+refinements checked by58focused tests on3.12(0.84s) and3.11(1.82s), overlapping
+counts not summed. Fresh separate signed strict-warnings auth:3.12 2passed1.38s;
+3.11 2passed1.25s. Ruff/Black477/all-files hooks/mypy217/handoff146/diff pass.
+Mac Linux skips do not count as actual pidfd/PG/ARQ/native proof.
+
+Current a8e actual backend2856passed/27skips665.67s, frontend success. Restore
+150687668630167passed/1failed174.35s: actual compiled normalized reference
+matched fresh migrations, ONE real same-snapshot dump and actual NEW-cluster
+pg_restore succeeded; original repository reports exact schema_profile mismatch.
+Cleanup CONFIRMED15:33:26.263222UTC. Therefore physical ordinal normalization
+alone is NOT claimed to fix full restore fidelity. Follow-up private CI
+observation logs fixed section HEX HASHES from SAME existing source/target
+queries, no added SQL/raw schema/row/provider text, original exception/query
+count preserved. Source profile/migrations remain unchanged. Need actual
+section evidence before choosing the next narrow logical-catalog correction;
+no invented hash or weakened fidelity gate.
+
+Prepared codea0ac7a8 includes these fixes and diagnostics. Current Release
+150687668649 is still running; no push until workflow completes normally.
+Task CLAIMED/PR DRAFT/no submit/validated-head change. Historical UNKNOWNs,
+G1-R01/02 residuals, all047/048/049/auth/rate/locks/assets/tool/resource/runner
+guards and no-production boundary remain.
+
+
+### Completeda8e checkpoint and R127 publication
+
+[CI48991739400](https://github.com/nmetluk/whois-watcher/actions/runs/48991739400)
+completed normally overall FAILURE solely on Restore catalog mismatch.
+Release150687668649 SUCCESS25native2965.29s, complete unchanged matrix.
+4pidfd-bound descendants exited16:22:59.305351UTC; normal controller exit
+16:22:59.930861UTC before hard60. Backend2856passed/27skips665.67s, frontend/
+Handoff/all three VDS smoke checks succeeded. No started run was cancelled.
+
+Prepared R127 codea0ac7a8 and this docs-only child can now be published together.
+They do not change the remaining catalog-comparison predicate, schema reference
+or accepted resources/deadlines/pins; metadata-only fixed section hashes will
+identify the mismatch using existing queries. R127 real-PG TOC/native Linux
+stream regressions and ALL current-head gates remain pending. No ready/submit/
+validated-head update; Task CLAIMED/PR DRAFT until full green implementation CI.

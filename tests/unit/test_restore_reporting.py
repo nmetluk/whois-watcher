@@ -54,7 +54,9 @@ def test_actual_locales_and_no_false_success_for_other_states(language, case):
     elif case in ("running", "failed", "unknown"):
         state = {"running": "RESTORING", "failed": "FAILED", "unknown": "UNKNOWN"}[case]
         error = None if case == "running" else "restore_failed"
-        attempt = replace(attempt, state=state, error=error, receipt=None, verified_at=None)
+        attempt = replace(
+            attempt, run="2" * 32, state=state, error=error, receipt=None, verified_at=None
+        )
         value = replace(value, agent_last_attempt=attempt)
     elif case == "stale":
         old = (NOW - timedelta(days=2)).isoformat()
@@ -65,8 +67,13 @@ def test_actual_locales_and_no_false_success_for_other_states(language, case):
         )
     elif case == "future":
         expected = "unknown"
+        future = (NOW + timedelta(days=1)).isoformat()
         value = replace(
-            value, last_verified=replace(success, verified_at=(NOW + timedelta(days=1)).isoformat())
+            value,
+            agent_last_attempt=replace(
+                attempt, started_at=future, finished_at=future, verified_at=future
+            ),
+            last_verified=replace(success, verified_at=future),
         )
     assert report_state(value, settings, NOW) == expected
     text = format_restore_ops(value, settings, now=NOW)

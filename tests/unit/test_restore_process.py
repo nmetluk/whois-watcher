@@ -84,6 +84,45 @@ async def test_real_effect_after_persisted_identity_and_normal_exit(tmp_path: Pa
     assert child.rc == 0 and process_identity(child.pid) is None
 
 
+@linux
+async def test_time_bounded_streaming_stdout_requires_sink_and_retains_no_listing(tmp_path):
+    import hashlib
+
+    marker, stage = tmp_path / "toc.json", tmp_path / "effect"
+    received, sizes = hashlib.sha256(), []
+
+    async def consume(chunk):
+        received.update(chunk)
+        sizes.append(len(chunk))
+
+    result = await execute(
+        "pg_dump",
+        [str(marker), str(stage), "loud"],
+        marker=marker,
+        operation="toc",
+        env=fake_pg(tmp_path),
+        deadline=time.monotonic() + 3,
+        stdout_cap=None,
+        stdout_sink=consume,
+    )
+    expected = b"x" * 2000 + b"\nbounded-output\n"
+    assert result == b"" and sum(sizes) == len(expected) and max(sizes) <= 65536
+    assert received.digest() == hashlib.sha256(expected).digest()
+    assert Child.read(json.loads(marker.read_text())).rc == 0
+    bad_marker = tmp_path / "no-sink.json"
+    with pytest.raises(ValueError, match="child_arguments"):
+        await execute(
+            "pg_dump",
+            [str(bad_marker), str(stage), "normal"],
+            marker=bad_marker,
+            operation="toc",
+            env=fake_pg(tmp_path),
+            deadline=time.monotonic() + 3,
+            stdout_cap=None,
+        )
+    assert not bad_marker.exists()
+
+
 @pytest.mark.parametrize(
     "mode,cap,code", [("fail", 1024, "child_failed"), ("loud", 10, "child_output_limit")]
 )

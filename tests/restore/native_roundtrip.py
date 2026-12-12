@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import select
 import struct
 import threading
@@ -33,7 +34,7 @@ from src.services.backup_producer import BackupProducer, SnapshotEnrichment
 from src.services.restore_contracts import ProducerIdentity
 from src.services.restore_io import owned_task, owned_thread
 from src.services.restore_oracle import OracleBudget
-from src.utils.restore_sql import SEQUENCE_TABLES
+from src.utils.restore_sql import CATALOG_QUERY, SEQUENCE_TABLES
 from tests.restore.native_backup import source_tools
 from tests.restore.native_data import seed
 
@@ -65,6 +66,13 @@ def inspection_diagnostics():
         def observed(owner, expected):
             repo = factory(owner, expected)
             verify = repo.verify
+            read_json = repo._json
+
+            async def json_observed(query):
+                result = await read_json(query)
+                if query == CATALOG_QUERY:
+                    catalog_diagnostics("TARGET", result)
+                return result
 
             async def verify_observed(*args, **kwargs):
                 try:
@@ -84,12 +92,61 @@ def inspection_diagnostics():
             stack.enter_context(
                 patch.object(repo, "verify", autospec=True, side_effect=verify_observed)
             )
+            stack.enter_context(
+                patch.object(repo, "_json", autospec=True, side_effect=json_observed)
+            )
             return repo
 
         stack.enter_context(
             patch.object(drill_execution, "inspection", autospec=True, side_effect=observed)
         )
         yield
+
+
+def catalog_diagnostics(role, value):
+    """Fixed section hashes only; never raw schema expressions or row values."""
+    from scripts.release_lib.contracts import require
+
+    require(role in ("SOURCE", "TARGET"), "fixture_catalog_role")
+    allowed = {
+        "relations",
+        "columns",
+        "constraints",
+        "indexes",
+        "sequences",
+        "functions",
+        "triggers",
+        "extensions",
+        "schemas",
+        "sequence_ownership",
+        "nonrow_types",
+        "casts",
+        "event_triggers",
+        "large_objects",
+        "security_labels",
+        "policies",
+        "inheritance",
+        "extended_statistics",
+        "languages",
+        "public_operators",
+        "public_collations",
+        "public_rules",
+        "foreign_servers",
+        "foreign_wrappers",
+        "publications",
+        "subscriptions",
+        "public_textsearch",
+    }
+    sections = {}
+    if isinstance(value, dict):
+        for name in sorted(allowed & value.keys()):
+            item = value[name]
+            if isinstance(item, dict):
+                sha = item.get("sha256")
+                if isinstance(sha, str) and re.fullmatch("[0-9a-f]{64}", sha):
+                    sections[name] = sha
+    if sections:
+        print("RESTORE_" + role + "_CATALOG_SECTIONS=" + canonical(sections).decode(), flush=True)
 
 
 async def roundtrip(root, source, engine, settings, expected, source_sha, run, *, populated=True):

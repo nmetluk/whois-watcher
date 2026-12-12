@@ -14,7 +14,7 @@ from src.services.restore_contracts import PhysicalIdentity
 from src.services.restore_oracle import OracleBudget
 from src.services.restore_schema import SchemaReference
 from src.utils.restore_sql import CATALOG_QUERY, IDENTITY_QUERY, inspection_script
-from tests.restore.native_roundtrip import inspection_diagnostics
+from tests.restore.native_roundtrip import catalog_diagnostics, inspection_diagnostics
 from tests.unit.test_backup_store import HASH, archive
 
 
@@ -71,3 +71,18 @@ async def test_real_inspection_error_identity_query_count_and_closed_output(
         + ("unclassified_inspection_error" if fault else "schema_profile")
         + "\n"
     )
+
+
+def test_catalog_diagnostics_only_emit_fixed_section_hex_hashes(capsys):
+    value = {
+        "columns": {"sha256": "a" * 64, "private_expression": "MUST_NOT_LOG"},
+        "constraints": {"sha256": "MUST_NOT_LOG"},
+        "private_schema": {"sha256": "b" * 64},
+    }
+    catalog_diagnostics("SOURCE", value)
+    assert capsys.readouterr().out == (
+        'RESTORE_SOURCE_CATALOG_SECTIONS={"columns":"' + "a" * 64 + '"}\n'
+    )
+    with pytest.raises(ValueError, match="fixture_catalog_role"):
+        catalog_diagnostics("MUST_NOT_LOG", value)
+    assert capsys.readouterr().out == ""

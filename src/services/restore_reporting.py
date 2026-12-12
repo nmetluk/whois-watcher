@@ -62,6 +62,7 @@ def format_restore_ops(
     verified = attempt = empty
     try:
         if value is not None:
+            value.validate()  # Never display a contradictory receipt's date as verified.
             if value.last_verified is not None:
                 verified = format_in_user_tz(
                     timestamp(value.last_verified.verified_at), settings.default_timezone
@@ -70,6 +71,6 @@ def format_restore_ops(
                 attempt = format_in_user_tz(
                     timestamp(value.agent_last_attempt.started_at), settings.default_timezone
                 )
-    except ValueError:
+    except (ValueError, TypeError):
         state, verified, attempt = "unavailable", empty, empty
     return t("restore.ops." + state, language, attempt=attempt, verified=verified)

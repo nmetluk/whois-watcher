@@ -20,17 +20,20 @@ from scripts.release_lib.drill_image import PG_REFERENCE
 from scripts.release_lib.drill_postgres import SOCKET, OwnedPostgres
 from scripts.release_lib.drill_redis_fixture import RedisFixture
 from scripts.release_lib.state import secure_dir
+from src.config.limits import Limits
 from src.config.settings import Settings
 from src.db.repositories.restore_inspection import RestoreInspectionRepository
 from src.db.repositories.restore_target_inspection import TargetInspectionRepository
 from src.services.restore_io import owned_thread
 from src.services.restore_process import ChildFailedError
 from src.services.restore_schema import SchemaReference, catalog_digest, migration_fingerprint
+from src.tasks.backup_postgres import backup_postgres
 from src.utils.restore_sql import CATALOG_QUERY, HEAD
 from tests.integration.test_restore_arq import (
     test_real_ordinary_marker_has_970s_even_default_off_and_normal_finish_removes_it as marker_control,
 )
-from tests.restore.native_roundtrip import roundtrip
+from tests.restore.native_backup import source_tools as source_tool_processes
+from tests.restore.native_roundtrip import catalog_diagnostics, roundtrip
 
 pytestmark = pytest.mark.skipif(
     os.getenv("WW_RESTORE_NATIVE") != "1", reason="Dedicated owned Restore drill contract CI"
@@ -119,7 +122,9 @@ async def test_real_native_pg_capability_and_independent_schema_capture(case) ->
             repo = RestoreInspectionRepository(connection, provisional)
             await repo.configure()
             identity = await repo.identity()
-            schema = catalog_digest((await connection.exec_driver_sql(CATALOG_QUERY)).scalar_one())
+            catalog = (await connection.exec_driver_sql(CATALOG_QUERY)).scalar_one()
+            catalog_diagnostics("SOURCE", catalog)
+            schema = catalog_digest(catalog)
             await repo.invariants()
         source_sha = (
             await owned_thread(
@@ -158,6 +163,29 @@ async def test_real_native_pg_capability_and_independent_schema_capture(case) ->
         require(reference.is_file(), "schema_reference_missing_after_real_capture")
         expected = SchemaReference.read(json.loads(reference.read_bytes()))
         assert expected.catalog == captured.catalog and expected.migrations == captured.migrations
+        # R127-03: public ordinary entry, REAL same pinned PG binaries and TOC,
+        # default-off, with a much smaller unrelated drill diagnostic budget.
+        ordinary_settings = settings.model_copy(
+            update={
+                "backup_dir": str(root / "ordinary-backups"),
+                "restore_drill_enabled": False,
+            }
+        )
+        toc_chunks = []
+        with source_tool_processes(
+            source, require_snapshot=False, toc_chunks=toc_chunks
+        ) as ordinary_dumps:
+            ordinary = await backup_postgres(
+                {
+                    "settings": ordinary_settings,
+                    "limits": Limits(_env_file=None, restore_drill_max_diagnostic_bytes=128),
+                }
+            )
+        assert ordinary["ok"] and not ordinary["drill_eligible"]
+        assert len(ordinary_dumps) == 1
+        assert sum(toc_chunks) > 128
+        assert Path(ordinary["path"]).is_file()
+        print("Restore R127-03: real ordinary backup/TOC succeeds with drill budget128", flush=True)
         # The capability cluster is retired before allocating a distinct actual
         # restore cluster, preserving the approved single TARGET resource cap.
         target.deadline = target.phase_deadline = time.monotonic() + 60

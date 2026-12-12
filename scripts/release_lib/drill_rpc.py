@@ -17,7 +17,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from scripts.release_lib.contracts import require, timestamp, unique
+from scripts.release_lib.contracts import canonical, digest, require, timestamp, unique
 from scripts.release_lib.drill_execution import DrillExecution, read_pin, termination
 from scripts.release_lib.drill_postgres import OwnedPostgres, Resource
 from scripts.release_lib.drill_state import DrillStore
@@ -150,9 +150,16 @@ def status(profile: AgentProfile, request: DrillRequest) -> AgentResponse:
             )
         success = store.latest()
         if success is not None:
-            require(success.profile == profile.identity, "drill_profile_changed")
+            receipt = store.receipt(success.run)
+            require(
+                receipt.state == "VERIFIED"
+                and digest(canonical(receipt.data())) == success.receipt
+                and receipt.verified_at == success.verified_at,
+                "latest_receipt",
+            )
+            require(receipt.profile == profile.identity, "drill_profile_changed")
             latest = AgentSuccess(
-                success.run, success.target, success.profile, success.receipt, success.verified_at
+                success.run, receipt.target, receipt.profile, success.receipt, success.verified_at
             )
     result = AgentResponse(
         1,

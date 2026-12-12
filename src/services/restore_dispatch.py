@@ -33,6 +33,7 @@ from src.services.restore_control import (
     decode_response,
     frame,
     private_file,
+    validate_success_receipt,
 )
 from src.services.restore_io import owned_thread
 from src.services.restore_process import environment, execute
@@ -101,6 +102,7 @@ class RestoreTelemetry(Record):
             self.agent_last_attempt.validate()
         if self.last_verified is not None:
             self.last_verified.validate()
+        validate_success_receipt(self.agent_last_attempt, self.last_verified)
 
 
 def load_client(settings: Settings) -> ClientProfile:

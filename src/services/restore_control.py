@@ -354,6 +354,21 @@ class AgentSuccess(Record):
         timestamp(self.verified_at)
 
 
+def validate_success_receipt(attempt: AgentAttempt | None, success: AgentSuccess | None) -> None:
+    """A repeated receipt identity cannot acquire a different verification time."""
+    if attempt is None or success is None:
+        return
+    if attempt.run == success.run or attempt.receipt == success.receipt:
+        require(
+            attempt.state == "VERIFIED"
+            and attempt.run == success.run
+            and attempt.receipt == success.receipt
+            and attempt.verified_at is not None
+            and timestamp(attempt.verified_at) == timestamp(success.verified_at),
+            "success_receipt_binding",
+        )
+
+
 @dataclass(frozen=True)
 class AgentResponse(Record):
     version: Literal[1]
@@ -412,6 +427,7 @@ class AgentResponse(Record):
                 and timestamp(self.last_verified.verified_at) <= timestamp(self.as_of),
                 "response_success_binding",
             )
+        validate_success_receipt(self.attempt, self.last_verified)
 
 
 def decode_response(raw: bytes, request: DrillRequest, profile: ClientProfile) -> AgentResponse:

@@ -19,7 +19,7 @@ from src.services.restore_process import execute
 
 
 @contextmanager
-def source_tools(source, *, before_dump=None):
+def source_tools(source, *, before_dump=None, require_snapshot=True, toc_chunks=None):
     original = backup_producer.execute
     dumps = []
 
@@ -55,7 +55,9 @@ def source_tools(source, *, before_dump=None):
             path = Path(args[10])
             extras = args[11:]
             require(
-                len(extras) == 1 and extras[0].startswith("--snapshot="), "fixture_real_snapshot"
+                (require_snapshot and len(extras) == 1 and extras[0].startswith("--snapshot="))
+                or (not require_snapshot and not extras),
+                "fixture_real_snapshot",
             )
             dumps.append(path)
             if before_dump is not None:
@@ -100,16 +102,27 @@ def source_tools(source, *, before_dump=None):
         require(args == ["--list", str(dumps[-1])], "fixture_toc_arguments")
         stream = await owned_thread(Path(args[1]).open, "rb")
         try:
+            original_sink = kwargs.get("stdout_sink")
+            if toc_chunks is not None and original_sink is not None:
+
+                async def observe_toc(chunk):
+                    toc_chunks.append(len(chunk))
+                    await original_sink(chunk)
+
+                kwargs["stdout_sink"] = observe_toc
 
             async def chunks():
                 while chunk := await owned_thread(stream.read, 65536):
                     yield chunk
 
-            return await execute(
+            result = await execute(
                 "docker",
                 [*prefix, "--interactive", source.resource.cid, "pg_restore", "--list"],
                 **{**kwargs, "env": source.env, "input_stream": chunks()},
             )
+            if toc_chunks is not None and original_sink is None:
+                toc_chunks.append(len(result))
+            return result
         finally:
             await owned_thread(stream.close)
 

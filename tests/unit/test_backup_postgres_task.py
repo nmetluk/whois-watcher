@@ -40,12 +40,16 @@ def mock_sync_redis() -> AsyncMock:
     return value
 
 
-async def execute_ok(program: str, args: list[str], **_kwargs: object) -> bytes:
+async def execute_ok(program: str, args: list[str], **kwargs) -> bytes:
     if program == "pg_dump":
         Path(args[args.index("-f") + 1]).write_bytes(b"x" * 200)
         return b""
     assert program == "pg_restore" and args[0] == "--list"
-    return b"synthetic-private-TOC"
+    toc = b"synthetic-private-TOC"
+    if kwargs.get("stdout_sink") is not None:
+        await kwargs["stdout_sink"](toc)
+        return b""
+    return toc
 
 
 class TestBackupPostgres:
@@ -183,6 +187,9 @@ async def test_empty_toc_is_not_an_ordinary_success_and_never_repeats_dump(mock_
     async def empty_toc(program, args, **kwargs):
         if program == "pg_dump":
             return await execute_ok(program, args, **kwargs)
+        if kwargs.get("stdout_sink") is not None:
+            await kwargs["stdout_sink"](b" \n")
+            return b""
         return b" \n"
 
     with patch(
@@ -191,3 +198,129 @@ async def test_empty_toc_is_not_an_ordinary_success_and_never_repeats_dump(mock_
         result = await backup_postgres({"settings": mock_settings})
     assert result["ok"] is False and result["drill_eligible"] is False
     assert [call.args[0] for call in command.await_args_list] == ["pg_dump", "pg_restore"]
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+async def test_small_drill_diagnostic_budget_never_discards_readable_ordinary_backup(
+    mock_settings, enabled
+):
+    mock_settings.restore_drill_enabled = enabled
+    if enabled:
+        mock_settings.restore_drill_control_profile = Path(mock_settings.backup_dir) / "absent.json"
+    toc = b"; synthetic TOC boundary for bounded streaming\n" * 32
+
+    async def actual_boundary(program, args, **kwargs):
+        if program == "pg_dump":
+            return await execute_ok(program, args, **kwargs)
+        cap = kwargs.get("stdout_cap", 262144)
+        if cap is not None and len(toc) > cap:
+            raise ValueError("child_output_limit")
+        sink = kwargs.get("stdout_sink")
+        if sink is None:
+            return toc
+        for offset in range(0, len(toc), 17):
+            await sink(toc[offset : offset + 17])
+        return b""
+
+    with patch(
+        "src.services.backup_producer.execute", autospec=True, side_effect=actual_boundary
+    ) as command:
+        result = await backup_postgres(
+            {
+                "settings": mock_settings,
+                "limits": Limits(_env_file=None, restore_drill_max_diagnostic_bytes=128),
+            }
+        )
+    assert result["ok"] is True and result["drill_eligible"] is False
+    assert Path(result["path"]).read_bytes() == b"x" * 200
+    assert [c.args[0] for c in command.await_args_list] == ["pg_dump", "pg_restore"]
+
+
+async def test_toc_stream_cancellation_never_publishes_or_reports_success(
+    mock_settings, mock_sync_redis
+):
+    async def cancel_toc(program, args, **kwargs):
+        if program == "pg_dump":
+            return await execute_ok(program, args, **kwargs)
+        if kwargs.get("stdout_sink") is not None:
+            await kwargs["stdout_sink"](b"; partial synthetic listing\n")
+        raise asyncio.CancelledError
+
+    with (
+        patch("src.services.backup_producer.execute", autospec=True, side_effect=cancel_toc),
+        pytest.raises(asyncio.CancelledError),
+    ):
+        await backup_postgres({"settings": mock_settings, "sync_redis": mock_sync_redis})
+    assert not list(Path(mock_settings.backup_dir).glob("*.dump"))
+    mock_sync_redis.set.assert_not_awaited()
+
+
+async def test_toc_above_profile_is_ordinary_success_without_expensive_oracle(mock_settings):
+    from contextlib import asynccontextmanager
+    from unittest.mock import create_autospec
+
+    from sqlalchemy.ext.asyncio import AsyncEngine
+
+    from src.db.repositories.restore_inspection import RestoreInspectionRepository
+    from src.services.backup_producer import SnapshotEnrichment
+    from src.services.backup_store import BackupStore
+    from src.services.restore_schema import SchemaReference
+    from tests.unit.test_backup_store import archive
+
+    mock_settings.restore_drill_enabled = True
+    root = Path(mock_settings.backup_dir)
+    mock_settings.restore_drill_control_profile = root / "unavailable-profile.json"
+    manifest = archive(BackupStore(root / "identity-fixture"))
+    repo = create_autospec(RestoreInspectionRepository, instance=True)
+    repo.identity.return_value = manifest.database
+    repo.oracle.side_effect = AssertionError("ineligible TOC must not start oracle")
+    enrichment = SnapshotEnrichment(
+        create_autospec(AsyncEngine, instance=True),
+        manifest.producer,
+        SchemaReference(
+            1,
+            manifest.database.head,
+            manifest.migrations,
+            manifest.schema,
+            "a" * 40,
+            "approved synthetic PG16.16: alembic upgrade head",
+        ),
+    )
+
+    @asynccontextmanager
+    async def exported(engine, reference):
+        assert engine is enrichment.engine and reference is enrichment.reference
+        yield repo, "synthetic-snapshot-token"
+
+    async def large_toc(program, args, **kwargs):
+        if program == "pg_dump":
+            assert args[-1] == "--snapshot=synthetic-snapshot-token"
+            return await execute_ok(program, args, **kwargs)
+        data = b"; synthetic listing\n" * 128
+        cap = kwargs.get("stdout_cap", 262144)
+        if cap is not None and len(data) > cap:
+            raise ValueError("child_output_limit")
+        await kwargs["stdout_sink"](data)
+        return b""
+
+    with (
+        patch(
+            "src.services.backup_producer.exported_snapshot", autospec=True, side_effect=exported
+        ),
+        patch(
+            "src.services.backup_producer.execute", autospec=True, side_effect=large_toc
+        ) as command,
+    ):
+        result = await backup_postgres(
+            {
+                "settings": mock_settings,
+                "restore_backup_enrichment": enrichment,
+                "limits": Limits(_env_file=None, restore_drill_max_diagnostic_bytes=128),
+            }
+        )
+    assert result["ok"] and not result["drill_eligible"]
+    assert result["drill_error"] == "enrichment_unavailable"
+    assert Path(result["path"]).read_bytes() == b"x" * 200
+    assert [c.args[0] for c in command.await_args_list] == ["pg_dump", "pg_restore"]
+    repo.oracle.assert_not_awaited()
+    repo.operational_digest.assert_not_awaited()

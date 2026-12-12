@@ -217,6 +217,7 @@ def test_exact_typed_agent_response_and_no_cross_operation_or_identity_fallback(
             raw["last_verified"]["profile"] = wrong
         if field == "requested_run":
             raw["attempt"]["run"] = wrong
+            raw["last_verified"]["run"] = wrong
         # Foreign values form valid envelopes; only the request/agent binding
         # rejects them, rather than an unrelated item/envelope mismatch.
         AgentResponse.read(raw)

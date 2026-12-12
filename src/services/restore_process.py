@@ -106,7 +106,7 @@ async def execute(
     operation: str,
     env: dict[str, str],
     deadline: float,
-    stdout_cap: int = 262144,
+    stdout_cap: int | None = 262144,
     stderr_cap: int = 262144,
     input_stream: AsyncIterator[bytes] | None = None,
     stdout_sink: Callable[[bytes], Awaitable[None]] | None = None,
@@ -121,6 +121,10 @@ async def execute(
     require(
         program in ("pg_dump", "pg_restore", "/usr/bin/ssh", "docker", "source_authorization")
         and 0 < stderr_cap <= 262144
+        and (
+            (stdout_cap is None and stdout_sink is not None)
+            or (isinstance(stdout_cap, int) and not isinstance(stdout_cap, bool) and stdout_cap > 0)
+        )
         and len(args) <= 128
         and all(isinstance(a, str) and len(a) <= 4096 and "\0" not in a for a in args),
         "child_arguments",
@@ -174,13 +178,13 @@ async def execute(
         os.close(write_fd)
         write_fd = -1
 
-        async def read(stream: asyncio.StreamReader | None, cap: int, keep: bool) -> bytes:
+        async def read(stream: asyncio.StreamReader | None, cap: int | None, keep: bool) -> bytes:
             require(stream is not None, "child_pipe")
             assert stream is not None
             data, total = bytearray(), 0
             while chunk := await stream.read(65536):
                 total += len(chunk)
-                require(total <= cap, "child_output_limit")
+                require(cap is None or total <= cap, "child_output_limit")
                 if keep:
                     if stdout_sink is None:
                         data.extend(chunk)

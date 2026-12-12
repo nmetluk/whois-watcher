@@ -47,6 +47,25 @@ class BackupResult:
     retained_unsafe: int = 0
 
 
+class _Toc:
+    """Ordinary readability is time-bounded, not a drill metadata-size gate.
+
+    Never retain the complete listing: one existing <=64KiB transport chunk is
+    consumed in an owned thread, with an incremental count/hash/nonempty flag.
+    The drill-specific byte ceiling controls eligibility after successful exit.
+    """
+
+    def __init__(self) -> None:
+        self.size = 0
+        self.meaningful = False
+        self.value = hashlib.sha256()
+
+    def feed(self, chunk: bytes) -> None:
+        self.size += len(chunk)
+        self.meaningful = self.meaningful or bool(chunk.strip())
+        self.value.update(chunk)
+
+
 def _children(store: BackupStore) -> Path:
     path = store.root / ".backup-children"
     require(not path.is_symlink(), "backup_children")
@@ -214,30 +233,37 @@ class BackupProducer:
                 operation="dump",
                 env=env,
                 deadline=deadline,
-                stdout_cap=self.limits.restore_drill_max_diagnostic_bytes,
-                stderr_cap=self.limits.restore_drill_max_diagnostic_bytes,
             )
             stat = await owned_thread(self.store.verify_draft, self.draft)
             require(stat.st_size >= self.settings.backup_min_bytes, "backup_too_small")
             self.result.size = stat.st_size
             toc_marker = children / (self.draft.id + "-toc.json")
             self.markers.append(toc_marker)
-            toc = await execute(
+            toc = _Toc()
+
+            async def consume_toc(chunk: bytes) -> None:
+                await owned_thread(toc.feed, chunk)
+
+            await execute(
                 "pg_restore",
                 ["--list", str(self.draft.partial)],
                 marker=toc_marker,
                 operation="toc",
                 env=environment(),
                 deadline=min(deadline, time.monotonic() + 60),
-                stdout_cap=self.limits.restore_drill_max_diagnostic_bytes,
-                stderr_cap=self.limits.restore_drill_max_diagnostic_bytes,
+                stdout_cap=None,
+                stdout_sink=consume_toc,
             )
-            require(bool(toc.strip()), "backup_toc_empty")
+            require(toc.meaningful, "backup_toc_empty")
             self.readable = True  # Never means full restore or data verification.
             if repo is not None and self.enrichment is not None:
                 try:
                     require(
                         stat.st_size <= self.limits.restore_drill_max_archive_bytes, "archive_size"
+                    )
+                    require(
+                        toc.size <= self.limits.restore_drill_max_diagnostic_bytes,
+                        "toc_profile_limit",
                     )
                     self.key = os.urandom(32)
                     budget = OracleBudget(
@@ -253,7 +279,7 @@ class BackupProducer:
                         self.draft.final.name,
                         stat.st_size,
                         await owned_thread(_hash, self.draft.partial),
-                        "sha256:" + hashlib.sha256(toc).hexdigest(),
+                        "sha256:" + toc.value.hexdigest(),
                         self.result.ts,
                         datetime.now(UTC).isoformat(),
                         snapshot_at,

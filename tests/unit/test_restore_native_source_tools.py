@@ -3,13 +3,18 @@
 import time
 from unittest.mock import patch
 
+import pytest
+
 from scripts.release_lib.drill_fixture import SourceFixture
 from scripts.release_lib.drill_postgres import PG_ID, SOCKET, Resource
 from src.services import backup_producer
 from tests.restore import native_backup
 
 
-async def test_dump_snapshot_original_marker_and_bounded_stream_are_not_replaced(tmp_path):
+@pytest.mark.parametrize("streamed", [False, True])
+async def test_dump_snapshot_original_marker_and_bounded_stream_are_not_replaced(
+    tmp_path, streamed
+):
     source = SourceFixture(tmp_path / "source", "1" * 32, time.monotonic() + 60)
     source.port = 12345
     source.resource = Resource(
@@ -26,7 +31,7 @@ async def test_dump_snapshot_original_marker_and_bounded_stream_are_not_replaced
     partial = tmp_path / "one.partial"
     partial.write_bytes(b"")
     partial.chmod(0o600)
-    events, received = [], []
+    events, received, toc_chunks, toc_received = [], [], [], []
     dump_marker, toc_marker = tmp_path / "dump.json", tmp_path / "toc.json"
 
     async def committed():
@@ -50,13 +55,19 @@ async def test_dump_snapshot_original_marker_and_bounded_stream_are_not_replaced
         assert args[-2:] == ["pg_restore", "--list"] and "--interactive" in args
         assert kwargs["marker"] == toc_marker and kwargs["operation"] == "toc"
         received.extend([block async for block in kwargs["input_stream"]])
+        if kwargs.get("stdout_sink") is not None:
+            await kwargs["stdout_sink"](b"actual toc boundary")
+            return b""
         return b"actual toc boundary"
+
+    async def consume_toc(chunk):
+        toc_received.append(chunk)
 
     common = {"env": source.env, "deadline": 1234}
     with (
         patch.object(source, "inspect", autospec=True, return_value={"State": {"Running": True}}),
         patch.object(native_backup, "execute", autospec=True, side_effect=child) as command,
-        native_backup.source_tools(source, before_dump=committed) as dumps,
+        native_backup.source_tools(source, before_dump=committed, toc_chunks=toc_chunks) as dumps,
     ):
         await backup_producer.execute(
             "pg_dump",
@@ -78,17 +89,18 @@ async def test_dump_snapshot_original_marker_and_bounded_stream_are_not_replaced
             operation="dump",
             **common,
         )
-        assert (
-            await backup_producer.execute(
-                "pg_restore",
-                ["--list", str(partial)],
-                marker=toc_marker,
-                operation="toc",
-                **common,
-            )
-            == b"actual toc boundary"
-        )
+        toc_args = {"stdout_sink": consume_toc, "stdout_cap": None} if streamed else {}
+        assert await backup_producer.execute(
+            "pg_restore",
+            ["--list", str(partial)],
+            marker=toc_marker,
+            operation="toc",
+            **toc_args,
+            **common,
+        ) == (b"" if streamed else b"actual toc boundary")
         assert dumps == [partial]
     assert events == ["concurrent_commit", "one_dump"]
     assert partial.read_bytes() == b"".join(received) == b"PGDMPsyntheticarchive"
     assert command.await_count == 2
+    assert sum(toc_chunks) == len(b"actual toc boundary")
+    assert toc_received == ([b"actual toc boundary"] if streamed else [])

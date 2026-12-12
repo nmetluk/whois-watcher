@@ -12,6 +12,18 @@
 сбоя. Слияние ожидает полного CI кода и конечного коммита.
 [Решение Q127-01](https://github.com/nmetluk/whois-watcher/issues/115#issuecomment-7659093997).
 
+## Executor0127 Q127-01 implementation checkpoint (2026-12-12)
+
+Architect accepted R127-04 on f22ff3b; all6 Linux controls and actual Restore210
+passed, backend2890/frontend417 green. Release stopped before builder on
+pinned tool downloads; five exact attempts/stages/exits preserved in Issue115.
+[Q127-01](https://github.com/nmetluk/whois-watcher/issues/115#issuecomment-7659093997)
+approves ONLY download180 for both guards + bounded returned-byte diagnostics.
+Ordinary merge1bee40e preserved claim/PR116/history; local controls/mutations
+and limits in [current session](../docs/sessions/2026-12-12_task-0127-review-fix-r127-04.md).
+Full new code/native→submit/status/final CI still pending; CLAIMED/DRAFT, no
+acceptance/merge/done/deploy or further policy/resource changes.
+
 ## Executor0127 R127-04 review fix (2026-12-12)
 
 [Review6314993223](https://github.com/nmetluk/whois-watcher/pull/116#pullrequestreview-6314993223)

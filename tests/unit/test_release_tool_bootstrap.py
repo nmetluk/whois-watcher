@@ -224,3 +224,246 @@ def test_exact_persisted_allocation_allows_only_its_empty_network_cleanup(tmp_pa
     assert not any(
         call.args[0][:3] == ["docker", "network", "rm"] for call in process.call_args_list
     )
+
+
+def test_q127_download_accepts_progress_between_old_and_new_deadlines(tmp_path, monkeypatch):
+    import signal
+
+    body = b"controlled-transfer"
+    now = [1000.0]
+
+    class Progress(io.BytesIO):
+        def read(self, size):
+            now[0] = 1130.0  # Old120s rejects; approved180s admits this returned chunk.
+            return super().read(size)
+
+    fetch = create_autospec(
+        ci_release.urllib.request.urlopen, side_effect=lambda *a, **k: Progress(body)
+    )
+    timer = create_autospec(signal.setitimer)
+    monkeypatch.setattr(ci_release.urllib.request, "urlopen", fetch)
+    monkeypatch.setattr(ci_release.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(ci_release.signal, "setitimer", timer)
+    spec = (ci_release.BUILDX[0], len(body), hashlib.sha256(body).hexdigest(), 1)
+    target = tmp_path / "tool"
+    ci_release.download(target, spec)
+    assert target.read_bytes() == body and target.stat().st_mode & 0o777 == 0o700
+    assert timer.call_args_list[0].args == (signal.ITIMER_REAL, 180)
+    assert timer.call_args_list[-1].args == (signal.ITIMER_REAL, 0)
+    fetch.assert_called_once_with(spec[0], timeout=30)
+
+
+def test_q127_download_monotonic_guard_rejects_late_returned_chunk(tmp_path, monkeypatch, capsys):
+    import json
+    import signal
+
+    now = [1000.0]
+
+    class Late(io.BytesIO):
+        def read(self, size):
+            now[0] = 1181.0
+            return super().read(size)
+
+    fetch = create_autospec(
+        ci_release.urllib.request.urlopen, side_effect=lambda *a, **k: Late(b"xx")
+    )
+    monkeypatch.setattr(ci_release.urllib.request, "urlopen", fetch)
+    monkeypatch.setattr(ci_release.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(ci_release.signal, "setitimer", create_autospec(signal.setitimer))
+    target = tmp_path / "partial"
+    with pytest.raises(ValueError, match="tool_download_bound"):
+        ci_release.download(
+            target, (ci_release.COMPOSE[0], 2, hashlib.sha256(b"xx").hexdigest(), 1)
+        )
+    line = capsys.readouterr().out.splitlines()
+    assert len(line) == 1
+    record = json.loads(line[0].removeprefix("Tool download failure: "))
+    assert record == {
+        "tool": "compose",
+        "bytes_returned": 2,
+        "expected_bytes": 2,
+        "elapsed_seconds": 181.0,
+        "stage": "bounds",
+        "category": "validation",
+    }
+    assert target.stat().st_mode & 0o111 == 0 and target.read_bytes() == b""
+    fetch.assert_called_once()
+
+
+def test_q127_real_short_alarm_counts_returned_chunks_and_restores_handler(
+    tmp_path, monkeypatch, capsys
+):
+    import json
+    import signal
+    import time
+
+    calls = [0]
+
+    class Interrupted(io.BytesIO):
+        def read(self, size):
+            calls[0] += 1
+            if calls[0] == 1:
+                return b"ok"
+            if calls[0] == 2:
+                time.sleep(0.5)  # Actual SIGALRM, not a fake timeout exception.
+                return b"not-returned"
+            return b""
+
+    fetch = create_autospec(
+        ci_release.urllib.request.urlopen, side_effect=lambda *a, **k: Interrupted()
+    )
+    monkeypatch.setattr(ci_release.urllib.request, "urlopen", fetch)
+    monkeypatch.setattr(ci_release, "TOOL_DOWNLOAD_SECONDS", 0.03, raising=False)
+    original = signal.getsignal(signal.SIGALRM)
+
+    def previous(signum, frame):
+        raise AssertionError("previous alarm must not run")
+
+    signal.signal(signal.SIGALRM, previous)
+    target = tmp_path / "partial"
+    try:
+        with pytest.raises(TimeoutError, match="tool_download_deadline"):
+            ci_release.download(target, (ci_release.BUILDKIT[0], 14, "0" * 64, 1))
+        assert signal.getsignal(signal.SIGALRM) is previous
+        assert signal.getitimer(signal.ITIMER_REAL)[0] == 0
+    finally:
+        signal.signal(signal.SIGALRM, original)
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 1
+    record = json.loads(lines[0].removeprefix("Tool download failure: "))
+    assert record["tool"] == "buildkit" and record["bytes_returned"] == 2
+    assert record["expected_bytes"] == 14 and record["category"] == "timeout"
+    assert record["stage"] == "read" and 0 < record["elapsed_seconds"] < 0.5
+    assert target.read_bytes() == b"ok" and target.stat().st_mode & 0o111 == 0
+    fetch.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "error_type,category",
+    [
+        (TimeoutError, "timeout"),
+        (OSError, "io"),
+        (ValueError, "validation"),
+        (RuntimeError, "unexpected"),
+        (KeyboardInterrupt, "cancelled"),
+    ],
+)
+def test_q127_failure_observation_preserves_exception_and_privacy(
+    tmp_path,
+    monkeypatch,
+    capsys,
+    error_type,
+    category,
+):
+    import json
+    import signal
+
+    error = error_type("SENSITIVE provider/path/header/body")
+
+    class Failing(io.BytesIO):
+        def read(self, size):
+            raise error
+
+    fetch = create_autospec(
+        ci_release.urllib.request.urlopen, side_effect=lambda *a, **k: Failing()
+    )
+    monkeypatch.setattr(ci_release.urllib.request, "urlopen", fetch)
+    previous = signal.getsignal(signal.SIGALRM)
+    target = tmp_path / "private-path"
+    with pytest.raises(error_type) as caught:
+        ci_release.download(target, (ci_release.BUILDX[0], 7, "0" * 64, 1))
+    assert caught.value is error
+    assert signal.getsignal(signal.SIGALRM) is previous
+    assert signal.getitimer(signal.ITIMER_REAL)[0] == 0
+    output = capsys.readouterr().out
+    assert len(output.splitlines()) == 1
+    record = json.loads(output.removeprefix("Tool download failure: "))
+    assert set(record) == {
+        "tool",
+        "bytes_returned",
+        "expected_bytes",
+        "elapsed_seconds",
+        "stage",
+        "category",
+    }
+    assert record["tool"] == "buildx" and record["category"] == category
+    assert (
+        record["bytes_returned"] == 0
+        and record["expected_bytes"] == 7
+        and record["stage"] == "read"
+    )
+    assert all(
+        value not in output for value in ("SENSITIVE", "https://", str(tmp_path), "provider")
+    )
+    assert target.stat().st_mode & 0o111 == 0
+    fetch.assert_called_once()
+
+
+def test_q127_bad_hash_and_size_never_make_tool_executable(tmp_path, monkeypatch, capsys):
+    import json
+
+    body = b"bounded"
+    fetch = create_autospec(
+        ci_release.urllib.request.urlopen, side_effect=lambda *a, **k: io.BytesIO(body)
+    )
+    monkeypatch.setattr(ci_release.urllib.request, "urlopen", fetch)
+    for i, size, expected in (
+        (0, len(body) + 1, hashlib.sha256(body).hexdigest()),
+        (1, len(body), "0" * 64),
+    ):
+        target = tmp_path / str(i)
+        with pytest.raises(ValueError, match="tool_checksum"):
+            ci_release.download(target, (ci_release.COMPOSE[0], size, expected, 1))
+        assert target.stat().st_mode & 0o111 == 0
+        record = json.loads(capsys.readouterr().out.removeprefix("Tool download failure: "))
+        assert record["stage"] == "checksum" and record["category"] == "validation"
+        assert record["bytes_returned"] == len(body) and record["expected_bytes"] == size
+    assert fetch.call_count == 2  # Each failed download is single-shot.
+
+
+def test_q127_broken_diagnostic_cannot_replace_original_exception(tmp_path, monkeypatch):
+    original = OSError("private original")
+    monkeypatch.setattr(
+        ci_release.urllib.request,
+        "urlopen",
+        create_autospec(
+            ci_release.urllib.request.urlopen,
+            side_effect=original,
+        ),
+    )
+    monkeypatch.setattr(
+        ci_release, "print", create_autospec(print, side_effect=BrokenPipeError), raising=False
+    )
+    with pytest.raises(OSError) as caught:
+        ci_release.download(tmp_path / "not-created", ci_release.BUILDX)
+    assert caught.value is original
+
+
+def test_q127_actual_cancellation_signal_during_download_is_not_success(
+    tmp_path, monkeypatch, capsys
+):
+    import json
+    import os
+    import signal
+
+    class Cancelled(io.BytesIO):
+        def read(self, size):
+            os.kill(os.getpid(), signal.SIGINT)  # Only this test process; entry owns handler.
+            raise AssertionError("signal did not interrupt the read")
+
+    fetch = create_autospec(
+        ci_release.urllib.request.urlopen, side_effect=lambda *a, **k: Cancelled()
+    )
+    monkeypatch.setattr(ci_release.urllib.request, "urlopen", fetch)
+    numbers = (signal.SIGINT, signal.SIGTERM, signal.SIGUSR1, signal.SIGALRM)
+    previous = {number: signal.getsignal(number) for number in numbers}
+    target = tmp_path / "partial"
+    with pytest.raises(KeyboardInterrupt), ci_release.cancellation_signals() as owner:
+        ci_release.download(target, (ci_release.COMPOSE[0], 1, "0" * 64, 1))
+    assert owner.requested
+    assert {number: signal.getsignal(number) for number in numbers} == previous
+    assert signal.getitimer(signal.ITIMER_REAL)[0] == 0
+    record = json.loads(capsys.readouterr().out.removeprefix("Tool download failure: "))
+    assert record["category"] == "cancelled" and record["stage"] == "read"
+    assert record["bytes_returned"] == 0 and target.stat().st_mode & 0o111 == 0
+    fetch.assert_called_once()

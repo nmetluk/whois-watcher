@@ -9,16 +9,35 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
-## Executor Q114-12 — actual45min cutoff, proposed window decision pending
+## Q114-12 — CI60/work55 + live Python capture approved (2026-12-12)
+
+- [Proposal/evidence/prototype](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7641568747),
+  actual e01/native150415357499:19prebuild PASS, native profile never returned;
+  work00:43:58.392993UTC→SIGUSR1signal01:28:58.397034 =2700.004041s. REAL45min
+  cutoff, not known chart/Redis/cutover phase. Capture lost unfinished report.
+- Approved ONLY release-contract hard50→60/work default45→55 and SAME pytest
+  child -u/--capture=tee-sys +mechanical exact argv/comments/tests/docs. Current
+  supersedes historical50/45; other jobs/operation/transport/resources unchanged.
+  Python live progress observation-only, no journal/receipt/proof replacement.
+- Cleanup01:28:58.425175/4pidfd exits01:29:23.794151/controller01:29:24.122837/
+  jobcomplete01:29:29 BEFORE old hard01:33:42, actualmargin253s not minimum5min.
+  Historical db6a/253d75f UNKNOWNs remain separate, not fixed/certified by this run.
+- [Архитекторский отчёт](../docs/sessions/2026-12-12_architect-q114-12-ci-window-progress.md).
+  Issue prototype reviewed as proposal, unpublished local files not inspected/
+  tested/accepted. Source/components/live-stage-before-completion/expected failure/
+  Linux controls then genuine pair/full unchanged native/current finalCI/review
+  required. Same claim/draft PR114, no submit before full codeCI/merge/deploy/next.
+
+## Executor Q114-12 — dated pre-approval question history
 
 [Prepared question](../docs/sessions/2026-12-12_task-0114-ci-window-q12.md).
 Exacte01c79b/native150415357499 reached actual2700s work timer;19pre-build
 controls passed, unfinished profile progress lost with fd capture, no final
 receipt/matrix proof. Normal cleanup4pidfd exits/controllerexit01:29:24/job
 complete01:29:29UTC beforehard50. Both historicalUNKNOWNs remain separate.
-One proposal ONLYhard60/work55 plus same-pytest live/unbuffered capture; current
+One proposal ONLYhard60/work55 plus same-pytest live/unbuffered capture; at that checkpoint
 50/45 NOTchanged. Visibility-only local prototype tested, not published/accepted.
-Await exact prior architect decision for total window; no newheavy retry only
+Superseded by canonical Q114-12 approval above; original pending checkpoint: no newheavy retry only
 to repeat knowncutoff, no separate docs cancel loop or transport/policy expansion.
 Sameclaimed/draftPR114, no submit/validatedhead/ready/done/merge/deploy/nexttask.
 

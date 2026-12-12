@@ -140,8 +140,7 @@ async def execute(
             nonlocal process
             process = await asyncio.create_subprocess_exec(
                 sys.executable,
-                "-m",
-                "scripts.release_lib.drill_child",
+                str(Path(__file__).resolve().parents[2] / "scripts/release_lib/drill_child.py"),
                 str(read_fd),
                 program,
                 *args,

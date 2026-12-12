@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import os
 import sys
+from pathlib import Path
+
+# Resolve this installed agent copy without changing the caller cwd or environment.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from scripts.release_lib.child_gate import permitted
 
@@ -26,7 +30,11 @@ def main() -> int:
         from scripts.release_lib.contracts import source_sha
 
         source_sha(sys.argv[3])
-        args = [sys.executable, "-m", "scripts.release_lib.drill_authorization", sys.argv[3]]
+        args = [
+            sys.executable,
+            str(Path(__file__).resolve().with_name("drill_authorization.py")),
+            sys.argv[3],
+        ]
         os.execvpe(sys.executable, args, os.environ.copy())
     os.execvpe(sys.argv[2], sys.argv[2:], os.environ.copy())
     return 126

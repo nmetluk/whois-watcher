@@ -9,6 +9,21 @@
 в той же claimed branch/draft PR116. Implementation не accepted/merged/done;
 production не обновлялся.
 
+## Executor0127 R127-04 review fix (2026-12-12)
+
+[Review6314993223](https://github.com/nmetluk/whois-watcher/pull/116#pullrequestreview-6314993223)
+accepted/resolved R127-01/02/03 on cbe826b; new P1 installed-child lookup from
+unrelated cwd is being fixed in SAME claim/branch/draft PR116. CLI returned
+in_review→claimed; [new session](../docs/sessions/2026-12-12_task-0127-review-fix-r127-04.md).
+Absolute installed Python entry/sibling paths with local sys.path bootstrap;
+no cwd/env/relative-backup-path semantics changes. Fresh stdlib subprocess
+controls avoid editable-install masking; real Linux execute/public backup
+controls run in pre-app CI. New full code CI→submit→status→final CI required;
+old3fc/cbe evidence is history, not verification of the new fix. Default-off,
+G1-R01/02/970 coupling/historical UNKNOWN/production boundaries unchanged.
+
+## Historical executor phase2 checkpoints (superseded by current review fix)
+
 ## Executor0127 phase2 started (2026-12-12)
 
 Same claim/branch/draft PR116 after ordinary merge f126adf.

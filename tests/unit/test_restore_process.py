@@ -292,3 +292,224 @@ async def test_cancel_during_record_keeps_returned_pidfd_until_actual_cleanup(
     assert len(descriptors) == 1
     with pytest.raises(OSError):
         os.fstat(descriptors[0])
+
+
+@pytest.mark.parametrize("permit,expected", [(True, 0), (False, 125)])
+def test_installed_barrier_entry_from_empty_cwd(
+    tmp_path,
+    permit,
+    expected,
+    offline_authorization_python,
+):
+    """Real interpreter/barrier/tool; no PIDFD claim on non-Linux hosts."""
+    from scripts.release_lib import drill_child
+
+    python, _ = offline_authorization_python
+    home = tmp_path / "service-home"
+    home.mkdir()
+    env = fake_pg(tmp_path)
+    marker, stage = home / "child.json", home / "effect"
+    # The fixture tool checks actual PID below; this portable control only needs
+    # an executable version-like command which proves the permit reached exec.
+    tool = tmp_path / "pg_restore"
+    tool.write_text("#!" + sys.executable + "\nprint('offline-version-control')\n")
+    tool.chmod(0o700)
+    read_fd, write_fd = os.pipe()
+    if permit:
+        os.write(write_fd, b"1")
+    os.close(write_fd)
+    try:
+        child = subprocess.run(
+            [
+                str(python),
+                str(Path(drill_child.__file__).resolve()),
+                str(read_fd),
+                "pg_restore",
+                "--version",
+            ],
+            cwd=home,
+            env=env,
+            pass_fds=(read_fd,),
+            capture_output=True,
+            timeout=5,
+        )
+    finally:
+        os.close(read_fd)
+    assert child.returncode == expected, child.stderr
+    assert child.stdout == (b"offline-version-control\n" if permit else b"")
+    assert child.stderr == b"" and not marker.exists() and not stage.exists()
+
+
+@pytest.fixture
+def offline_authorization_python(tmp_path):
+    """Fresh stdlib interpreter: deny urllib BEFORE DNS/socket/network activity.
+
+    This is test-only process instrumentation, not a shipping env/CLI switch.
+    It observes the REAL nested authorization module and existing SourceGate.
+    """
+    import venv
+
+    root = tmp_path / "python"
+    venv.EnvBuilder(with_pip=False).create(root)
+    seen = tmp_path / "authorization-request"
+    site = (
+        root / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages"
+    )
+    (site / "sitecustomize.py").write_text(
+        "import sys\nfrom pathlib import Path\n"
+        "def audit(event,args):\n"
+        "    if event == 'urllib.Request':\n"
+        f"        Path({str(seen)!r}).write_text(args[0])\n"
+        "        raise RuntimeError('controlled-offline-authorization')\n"
+        "    if event in ('socket.connect','socket.getaddrinfo'):\n"
+        "        raise AssertionError('network-forbidden')\n"
+        "sys.addaudithook(audit)\n"
+    )
+    return root / "bin" / "python", seen
+
+
+def test_installed_nested_authorization_from_empty_cwd(tmp_path, offline_authorization_python):
+    from scripts.release_lib import drill_child
+
+    python, seen = offline_authorization_python
+    home = tmp_path / "service-home"
+    home.mkdir()
+    source = "a" * 40
+    read_fd, write_fd = os.pipe()
+    os.write(write_fd, b"1")
+    os.close(write_fd)
+    try:
+        child = subprocess.run(
+            [
+                str(python),
+                str(Path(drill_child.__file__).resolve()),
+                str(read_fd),
+                "source_authorization",
+                source,
+            ],
+            cwd=home,
+            env=environment(),
+            pass_fds=(read_fd,),
+            capture_output=True,
+            timeout=5,
+        )
+    finally:
+        os.close(read_fd)
+    # Exit1 alone is NOT proof: the audit marker proves the nested module reached
+    # its actual shipping gate; urllib is stopped before any external IO.
+    assert seen.read_text() == (
+        "https://api.github.com/repos/nmetluk/whois-watcher/compare/" + source + "...main"
+    ), child.stderr
+    assert child.returncode == 1 and child.stdout == child.stderr == b""
+
+
+@linux
+async def test_real_execute_preserves_empty_cwd_and_relative_tool_paths(
+    tmp_path,
+    monkeypatch,
+    offline_authorization_python,
+):
+    from src.services import restore_process
+
+    python, _ = offline_authorization_python
+    monkeypatch.setattr(restore_process.sys, "executable", str(python))
+    home = tmp_path / "service-home"
+    home.mkdir()
+    env = fake_pg(tmp_path)
+    monkeypatch.chdir(home)
+    marker, stage = Path("child.json"), Path("effect")
+    result = await execute(
+        "pg_dump",
+        [str(marker), str(stage), "normal"],
+        marker=marker,
+        operation="dump",
+        env=env,
+        deadline=time.monotonic() + 5,
+    )
+    assert result == b"bounded-output\n"
+    assert (home / stage).read_text() == "after-persisted-barrier"
+    child = Child.read(json.loads((home / marker).read_text()))
+    assert child.rc == 0 and process_identity(child.pid) is None
+
+
+@linux
+async def test_real_execute_reaches_nested_gate_from_empty_cwd(
+    tmp_path,
+    monkeypatch,
+    offline_authorization_python,
+):
+    from src.services import restore_process
+
+    python, seen = offline_authorization_python
+    home = tmp_path / "service-home"
+    home.mkdir()
+    monkeypatch.chdir(home)
+    monkeypatch.setattr(restore_process.sys, "executable", str(python))
+    marker = Path("authorization.json")
+    with pytest.raises(restore_process.ChildFailedError) as error:
+        await execute(
+            "source_authorization",
+            ["a" * 40],
+            marker=marker,
+            operation="source_authorization",
+            env=environment(),
+            deadline=time.monotonic() + 5,
+        )
+    assert error.value.rc == 1 and seen.is_file()
+    assert seen.read_text().endswith("/compare/" + "a" * 40 + "...main")
+    child = Child.read(json.loads(marker.read_text()))
+    assert child.rc == 1 and process_identity(child.pid) is None
+
+
+@linux
+async def test_public_ordinary_backup_keeps_relative_directory_from_empty_cwd(
+    tmp_path,
+    monkeypatch,
+    offline_authorization_python,
+):
+    from src.config.limits import Limits
+    from src.config.settings import Settings
+    from src.services import restore_process
+    from src.tasks.backup_postgres import backup_postgres
+
+    python, _ = offline_authorization_python
+    home, tools = tmp_path / "service-home", tmp_path / "tools"
+    home.mkdir()
+    tools.mkdir()
+    for name in ("pg_dump", "pg_restore"):
+        tool = tools / name
+        tool.write_text(
+            "#!" + str(python) + "\n"
+            "from pathlib import Path\nimport sys\n"
+            "if Path(sys.argv[0]).name == 'pg_dump':\n"
+            "    target=Path(sys.argv[sys.argv.index('-f')+1])\n"
+            "    assert not target.is_absolute()\n"
+            "    target.write_bytes(b'x'*200)\n"
+            "else:\n"
+            "    assert sys.argv[1]=='--list'\n"
+            "    assert Path(sys.argv[2]).read_bytes()==b'x'*200\n"
+            "    print('ordinary-offline-TOC')\n"
+        )
+        tool.chmod(0o700)
+    monkeypatch.chdir(home)
+    monkeypatch.setenv("PATH", str(tools) + os.pathsep + os.environ.get("PATH", "/usr/bin:/bin"))
+    monkeypatch.setattr(restore_process.sys, "executable", str(python))
+    settings = Settings(
+        _env_file=None,
+        bot_token="synthetic",
+        webhook_base_url="https://own.invalid",
+        webhook_secret="synthetic",
+        postgres_password="pw",
+        backup_dir="ordinary",
+        backup_keep=3,
+        backup_min_bytes=100,
+    )
+    result = await backup_postgres({"settings": settings, "limits": Limits(_env_file=None)})
+    assert result["status"] == "success" and result["ok"] is True
+    assert result["size"] == 200 and result["drill_eligible"] is False
+    assert not Path(result["path"]).is_absolute()
+    assert Path(result["path"]).read_bytes() == b"x" * 200
+    assert list((home / "ordinary").glob("*.dump")) == [home / result["path"]]
+    records = list((home / "ordinary" / ".backup-children").glob("*.json"))
+    assert len(records) == 2
+    assert all(Child.read(json.loads(record.read_text())).rc == 0 for record in records)

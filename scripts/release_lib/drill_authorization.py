@@ -5,7 +5,11 @@ from __future__ import annotations
 import sys
 import time
 import uuid
+from pathlib import Path
 from typing import TYPE_CHECKING
+
+# Resolve this installed agent copy without changing the caller cwd or environment.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from scripts.release_lib.contracts import source_sha
 from scripts.release_lib.gates import SourceGate

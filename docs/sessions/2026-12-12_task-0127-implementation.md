@@ -624,3 +624,87 @@ or accepted resources/deadlines/pins; metadata-only fixed section hashes will
 identify the mismatch using existing queries. R127 real-PG TOC/native Linux
 stream regressions and ALL current-head gates remain pending. No ready/submit/
 validated-head update; Task CLAIMED/PR DRAFT until full green implementation CI.
+
+
+###47b Linux R127 proof and remaining object-catalog mismatch
+
+[Restore150705387043](https://github.com/nmetluk/whois-watcher/actions/runs/48997280895/job/150705387043)
+199passed/1failed179.80s. Actual Linux pre-app confirmed all6 real journal/RPC
+R127-01 cases; all8 actual wire/Redis/report RU/EN R127-02 cases; public ordinary
+backup off/on/ineligible-snapshot tests; real pidfd time-bounded streaming/no
+retained listing and missing-sink rejection. Actual pinned PG16.16 public
+backup_postgres default-off with diagnostic128 succeeded at16:26:12.673496UTC,
+ONE actual dump plus real TOC>128 asserted, archive published/ineligible. This
+is the promised real TOC regression, not a byte-returning double.
+
+The main actual restore still rejects schema_profile. Both actual section
+records occur twice identically in the log; all sections match EXCEPT:
+
+| Section | SOURCE hash | TARGET hash |
+| --- | --- | --- |
+| constraints | 865afe369cdceccffd93c2106758791c5022f3e64663e68ade9bacda6f5ac359 | 2deeffc2f9af6705afaf76e240dc8db18dc8e7a670cba1db2c9bb6f7385071b1 |
+| indexes | 8fee40955da29f4b32b5d576a841b2bcf29cd68f1fa242d3f0603ab7223e408a | 2c6ef7d385378808ec15ce7160dd72b85629db5b825a2525917dcf507aa96f6e |
+
+Columns/relations/sequences/ownership/languages and every other fixed section
+match. Actual dump and new-cluster pg_restore completed; no final oracle/
+populated success claimed. Cleanup CONFIRMED16:27:28.935153UTC/controller exit
+16:27:28.935322UTC. Current Release150705387379 continues normally.
+
+Prepared codee23234b adds a FIXED repository-owned read-only object diagnostic
+for only these two sections, preserving the original catalog query/hash and
+all comparison predicates. Names are restricted to the known18table set and
+safe PG identifiers; definition and other fields are SHA256 separately, plus
+definition length. No raw definition/row/provider/secret text is emitted.
+Unlike the earlier section observation (no extra queries), this follow-up
+uses ONE existing-connection SOURCE metadata read and ONE TARGET read only on
+actual schema_profile failure. Same5s statement/lock,64KiB metadata and existing
+parent source/inspection/agent deadlines. SOURCE borrows its existing
+connection; TARGET makes one normal serial read-only psql connection through
+the same owned CLI path. No new engine/pool/helper/container/resource/budget. Diagnostic failure cannot replace the original exception;
+cancellation still propagates. No shipping RPC accepts arbitrary SQL; only a
+fixed internal repository constant is whitelisted. Runtime normal verification
+does not run this CI-only observation.
+
+Actual own-PG syntax/shape/bounded-read test is added to existing integration
+fixture, still pending next CI. Local diagnostic/original-exception/query-count/
+privacy/stdlib-reader controls15passed0.61s on3.12; broader40passed0.64s on3.11.
+Ruff/Black/hooks/mypy217/diff pass. No guessed canonicalization, new schema,
+inferred replacement digest or weakened original fidelity guard. Concrete
+object evidence is required before choosing a correction; material protocol/
+schema departure would first be raised in Issue115.
+
+SourceCodee23234b is local only until current started workflow completes, then
+a genuine docs-only child/push. Task CLAIMED/PR DRAFT/no submit/validated head.
+
+The same section observer additionally emits the independently computed full
+catalog digest (hash only), so any further decision can cite actual target
+provenance instead of reconstructing it from partial metadata. It changes no
+comparison/receipt/profile field. Focused3.12 reader/privacy/exception controls
+15passed0.67s after this small addition; mandatory commit hooks passed.
+
+Current47b full backend150705387305 SUCCESS2877passed/27skips673.89s,
+Ruff/Black/mypy217 and all existing PG/Redis contracts. R127 inline replies
+were updated with actual Linux/real-PG results; none self-resolved. Full new
+Restore fidelity remains independently blocked, and current Release continues.
+
+Final local diagnostic codee23234b also explicitly enforces64KiB on SOURCE
+object metadata before observation (TARGET already enforces it in _json),
+with an oversized negative/no-output control.3.12 focused15passed0.59s and
+mandatory commit hooks green. No changes to the verified schema comparison.
+
+
+### Completed47b full R127 compatibility checkpoint
+
+CI48997280895 completed normally overall FAILURE solely on remaining Restore
+catalog mismatch. Release150705387379 SUCCESS25native2724.09s, complete
+unchanged matrix.4pidfd descendants exited17:13:08.366049UTC; normal controller
+exit17:13:08.971242UTC before hard60. Backend2877passed/27skips673.89s, frontend/
+Handoff/all3VDS checks success. No started run was cancelled. This confirms
+R127 code compatibility and real Linux/TOC controls, not final full restore
+fidelity or architecture acceptance.
+
+Diagnostic codee23234b plus this docs-only child can now be published together.
+Current full catalog comparison remains strict; next data must identify the
+constraints/indexes object differences before selecting a narrow correction.
+No new profile hash inferred, no timeout/resource expansion, no ready/submit/
+validated-head change. Task CLAIMED/PR DRAFT, historical UNKNOWNs unchanged.

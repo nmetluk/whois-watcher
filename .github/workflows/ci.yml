@@ -55,13 +55,10 @@ jobs:
       WEBHOOK_SECRET: "synthetic-e2e-migration-secret"
       ENVIRONMENT: development
       POSTGRES_HOST: "127.0.0.1"
-      POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
       POSTGRES_USER: "whoiswatcher"
       POSTGRES_PASSWORD: "synthetic-e2e-password"
       POSTGRES_DB: "ww_e2e_ci"
       REDIS_HOST: "127.0.0.1"
-      REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ww-e2e-browsers
     services:
       postgres:
         image: postgres:16
@@ -102,6 +99,8 @@ jobs:
           cache-dependency-glob: uv.lock
       - run: uv sync --frozen
       - run: uv run --frozen alembic upgrade head
+        env:
+          POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
       - run: npm ci
         working-directory: webapp
       - run: npm run build
@@ -109,8 +108,14 @@ jobs:
       # No sudo / --with-deps / runner provisioning. Missing browser prerequisites
       # fail this gate; they require an explicit platform decision.
       - run: npx playwright install chromium --only-shell
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ww-e2e-browsers
         working-directory: webapp
       - run: npm run test:e2e
+        env:
+          POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
+          REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ww-e2e-browsers
         working-directory: webapp
 
   lint-and-test:

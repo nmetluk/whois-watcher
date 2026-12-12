@@ -28,7 +28,206 @@ merge `d399e983c0df199ce7a243890e676ce70464ddee`,
 [acceptance](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6311031413).
 Это код в main, не production deployment или разрешение на restore/adoption.
 
-## Текущее назначение — ФАЗА1, source/design gate
+## Текущее назначение — ФАЗА2 после accepted-design gate (2026-12-12)
+
+[Design gate6311607906](https://github.com/nmetluk/whois-watcher/pull/116#pullrequestreview-6311607906)
+принял docs `c1df9458826b7d024955381a3fd489dd967e8caa` и D1–D6/G1–G3 с
+binding уточнениями ниже. [PR116](https://github.com/nmetluk/whois-watcher/pull/116)
+остаётся открытым, не merged/done. Все4 actual checks точного c1 SUCCESS:
+[CI48940204553](https://github.com/nmetluk/whois-watcher/actions/runs/48940204553),
+[Handoff48940204645](https://github.com/nmetluk/whois-watcher/actions/runs/48940204645).
+2647backend/417frontend/25native2649.66s — существующий baseline0114,
+**не proof нового restore**. Initial Buildx download120s failure/unchanged retry
+и historical UNKNOWN сохранены отдельно. Product bytes фазы1 неизменны.
+
+Сохранить existing claim e42d3ae/branch `task/0127-backup-restore-drill`/draftPR116/
+phase1 session; **не новый claim/branch/PR**. Интегрировать свежий approving main
+обычным merge без потери branch claimed metadata, claim/history/старых sessions.
+Main open metadata не отменяет опубликованный branch claim. В branch перенести
+все binding решения в ADR050/design→accepted-design, новый phase2 session/STATE,
+затем реализовать. Accepted-design не означает accepted implementation.
+
+Канонический proposal/конкретизации:
+[design c1](https://github.com/nmetluk/whois-watcher/blob/c1df9458826b7d024955381a3fd489dd967e8caa/docs/restore-drill-design.md),
+[Response+G1/G2+triage](https://github.com/nmetluk/whois-watcher/issues/115#issuecomment-7646089263),
+[D1/D4/G3 decision](https://github.com/nmetluk/whois-watcher/issues/115#issuecomment-7646635657),
+[G1/G2 review](https://github.com/nmetluk/whois-watcher/issues/115#issuecomment-7646790951),
+[G1 residual decision](https://github.com/nmetluk/whois-watcher/issues/115#issuecomment-7646930840).
+При расхождении draft c1 с этими bindings действуют это task и gate review.
+
+### D1–D6 — одобренные границы реализации
+
+- Один default-off typed async dispatcher → закрытые drill/status/retire
+  операции существующего private Linux agent; portable stdlib control/framing,
+  без второго generic release framework, произвольных команд/SQL/DSN/target.
+  Private operator-owned profile/hash — identity, не новая signature scheme.
+  Default-off не создаёт snapshot/oracle/SSH/restore workload.
+- D1: ordinary собственный directory без group/other write (включая0755)
+  допускается независимо от enrichment. New partial/archive0600+atomic completion,
+  private companions в отдельном0700 store. Unavailable enrichment не отменяет
+  readable ordinary backup, даёт eligible=false; максимум ОДИН pg_dump, не второй
+  fallback после попытки/UNKNOWN. Не chmod/chown-repair старого store.
+- Одна keep36 ordinary collection: safe own no-follow regular nlink1 файлы
+  закрытых legacy/new имён, включая legacy/no sidecar и новые eligible/noneligible;
+  mtime_ns descending+basename tie. Exact inode/UID/type recheck перед удалением,
+  безопасно связанный companion/key отдельно, absent допустим; unsafe entries
+  retain/report. Нет отдельной unlimited legacy коллекции. Legacy не становится
+  drill-eligible. Export pin archive/manifest/key FDs переживает обычный unlink,
+  не rewrite/truncate/reopen-by-name. Same exported snapshot для dump+oracle,
+  stable source identity/schema/head/TOC/hash; manual049 backup/3600/original
+  recovery snapshot — отдельный контракт, drill receipt их не заменяет.
+- D3: durable private fd exclusion/journal, run/resource nonce/intents/actual
+  PID+start barrier/CID/config/image до эффектов; один run, UNKNOWN блокирует новый.
+  Реальный child/thread join и exact-own cleanup до VERIFIED; ambiguous create/
+  work/commit/cleanup не replay/TTL unlock/discovery по имени. Status readonly,
+  retire только explicit reviewed с exact evidence, не general repair/prune.
+- D4: actual pg_restore single transaction/exit-on-error/no-owner/no-acl в НОВЫЙ
+  independent cluster, NEW read-only connection после restore; без --clean/
+  --create/upgrade/repair/application/ARQ jobs. Fixed18 relations/columns/PK/type
+  catalog profile из reviewed миграций20261211_freshness+047/048; compiled full
+  signature получить на approved own synthetic baseline и записать source/head/
+  command/hash, не брать arbitrary SOURCE за эталон. FK/ownership/sequences/
+  intent/batch/receipt/legacy metadata и source preservation checks обязательны;
+  expired leases/retention gaps/NULL/no_https не объявлять corruption/freshness.
+- Serializer **pg16-rowjson-copy-v1** из Response обязателен: explicit ordered
+  columns/PK (text C), fully qualified fixed query, binary COPY одного row_to_json
+  text field, exact header/length/trailer/UTF8 bytes без client JSON/float rewrite.
+  SOURCE и TARGET SET/verify UTF8, UTC, DateStyle ISO/YMD, IntervalStyle iso_8601,
+  extra_float_digits3, bytea_output hex, lc_numeric/monetary/time C,
+  standard_conforming_strings on, row_security off, search_path pg_catalog.
+  Exact server_version_num160016/supported types; unsupported честно. HMAC-SHA256
+  domain/table/profile separation + exact COPY bytes/counts/caps; не chunk hashes
+  или частичная выборка под видом full fidelity. Ограничения/cap fields из design
+  сохраняются: archive64MiB, sourceDB128MiB, oracle128MiB/1m rows, row1MiB,
+  metadata64KiB, diagnostics256KiB, private spool/free-space bounds.
+- D5: daily02:30UTC/default-off/no run_at_startup/no automatic replay/maxtries1
+  restore, deterministic day/profile run ID. Last dispatch/agent attempt/verified
+  success — разные поля. Redis telemetry не ownership/durability; lost/down/stale/
+  UNKNOWN честные RU/EN/admin/dedup, no raw row/WHOIS/notes/SQL/stderr/DSN/key logs.
+  Success только после actual oracle И cleanup; retained receipt30d/max128/latest,
+  unresolved UNKNOWN не age-prune. No-channel не означает execution success.
+- D6: meaningful synthetic positive/negative/rotation/ownership/concurrency/
+  timeout/cancel/cleanup/status guard sensitivity; source unchanged в quiescent
+  fixture. Существующий0114 full native/backup/auth/rate/active Limits/SDK/047/048
+  guards и dependencies/locks/assets/VDS policy сохранить. Не0065/offsite/crypto,
+  не models/migrations/new tables/cron-role split/другие dependency refresh.
+
+### G1 — exact client, закрытый путь и принятый residual
+
+Разрешена только строка `openssh-client=1:9.2p1-2+deb12u10` в существующем
+Bookworm runner apt install, --no-install-recommends/existing signed repos.
+Primary metadata verified: amd64993532bytes/SHA256
+`42c250b8b9110382488c53c066a960bc564ddac2cb9e449f47b6cdbb5fc1cb60`;
+arm64934580bytes/SHA256
+`72f7cb7eb432038a62cd89e0552b352a514e880fe3907e73dc50ca2ef6d088d7`.
+Actual apt delta/dpkg/ssh-V/effective ssh-G/runtime compatibility записать, не
+считать metadata solved graph. Missing exact version/conflict → вопрос, не
+silent repin/new repo/sid/trixie/source build/SSH server/agent/installer.
+
+Полный closed argv/profile delta из Response обязателен: -F/dev/null/publickey
+only/dedicatedEd25519/strict pinned known_hosts, compression/GSSAPI/delegation/
+hostbased/keysign/X11/tunnel/mux/forward/exec/DNS/key learning выключены, closed
+host/user/port/path syntax, private read-only keys/profile, sanitized env.
+Только operator-controlled registered049 endpoint, не public/user/third-party SSH.
+Unsupported option/config/profile fail unavailable, не omitted unsafe fallback.
+
+**G1-R01 (CVE-2026-60002 rekey memory lifetime) и G1-R02 (negotiation14145)
+приняты как явные residual для default-off v1.** Pin/UpdateHostKeys не исправляют
+60002, malicious initially authenticated peer не объявлен безопасным. Не делать
+security-clean/zero-known OS claim из Python/Node audit. Component-separated
+primary advisory matrix/OS dependency delta оставить в ADR/design/session/STATE;
+отдельный0129 перепроверяет их и новые distro/upstream fixes. Patched exact
+replacement, если понадобится, — только новая metadata/compatibility decision.
+Production enable требует отдельного owner-authorized actual endpoint/server
+package/backport/effective forced-command/no-forward/no-tunnel/key admission;
+неизвестный sshd не считается исправленным client options. Никаких host edits
+или real SSH/probes/key provisioning этим task не разрешено.
+
+### G2 — exact fixture и разрешённые capability tests
+
+Approved PG16.16 Bookworm/C/UTF8/libc/server160016, UID/GID999 явные; image
+Config.User отсутствует, поэтому actual --user999:999/inspect обязателен.
+Index только metadata:
+`sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37`.
+Native execution v1 **linux/amd64** direct manifest
+`sha256:d755a91aff87574a57060f86ecc0d55f83ccb51ceec6ec6f904c1210d018d998`
+(3453bytes), config
+`sha256:76500a7555b1f245546af93974bb208366013cf537fa3038f0bdd493efe0c612`
+(10165bytes). Arm64/v8 metadata verified, НЕ native execution admission:
+manifest `sha256:a5891b08b971e6763d167887261f5586089a91ca57443437ba73cfbf72ac7776`
+(3455bytes), config
+`sha256:7c95c8328f1eee2ceb332c907cdb390e0375ed12fe12d35d64a3a3a124bcec66`
+(10179bytes). Не новые QEMU/binfmt/emulators/runners. Portable control не native
+runtime proof. Разрешена загрузка только admitted public exact CI fixture через
+существующий endpoint/store, no tag/registry fallback агента или prod pull.
+
+TARGET: новая независимая cluster identity; read-only rootfs/cap-drop ALL/no-new-
+privileges/normal sandbox/network none/no ports/no extra network/anonymous volume/
+source mount или source creds/Docker socket. Actual0.50CPU/1GiB/Pids128,
+PGDATA tmpfs512MiB/socket8MiB/tmp16MiB owned999 mode0700. Только exact own sealed
+archive FILE0444 bindRO под private host spool0700; оригинал/key0600 не монтировать
+и не chmod. Fixed non-root initdb/start/argv, target-only pwfile/stdin0600, не
+секретыargv/env/log/root init/chown. Actual tools/locale/libc/image/config/mounts/
+network/caps/CID proof BEFORE restore. Unsupported → evidence gate, не privilege/
+resource/deadline/daemon workaround. Existing containerd descriptor adapter и
+independent graph/ID checks reuse, manifest/config не смешивать.
+
+SOURCE fixture: SAME pinned image/C, .50CPU/512MiB/Pids128/data tmpfs256MiB.
+Redis fixture .10CPU/64MiB/Pids128/maxmemory32MiB/no persistence/own tmpfs.
+Только ONE OWN ordinary bridge для synthetic SOURCE+Redis, random127.0.0.1
+bindings; TARGET не член/none/zero ports. Exact network/CID intent/ID/membership
+и cleanup как049, не internal-only+published ports (Q114-05). Configured sum
+1.10CPU/1600MiB не host-wide quota guarantee. Existing app Compose/0114 source
+image/topology/runner-unit/daemon/provisioner/host policy не менять.
+
+### G3 — одобренные длительности, actual ARQ и новый CI job
+
+Backup direct+same-name cron timeout660; новый restore direct+cron960/maxtries1,
+global/остальные execution timeout60, прочие schedules/retries/queues/roles
+не менять. Agent900 включает work840/cleanup<=60; phase min(parent remaining,
+receive120/create30/start60/restore360/inspect120/emit5). Producer work600 включает
+snapshot/dump/hash/TOC/oracle и cleanup<=60 отдельно; oracle aggregate60/query5/
+lock5. No second full budget при poll/reconnect, no fit/SLA guarantee.
+
+**ARQ0.28 upstream maximum-derived in_progress TTL970s для ВСЕХ jobs**, включая
+при default-off с unconditional registry, принят явно. Не прежний70s recovery;
+не override/patch ARQ/private field. Effective Worker.functions после cron
+перезаписи и actual direct+cron660/960+unrelated60 controls обязательны. Actual
+Redis unrelated markerPTTL/normal finish/worker-loss tests без970sleep, fake
+success/чужих force-reset. SQL047 worker lease120/receipt/epoch/reconcile остаются
+отдельной authority: marker expiry/absence не completion и не70s recovery SLA.
+
+Новый Restore drill contract CI hard30min/work25min включает setup/source+target/
+tests, same VDS/fork routing/trust/permissions/concurrency/tracking/resource policy,
+no publish/deploy credentials. Использовать существующие actual signal/ownership/
+cleanup primitives, не новый timer framework. Existing Release contract60/55,
+весь0114 native matrix и его меньшие HTTP/FULL/TTL/job/cpu/memory bounds прежние.
+
+### Выполнение и сдача фазы2
+
+Разрешён touch list design§8 + bindings выше: producer/repository snapshot+oracle,
+async typed dispatcher/service/settings/limits/lifecycle/ARQ registrations,
+closed drill/status/retire agent ops/restore control на049 primitives, truthful
+ops/locales, exact client Dockerfile line/PG profile/new CI job, focused actual
+PG/Redis/process tests/docs. Все I/O async в runtime, CPU/hash через owned
+thread с actual join; SQL только repository-owned fixed whitelist.
+
+Сначала перенести accepted-design/уточнения/triage в branch docs и записать новый
+session, затем реализация с реальным synthetic dump→NEW cluster restore→NEW
+connection и проверяемым oracle/cleanup. Не старые пользовательские dumps,
+production/store/SSH/probes/ресурсные эксперименты. Не cancel started/uncertain CI
+ради docs. При material departure сначала один exact Issue question/evidence/
+proposed diff, не очередное расширение молча. Старые UNKNOWN не угадывать/чинить.
+
+Task CLAIMED/PR DRAFT до реализации+полного code CI (старый c1 только baseline).
+Далее ready/CLI submit, отдельный status commit, exact-final full CI включая новый
+restore job И прежний0114 native/review; не повторять submit ради status SHA.
+Не self-merge/done/deploy/следующие задачи.0065/0128/независимый0129/143/147 и
+план19 сохраняются. Production enable/совместимость source/host всё ещё требуют
+отдельного поручения и fresh verified manual backup049; volumes не удалять.
+
+## ФАЗА1 — завершённая история постановки, superseded gate выше
+
 
 Одна задача → одна новая ветка `task/0127-backup-restore-drill` → один draft PR.
 Перед claim — свежий clean origin/main, инструкции и hooks. Существующие чужие
@@ -137,11 +336,12 @@ control переносим Python stdlib; Linux execution/isolation обозна
 lint/tests/build/icons и0114 native, handoff validate. После green code CI:
 ready/CLI submit, отдельный status commit, полный exact-final CI/review.
 
-## Остановка фазы1 и production-границы
+## Историческая остановка фазы1 и сохраняющиеся production-границы
 
-Опубликовать docs/draft PR и один gate comment в Issue с шестью группами решений,
-ссылками на source/ADR/design/session и checks точного docs SHA. Остановить
-зависимую реализацию до письменного решения; не начинать0128/0129/0065/143/147.
+Фаза1 завершена публикацией docs/draft PR/канонического Issue и accepted-design
+gate выше; её запрет реализации заменён разрешённой фазой2 в тех же границах.
+Не начинать0128/0129/0065/143/147. Исторический план фазы1 ниже current gate не
+отменяет его; phase1 baseline не заменяет новые required implementation checks.
 Ни TASK-0114 merge, ни это назначение не разрешают production bootstrap/adoption,
 deploy/migration/restore/probes/данные, подключение к реальным backup stores или
 удаление volumes. Будущий production выпуск/данные — отдельное поручение

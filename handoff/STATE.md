@@ -5,8 +5,37 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-12 · TASK-0114 принят/merged/done; назначена0127
-только фаза1 source/design gate. Production не обновлялся.
+**Обновлено:** 2026-12-12 · TASK-0127 design gate принят, назначена фаза2
+в той же claimed branch/draft PR116. Implementation не accepted/merged/done;
+production не обновлялся.
+
+## TASK-0127 — accepted-design D1–D6/G1–G3 (2026-12-12)
+
+- [Gate6311607906](https://github.com/nmetluk/whois-watcher/pull/116#pullrequestreview-6311607906),
+  docs c1df9458826b7d024955381a3fd489dd967e8caa, all4actual checksSUCCESS:
+  [CI48940204553](https://github.com/nmetluk/whois-watcher/actions/runs/48940204553),
+  backend2647/417frontend/25native2649.66s. Full unchanged0114 baseline,
+  не новый restore/capability proof. Initial download120s failure/retry сохранены.
+- Same claim e42d3ae/branch/PR116/phase1 session, ordinary merge approving main,
+  branch claimed metadata/history сохранить; ADR050/design→accepted-design с
+  bindings task/Issue, новый phase2 session. Не новый claim/PR/merge/done.
+- D1 ordinary0755/fallback/ONEdump/mixedlegacy+newkeep36 отдельно от enrichment;
+  D4 fixed pg16-rowjson-copy-v1/18relation/SET/COPY/HMAC/compiled profile. Actual
+  newcluster restore/newconnection/full bounded oracle/ownership/UNKNOWN/cleanup/
+  truthful ops обязательны. Manual049 backup/3600/original snapshot отдельно.
+- G1 exact Bookworm clientu10; G1-R01(60002/rekey) и R02(negotiation) accepted
+  residual, НЕ patched/security-clean. Closed argv/privateoperator endpoint,
+  future actual production server/backport/key/policy admission отдельно.
+  G2 exact PG16.16/C/nativeamd64/directmanifest/nonroot999/targetnone/caps/source-
+  Redis own ordinarybridge. ARM metadata не execution proof, no emulators.
+  G3 specific660/960/agent900/CI30-25 + ALL-jobs upstream970 marker coupling,
+  ordinary execution60/SQL047lease120 отдельно; actual ARQ/PTTL/loss guards.
+- [Архитекторский отчёт](../docs/sessions/2026-12-12_architect-task-0127-design-gate.md).
+  Scope/pins/resources/deadlines/test/production guards опубликованы в task main.
+  No source/restore/tool/service/DDL/production experiments этим architect commit.
+  0065/0128/независимый0129/143/147/план19 и historical0114 UNKNOWN сохраняются.
+
+## История до gate0127 (не текущее назначение)
 
 ## Executor0127: phase1 proposal, gate pending (2026-12-12)
 

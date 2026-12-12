@@ -9,6 +9,15 @@
 в той же claimed branch/draft PR116. Implementation не accepted/merged/done;
 production не обновлялся.
 
+## Executor0127 phase2 started (2026-12-12)
+
+Same claim/branch/draft PR116 after ordinary merge f126adf.
+[Implementation session](../docs/sessions/2026-12-12_task-0127-implementation.md),
+ADR050/design accepted-design with binding task/Issue amendments. New restore
+implementation/tests pending, c1 baseline not rebranded. G1-R01/02 residual and
+all-jobs970 ARQ coupling explicit, independent0129 input preserved. No production/
+real SSH/stores/schema/host edits/other tasks or guessed historical cleanup.
+
 ## TASK-0127 — accepted-design D1–D6/G1–G3 (2026-12-12)
 
 - [Gate6311607906](https://github.com/nmetluk/whois-watcher/pull/116#pullrequestreview-6311607906),

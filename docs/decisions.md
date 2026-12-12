@@ -2371,7 +2371,7 @@ or production execution. Concrete rules and limitations are in release-design.
 
 ## 050. Disposable PostgreSQL restore verification (TASK-0127)
 
-**Status: PROPOSED,2026-12-12 — phase1 design gate only.**
+**Status: ACCEPTED-DESIGN (implementation not accepted),2026-12-12 — phase1 design gate only.**
 [Task](../handoff/tasks/TASK-0127-backup-restore-drill.md),
 [Issue115](https://github.com/nmetluk/whois-watcher/issues/115),
 [concrete design](restore-drill-design.md).
@@ -2433,3 +2433,23 @@ validated_head_sha. Phase2 only after separate written Issue/task approval in th
 same claim/branch/PR. Production access/restore/adoption/deploy/migration remains
 separate owner authorization plus fresh verified manual backup.0065/0128/0129/
 143/147 and historical0114 UNKNOWNs are not taken or repaired by this proposal.
+
+
+### Unified gate accepted — 2026-12-12
+
+[Review6311607906](https://github.com/nmetluk/whois-watcher/pull/116#pullrequestreview-6311607906),
+[decision](https://github.com/nmetluk/whois-watcher/issues/115#issuecomment-7647159445),
+[design binding amendments](restore-drill-design.md#9-binding-accepted-design-gate-amendments)
+and normative TASK-0127 phase2 supersede pending gate language above. D1 ordinary
+0755/one mixed keep36/ONEdump, D4 pg16-rowjson-copy-v1, G3 actual direct+cron
+660/960+all-jobs970marker coupling/SQLlease120, G1 exactu10/closed argv and explicit
+G1-R01(60002)/G1-R02(negotiation) residual, G2 PG16.16/C/amd64/999/none/caps/own
+ordinary bridge source+Redis are binding. Profile hash is private identity, no
+new signing framework. Full metadata/primary advisory matrix remains in design
+and is an input to independent0129, not security-clean or production enable.
+
+Phase2 uses same claim/branch/PR116 and only its approved synthetic resources.
+Accepted-design is not accepted implementation; actual restore/new connection/
+oracle/cleanup/full new CI+old0114 matrix/review remain required. No schema/new
+server/daemon/production/store/real SSH/adoption/deploy; residual/unsupported
+source/unknown operator host admission stays explicit. All old UNKNOWNs retained.

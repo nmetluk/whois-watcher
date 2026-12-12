@@ -8,8 +8,8 @@ area: code
 depends_on: [TASK-0114]
 branch: task/0127-backup-restore-drill
 owner: codex
-session: docs/sessions/2026-12-12_task-0127-design-phase1.md
-pr: ""
+session: docs/sessions/2026-12-12_task-0127-implementation.md
+pr: https://github.com/nmetluk/whois-watcher/pull/116
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/115
 ---

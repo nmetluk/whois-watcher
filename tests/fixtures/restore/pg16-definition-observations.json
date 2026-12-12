@@ -1,0 +1,44 @@
+{
+  "capture_source": "c8a8c3c3a07616c2b32de6286bf1aa5938a54883",
+  "format": 1,
+  "head": "20261211_freshness",
+  "job": "https://github.com/nmetluk/whois-watcher/actions/runs/49002587016/job/150722577714",
+  "migrations": "sha256:b3b73b373076a3186a1f65e131376407e8920b15798f6e7e06ee852411175a8b",
+  "objects": {
+    "constraints": [
+      {
+        "name": "ck_intent_target",
+        "source": [
+          "ec2dccf87a298a7fecae5d99bee0efb653c5492048b4520d3013d3cacd0f0ab6",
+          "4f54faff57e10665c6768f0229e1f1b20de195e9080e9d311be29744ccdb0f6e",
+          131
+        ],
+        "table": "whois_check_intents",
+        "target": [
+          "8c59b9f23ca8525d4a3b923e1e7e6604f122de35b51bdc89bd601487fe7744e1",
+          "4f54faff57e10665c6768f0229e1f1b20de195e9080e9d311be29744ccdb0f6e",
+          129
+        ]
+      }
+    ],
+    "indexes": [
+      {
+        "name": "ix_system_events_severity_created",
+        "source": [
+          "177cfcdcf28f9ac8a5c1d732df6ac2f34030d15389519ded9ee8ae412bba1057",
+          "9e8f579b9b537f6183123c5d038375bfd36d8b06da08549980b7cd2199b7f9da",
+          213
+        ],
+        "table": "system_events",
+        "target": [
+          "f0ac13aa9a2b485bf754ddeac475e3c16e74e2941a3c87a4e0397b085e1f7b17",
+          "9e8f579b9b537f6183123c5d038375bfd36d8b06da08549980b7cd2199b7f9da",
+          219
+        ]
+      }
+    ]
+  },
+  "raw_target_catalog": "sha256:d786a8105fbb8c3d86a621ee4f397f61e6c49bb3659e2e6c46a640e94cbad7b7",
+  "server_version": 160016,
+  "source_catalog": "sha256:2e57bb06fb1d3d12668d877bfd5924f17e47acd8eb284d13870e7e661c7c1171"
+}

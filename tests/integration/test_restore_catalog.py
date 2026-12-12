@@ -6,8 +6,171 @@ reference still comes only from the dedicated approved native fixture.
 
 from sqlalchemy import text
 
-from src.db.repositories.restore_inspection_sql import CATALOG_OBJECT_QUERY, CATALOG_QUERY
+from src.db.repositories.restore_inspection_sql import (
+    CATALOG_OBJECT_QUERY,
+    CATALOG_QUERY,
+    PG16_EQUIVALENT_DEFINITIONS,
+)
 from src.services.restore_schema import catalog_digest
+
+
+async def test_logical_catalog_preserves_empty_null_arrays_and_rejects_bad_shapes(real_db_session):
+    import json
+
+    import pytest
+    from sqlalchemy.exc import DBAPIError
+
+    from src.db.repositories import restore_inspection_sql as sql
+
+    query = sql._LOGICAL_CATALOG_DETAIL.replace(
+        sql._CATALOG_DETAIL, "SELECT CAST(:data AS jsonb) AS data"
+    )
+    async with real_db_session.begin():
+        value = {"constraints": None, "indexes": None}
+        assert (
+            await real_db_session.execute(text(query), {"data": json.dumps(value)})
+        ).scalar_one() == value
+        for section, table, name, index, source, restored in PG16_EQUIVALENT_DEFINITIONS:
+            row = (
+                [table, name, "c", restored, True, False, False]
+                if section == "constraints"
+                else [table, name, restored, True, True]
+            )
+            data = {"constraints": None, "indexes": None, section: [row]}
+            actual = (
+                await real_db_session.execute(text(query), {"data": json.dumps(data)})
+            ).scalar_one()
+            expected = list(row)
+            expected[index] = source
+            assert actual[section] == [expected]
+            for position, changed_value in (
+                (0, "other_table"),
+                (1, "other_object"),
+                (index, "unrecognized expression"),
+            ):
+                changed_row = list(row)
+                changed_row[position] = changed_value
+                changed_data = {**data, section: [changed_row]}
+                actual = (
+                    await real_db_session.execute(text(query), {"data": json.dumps(changed_data)})
+                ).scalar_one()
+                assert actual == changed_data  # Exact identity AND exact form are required.
+        async with real_db_session.begin_nested() as changed:
+            with pytest.raises(DBAPIError):
+                await real_db_session.execute(
+                    text(query), {"data": json.dumps({"constraints": "bad", "indexes": None})}
+                )
+            await changed.rollback()
+        await real_db_session.rollback()
+
+
+async def test_exact_known_pg16_reparse_forms_preserve_full_catalog_and_reject_semantic_changes(
+    real_db_session,
+):
+    from src.db.repositories.restore_inspection import RestoreInspectionRepository
+    from src.services.restore_schema import SchemaReference
+    from src.utils.restore_sql import HEAD
+
+    reference = SchemaReference(
+        1,
+        HEAD,
+        "sha256:" + "a" * 64,
+        "sha256:" + "a" * 64,
+        "a" * 40,
+        "approved synthetic PG16.16: alembic upgrade head",
+    )
+    async with real_db_session.begin(), real_db_session.begin_nested() as savepoint:
+        repo = RestoreInspectionRepository(await real_db_session.connection(), reference)
+        await repo.configure()
+
+        async def signature():
+            return catalog_digest((await real_db_session.execute(text(CATALOG_QUERY))).scalar_one())
+
+        before = await signature()
+        raw_before = (await real_db_session.execute(text(CATALOG_OBJECT_QUERY))).scalar_one()
+        constraint = PG16_EQUIVALENT_DEFINITIONS[0]
+        index = PG16_EQUIVALENT_DEFINITIONS[1]
+        # Exactly what pg_dump's emitted definitions do on reparse. All changes
+        # stay in this own synthetic transaction and are rolled back.
+        await real_db_session.execute(
+            text("ALTER TABLE public.whois_check_intents DROP CONSTRAINT ck_intent_target")
+        )
+        await real_db_session.execute(
+            text(
+                "ALTER TABLE public.whois_check_intents ADD CONSTRAINT ck_intent_target "
+                + constraint[4]
+            )
+        )
+        await real_db_session.execute(text("DROP INDEX public.ix_system_events_severity_created"))
+        await real_db_session.execute(text(index[4]))
+        raw_after = (await real_db_session.execute(text(CATALOG_OBJECT_QUERY))).scalar_one()
+        assert raw_before != raw_after  # Actual PG deparser difference, not a mocked catalog.
+        assert await signature() == before
+        # Weakening the upper bound remains detectable, even though all current
+        # data still satisfy it; known-equivalent forms do not admit arbitrary SQL.
+        async with real_db_session.begin_nested() as changed:
+            await real_db_session.execute(
+                text("ALTER TABLE public.whois_check_intents DROP CONSTRAINT ck_intent_target")
+            )
+            await real_db_session.execute(
+                text(
+                    "ALTER TABLE public.whois_check_intents ADD CONSTRAINT ck_intent_target "
+                    + constraint[4].replace("<= 253", "<= 254")
+                )
+            )
+            assert await signature() != before
+            await changed.rollback()
+        async with real_db_session.begin_nested() as changed:
+            await real_db_session.execute(
+                text("DROP INDEX public.ix_system_events_severity_created")
+            )
+            await real_db_session.execute(text(index[4].replace("'critical'", "'warning'")))
+            assert await signature() != before
+            await changed.rollback()
+        assert await signature() == before
+        await savepoint.rollback()
+
+
+async def test_known_reparse_expression_pairs_have_identical_boundary_and_null_truth_tables(
+    real_db_session,
+):
+    constraint = PG16_EQUIVALENT_DEFINITIONS[0]
+    index = PG16_EQUIVALENT_DEFINITIONS[1]
+    async with real_db_session.begin():
+        for value in (
+            None,
+            "",
+            "a",
+            "a" * 253,
+            "a" * 254,
+            "UPPER",
+            "xn--p1ai",
+            "пример",
+            "a b",
+            "a_",
+        ):
+            source, restored = constraint[4][6:], constraint[5][6:]
+            query = (
+                "SELECT "
+                + source
+                + ","
+                + restored
+                + " FROM (SELECT CAST(:value AS text) AS target_domain) AS sample"
+            )
+            row = (await real_db_session.execute(text(query), {"value": value})).one()
+            assert row[0] == row[1]
+        for value in (None, "", "info", "warning", "error", "critical", "ERROR", "ошибка"):
+            source, restored = index[4].split(" WHERE ", 1)[1], index[5].split(" WHERE ", 1)[1]
+            query = (
+                "SELECT "
+                + source
+                + ","
+                + restored
+                + " FROM (SELECT CAST(:value AS varchar(16)) AS severity) AS sample"
+            )
+            row = (await real_db_session.execute(text(query), {"value": value})).one()
+            assert row[0] == row[1]
+        await real_db_session.rollback()
 
 
 async def test_fixed_object_hash_diagnostics_are_readonly_bounded_and_do_not_return_definitions(

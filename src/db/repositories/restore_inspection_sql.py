@@ -89,6 +89,66 @@ SELECT jsonb_build_object(
    (SELECT count(*) FROM pg_ts_parser p JOIN pg_namespace n ON n.oid=p.prsnamespace WHERE n.nspname='public'),
    (SELECT count(*) FROM pg_ts_template t JOIN pg_namespace n ON n.oid=t.tmplnamespace WHERE n.nspname='public')))
 """
+# PG16 can reparse its own dump definitions into different deparser spellings.
+# These TWO exact pairs were observed in the approved fresh-migration/native
+# restore, and independently matched by JSON-string SHA256 and length. They
+# describe the same immutable expressions. Unknown definitions remain verbatim;
+# every other field (including validity/deferrability and index flags) remains
+# part of the full signature. No general SQL/whitespace/cast rewriting.
+PG16_EQUIVALENT_DEFINITIONS: tuple[tuple[str, str, str, int, str, str], ...] = (
+    (
+        "constraints",
+        "whois_check_intents",
+        "ck_intent_target",
+        3,
+        "CHECK ((((octet_length(target_domain) >= 1) AND (octet_length(target_domain) <= 253)) AND (target_domain ~ '^[a-z0-9.-]+$'::text)))",
+        "CHECK (((octet_length(target_domain) >= 1) AND (octet_length(target_domain) <= 253) AND (target_domain ~ '^[a-z0-9.-]+$'::text)))",
+    ),
+    (
+        "indexes",
+        "system_events",
+        "ix_system_events_severity_created",
+        2,
+        "CREATE INDEX ix_system_events_severity_created ON public.system_events USING btree (severity, created_at) WHERE ((severity)::text = ANY ((ARRAY['error'::character varying, 'critical'::character varying])::text[]))",
+        "CREATE INDEX ix_system_events_severity_created ON public.system_events USING btree (severity, created_at) WHERE ((severity)::text = ANY (ARRAY[('error'::character varying)::text, ('critical'::character varying)::text]))",
+    ),
+)
+
+
+def _literal(value: str) -> str:
+    return "'" + value.replace("'", "''") + "'"
+
+
+_LOGICAL_CATALOG_DETAIL = (
+    "SELECT catalog.data || jsonb_build_object("
+    + ",".join(
+        _literal(section)
+        + ",(SELECT jsonb_agg(CASE WHEN obj->>0="
+        + _literal(table)
+        + " AND obj->>1="
+        + _literal(name)
+        + " AND obj->>"
+        + str(index)
+        + " IN ("
+        + _literal(source)
+        + ","
+        + _literal(restored)
+        + ") THEN "
+        + "jsonb_set(obj,'{"
+        + str(index)
+        + "}',to_jsonb("
+        + _literal(source)
+        + "::text)) ELSE obj END ORDER BY obj->>0,obj->>1) "
+        + "FROM jsonb_array_elements(COALESCE(NULLIF(catalog.data->"
+        + _literal(section)
+        + ",'null'::jsonb),'[]'::jsonb)) AS objects(obj))"
+        for section, table, name, index, source, restored in PG16_EQUIVALENT_DEFINITIONS
+    )
+    + ") AS data FROM ("
+    + _CATALOG_DETAIL
+    + ") AS catalog(data)"
+)
+
 # SHA256 of each complete fixed section keeps the wire metadata below64KiB
 # without dropping metadata, truncation or arbitrary-source schema learning.
 # Core PG16 sha256(bytea), no pgcrypto extension:
@@ -98,7 +158,9 @@ CATALOG_QUERY = (
     "CASE WHEN jsonb_typeof(value)='array' THEN jsonb_array_length(value) "
     "WHEN value='null'::jsonb THEN 0 ELSE 1 END,'sha256',"
     "encode(sha256(convert_to(value::text,'UTF8')),'hex')) ORDER BY key) "
-    "FROM (" + _CATALOG_DETAIL + ") AS catalog(data) CROSS JOIN LATERAL jsonb_each(catalog.data)"
+    "FROM ("
+    + _LOGICAL_CATALOG_DETAIL
+    + ") AS catalog(data) CROSS JOIN LATERAL jsonb_each(catalog.data)"
 )
 
 # Fixed read-only diagnostics for the approved synthetic fidelity rehearsal.
@@ -111,7 +173,9 @@ CATALOG_OBJECT_QUERY = (
         "encode(sha256(convert_to((obj->" + str(index) + ")::text,'UTF8')),'hex'),"
         "encode(sha256(convert_to((obj-" + str(index) + ")::text,'UTF8')),'hex'),"
         "length(obj->>" + str(index) + ")) ORDER BY obj->>0,obj->>1) "
-        "FROM jsonb_array_elements(data->'" + section + "') AS objects(obj))"
+        "FROM jsonb_array_elements(COALESCE(NULLIF(data->'"
+        + section
+        + "','null'::jsonb),'[]'::jsonb)) AS objects(obj))"
         for section, index in (("constraints", 3), ("indexes", 2))
     )
     + ") FROM ("

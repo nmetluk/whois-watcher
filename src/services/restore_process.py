@@ -12,7 +12,7 @@ import os
 import signal
 import sys
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
 from typing import Literal, Protocol, cast
 
@@ -23,6 +23,12 @@ from src.services.restore_io import owned_task, owned_thread
 
 class ChildOutcomeUnknownError(RuntimeError):
     pass
+
+
+class ChildFailedError(ValueError):
+    def __init__(self, rc: int) -> None:
+        super().__init__("child_failed")
+        self.rc = rc
 
 
 class LinuxOS(Protocol):
@@ -65,7 +71,7 @@ def _record(path: Path, pid: int, operation: str) -> tuple[Child, int]:
 
 
 async def execute(
-    program: Literal["pg_dump", "pg_restore", "/usr/bin/ssh"],
+    program: Literal["pg_dump", "pg_restore", "/usr/bin/ssh", "docker"],
     args: list[str],
     *,
     marker: Path,
@@ -74,6 +80,7 @@ async def execute(
     deadline: float,
     stdout_cap: int = 262144,
     input_stream: AsyncIterator[bytes] | None = None,
+    stdout_sink: Callable[[bytes], Awaitable[None]] | None = None,
 ) -> bytes:
     require(
         sys.platform == "linux"
@@ -83,7 +90,7 @@ async def execute(
         "child_admission",
     )
     require(
-        program in ("pg_dump", "pg_restore", "/usr/bin/ssh")
+        program in ("pg_dump", "pg_restore", "/usr/bin/ssh", "docker")
         and len(args) <= 128
         and all(isinstance(a, str) and len(a) <= 4096 and "\0" not in a for a in args),
         "child_arguments",
@@ -130,6 +137,8 @@ async def execute(
 
         # Never lose a pidfd returned by a thread during cancellation.
         await owned_thread(record)
+        if time.monotonic() >= deadline:
+            raise TimeoutError("child_deadline")  # No permit after the shared phase expired.
         os.set_blocking(write_fd, False)
         require(os.write(write_fd, b"1") == 1, "child_barrier")
         os.close(write_fd)
@@ -143,7 +152,10 @@ async def execute(
                 total += len(chunk)
                 require(total <= cap, "child_output_limit")
                 if keep:
-                    data.extend(chunk)
+                    if stdout_sink is None:
+                        data.extend(chunk)
+                    else:
+                        await stdout_sink(chunk)
             return bytes(data)
 
         async def write() -> None:
@@ -168,7 +180,8 @@ async def execute(
             assert owner is not None
             owner = dataclasses.replace(owner, rc=rc if rc >= 0 else 128 - rc)
             await owned_thread(atomic, marker, owner.data())
-            require(rc == 0, "child_failed")
+            if rc != 0:
+                raise ChildFailedError(rc)
             return output.result()
     finally:
         original = sys.exception()

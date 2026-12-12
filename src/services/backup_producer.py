@@ -19,12 +19,13 @@ from scripts.release_lib.contracts import load_json, require
 from scripts.release_lib.state import Child, file_guard
 from src.config.limits import Limits
 from src.config.settings import Settings
-from src.db.repositories.restore_inspection import SchemaReference, exported_snapshot
+from src.db.repositories.restore_inspection import exported_snapshot
 from src.services.backup_store import BackupStore, Draft
 from src.services.restore_contracts import CompletedArchive, ProducerIdentity
 from src.services.restore_io import owned_thread
 from src.services.restore_oracle import OracleBudget
 from src.services.restore_process import ChildOutcomeUnknownError, environment, execute
+from src.services.restore_schema import SchemaReference
 
 
 @dataclass(frozen=True)
@@ -77,6 +78,17 @@ def _hash(path: Path) -> str:
     return "sha256:" + value.hexdigest()
 
 
+def _discard_confirmed(store: BackupStore, draft: Draft, markers: list[Path]) -> None:
+    if not draft.partial.exists() and not draft.partial.is_symlink():
+        return
+    # Missing/unknown durable wait evidence is retained, never inferred from age.
+    for path in markers:
+        store._file(path, private=True)
+        child = Child.read(load_json(path))
+        require(child.rc is not None, "backup_outcome_unknown")
+    store.discard(draft)
+
+
 class BackupProducer:
     def __init__(
         self, settings: Settings, limits: Limits, enrichment: SnapshotEnrichment | None = None
@@ -125,9 +137,6 @@ class BackupProducer:
                             self.result.drill_eligible = True
                         except Exception:
                             self.result.drill_error = "enrichment_unavailable"
-                    self.result.retained_unsafe = await owned_thread(
-                        self.store.rotate, self.settings.backup_keep
-                    )
                 except asyncio.CancelledError:
                     raise
                 except Exception:
@@ -135,9 +144,23 @@ class BackupProducer:
                     self.result.error = "backup_publication_failed"
             return self.result
         finally:
-            # Keep source fd exclusion through publication and all actual child/
-            # thread cleanup; no gap permits a second source run to take over.
-            await owned_thread(locks.close)
+            try:
+                if self.store is not None and self.draft is not None:
+                    try:
+                        await owned_thread(_discard_confirmed, self.store, self.draft, self.markers)
+                    except Exception:
+                        self.result.retained_unsafe += 1
+                    try:
+                        # Preserve ordinary retention even after a failed dump;
+                        # partials/unsafe objects never enter this collection.
+                        self.result.retained_unsafe += await owned_thread(
+                            self.store.rotate, self.settings.backup_keep
+                        )
+                    except Exception:
+                        self.result.retained_unsafe += 1
+            finally:
+                # Exclusion covers publication and actual process/thread cleanup.
+                await owned_thread(locks.close)
 
     async def _work(self, children: Path) -> None:
         assert self.store is not None and self.draft is not None

@@ -129,3 +129,97 @@ def test_environment_does_not_forward_app_or_ssh_secrets(monkeypatch: pytest.Mon
     value = environment()
     assert value["RUNNER_TRACKING_ID"] == "unchanged-synthetic-owner"
     assert "BOT_TOKEN" not in value and "SSH_AUTH_SOCK" not in value
+
+
+@linux
+async def test_cancel_during_spawn_retains_and_joins_barrier_child(tmp_path: Path) -> None:
+    from unittest.mock import patch
+
+    from src.services import restore_process
+
+    original = asyncio.create_subprocess_exec
+    admitted, release = asyncio.Event(), asyncio.Event()
+    children = []
+
+    async def delayed_spawn(*args, **kwargs):
+        child = await original(*args, **kwargs)
+        children.append(child)
+        admitted.set()
+        await release.wait()
+        return child
+
+    marker, stage = tmp_path / "child.json", tmp_path / "effect"
+    with patch.object(
+        restore_process.asyncio, "create_subprocess_exec", autospec=True, side_effect=delayed_spawn
+    ):
+        task = asyncio.create_task(
+            execute(
+                "pg_dump",
+                [str(marker), str(stage), "normal"],
+                marker=marker,
+                operation="dump",
+                env=fake_pg(tmp_path),
+                deadline=time.monotonic() + 3,
+            )
+        )
+        await asyncio.wait_for(admitted.wait(), 2)
+        task.cancel()
+        await asyncio.sleep(0.01)
+        task.cancel()
+        assert not task.done() and not stage.exists()
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    assert len(children) == 1 and children[0].returncode is not None
+    assert process_identity(children[0].pid) is None and not stage.exists()
+
+
+@linux
+async def test_cancel_during_record_keeps_returned_pidfd_until_actual_cleanup(
+    tmp_path: Path,
+) -> None:
+    import threading
+    from unittest.mock import patch
+
+    from src.services import restore_process
+
+    original = restore_process._record
+    admitted, release = threading.Event(), threading.Event()
+    descriptors = []
+
+    def delayed_record(*args):
+        value = original(*args)
+        descriptors.append(value[1])
+        admitted.set()
+        assert release.wait(2)
+        return value
+
+    marker, stage = tmp_path / "child.json", tmp_path / "effect"
+    with patch.object(restore_process, "_record", autospec=True, side_effect=delayed_record):
+        task = asyncio.create_task(
+            execute(
+                "pg_dump",
+                [str(marker), str(stage), "normal"],
+                marker=marker,
+                operation="dump",
+                env=fake_pg(tmp_path),
+                deadline=time.monotonic() + 3,
+            )
+        )
+        for _ in range(500):
+            if admitted.is_set():
+                break
+            await asyncio.sleep(0.002)
+        assert admitted.is_set()
+        task.cancel()
+        await asyncio.sleep(0.01)
+        task.cancel()
+        assert not task.done() and not stage.exists()
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    child = Child.read(json.loads(marker.read_text()))
+    assert child.rc is not None and process_identity(child.pid) is None and not stage.exists()
+    assert len(descriptors) == 1
+    with pytest.raises(OSError):
+        os.fstat(descriptors[0])

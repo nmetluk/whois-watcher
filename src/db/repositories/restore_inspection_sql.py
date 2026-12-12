@@ -53,6 +53,13 @@ SELECT jsonb_build_object('cluster',system_identifier::text,'database',current_d
  'size',pg_database_size(current_database()))
 FROM pg_control_system(),pg_database d WHERE d.datname=current_database()
 """
+CLUSTER_QUERY = """
+SELECT jsonb_build_object('cluster',system_identifier::text,'database',current_database(),
+ 'version',current_setting('server_version_num')::integer,
+ 'encoding',pg_encoding_to_char(d.encoding),'collate',d.datcollate,'ctype',d.datctype,
+ 'provider',d.datlocprovider,'locale_version',d.datcollversion)
+FROM pg_control_system(),pg_database d WHERE d.datname=current_database()
+"""
 SESSION_SETTINGS: tuple[tuple[str, str], ...] = (
     ("client_encoding", "UTF8"),
     ("TimeZone", "UTC"),
@@ -376,3 +383,53 @@ SEQUENCE_TABLES: tuple[str, ...] = (
     "users",
     "wishlist",
 )
+
+
+def sequence_query(name: str) -> str:
+    if name not in SEQUENCE_TABLES:
+        raise ValueError("sequence_not_allowed")
+    candidate = (
+        "(CASE WHEN is_called THEN last_value::numeric+s.seqincrement ELSE last_value::numeric END)"
+    )
+    high = '(SELECT max(id)::numeric FROM public."' + name + '")'
+    return (
+        "SELECT ("
+        + high
+        + " IS NULL OR "
+        + high
+        + " < "
+        + candidate
+        + ") AND "
+        + candidate
+        + ' BETWEEN s.seqmin AND s.seqmax FROM public."'
+        + name
+        + "_id_seq\",pg_catalog.pg_sequence s WHERE s.seqrelid='public."
+        + name
+        + "_id_seq'::regclass"
+    )
+
+
+def inspection_script(query: str, *, binary: bool = False) -> bytes:
+    """Fixed local read-only session; no server-default serializer settings."""
+    allowed = {CATALOG_QUERY, CLUSTER_QUERY, IDENTITY_QUERY, INVARIANTS_QUERY}
+    allowed.update(sequence_query(name) for name in SEQUENCE_TABLES)
+    copies = {copy_query(name) for name, _, _ in RELATIONS}
+    if (binary and query not in copies) or (not binary and query not in allowed):
+        raise ValueError("inspection_query_not_allowed")
+    setup = [
+        "BEGIN READ ONLY;",
+        "SET LOCAL statement_timeout='5s';",
+        "SET LOCAL lock_timeout='5s';",
+    ]
+    for name, value in SESSION_SETTINGS:
+        setup.append('SET LOCAL "' + name + "\" = '" + value + "';")
+        setup.append(
+            "DO $ww$ BEGIN IF pg_catalog.current_setting('"
+            + name
+            + "') <> '"
+            + value
+            + "' THEN RAISE EXCEPTION 'oracle_settings'; END IF; END $ww$;"
+        )
+    setup.append("COPY (" + query + ") TO STDOUT WITH (FORMAT binary);" if binary else query + ";")
+    setup.append("COMMIT;")
+    return "\n".join(setup).encode("ascii")

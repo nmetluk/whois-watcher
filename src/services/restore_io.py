@@ -15,11 +15,13 @@ async def owned_thread(function: Callable[P, T], *args: P.args, **kwargs: P.kwar
     return await owned_task(task)
 
 
-async def owned_task(task: asyncio.Task[T]) -> T:
+async def owned_task(task: asyncio.Task[T], on_cancel: Callable[[], None] | None = None) -> T:
     """Keep the submitted work strongly owned until it actually finishes."""
     try:
         return await asyncio.shield(task)
     except asyncio.CancelledError:
+        if on_cancel is not None:
+            on_cancel()  # A stop request is not proof of completion; join below.
         # Retain this future and caller-owned FDs until actual completion. Repeated
         # cancellation is not a request to dispose work or return late success.
         while not task.done():

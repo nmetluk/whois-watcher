@@ -48,3 +48,26 @@ source modules pass targeted mypy/Ruff/Black. Linux producer tests and real
 PG16.16 capability/migration catalog capture/restore are still pending. No
 catalog digest invented, no restore_schema_profile.json accepted yet. This is a
 local component checkpoint, not codeCI green/ready/submit/full feature proof.
+
+### Native capability preparation checkpoint
+
+Local frozen3.12:110 selected backup/oracle/transport/target-repository and
+existing049 runtime/state tests passed. Full `mypy src`213 modules, `ruff check
+src tests` and `black --check src tests`401 files passed. Fresh stdlib-only
+private-control import passed. Linux pidfd/process execution remains pending CI.
+
+Added the approved separate CI30/25 controller reusing existing signal/work-budget
+and pidfd ownership primitives. This first native checkpoint only admits exact
+PG16.16 image/readback, source/target non-root/C/resource/network capability and
+captures the schema after actual fresh migrations. It does NOT implement or
+certify the final restore matrix. Missing committed schema reference deliberately
+fails after emitting `RESTORE_SCHEMA_CAPTURE`; that actual capture must be
+inspected and committed before final oracle validation, never invented or taken
+from arbitrary input. No feature readiness/submit claim at this checkpoint.
+
+Default-off backup task now calls the typed producer, with ordinary fallback and
+one dump, while the feature dispatcher/agent journal/ARQ/ops integration and full
+real restore/adversarial matrix are still being implemented. New fixture is
+CI-only and never imported by the shipping agent. Docker environment preserves
+existing HOME/endpoint paths without reassignment or credential copying; SSH's
+closed environment remains separate. No local Docker/PG/Redis/SSH was executed.

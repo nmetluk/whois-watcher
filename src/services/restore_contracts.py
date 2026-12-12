@@ -7,15 +7,15 @@ from dataclasses import dataclass
 from typing import Literal
 
 from scripts.release_lib.contracts import Record, hash_value, require, source_sha, timestamp
-from src.db.repositories.restore_inspection_sql import HEAD, RELATIONS, SERVER_VERSION
 from src.services.restore_oracle import TableOracle
+from src.utils.restore_sql import HEAD, RELATIONS, SERVER_VERSION
 
 NAME = re.compile(r"ww-\d{8}-\d{6}(?:-[0-9a-f]{32})?\.dump\Z")
 RUN = re.compile(r"[0-9a-f]{32}\Z")
 
 
 @dataclass(frozen=True)
-class SnapshotIdentity(Record):
+class PhysicalIdentity(Record):
     cluster: str
     database: str
     version: int
@@ -24,11 +24,9 @@ class SnapshotIdentity(Record):
     ctype: str
     provider: str
     locale_version: str | None
-    head: str
-    size: int
 
     def validate(self) -> None:
-        require(self.version == SERVER_VERSION and self.head == HEAD, "source_version")
+        require(self.version == SERVER_VERSION, "source_version")
         require(
             self.encoding == "UTF8"
             and self.collate == self.ctype == "C"
@@ -40,7 +38,25 @@ class SnapshotIdentity(Record):
             bool(re.fullmatch(r"[0-9]{1,24}", self.cluster)) and bool(self.database),
             "source_identity",
         )
+
+
+@dataclass(frozen=True)
+class SnapshotIdentity(PhysicalIdentity):
+    head: str
+    size: int
+
+    def validate(self) -> None:
+        super().validate()
+        require(self.head == HEAD, "source_head")
         require(0 < self.size <= 128 * 1024**2, "source_size")
+
+
+@dataclass(frozen=True)
+class TargetIdentity(SnapshotIdentity):
+    def validate(self) -> None:
+        PhysicalIdentity.validate(self)
+        require(self.head == HEAD, "source_head")
+        require(0 < self.size <= 512 * 1024**2, "target_size")
 
 
 @dataclass(frozen=True)

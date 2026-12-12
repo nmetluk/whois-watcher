@@ -172,6 +172,13 @@ class BackupStore:
             draft.partial.unlink()
             self._sync(self.root)
 
+    def discard(self, draft: Draft) -> None:
+        """Only after the producer has confirmed every child actually exited."""
+        with self.guard():
+            self.verify_draft(draft)
+            draft.partial.unlink()
+            self._sync(self.root)
+
     @staticmethod
     def _sync(path: Path) -> None:
         fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)

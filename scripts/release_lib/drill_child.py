@@ -9,7 +9,7 @@ from scripts.release_lib.child_gate import permitted
 
 
 def main() -> int:
-    if len(sys.argv) < 3 or sys.argv[2] not in ("pg_dump", "pg_restore", "/usr/bin/ssh"):
+    if len(sys.argv) < 3 or sys.argv[2] not in ("pg_dump", "pg_restore", "/usr/bin/ssh", "docker"):
         return 2
     fd = int(sys.argv[1])
     if not permitted(fd):

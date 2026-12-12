@@ -78,6 +78,20 @@ class SourceFixture(OwnedPostgres):
         require(args.count("listen_addresses=") == 1, "fixture_server_contract")
         return ["listen_addresses=*" if a == "listen_addresses=" else a for a in args]
 
+    async def _configure_auth(self) -> None:
+        # Host loopback publishing reaches PG through this exact owned bridge.
+        # samenet admits only directly connected interfaces; the fixture has
+        # exactly one inspected bridge and a single synthetic database/user.
+        await self.inspect_network()
+        await self.exec(
+            ["/bin/sh", "-c", "cat >> /var/lib/postgresql/data/pg_hba.conf"],
+            "source_auth",
+            5,
+            input_bytes=(
+                "host " + self.database + " " + self.user + " samenet scram-sha-256\n"
+            ).encode("ascii"),
+        )
+
     def _save_network(self, value: FixtureNetwork) -> None:
         value.validate()
         atomic(self.network_record, value.data())
@@ -85,8 +99,8 @@ class SourceFixture(OwnedPostgres):
 
     async def create(self) -> None:
         # The same bounded readback is done for SOURCE and TARGET independently.
-        await self._attest_image()
         with self.window(30):
+            await self._attest_image()
             require(not self.network_record.exists() and self.resource is None, "fixture_exists")
             daemon = await self.daemon()
             nonce = uuid.uuid4().hex

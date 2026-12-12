@@ -71,7 +71,7 @@ def _record(path: Path, pid: int, operation: str) -> tuple[Child, int]:
 
 
 async def execute(
-    program: Literal["pg_dump", "pg_restore", "/usr/bin/ssh", "docker"],
+    program: Literal["pg_dump", "pg_restore", "/usr/bin/ssh", "docker", "source_authorization"],
     args: list[str],
     *,
     marker: Path,
@@ -90,7 +90,7 @@ async def execute(
         "child_admission",
     )
     require(
-        program in ("pg_dump", "pg_restore", "/usr/bin/ssh", "docker")
+        program in ("pg_dump", "pg_restore", "/usr/bin/ssh", "docker", "source_authorization")
         and len(args) <= 128
         and all(isinstance(a, str) and len(a) <= 4096 and "\0" not in a for a in args),
         "child_arguments",

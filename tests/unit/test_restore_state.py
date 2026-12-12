@@ -15,7 +15,7 @@ from scripts.release_lib.drill_postgres import PG_ID, Resource
 from scripts.release_lib.state import atomic
 from scripts.release_lib.state import process_identity as actual_identity
 from src.services.backup_store import BackupStore
-from src.services.restore_contracts import TargetIdentity
+from src.services.restore_contracts import PhysicalIdentity, TargetIdentity
 from tests.unit.test_backup_store import HASH, archive
 
 
@@ -44,7 +44,7 @@ def verify(store, value):
     )
     destination = TargetIdentity(
         "987654",
-        "new_target",
+        "drill_" + value.run,
         160016,
         "UTF8",
         "C",
@@ -54,8 +54,20 @@ def verify(store, value):
         value.archive.database.head,
         8192,
     )
+    physical = PhysicalIdentity(
+        destination.cluster,
+        destination.database,
+        destination.version,
+        destination.encoding,
+        destination.collate,
+        destination.ctype,
+        destination.provider,
+        destination.locale_version,
+    )
     for phase in state.TIMELINE[1:-1]:
-        value = store.advance(value, phase, resource=resource, destination=destination)
+        value = store.advance(
+            value, phase, resource=resource, destination=destination, physical=physical
+        )
     return store.finish(value, dataclasses.replace(resource, state="REMOVED"), HASH, "VERIFIED")
 
 

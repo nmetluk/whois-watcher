@@ -9,6 +9,7 @@ from unittest.mock import patch
 import pytest
 
 from scripts.release_lib import drill_postgres as pg
+from scripts.release_lib.drill_fixture import SourceFixture
 
 
 @pytest.fixture
@@ -17,6 +18,36 @@ def target(tmp_path: Path) -> pg.OwnedPostgres:
     value.archive.write_bytes(b"synthetic sealed dump")
     value.archive.chmod(0o444)
     return value
+
+
+async def test_ci_source_auth_is_one_scoped_scram_rule_after_owned_network_check(tmp_path):
+    source = SourceFixture(tmp_path / "source", "a" * 32, 1000)
+    events = []
+
+    async def network():
+        events.append("owned_network")
+
+    async def execute(args, stage, timeout, **kwargs):
+        assert events == ["owned_network"]
+        assert args == ["/bin/sh", "-c", "cat >> /var/lib/postgresql/data/pg_hba.conf"]
+        assert stage == "source_auth" and timeout == 5
+        assert kwargs["input_bytes"] == (
+            "host drill_" + source.run + " drill_" + source.run + " samenet scram-sha-256\n"
+        ).encode("ascii")
+        events.append("scoped_auth")
+
+    with (
+        patch.object(source, "inspect_network", autospec=True, side_effect=network),
+        patch.object(source, "exec", autospec=True, side_effect=execute),
+    ):
+        await source._configure_auth()
+    assert events == ["owned_network", "scoped_auth"]
+    target = pg.OwnedPostgres(tmp_path / "target", "b" * 32, 1000)
+    with patch.object(target, "exec", autospec=True) as command:
+        await target._configure_auth()
+    command.assert_not_awaited()
+    assert "listen_addresses=" in target._server_args()
+    assert "listen_addresses=*" in source._server_args()
 
 
 async def test_create_persists_identity_before_start_and_has_exact_target_caps(target) -> None:

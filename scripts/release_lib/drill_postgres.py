@@ -224,8 +224,8 @@ class OwnedPostgres:
 
     async def create(self) -> None:
         require(self.resource is None, "resource_already_exists")
-        await self._attest_image()
         with self.window(30):
+            await self._attest_image()
             await self._create()
 
     async def _create(self) -> None:
@@ -416,6 +416,10 @@ class OwnedPostgres:
             "logging_collector=off",
         ]
 
+    async def _configure_auth(self) -> None:
+        # Shipping TARGET has no TCP listener or host authentication additions.
+        pass
+
     async def _initialize(self) -> dict[str, str]:
         # Passwords are target-only stdin/files0600, never process argv/env/log.
         password = self._initial_password()
@@ -447,6 +451,7 @@ class OwnedPostgres:
             60,
         )
         assert self.resource is not None and self.resource.cid is not None
+        await self._configure_auth()
         await self.command(
             ["exec", "--detach", "--user=999:999", self.resource.cid, *self._server_args()],
             "postgres",

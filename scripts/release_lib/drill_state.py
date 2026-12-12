@@ -23,6 +23,7 @@ from src.services.restore_contracts import (
     CompletedArchive,
     ErrorCode,
     Phase,
+    PhysicalIdentity,
     TargetIdentity,
     timestamp,
 )
@@ -65,6 +66,7 @@ class DrillRun(Record):
     finished_at: str | None
     archive: CompletedArchive
     resource: Resource | None
+    physical: PhysicalIdentity | None
     destination: TargetIdentity | None
     data_verified_at: str | None
     cleanup_confirmed: bool
@@ -87,10 +89,23 @@ class DrillRun(Record):
         if self.resource is not None:
             self.resource.validate()
             require(self.resource.run == self.run, "drill_resource")
+        if self.physical is not None:
+            self.physical.validate()
+            require(
+                self.physical.cluster != self.archive.database.cluster
+                and self.physical.database == "drill_" + self.run,
+                "drill_physical_identity",
+            )
         if self.destination is not None:
             self.destination.validate()
             require(
                 self.destination.cluster != self.archive.database.cluster, "independent_cluster"
+            )
+            require(
+                self.physical is not None
+                and self.destination.cluster == self.physical.cluster
+                and self.destination.database == self.physical.database,
+                "drill_destination_binding",
             )
         if self.termination is not None:
             hash_value(self.termination)
@@ -173,6 +188,19 @@ class LatestSuccess(Record):
         timestamp(self.verified_at)
 
 
+@dataclass(frozen=True)
+class LastAttempt(Record):
+    format: Literal[1]
+    run: str
+    profile: str
+    started_at: str
+
+    def validate(self) -> None:
+        require(bool(RUN.fullmatch(self.run)), "attempt_run")
+        hash_value(self.profile)
+        timestamp(self.started_at)
+
+
 class DrillStore:
     def __init__(self, root: Path, *, create: bool = False) -> None:
         if create:
@@ -229,6 +257,19 @@ class DrillStore:
         require(value.run == run, "drill_run_binding")
         return value
 
+    def last_attempt(self) -> DrillRun | None:
+        path = self.root / "last-attempt.json"
+        if not path.exists() and not path.is_symlink():
+            require(not any((self.root / "runs").iterdir()), "drill_attempt_unknown")
+            return None
+        pointer = LastAttempt.read(self._read(path))
+        value = self.read(pointer.run)
+        require(
+            value.profile == pointer.profile and value.started_at == pointer.started_at,
+            "drill_attempt_binding",
+        )
+        return value
+
     def latest(self) -> LatestSuccess | None:
         path = self.root / "last-success.json"
         if not path.exists() and not path.is_symlink():
@@ -277,6 +318,7 @@ class DrillStore:
     def prune(self) -> None:
         require(self.locked, "drill_not_owned")
         latest = self.latest()
+        attempt = self.last_attempt()
         paths = list((self.root / "runs").iterdir())
         require(len(paths) <= 129, "drill_receipt_capacity")
         cutoff = datetime.now(UTC) - timedelta(days=30)
@@ -286,7 +328,13 @@ class DrillStore:
                 "drill_unknown_entry",
             )
             value = self.read(path.name)
-            if value.state not in TERMINAL or latest is not None and value.run == latest.run:
+            if (
+                value.state not in TERMINAL
+                or latest is not None
+                and value.run == latest.run
+                or attempt is not None
+                and value.run == attempt.run
+            ):
                 continue
             if value.finished_at is None or timestamp(value.finished_at) >= cutoff:
                 continue
@@ -331,29 +379,32 @@ class DrillStore:
         secure_dir(folder)
         now = utc_now()
         value = DrillRun(
-            1,
-            "restore_drill_v1",
-            run,
-            uuid.uuid4().hex,
-            archive.producer.target,
-            profile,
-            0,
-            "ADMITTED",
-            os.getpid(),
-            owner,
-            now,
-            now,
-            None,
-            archive,
-            None,
-            None,
-            None,
-            False,
-            None,
-            None,
-            None,
+            format=1,
+            kind="restore_drill_v1",
+            run=run,
+            nonce=uuid.uuid4().hex,
+            target=archive.producer.target,
+            profile=profile,
+            sequence=0,
+            state="ADMITTED",
+            owner_pid=os.getpid(),
+            owner_start=owner,
+            started_at=now,
+            phase_at=now,
+            finished_at=None,
+            archive=archive,
+            resource=None,
+            physical=None,
+            destination=None,
+            data_verified_at=None,
+            cleanup_confirmed=False,
+            termination=None,
+            error=None,
+            receipt=None,
         )
-        return self._save(value), True
+        value = self._save(value)
+        atomic(self.root / "last-attempt.json", LastAttempt(1, run, profile, now).data())
+        return value, True
 
     def advance(
         self,
@@ -362,6 +413,7 @@ class DrillStore:
         *,
         resource: Resource | None = None,
         destination: TargetIdentity | None = None,
+        physical: PhysicalIdentity | None = None,
         error: ErrorCode | None = None,
     ) -> DrillRun:
         current = self.read(original.run)
@@ -386,6 +438,7 @@ class DrillStore:
             phase_at=now,
             resource=resource or current.resource,
             destination=destination or current.destination,
+            physical=physical or current.physical,
             data_verified_at=now if state == "DATA_VERIFIED" else current.data_verified_at,
             error=error or current.error,
         )

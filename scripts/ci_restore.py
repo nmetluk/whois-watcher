@@ -125,6 +125,8 @@ def main() -> int:
                         "tests/unit/test_restore_state.py",
                         "tests/unit/test_restore_transfer.py",
                         "tests/unit/test_restore_ci_ownership.py",
+                        "tests/unit/test_restore_execution.py",
+                        "tests/unit/test_restore_authorization.py",
                         "tests/release/entry_signals.py",
                         "tests/restore",
                         "--capture=tee-sys",

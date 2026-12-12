@@ -232,3 +232,8 @@ small fixed-field JSON attached to original exception, no transport interpositio
 Latest frozen3.12/3.11 targeted controls52/15 in9.54s/9.61s, mutation guards again
 sensitive/restored, targeted hooks/CLI146/diff pass. No timeout/retry/CPU/cron
 change and no claimed fix for observed Redis failure.
+
+Genuine observation-only A(code) **392854294a81f985a0ff8a10b36fb2d343be1aea** → immediate B(docs),
+pushed together. Product src/CI entry/workflows/dependency locks unchanged from
+501f768. Next full current-head Linux/native/matrix outcomes pending, no source
+policy expansion or submit/ready/validated SHA/acceptance claim.

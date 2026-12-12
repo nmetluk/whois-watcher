@@ -71,3 +71,49 @@ real restore/adversarial matrix are still being implemented. New fixture is
 CI-only and never imported by the shipping agent. Docker environment preserves
 existing HOME/endpoint paths without reassignment or credential copying; SSH's
 closed environment remains separate. No local Docker/PG/Redis/SSH was executed.
+
+### Exact fbee2a6 first native result and next checkpoint
+
+[CI48953571706](https://github.com/nmetluk/whois-watcher/actions/runs/48953571706),
+exact `fbee2a64eeed9ac4fced23a7695bbb5c6f5ffa14`, completed without cancellation.
+Backend2718passed/26dedicated-native skips654.39s; frontend417passed; full existing
+[Release contract150566220833](https://github.com/nmetluk/whois-watcher/actions/runs/48953571706/job/150566220833)
+25passed2706.00s, cleanup4pidfd exits09:27:08.998Z/controller exit09:27:09.556Z.
+Handoff and all3 VDS smoke checks succeeded. Overall CI is FAILURE because the
+new restore job failed, not green/ready/submit evidence.
+
+[Restore drill150566221129](https://github.com/nmetluk/whois-watcher/actions/runs/48953571706/job/150566221129):
+42pre-app/component tests passed; actual stock pinned PG16.16/C/nonroot999,
+independent clusters, exact resources/mounts/target-none/source-owned-bridge/
+loopback bindings/tools/graph admission passed. Source+target cleanup and parent
+reconciliation were CONFIRMED, exit1. First failure before migrations/catalog
+capture was strict Alembic `path_separator` DeprecationWarning. Fixed only the
+fixture Config with `path_separator=os`; no warning filters/global Alembic config,
+resources, tools or deadlines changed. No actual restore or catalog hash yet.
+
+Next code checkpoint `c16365de6474b3b3ef2434b58d45366f7467f0cf` adds the private
+journal/closed receipts, strict pipe/frame/source pin controls, typed response
+binding, joined checkout/rollback/pool-return ownership and same-parent image
+readback through recorded async CLI children. It does NOT finish the dispatcher/
+agent operation routing/ARQ/ops integration or actual restore matrix. That new
+readback path requires fresh native proof; old fbee capability evidence is not
+transferred to changed code. CI guardian now binds source/target run identities
+to the controller's actual job UUID and retains unknown preallocation children;
+recorded cleanup cannot recreate missing child evidence. No guessed cleanup.
+
+Source ordinary backup still accepts0755 and runs once; empty TOC rejects, and
+an unknown companion blocks further enrichment while ordinary keep remains
+usable. A regression was red before the orphan-admission guard and green after.
+Source/target SQL shares literal fixed projections/settings. Catalog signatures
+cover full structural sections and reject extra namespaces/types/casts/LO/RLS/
+inheritance/auxiliary objects; SHA256 of each complete section keeps metadata
+bounded without truncation. Uses [core PG16 sha256(bytea)](https://www.postgresql.org/docs/16/functions-binarystring.html),
+not a new extension/schema. Actual migrated baseline must still capture the
+committed reference. Source and target connection budgets/policy remain unchanged.
+
+Local selected new/existing tests157passed/7Linux-only skips; full strict
+mypy213, Ruff/Black and all-files hooks passed. Skips are not Mac/Linux proof. In-memory
+mutations (no source-file edits) independently removed only response binding and
+only child flock: their targeted tests failed for accepted wrong reply and two
+concurrent OWNED entries respectively. Original positive controls pass. Full
+final gates and all implementation work remain pending; CLAIMED/DRAFT maintained.

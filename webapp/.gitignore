@@ -24,3 +24,7 @@ dist-ssr
 *.sw?
 
 .vitest/
+
+# Browser artifacts are private/sanitized CI outputs, never production sources.
+test-results/
+playwright-report/

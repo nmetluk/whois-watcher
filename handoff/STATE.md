@@ -9,6 +9,21 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
+## Executor R114 fixes submitted — final status CI pending (2026-12-12)
+
+Ready PR114/in_review; CLIvalidated42a55c691287e792a24154f4675943e6ff977364,
+validated_head_sha stays code head. Full CI48927256160 all7checksSUCCESS:
+2647backend/25dedicated-native skips,417frontend,25native2798.10s incl2new real
+Linux process pre-app controls/full BOTH-loss/recovery/rollback/047receipt/048/
+OCI/roles/Nginx/coldchart28795ms under unchanged caps. Source/component preliminary
+review6310417726 no new comments; final independent acceptance pending.
+[Session](../docs/sessions/2026-12-12_task-0114-review-fixes.md),
+[canonical final status CI/evidence](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7643786839).
+Separate status/session head requires full checks; no repeated submit for status
+SHA/no merge/done/deploy/production/next task. Old UNKNOWNs remain separate.
+
+## Prior publication checkpoint (history)
+
 ## Executor R114 revised pair publication checkpoint (2026-12-12)
 
 Genuine A e8aed5efd8e4428bb3d223cf4e50920b0c9344ff → B docs prepared locally,

@@ -462,3 +462,70 @@ produce the independently observed normalized catalog and reject an old
 compiled hash. Only that actual capture may authorize the follow-up reference
 commit, after the next started workflow finishes normally. No weakened gate,
 extra resource, timeout expansion, submit or production operation.
+
+
+###9ea actual normalized reference and real-PG guards
+
+[Restore150675648447](https://github.com/nmetluk/whois-watcher/actions/runs/48987944912/job/150675648447)
+167passed/1expected-reference-failure129.86s. Actual corrupt-archive pg_restore
+rejected in the already-admitted capability target; physical identity and full
+empty catalog stayed identical. Actual PG16.16/C/nonroot999/none/ports/caps/tools/
+full image graph and owned Redis970/normal-finish controls passed.
+
+Fresh accepted migrations emitted two identical parsed capture records:
+
+- capture source9ea99dabc753151853b3cddf6fba3e3b2ab1ccc1;14:54:10.671741UTC;
+- catalog sha256:2e57bb06fb1d3d12668d877bfd5924f17e47acd8eb284d13870e7e661c7c1171;
+- head20261211_freshness; unchanged migration fingerprint
+  sha256:b3b73b373076a3186a1f65e131376407e8920b15798f6e7e06ee852411175a8b;
+- command approved synthetic PG16.16: alembic upgrade head.
+
+Only failed assertion is the intended old40338 compiled catalog vs new2e57
+comparison. No restore-core/populated success claimed for this capture head.
+Cleanup CONFIRMED14:54:50.296710UTC/controller exit14:54:50.296924UTC. Both actual
+records/current migration fingerprint/closed reference were validated before
+local code5446d1d changed only the two JSON values, preserving readable format.
+No invented hash, runtime source-learning fallback or schema migration.
+Focused reference/actual-repository diagnostic/target12passed0.62s confirms
+reference tamper still changes agent identity and migration drift rejects.
+
+[Backend150675648220](https://github.com/nmetluk/whois-watcher/actions/runs/48987944912/job/150675648220)
+SUCCESS2856passed/27dedicated-platform/native skips627.83s, Ruff/Black/mypy217.
+Real-PG visible-order dropped-hole/logical recreation equality, physical-query
+mutant mismatch, changed-type/reordered-column negatives all passed. Explicit
+public ORM fault injection, real full COPY HMAC, source ownership/registrable
+negative controls and all existing PG/Redis contracts passed. This establishes
+the logical catalog counterexample and guard sensitivity; exact prior67c inner
+inspection failure remains unobserved, and new complete restore proof is still
+required using the now-captured compiled reference.
+
+Release150675648452 continues normally. Reference follow-up/doc child will not
+be pushed until that started workflow completes, then full code/native CI is
+required again. Task CLAIMED/PR DRAFT/no submit/validated head or production.
+
+
+### Completed9ea Release failure; normalized-reference pair prepared
+
+CI48987944912 completed normally overall FAILURE. Release150675648452:
+22passed/1failed1309.79s. Actual first-cold existing ARQ chart passed: normal
+decoded PNG57096bytes/1428×918, expected controlled photo1, elapsed28202ms within
+unchanged60s/.25CPU/384MiB/Pids128. Later initial worker bootstrap failed:
+worker ExitCode1/OOMKilledfalse; actual ARQ Redis connection raised TimeoutError
+with arqConnectTimeout1/mainElapsed9605ms/processCpu15591ms. Scheduler was running.
+A concurrent probe CLI returned137/empty body and was correctly rejected as
+probe_protocol. This is not a controller timeout or OOM proof; underlying
+connection-timeout cause is unknown. No claim that a catalog/reference change
+fixes Redis or that earlier native passes certify this failed head.
+
+4pidfd-bound descendants exited15:15:38.757338UTC; normal controller exit
+15:15:39.364013UTC before hard60. No cancellation/foreign cleanup. Runtime
+.40/helper.25/memory/Pids/ARQ connection policy/120-10-20-3 budgets and all other
+limits stay unchanged. Current source compiled reference follow-up5446d1d
+contains only the actual normalized catalog and capture-source JSON changes.
+This docs-only child preserves genuine A/B topology. Publish only after the
+completed workflow check (confirmed), then require ALL new code/native checks
+including both restore cases and the full unchanged0114 matrix.
+
+Normalized-reference focused controls also passed frozen3.11:12passed0.62s.
+All-files hooks/handoff146/diff succeeded. No submit/validated-head change;
+Task CLAIMED/PR DRAFT. Historical UNKNOWNs remain separate.

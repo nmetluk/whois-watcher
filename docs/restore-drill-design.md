@@ -634,3 +634,12 @@ No actual schema/migration or serializer bytes change. The independently
 captured reference must be recaptured on the approved fresh PG16.16/C baseline
 when this query changes; neither a SOURCE-derived runtime reference nor a
 manually invented replacement digest is allowed.
+
+The normalized profile was subsequently captured from exact9ea99dabc753151853b3cddf6fba3e3b2ab1ccc1
+approved fresh PG16.16/C migrations: catalog
+`sha256:2e57bb06fb1d3d12668d877bfd5924f17e47acd8eb284d13870e7e661c7c1171`,
+head20261211_freshness, unchanged migration fingerprintb3b73b... .
+[Actual capture job](https://github.com/nmetluk/whois-watcher/actions/runs/48987944912/job/150675648447)
+failed at the intended old compiled-reference comparison, with confirmed cleanup.
+This is independent reference provenance, not successful restore/oracle proof.
+The full compiled-reference roundtrip and all final checks remain mandatory.

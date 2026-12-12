@@ -1,57 +1,20 @@
 # Текущее назначение
 
-**Обновлено: 2026-12-12.** Архитектор ставит задачи/review/merge, исполнитель
-работает отдельно. GitHub — источник правды. Production не обновлялся.
+**Обновлено 2026-12-13.** Исполнителю назначена TASK-0128. Архитектор принял TASK-0127 в `main`.
 
-## Исполнителю — TASK-0127, фаза2 после design gate
+## Исполнителю — сквозные тесты WebApp
 
-[TASK-0127](tasks/TASK-0127-backup-restore-drill.md) /
-[Issue115](https://github.com/nmetluk/whois-watcher/issues/115) /
-[draftPR116](https://github.com/nmetluk/whois-watcher/pull/116).
-[Gate6311607906](https://github.com/nmetluk/whois-watcher/pull/116#pullrequestreview-6311607906)
-принял docs c1df945/D1–D6/G1–G3, all4 baseline checksSUCCESS/2647backend/
-417frontend/25native. Это accepted-design, НЕ accepted restore/merge/done.
+Начать от свежего `origin/main`, установить hooks и взять TASK-0128 через `scripts/handoff.py claim`. Для назначения использовать одну ветку и один PR. [Задача](tasks/TASK-0128-webapp-e2e.md) · [Issue #117](https://github.com/nmetluk/whois-watcher/issues/117) · [Инструкция исполнителю](prompts/EXECUTOR.md).
 
-Продолжать с существующим claim `e42d3ae` в ветке
-`task/0127-backup-restore-drill` и PR #116. Влить изменения задачи из main
-обычным merge с сохранением статуса и отчётов исполнительской ветки.
-
-Разрешены immutable hourly producer+ordinary fallback/mixedkeep36, same-snapshot
-pg16-rowjson-copy-v1 oracle, closed default-off dispatcher→private agent→NEW
-isolatedPG actual restore/oracle/cleanup/status. Exact G1 Bookwormu10 с documented
-G1-R01/02 residual и closed options; G2 nativeamd64 PG16.16/C/direct-manifest/
-explicit999/targetnone/approvedcaps/ordinary SOURCE+Redis bridge; G3 specific660/
-960/agent900/newCI30-25 и upstream970 marker coupling ВСЕХ jobs. Полные pins/
-resource/time/serialization/test/rollout guards — task, не выбирать fallback.
-
-На `f22ff3b` прошли оба восстановления синтетических данных и закрыты
-R127-01–04. Следующий шаг в этой ветке — изменить лимит загрузки Buildx,
-BuildKit и Compose в Release contract и добавить диагностику отказа.
-[Назначение Q127-01](https://github.com/nmetluk/whois-watcher/issues/115#issuecomment-7659093997).
-
-Для дальнейших проверок: source+target own synthetic only,
-unknown fail closed/no replay/guess cleanup. No production/source-user dumps/
-SSH/store/key provisioning/DDL/offsite/new deps. Existing auth/rate/activeLimits/
-SDK/047/048/049/dependencies/assets/VDS policy/0114 full native сохранить.
-Draft/CLAIMED до full codeCI (новый restore job+весь0114), затем ready/submit/
-отдельный status/exact-final CI/review. Не submit/validated по phase1 baseline,
-не self-merge/done/deploy/другие задачи.
+Проверить загрузку собранного приложения по `/app/` в реальном браузере, затем добавление домена, настройки, импорт файла, группы и Wishlist. Стенд использует штатный API, подписанные тестовые initData и изолированные PostgreSQL/Redis. Подтвердить права доступа и результат ручного повтора после ошибки. Результат проверки на телефоне с настоящим Telegram фиксируется отдельно при её проведении.
 
 ## Очередь и границы
 
-Текущее только0127 phase2 после design gate. TASK-0065 offsite/encryption остаётся open отдельно;
-conditional143/147 open/unassigned. Затем0128, после него отдельная независимая
-сессия0129. Все19 рекомендаций и история0111 сохраняются. Не менять очередь
-и не брать другие задачи без назначения.
-
-0114 acceptance не разрешает production bootstrap/adoption/deploy/migration/
-restore/probes/данные. Будущая выкатка требует отдельного поручения владельца
-и fresh verified manual pg_dump; volumes не удалять. Исторические db6a/253d75f
-cancellation UNKNOWNs и прежние helper UNKNOWN остаются отдельными, новые
-успешные репетиции не доказывают их cleanup/причину/repair. Не отменять started/
-uncertain native run ради docs; не делать broad scan/guess cleanup.
+После приёмки 0128 — TASK-0129, независимый аудит service-core в отдельной сессии. В аудите пересмотреть остаточные риски SSH, длительность маркера ARQ (970 с), а также историю нестабильных запусков CI. TASK-0065, 0143 и 0147 сохраняют отдельный статус. Условия выпуска в production и обязательного свежего ручного бекапа остаются в [руководстве по развёртыванию](../docs/deployment.md).
 
 ## Завершено
+
+- TASK-0127. В `main` включена автоматическая проверка восстановления, выключенная по умолчанию. Merge `d4773d86bb8dba41f42db515a27264d1c0454940`. Конечный CI подтвердил два независимых восстановления и последующую очистку. [PR #116](https://github.com/nmetluk/whois-watcher/pull/116) · [Приёмка](https://github.com/nmetluk/whois-watcher/pull/116#pullrequestreview-6315971590) · [Отчёт архитектора](../docs/sessions/2026-12-13_architect-task-0127-accepted-task-0128.md).
 
 - TASK-0114: [PR114](https://github.com/nmetluk/whois-watcher/pull/114), merge
   `d399e983c0df199ce7a243890e676ce70464ddee`,
@@ -192,9 +155,4 @@ uncertain native run ради docs; не делать broad scan/guess cleanup.
 
 ## Архитектору
 
-Следующее review — TASK-0127 implementation в том же PR116 после полного
-current code/native+restore CI и status-final checks. D1–D6/G1–G3/closed argv/
-actual ownership/legacy backup/serializer/schema/data/cleanup/ops/970 markers
-проверять по source/evidence, не только receipt/exit0. G1 residual не security-
-clean и не production enable;0129 обязан пересмотреть actual OS graph/fixes.
-Новые material departures требуют точного Issue question до edits/experiments.
+Ревью TASK-0128 проверить по прохождению пользовательских сценариев в браузере и записей в PostgreSQL, включая отказы и ручной повтор. После приёмки назначить независимый аудит TASK-0129.

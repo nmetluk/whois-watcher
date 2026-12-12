@@ -1,6 +1,6 @@
 # Restore drill v1 — accepted design (TASK-0127)
 
-**ACCEPTED-DESIGN, 2026-12-12; implementation under review, not accepted.**
+**Implementation accepted in main on 2026-12-13.** The design gate below records the earlier decision. [Implementation review](https://github.com/nmetluk/whois-watcher/pull/116#pullrequestreview-6315971590) · [Final CI](https://github.com/nmetluk/whois-watcher/actions/runs/49027405335).
 [Gate6311607906](https://github.com/nmetluk/whois-watcher/pull/116#pullrequestreview-6311607906)
 and [phase2 task](../handoff/tasks/TASK-0127-backup-restore-drill.md) authorize only
 the bounded synthetic implementation. Production remains separately prohibited.

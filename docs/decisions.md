@@ -2371,7 +2371,7 @@ or production execution. Concrete rules and limitations are in release-design.
 
 ## 050. Disposable PostgreSQL restore verification (TASK-0127)
 
-**Status: ACCEPTED-DESIGN (implementation not accepted),2026-12-12 — phase1 design gate only.**
+**Implementation accepted in main on 2026-12-13.** The design was approved on 2026-12-12. The restore drill is disabled by default. [Implementation review](https://github.com/nmetluk/whois-watcher/pull/116#pullrequestreview-6315971590).
 [Task](../handoff/tasks/TASK-0127-backup-restore-drill.md),
 [Issue115](https://github.com/nmetluk/whois-watcher/issues/115),
 [concrete design](restore-drill-design.md).

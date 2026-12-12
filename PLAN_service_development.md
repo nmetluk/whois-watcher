@@ -67,9 +67,13 @@ bounded card/read guards. Exact-head CI2241backend/417frontend зелёный.
 TASK-0114 принят 2026-12-12: PR114 / merge `d399e98`, final76eda05 все7checks
 SUCCESS:2647backend/417frontend/25native; paired sealed release/manual backup/
 journaled maintenance/private readiness/compatible app-static rollback. R114-01/
-02 исправлены до merge; historical UNKNOWNs остаются отдельными. Далее0127
-(Issue115/PR116, design c1 принят6311607906, назначена phase2 actual restore
-по D1–D6/G1–G3; implementation не принята),0128 и независимый0129. История0111/
+02 исправлены до merge; historical UNKNOWNs остаются отдельными.
+
+TASK-0127 принята 2026-12-13, merge `d4773d8`. CI восстановил пустую и
+заполненную базы PostgreSQL, сверил данные и подтвердил очистку. [PR #116](https://github.com/nmetluk/whois-watcher/pull/116).
+Далее идут сквозные тесты WebApp и независимый аудит TASK-0129. [TASK-0128](https://github.com/nmetluk/whois-watcher/issues/117).
+
+История0111/
 notification-clarity scope сохраняется без назначения сейчас. Production этими
 merge не обновлялся; bootstrap/adoption/deploy/restore — отдельное поручение.
 Conditional pytest/AnyIO cap147 и metadata143 сохраняются; scoped audit0 не

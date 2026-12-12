@@ -9,6 +9,18 @@
 в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
 Реализация не принята/не merged/done. Production не обновлялся.
 
+## Executor R114 revised pair publication checkpoint (2026-12-12)
+
+Genuine A e8aed5efd8e4428bb3d223cf4e50920b0c9344ff → B docs prepared locally,
+both pushed together after119703d CI48922856947 completedSUCCESS(2632/417/23native).
+Old green baseline does not close review R114-01/02. Same claimed/draft PR114,
+[review-fix session](../docs/sessions/2026-12-12_task-0114-review-fixes.md).
+Both revised snapshots include atomic fd exclusion/fresh journal/current/children
+checks and local bounded live-index recovery. Six sensitive mutants restored;
+365release units green on each3.11/12; same process controls in Linux pre-app group.
+New full code/native/final CI pending, no submit before green/no done/merge/deploy/
+production/next task. Prior validated5efaa31 and all UNKNOWNs remain historical.
+
 ## Executor TASK-0114 — R114-01/02 review fixes (2026-12-12)
 
 [Review6310138129](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6310138129)

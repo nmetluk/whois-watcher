@@ -1,3 +1,22 @@
+# TASK-0114 — R114-01/02 revised pair, full code CI pending
+
+Дата:2026-12-12 Europe/Moscow. Same claimed/draft PR114. Genuine local A(code)
+**e8aed5efd8e4428bb3d223cf4e50920b0c9344ff** → B(this docs head), prepared locally
+and pushed together ONLY AFTER previous119703d CI48922856947 finished. No cancel/
+newclaim/newbranch/newPR/forcepush. Both snapshots contain fd-serialized takeover
+and actual-live-index recovery guards; accepted D2/D6 safety contract, not a new
+protocol/resource/deadline/probe allowance. Source/components/mutations below.
+[Review6310138129](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6310138129)
+returned119703d, whose full baseline CI completed SUCCESS:2632backend/23dedicated-
+native skips538.40s,417frontend,23native2578.07s. Actual cold chart28309ms under
+same60s/.25caps, normalPNG+expected send; normal cleanup4pidfd exits. These old
+checks do NOT close the two findings or validate this revised pair. Old
+validated_head_sha5efaa31 is historical until a new full-green submit replaces it.
+New code/native/full final CI remain mandatory; no ready/submit/done/merge/deploy/
+production/next task. Exact new head/runs/results will be recorded in Issue113.
+
+## Implementation and evidence (dated checkpoints)
+
 # TASK-0114 — R114-01/02 review fixes
 
 Дата:2026-12-12 Europe/Moscow. Same claim/branch/PR114, no new claim/PR.

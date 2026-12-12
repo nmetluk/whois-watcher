@@ -687,7 +687,24 @@ class OwnedSandbox:
             output = adapter.store.runs / (run_id + "-" + operation + ".stdout")
             if output.is_file() and output.stat().st_size <= 16 * 1024**2:
                 prefix = b"OWNED_CHART_FIRST_USE_ERROR:"
+                stage_count = 0
                 for line in output.read_bytes().splitlines():
+                    if stage_count < 16 and line in {
+                        b"OWNED_CHART_STAGE:" + name
+                        for name in (
+                            b"driver_enter",
+                            b"worker_create",
+                            b"worker_created",
+                            b"queued",
+                            b"worker_run",
+                            b"job_start",
+                            b"photo_decoded",
+                            b"job_end",
+                            b"worker_return",
+                        )
+                    }:
+                        print("Owned chart captured stage:", line.decode("ascii"), flush=True)
+                        stage_count += 1
                     if line.startswith(prefix):
                         print(
                             "Owned chart first-use failure:",

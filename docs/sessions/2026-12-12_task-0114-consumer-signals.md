@@ -161,3 +161,74 @@ Revised delivery-ack A(test code) **41a62555cabb8e1a912a8041fa678e7237a54e70** �
 pushed together. Same shipping source, both actual images retain approved Q11.
 Full current-head CI and combined Linux uv/pidfd control outcomes pending;
 no ready/submit/validated SHA or full release acceptance inferred.
+
+## Exact501f768 full native attempts and bounded fixture observations
+
+[Backend150379104834](https://github.com/nmetluk/whois-watcher/actions/runs/48897322007/job/150379104834)
+SUCCESS2627passed/22dedicated-native skips555.00s, ALL15 current Linux pidfd/entry
+cases actually pass; WebApp150379104898 SUCCESS. Neither is transferred from67a.
+
+First [native150379104517](https://github.com/nmetluk/whois-watcher/actions/runs/48897322007/job/150379104517):
+19pre-build controls pass,1failed/19passed1264.32s. Genuine41a6255→501f768 builds,
+early real Nginx/OCI load+readback/baseline PG round-trip reached. Existing120s
+outer chart_first helper observation returns native_outcome_unknown; captured
+helper metadata Running=true/OOMKilled=false/.25CPU/384MiB/Pids128, no final
+CHART proof/error. NOT established60s ARQ job timeout or completed PNG/send.
+Controller work23:23:09.045791UTC/test-failure log23:45:30.726083/cleanup
+23:45:30.862373/4pidfd exits23:45:37.768648/exit23:45:38.387494/jobcomplete23:45:43.
+Captured pytest output timestamp is not an exact helper cutoff/observation clock.
+
+One unchanged same-SHA fresh-allocation [retry150391415559](https://github.com/nmetluk/whois-watcher/actions/runs/48897322007/job/150391415559):
+**1failed/19passed1502.21s**. Actual first cold ARQ chart passed **27597ms/60000**,
+1completed/0failed/1expected photo, decoded normal PNG1428x918/57096bytes, hash
+sha256:03e86f953287510568f6364cac72d970520344de1efa236b6c0fdca4120a9986.
+Exact helper .25CPU/384MiB/Pids128 retained, normal helper acknowledged stopped
+then removed before normal roles. Old unknown helper outcome NOT replayed/adopted.
+
+Next failure is bootstrap worker process ExitCode1/OOMfalse after real
+ARQ main→poll_iteration→heart_beat→run_cron→enqueue_job→Redis pipeline.WATCH→
+get_connection→ensure_connection→Connection.connect→TimeoutError. It is NOT
+initial create_pool failure as an earlier preliminary description suggested.
+Readiness subsequently times out at original120s: worker10starting/0success,
+scheduler9starting/1success, both0busy/0managed_probe/0timeout. No complete first
+frame/renewal proof. Scheduler was still running real cron/health; bot/second
+cutover/receipt/whole matrix not reached. Runtime worker/scheduler .40CPU/384MiB/
+Pids128 actual. No evidence of sole DNS/TCP/CPU/rootless/Redis cause or OOM.
+
+Pinned local installed ARQ0.28.0 RedisSettings.conn_timeout defaults1s, mapped
+by create_pool to redis socket_connect_timeout. Source get_redis_settings passes
+host/port/database, leaves that default; no new timeout/retry/pool policy proposed
+or applied. A larger readiness window cannot revive the already exited worker.
+Retry work23:48:59.901391UTC/test-failure log00:14:42.897990/cleanup00:14:43.022/
+4pidfd exits00:14:50.988176/exit00:14:51.565113/jobcomplete00:14:57. No global
+work-budget signal/active-heavy cancellation. Own reconciliation returned without
+exception, not independent post-job daemon absence/remote previous-job completion
+proof. Both historical cancellation UNKNOWNs unchanged.
+
+Routine observation-only next diff: offline fixture adds a bounded nonsecret
+exception note after actual runpy entry failure. SAME exception/class/object/
+cancellation propagates; note has role/mainElapsedMs/processCpuMs/configured
+ARQ connect timeout only. mainElapsed excludes imports before main, process CPU
+is total, neither is individual Redis connect latency. No new transport calls/
+clients/retries/connection instrumentation/warnings suppression. Notes follow
+traceback within existing30-line owned log tail; SIGKILL need not emit a note.
+Chart fixture emits only fixed stage tokens for driver/worker/enqueue/job/photo/
+return. Host reads only known fixed tokens from existing capped helper stdout
+on failure; arbitrary stage/payload ignored. Stages alone cannot satisfy ChartProof.
+No helper/60s job/120s outer/50-45/role CPU/memory/Pids/probe/counter/TTL changes.
+
+Both frozen3.12/3.11 observation+consumer/entry/bootstrap suites **52passed/15Linux
+skips9.46s/9.89s**. Tests keep actual exception/cancel identity, reject private
+text/unknown stage output and stages-only fake success with existing valid oracle
+positive. Mutants enabling arbitrary stage output or swallowing original failure
+fail intended controls; finally restored source/own module pyc. This adds evidence,
+NOT a claimed fix for the runtime Redis failure or larger scope permission. Next
+genuine A(observation code)/B(docs) together, full unchanged CI/matrix required;
+any material transport/resource/deadline departure needs precise prior decision.
+
+Observation output is capped at16 known chart stage messages; repeated/unknown
+stage text cannot cause unbounded diagnostic printing. Role failure note is one
+small fixed-field JSON attached to original exception, no transport interposition.
+Latest frozen3.12/3.11 targeted controls52/15 in9.54s/9.61s, mutation guards again
+sensitive/restored, targeted hooks/CLI146/diff pass. No timeout/retry/CPU/cron
+change and no claimed fix for observed Redis failure.

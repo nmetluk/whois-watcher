@@ -7,8 +7,10 @@ Telegram and WHOIS transport boundaries are controlled, with signature checks.
 from __future__ import annotations
 
 import importlib
+import json
 import runpy
 import sys
+import time
 from datetime import UTC, datetime, timedelta
 from typing import cast
 from unittest.mock import create_autospec
@@ -91,6 +93,7 @@ async def lookup(domain: str, *, limits: Limits | None = None) -> WhoisData:
 
 
 def main() -> None:
+    started = time.monotonic()
     role = sys.argv[1]
     if role not in ("bot", "worker", "scheduler"):
         raise ValueError("offline role")
@@ -113,7 +116,25 @@ def main() -> None:
     sys.argv = ["src.main" if role == "bot" else "src.worker"]
     if role == "scheduler":
         sys.argv.append("--scheduler")
-    runpy.run_module(sys.argv[0], run_name="__main__")
+    try:
+        runpy.run_module(sys.argv[0], run_name="__main__")
+    except BaseException as error:
+        # Same exception/cancellation propagates. Exception notes appear AFTER
+        # the traceback, inside the existing bounded owned-container log tail.
+        # Main elapsed excludes imports before main; process CPU is total.
+        error.add_note(
+            "OWNED_ROLE_FAILURE:"
+            + json.dumps(
+                {
+                    "role": role,
+                    "mainElapsedMs": int((time.monotonic() - started) * 1000),
+                    "processCpuMs": int(time.process_time() * 1000),
+                    "arqConnectTimeout": configuration.WorkerSettings.redis_settings.conn_timeout,
+                },
+                sort_keys=True,
+            )
+        )
+        raise
 
 
 if __name__ == "__main__":

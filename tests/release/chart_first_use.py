@@ -43,6 +43,11 @@ class Observation:
 _active: Observation | None = None
 
 
+def stage(name: str) -> None:
+    # Fixed stage token only; no payload, settings, job IDs or arbitrary errors.
+    print("OWNED_CHART_STAGE:" + name, flush=True)
+
+
 def current() -> Observation:
     require(_active is not None, "unplanned_offline_photo")
     assert _active is not None
@@ -78,6 +83,7 @@ async def job_start(ctx: dict[str, object]) -> None:
         "chart_prepared_cache",
     )
     value.started, value.cold = time.monotonic(), True
+    stage("job_start")
 
 
 def decoded(photo: BufferedInputFile) -> tuple[str, int, int, int]:
@@ -108,6 +114,7 @@ async def record_photo(
     )
     value.png = await asyncio.to_thread(decoded, photo)
     value.photos += 1
+    stage("photo_decoded")
     value.chat, value.caption = int(chat), caption
     return value.png[2], value.png[3]
 
@@ -120,10 +127,12 @@ async def job_end(ctx: dict[str, object]) -> None:
     require(value.photos == 1 and value.png is not None, "chart_missing_send")
     require(value.task_error is None and value.worker_error is None, "chart_task_failed")
     require(0 < value.elapsed_ms <= 60000, "chart_first_use_budget")
+    stage("job_end")
 
 
 def run(queue_name: str, job_id: str) -> None:
     global _active
+    stage("driver_enter")
     require(_active is None, "chart_duplicate_driver")
     require(get_settings().admin_channel_id == -100123, "chart_admin_eligibility")
     require(queue_name == "arq:queue", "chart_queue")
@@ -133,6 +142,7 @@ def run(queue_name: str, job_id: str) -> None:
     # chart job and max_burst_jobs1 bound this synthetic execution.
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
+    stage("worker_create")
     worker = create_worker(
         WorkerSettings,
         burst=True,
@@ -140,6 +150,7 @@ def run(queue_name: str, job_id: str) -> None:
         on_job_start=job_start,
         on_job_end=job_end,
     )
+    stage("worker_created")
     require(worker.job_timeout_s == 60 and WorkerSettings.job_timeout == 60, "chart_job_timeout")
 
     async def enqueue() -> None:
@@ -150,6 +161,7 @@ def run(queue_name: str, job_id: str) -> None:
                 "daily_graph_report", _queue_name=queue_name, _job_id=job_id
             )
             require(job is not None and job.job_id == job_id, "chart_enqueue")
+            stage("queued")
         finally:
             await pool.aclose()
 
@@ -160,7 +172,9 @@ def run(queue_name: str, job_id: str) -> None:
     worker_logger.addHandler(handler)
     try:
         worker.loop.run_until_complete(enqueue())
+        stage("worker_run")
         worker.run()  # Actual Worker.run/close, existing callable, real collector/renderer/send.
+        stage("worker_return")
         value = current()
         require(
             value.png is not None

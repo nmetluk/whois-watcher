@@ -30,6 +30,7 @@ from tests.unit.test_release_portable import target
         "placeholder",
         "foreign_job",
         "missing",
+        "stages_only",
         "cache",
     ],
 )
@@ -117,6 +118,8 @@ def test_native_first_chart_checks_real_outcome_and_never_removes_unproven_helpe
             proof["queue"] = "arq:queue"
         if broken == "missing":
             return b"ARQ success None\n"
+        if broken == "stages_only":
+            return b"OWNED_CHART_STAGE:worker_return\n"
         return b"OWNED_CHART_FIRST_USE:" + canonical(proof)
 
     constructor = create_autospec(runner.Runner)
@@ -148,6 +151,7 @@ def test_native_first_chart_checks_real_outcome_and_never_removes_unproven_helpe
             "placeholder": "chart_normal_png",
             "foreign_job": "chart_job_binding",
             "missing": "chart_missing_proof",
+            "stages_only": "chart_missing_proof",
             "cache": "chart_cache_environment",
         }
         with pytest.raises(ReleaseError, match=codes[broken]):
@@ -214,3 +218,47 @@ async def test_real_photo_transport_failure_after_reception_cannot_pass_oracle(m
         logger.removeHandler(observer)
         await bot.session.close()
     await asyncio.sleep(0)
+
+
+def test_unknown_chart_operation_reports_only_fixed_stages_and_preserves_failure(
+    tmp_path, monkeypatch, capsys
+):
+    artifact = bundle(tmp_path)
+    adapter = Native(target(tmp_path), Store(tmp_path / "private"))
+    monkeypatch.setattr(
+        adapter, "compose", create_autospec(adapter.compose, return_value=["docker", "compose"])
+    )
+    sandbox = object.__new__(OwnedSandbox)
+    sandbox.owner, sandbox.project, sandbox.run_ids = "a" * 32, "own-project", set()
+    sandbox._save = create_autospec(sandbox._save)
+    failure = ReleaseError("native_outcome_unknown")
+
+    def execute(args, operation, timeout, *, container=None, **kwargs):
+        [run] = sandbox.run_ids
+        assert timeout == 120 and operation == "chart_first"
+        notes = [
+            b"OWNED_CHART_STAGE:driver_enter",
+            b"OWNED_CHART_STAGE:job_start",
+            b"OWNED_CHART_STAGE:private-sentinel",
+            b"unstructured-private-sentinel",
+        ]
+        notes.extend([b"OWNED_CHART_STAGE:job_start"] * 20)
+        (adapter.store.runs / (run + "-chart_first.stdout")).write_bytes(b"\n".join(notes) + b"\n")
+        raise failure
+
+    constructor = create_autospec(runner.Runner)
+    constructor.return_value.execute.side_effect = execute
+    monkeypatch.setattr(runner, "Runner", constructor)
+    sandbox.command = create_autospec(
+        sandbox.command, side_effect=RuntimeError("controlled metadata unavailable")
+    )
+    with pytest.raises(ReleaseError) as caught:
+        sandbox.first_chart(adapter, artifact)
+    assert caught.value is failure
+    output = capsys.readouterr().out
+    assert "OWNED_CHART_STAGE:driver_enter" in output
+    assert "OWNED_CHART_STAGE:job_start" in output
+    assert "private-sentinel" not in output
+    assert output.count("Owned chart captured stage:") == 16
+    assert sandbox.command.call_count == 1
+    assert sandbox.command.call_args.args[0][:2] == ["docker", "inspect"]

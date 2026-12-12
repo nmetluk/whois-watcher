@@ -79,3 +79,37 @@ async def test_offline_whois_boundary_keeps_typed_data_and_rejects_nonfixture_na
     assert parent.domain == "example.com" and parent.is_registered
     with pytest.raises(AssertionError, match="unplanned offline WHOIS domain"):
         await lookup("external.invalid")
+
+
+@pytest.mark.parametrize("kind", ["error", "cancel"])
+def test_entry_failure_note_preserves_actual_exception_and_no_private_text(kind):
+    import os
+    import subprocess
+    import sys
+
+    source = r"""
+import asyncio,json,runpy,sys
+from unittest.mock import create_autospec
+from tests.release.offline_entry import main
+failure=asyncio.CancelledError('private sentinel') if sys.argv[1]=='cancel' else RuntimeError('private sentinel')
+runner=create_autospec(runpy.run_module,side_effect=failure)
+runpy.run_module=runner
+sys.argv=['offline','worker']
+try: main()
+except BaseException as caught:
+    assert caught is failure
+    [raw]=caught.__notes__
+    assert raw.startswith('OWNED_ROLE_FAILURE:') and 'private sentinel' not in raw
+    value=json.loads(raw.removeprefix('OWNED_ROLE_FAILURE:'))
+    assert set(value)=={'role','mainElapsedMs','processCpuMs','arqConnectTimeout'}
+    assert value['role']=='worker' and value['arqConnectTimeout']==1
+    assert value['mainElapsedMs']>=0 and value['processCpuMs']>=0
+else: raise AssertionError('original failure swallowed')
+print('SAME_FAILURE_WITH_BOUNDED_NOTE')
+"""
+    env = dict(os.environ, WHOIS_PROXY_ENABLED="false", RIR2LOCALDB_ENABLED="false")
+    result = subprocess.run(
+        [sys.executable, "-c", source, kind], env=env, capture_output=True, timeout=30, text=True
+    )
+    assert result.returncode == 0, (result.stdout, result.stderr)
+    assert result.stdout.strip() == "SAME_FAILURE_WITH_BOUNDED_NOTE"

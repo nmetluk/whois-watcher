@@ -1,124 +1,55 @@
 # Текущее назначение
 
-**Обновлено: 2026-12-12.** Архитектор ведёт постановку/review/merge,
-исполнитель работает отдельно. GitHub — источник правды.
+**Обновлено: 2026-12-12.** Архитектор ставит задачи/review/merge, исполнитель
+работает отдельно. GitHub — источник правды. Production не обновлялся.
 
-## Исполнителю — TASK-0114, фаза2 после design gate
+## Исполнителю — TASK-0127, только фаза1 source/design gate
 
-[TASK-0114](tasks/TASK-0114-unified-release.md) /
-[Issue113](https://github.com/nmetluk/whois-watcher/issues/113) /
-[draft PR114](https://github.com/nmetluk/whois-watcher/pull/114).
-[Gate review](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6292222115)
-принял docs15b7bce: D1–D6 accepted-design с binding refinements в task/review.
-Это не accepted implementation/merge/done или production permit.
+[TASK-0127](tasks/TASK-0127-backup-restore-drill.md) /
+[Issue115](https://github.com/nmetluk/whois-watcher/issues/115).
+Предпосылка0114 принята/merged/done; fresh clean origin/main, инструкции/hooks,
+CLI claim и новая branch `task/0127-backup-restore-drill`, один draft PR.
+Не продолжать старую0114 branch. Чужие checkout/сервисы сохранить.
 
-Сохранить claim8610726/branch/PR114/phase1 session, ordinary merge свежего main,
-INDEX CLI; branch ADR049/design→accepted-design с refinements, новый phase2
-session. Не новый claim/ветка/PR. Разрешена реализация sealed paired release/
-stdlib control+private agent/manual backup/journaled maintenance/readiness/
-compatible rollback. Current worker/scheduler cron topology,047/048/auth/rate/
-active Limits/SDK/locks/VDS-fork policy сохранить. Полный scope/tests в task.
+Сначала прочитать текущие hourly backup/rotation/Redis/admin contracts, ADR042/
+047/048/049 и release ownership/backup mechanics. Предложить один конкретный
+restore-drill design/ADR: immutable completed dump; собственный независимыйPG16;
+bounded restore/ownership/cancel/cleanup; schema/data oracle; default-off
+scheduling/truthful last-success/attempt/admin state; synthetic CI/rollout matrix.
+Полный scope, шесть decision groups и границы в task.
 
-Typed receipts/source/artifact gates без self-dependency и bypass; private
-loopback probing без public header/query bypass; durable child/taint/unknown
-recovery. Low-space только bounded controlled fixtures, не shared resource
-exhaustion. Только свои synthetic PG/Redis/ARQ/Nginx/OCI, не production/live
-Telegram/WHOIS/DNS/SSL/SSH. Draft до implementation+code CI, затем ready/submit/
-status/final-SHA CI/review. Не self-merge/done/deploy/следующие задачи.
-
-Q114-01/02: одобрены pinned job-local Buildx и rootless BuildKit remote через
-existing protected RootlessKit/slirp, missing Compose — exact job-local pin.
-Existing Docker daemon/store/provisioner/host settings не менять. Full scope/
-SHA/isolation/RUNNER_TRACKING_ID/cleanup/native-proof constraints в task.
-Native OCI gate остаётся нерешённым до настоящих tests; не fallback/skip/privileged.
-
-Q114-03: одобрен explicit docker-containerd-platform-manifest-v1 adapter во
-всех release paths: runtime descriptor ID отдельно от sealed config digest,
-bounded independent daemon readback/Compose observed ID proof. No circular
-payload identity/OR fallback/CI-only bypass. Full scope/controls в task; native
-успех/acceptance пока не заявлены.
-
-Q114-04 (history, current window Q114-12 ниже): Release contract40min hard/
-35min controller,
-другие jobs/resources/operation deadlines прежние. Nominal reserve не путать
-с actual cleanup margin после setup. First app defect отдельно исправить,
-fail-fast/full matrix/no weakening сохранить. C1 historical fallback fix проверен
-в working PR7434660/e48,4targeted tests PASS/thread resolved; main product
-ещё не merged. Current-own guards и Q5 exact network-ID checks сохранить.
-
-Q114-05: approved CI-only fresh dual network — internal owned для backend/data,
-ordinary ingress только Nginx, два random127.0.0.1 bindings. Exact allocation/
-network IDs persist до attached start, strict membership/empty-network cleanup,
-early tiny actual capability stage до heavy builds. Не production topology/
-public exposure/новые tools/daemon policy. Полный scope/guards/limitations в task.
-Native success/implementation acceptance ещё нет; same task/branch/draft PR114.
-
-Q114-06: approved private light inspect entry/fd singleflight и exact D5
-accounting.120s original/smaller caller, ОДИН20s renew window includingTTLwait,
-max3controller full executions/role TOTAL across startup+renewal; certified
-starting/busy cheap, failed/timeout charged/no fourth. Fatal contradictions
-не retryable: narrow private exit2 mapping allowed, positive predicates unchanged.
-No cached healthy proof/resources/deadline expansion. Full bindings/tests в task.
-Both candidate images должны содержать revised probe; native proof ещё нет.
-
-Q114-07: approved narrow charts.py lazy Matplotlib/Agg/pyplot/DateFormatter
-inside existing render to_thread; fallback там же. API/layout/PNG/cron/60s/caps
-не меняются. Actual first cold eligible chart через existing ARQ + настоящий PNG/
-controlled send должен пройти60s/0.25CPU/384MiB; import-only/startup/ARQ None не
-success proof. No preload/cache env/resources/general import cleanup. Full task
-bindings/component+native gates прежние; d362 failure не считается исправленным.
-
-Q114-08: approved fresh-owned long-lived bot/worker/scheduler0.40 CPU EACH,
-separately-created helpers incl cold-chart/backup/migrations EXPLICIT0.25, memory/
-Pids unchanged. No shipping Target/runner/daemon/global policy change.1.90 is
-steady sum, not peak/global2CPU proof; existing single-helper overlap2.15 accounted
-explicitly in task. docker exec shares containing quota, not per-process0.25.
-Full caps/component/native/code/final CI proof pending, no acceptance/production.
-
-Q114-09: approved managed role-owned fresh inspection через private Unix IPC,
-same CLI/stdout/exit. Same fd теперь authoritative SERVER-owned до actual work+
-cleanup completion; typed lifecycle/peer+inode+instance guards. Closed wire v1,
-requestId+absolute monotonic deadline,2admitted handlers/no queued FULL/no healthy
-cache. Reuse existing engine/new session, no per-probe shared engine disposal.
-Schema/reset/dump standalone;120/10/20+3full/CPU/helpers прежние. Bindings/tests в
-task; full native proof pending, current c169f15 failure не accepted/fixed.
-
-Q114-10 (history, superseded by Q114-12): hard50min/work_budget default45min,
-в двух прежних CI местах, supersedes historical40/35. Per-operation/probe/HTTP/
-job/TTL/resource/routing guards прежние; nominal5min не minimum. Actual work
-до first rollback smoke33m57.86s, second mandatory scenario ещё не запускался;
-новый
-public_auth failure отдельный owned no-store fixture defect, source fix in scope.
-Full BOTH lost-ack/recovery/rollback/047/048/native matrix обязателен, no acceptance.
-
-Q114-11: approved ONLY whois_intents.py same check_domain import moved AFTER
-non-None Receipt guard, before exact existing await. UUID/epoch/SQL claim/commit/
-receipt/CAS/parent_busy/exceptions/registry неизменны. Fresh import + actual valid/
-stale PG/ARQ controls/mutation; fixture сохраняет реальный publisher и stale6 vs
-seed7, не negative early-return. Consume30s/nested20s/caps прежние; total window Q12.
-First rollback и second cutover достигнуты, final receipt/stale proof ещё нет.
-
-Q114-11 cancellation addendum:253d75f/docs CI48890673056 cancelled AFTER Owned
-start, final cleanup receipt отсутствует → UNKNOWN отдельно от db6a. Before next
-heavy: bounded actual entry/signal/owned cleanup regressions; narrow CI-only
-SIGINT+SIGTERM/restore/reentrancy fix allowed в task bounds, не новые timers/
-resources/repair permissions. No more docs-only active-cancel loops/skip CI.
-
-Q114-12: CURRENT ONLY Release contract hard60min/work default55min + SAME
-pytest child -u/--capture=tee-sys, all other args/strict warnings/capture fixtures/
-error exits/scenarios/bounds unchanged. Work55 includes all bootstrap/build/test,
-nominal5min не minimum. Actual45min cutoff confirmed, unfinished native phase
-unknown; neither55fits nor Redisfix claimed. Before-heavy actual argv live-marker/
-expected-failure control, then full unchanged matrix/current SHA CI обязательны.
+Фаза1 — docs/handoff/source review, не новый runnable restore/cleanup/service/
+cron/schema/tooling. Существующий CI/native sandbox сохраняется. Никаких
+production/внешних DB/пользовательских dump stores/данных/probes, новых ad-hoc
+сервисов или ресурсных экспериментов. Draft/CLAIMED/ADR PROPOSED; отдельный
+session+design+один канонический gate comment в Issue115. Зависимая реализация
+останавливается до письменного решения архитектора, не submit/in_review/done/
+validated_head_sha. Фаза2 только в той же task/branch/PR после gate.
 
 ## Очередь и границы
 
-Текущая только0114 phase2. Conditional143/147 open/unassigned;0127/0128 и
-отдельный0129/план19 сохранены. Production не обновлялся; будущая выкатка,
-включая bootstrap/adoption, требует отдельного поручения и fresh verified
-manual pg_dump. Никаких production migration/deploy/restore и удаления volumes.
+Текущее только0127 phase1. TASK-0065 offsite/encryption остаётся open отдельно;
+conditional143/147 open/unassigned. Затем0128, после него отдельная независимая
+сессия0129. Все19 рекомендаций и история0111 сохраняются. Не менять очередь
+и не брать другие задачи без назначения.
+
+0114 acceptance не разрешает production bootstrap/adoption/deploy/migration/
+restore/probes/данные. Будущая выкатка требует отдельного поручения владельца
+и fresh verified manual pg_dump; volumes не удалять. Исторические db6a/253d75f
+cancellation UNKNOWNs и прежние helper UNKNOWN остаются отдельными, новые
+успешные репетиции не доказывают их cleanup/причину/repair. Не отменять started/
+uncertain native run ради docs; не делать broad scan/guess cleanup.
 
 ## Завершено
+
+- TASK-0114: [PR114](https://github.com/nmetluk/whois-watcher/pull/114), merge
+  `d399e983c0df199ce7a243890e676ce70464ddee`,
+  [acceptance](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6311031413).
+  Final76eda05 все7checks SUCCESS:2647backend/417frontend/25native2846.41s,
+  actual Linux takeover controls/BOTH lost-ack rollback-recovery/047receipt/
+  048/OCI/readback/roles/smoke. R114-01/02 закрыты, CLI done подтвердил merge.
+  Independent71 root frozen3.12/macOS tests passed. Код принят в main, не прод.
+
 
 - TASK-0113: [PR112](https://github.com/nmetluk/whois-watcher/pull/112), merge
   `764889eac8f7f9872a4bf3610b13a7f1a2551085`, CLI done подтвердил merge.
@@ -250,8 +181,8 @@ manual pg_dump. Никаких production migration/deploy/restore и удале
 
 ## Архитектору
 
-Следующее review — исправления R113-01/02/03 в том же PR112, после code CI/
-submit/status SHA CI. Проверять server asOf coherence без client clock coupling,
-actual bounded bot message composition и DNS settings parity, прежний полный
-phase2 matrix/schema/atomicity/rollout/DTO/queries. Новые departures — отдельно
-в Issue. Не мержить до приёмки. Conditional143/147/общий0129/backup gate сохранить.
+Следующее review — TASK-0127 phase1 source/design gate в Issue115/draft PR.
+Проверить шесть конкретных decision groups и source evidence, не разрешать
+реализацию/DDL/runtime/tooling до reviewed proposal. После gate — тот же
+task/branch/PR, затем полный current-code/native/status-final CI для приёмки.
+Production и независимый0129 аудит этим назначением не закрываются.

@@ -1,7 +1,7 @@
 ---
 id: TASK-0114
 title: Единый выпуск backend, миграций и WebApp
-status: in_review
+status: done
 milestone: service-core
 adr: ""
 area: code
@@ -13,9 +13,19 @@ pr: https://github.com/nmetluk/whois-watcher/pull/114
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/113
 validated_head_sha: 42a55c691287e792a24154f4675943e6ff977364
+merge_commit: d399e983c0df199ce7a243890e676ce70464ddee
 ---
 
 # TASK-0114 — единый выпуск backend, миграций и WebApp
+
+## Принято 2026-12-12
+
+[Final review](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6311031413)
+принял final76eda052dc18a43525c914fbada6bcec09b698e4, merge
+`d399e983c0df199ce7a243890e676ce70464ddee`. Все7 exact-head checks SUCCESS,
+2647backend/417frontend/25native; R114-01/02 закрыты, CLI done подтвердил merge.
+Исторические UNKNOWN и production boundary ниже сохраняются. Следующий0127
+назначен отдельно в ACTIVE/Issue115; эта приёмка не является deploy/restore.
 
 ## Цель и основание
 

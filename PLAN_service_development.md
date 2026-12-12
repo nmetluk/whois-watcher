@@ -64,11 +64,13 @@ owned SDK disposers/React cleanup, CI2140backend/392frontend. Оба low146 за
 TASK-0113 принят 2026-12-11: PR112 / merge `764889e`, все R113-01/02/03
 исправлены;5nullable metadata fields/narrow writers/typed readonly RUEN/TZ/asOf,
 bounded card/read guards. Exact-head CI2241backend/417frontend зелёный.
-TASK-0114 / Issue113 / draft PR114: design gate15b7bce принят (D1–D6/refinements),
-назначена phase2 той же branch: paired release identity/backup/cutover/smoke/
-rollback. Implementation ещё не принята/не merged/done. Далее0127/
-0128/отдельный0129; история0111/notification-clarity scope сохраняется без
-назначения сейчас. Production этими merge не обновлялся.
+TASK-0114 принят 2026-12-12: PR114 / merge `d399e98`, final76eda05 все7checks
+SUCCESS:2647backend/417frontend/25native; paired sealed release/manual backup/
+journaled maintenance/private readiness/compatible app-static rollback. R114-01/
+02 исправлены до merge; historical UNKNOWNs остаются отдельными. Далее0127
+(Issue115, только source/design gate),0128 и независимый0129. История0111/
+notification-clarity scope сохраняется без назначения сейчас. Production этими
+merge не обновлялся; bootstrap/adoption/deploy/restore — отдельное поручение.
 Conditional pytest/AnyIO cap147 и metadata143 сохраняются; scoped audit0 не
 означает нулевой риск или production-ready.
 TASK-0143 сохраняет metadata override removal, TASK-0147 — conditional pytest/AnyIO cap cleanup. Порядок исправлений — ACTIVE/STATE, каждый

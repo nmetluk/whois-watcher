@@ -5,9 +5,37 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено:** 2026-12-12 · TASK-0114 design gate принят, назначена фаза2
-в той же claimed branch/draft PR114. D1–D6/refinements записаны в task/review.
-Реализация не принята/не merged/done. Production не обновлялся.
+**Обновлено:** 2026-12-12 · TASK-0114 принят/merged/done; назначена0127
+только фаза1 source/design gate. Production не обновлялся.
+
+## TASK-0114 принят, следующее назначение0127 (2026-12-12)
+
+- [Acceptance](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6311031413),
+  [PR114](https://github.com/nmetluk/whois-watcher/pull/114), merge
+  `d399e983c0df199ce7a243890e676ce70464ddee`. CLI done проверил merge.
+  Final76eda052dc18a43525c914fbada6bcec09b698e4 все7checksSUCCESS:
+  [CI48931919612](https://github.com/nmetluk/whois-watcher/actions/runs/48931919612),
+  2647backend/417frontend/25native2846.41s, PG/Redis/migrations/lint/types/build/
+  icons/Handoff/3VDS. R114-01/02 закрыты: fd-serialized takeover с fresh journal/
+  current/child/plan checks и bounded actual live-index recovery. Независимо71
+  root3.12/macOS cases passed, actual Linux concurrent controls в final native.
+- Source/artifact/manual backup gates, durable ownership/journal/unknown, stop
+  ALL actual roles, private readiness, compatible app/static rollback/047/048
+  приняты в коде. CLIvalidated42a55c6 сохранён; final76eda05 только status/docs.
+  Исторические db6a/253d75f cancellation UNKNOWNs и прошлые helper UNKNOWN
+  остаются отдельно; normal successful rehearsal не cleanup/causality certificate.
+- [TASK-0127](tasks/TASK-0127-backup-restore-drill.md) /
+  [Issue115](https://github.com/nmetluk/whois-watcher/issues/115): только source/
+  concrete design/ADR gate, один новый claim/branch/draft PR, без restore code/
+  новых служб/DDL/production данных. Шесть групп решений в task, phase2 только
+  после письменного approval архитектора.0065 offsite/encryption отдельно,
+  143/147 unassigned, потом0128/независимый0129/остальные19 рекомендаций.
+- [Архитекторский отчёт](../docs/sessions/2026-12-12_architect-task-0114-accepted-task-0127.md).
+  Production/bootstrap/adoption/deploy/migration/restore/probes не выполнялись
+  и этим назначением не разрешены; отдельное поручение и fresh verified manual
+  backup остаются обязательными. Ниже сохранена история предыдущих checkpoints.
+
+## История0114 до приёмки (не текущее назначение)
 
 ## Executor R114 fixes submitted — final status CI pending (2026-12-12)
 

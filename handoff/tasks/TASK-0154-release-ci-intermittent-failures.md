@@ -24,4 +24,8 @@ issue: https://github.com/nmetluk/whois-watcher/issues/125
 
 Результат — раздельный диагноз или точно сформулированный пробел в свидетельствах, ссылки на запуски и следующий проверяемый шаг. Старые операции с неизвестным исходом сохраняют этот статус. [Загрузка BuildKit](https://github.com/nmetluk/whois-watcher/pull/120#issuecomment-7665342779) · [Redis](https://github.com/nmetluk/whois-watcher/pull/120#issuecomment-7666485334) · [Проверка готовности при откате](https://github.com/nmetluk/whois-watcher/pull/120#issuecomment-7667563805).
 
+## Приоритет при разборе PR #128
+
+Сопоставить четыре запуска на одном `b074ca0` с успешным контролем. Для `chart_first` выяснить, какие стадии различимы до и после `job_start`, было ли подтверждение результата и наблюдался ли выход процесса. Для отказа при откате учесть версию предыдущего образа и возможные источники ответа `managed_probe` с кодом 2. Указать, какие данные или изменение позволят провести следующий содержательный запуск #128. [Сводка и журналы](https://github.com/nmetluk/whois-watcher/issues/125#issuecomment-7678207608) · [Решение по TASK-0152](https://github.com/nmetluk/whois-watcher/issues/123#issuecomment-7678200631).
+
 [Аудит TASK-0129](../audits/AUDIT-2026-12-13-service-core.md) · [Issue](https://github.com/nmetluk/whois-watcher/issues/125).

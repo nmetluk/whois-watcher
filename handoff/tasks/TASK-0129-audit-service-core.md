@@ -1,17 +1,18 @@
 ---
 id: TASK-0129
 title: Аудит завершённого WebApp и выпуска
-status: open
+status: in_review
 milestone: audit
 adr: ""
 area: audit
 depends_on: [TASK-0104, TASK-0105, TASK-0106, TASK-0107, TASK-0108, TASK-0109, TASK-0110, TASK-0113, TASK-0114, TASK-0127, TASK-0128]
-branch: ""
-owner: ""
-session: ""
-pr: ""
+branch: task/0129-audit-service-core
+owner: codex
+session: docs/sessions/2026-12-13_task-0129-audit-service-core.md
+pr: https://github.com/nmetluk/whois-watcher/pull/120
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/119
+validated_head_sha: 88e709b58d7e099d1216bcce6aa876e43c58eef1
 ---
 
 # TASK-0129 — Аудит завершённого WebApp и выпуска

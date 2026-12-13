@@ -174,6 +174,36 @@ for shipping. The artifact verifier allocates a fresh local Linux sandbox; it
 accepts no existing deployment Target alias. Windows/macOS control parsing and
 SSH remain portable; native role verification itself needs Linux.
 
+Shipping source admission (TASK-0150) requires the latest check-run ID for each
+of these exact names to be `completed` / `success`, on the exact source SHA and
+from the `github-actions` app:
+
+- `Lint, type-check, tests`
+- `WebApp build`
+- `WebApp browser scenarios`
+- `Release contract`
+- `Restore drill contract`
+- `Validate handoff tasks`
+
+The first five are unconditional CI jobs; handoff validation is separate.
+Conditional VDS smoke remains independent. A missing result, queued/in-progress
+retry, cancellation or failure denies admission, including on historical sources.
+A later successful retry can admit that SHA. Old release/rollback candidates
+without browser or restore results are ineligible; an artifact verification receipt
+does not replace those results. Choose a source with all required evidence rather
+than bypassing the gate.
+
+The gate reads all check attempts (`filter=all`) in pages of100, at most10 pages /
+1000 results. Missing/malformed pages, inconsistent totals, duplicate IDs or an
+over-cap response deny admission; finding six successes on page1 is insufficient.
+Merged-main/approved-PR identity checks remain required. Public begin/resume check
+both the artifact source and control-tool source (once if equal); rollback checks
+the retained previous artifact source and current control-tool source before its
+target continuation. Manual backup, artifact verification and target authorization
+are still separate gates. The private NEW OwnedSandbox rehearsal paths remain
+available before merge and do not assert shipping approval or mutate an operator
+Target. No CI/source-approval circular dependency is introduced.
+
 The full inventory includes index.html itself, payload lists exact files, and
 schema fingerprint covers sorted tracked migrations/** plus alembic.ini bytes.
 All shown format/identity fields are required; metadata is limited to builtAt.

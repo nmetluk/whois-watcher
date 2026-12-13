@@ -76,6 +76,16 @@ or ARQ uniqueness is not ownership. An unresolved previous UNKNOWN blocks a new
 execution. Source can continue ordinary writes or later release after snapshot;
 receipt certifies its archive snapshot, not an eternally current production pair.
 
+Source authorization uses the same fail-closed six-check shipping policy as
+[release admission](release-design.md): latest successful completed exact-SHA
+GitHub Actions results for backend, WebApp build, browser scenarios, release
+contract, restore drill contract and handoff validation. Missing historical browser
+or restore results are a denial, not an exception for an older installed source.
+Bounded complete pagination and source/merged-PR identity checks apply here too.
+This authorization does not replace the separate archive/producer/profile/target
+and exact-owned execution guards. Synthetic pre-merge artifact rehearsal remains
+separate from authorizing an installed source for operational restore.
+
 ## 3. Completed archive and rotation-safe source (D1)
 
 Do not infer completion from filename/mtime/legacy Redis ok or silently accept

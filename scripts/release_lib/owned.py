@@ -19,6 +19,7 @@ import tempfile
 import time
 import uuid
 from collections.abc import Callable
+from contextlib import suppress
 from pathlib import Path
 
 from scripts.release_lib.bundle import Bundle
@@ -44,6 +45,12 @@ from scripts.release_lib.sandbox_registry import (
 )
 from scripts.release_lib.state import Action, Run, Store, atomic_bytes
 from scripts.release_lib.transport import agent_hash
+
+
+def _chart_diagnostic(*values: object) -> None:
+    # Optional observation output never replaces the primary outcome.
+    with suppress(Exception):
+        print(*values, flush=True)
 
 
 @functools.lru_cache(maxsize=1)
@@ -647,8 +654,32 @@ class OwnedSandbox:
             flush=True,
         )
 
+    def _chart_failure_metadata(self, name: str, bundle: Bundle, run_id: str) -> dict | None:
+        try:
+            observed = json.loads(self.command(["docker", "inspect", name], 10))[0]
+            labels = observed["Config"]["Labels"]
+            require(
+                labels.get("ww.release.run") == run_id
+                and labels.get("ww.release.sandbox") == self.owner
+                and labels.get("com.docker.compose.project") == self.project
+                and observed["Image"] == bundle.manifest.runtime_identity.id,
+                "chart_helper_identity",
+            )
+            return {
+                "state": {
+                    key: observed["State"][key]
+                    for key in ("Running", "ExitCode", "OOMKilled", "StartedAt", "FinishedAt")
+                },
+                "caps": {
+                    key: observed["HostConfig"][key] for key in ("NanoCpus", "Memory", "PidsLimit")
+                },
+            }
+        except Exception:
+            return None
+
     def first_chart(self, adapter: Native, bundle: Bundle) -> ChartProof:
         """One actual cold existing job on a fresh own helper, before any render warmup."""
+        from scripts.release_lib.chart_observation import capture_chart, chart_observation
         from scripts.release_lib.runner import Runner
 
         run_id = uuid.uuid4().hex
@@ -679,67 +710,39 @@ class OwnedSandbox:
             queue,
             job,
         ]
+        started_ns = time.monotonic_ns()
         try:
             raw = Runner(adapter.store, run_id).execute(args, operation, 120, container=name)
         except BaseException:
-            # Read ONLY already captured controlled metadata, no new dependency
-            # execution and no assumption the remote helper has stopped.
+            # I/O and raw bytes are confined to non-raising helper frames. Only
+            # closed observations survive in this frame rendered by --showlocals.
             output = adapter.store.runs / (run_id + "-" + operation + ".stdout")
-            if output.is_file() and output.stat().st_size <= 16 * 1024**2:
-                prefix = b"OWNED_CHART_FIRST_USE_ERROR:"
-                stage_count = 0
-                for line in output.read_bytes().splitlines():
-                    if stage_count < 16 and line in {
-                        b"OWNED_CHART_STAGE:" + name
-                        for name in (
-                            b"driver_enter",
-                            b"worker_create",
-                            b"worker_created",
-                            b"queued",
-                            b"worker_run",
-                            b"job_start",
-                            b"photo_decoded",
-                            b"job_end",
-                            b"worker_return",
-                        )
-                    }:
-                        print("Owned chart captured stage:", line.decode("ascii"), flush=True)
-                        stage_count += 1
-                    if line.startswith(prefix):
-                        print(
-                            "Owned chart first-use failure:",
-                            canonical(probe_packet(line[len(prefix) :])).decode(),
-                            flush=True,
-                        )
             try:
-                observed = json.loads(self.command(["docker", "inspect", name], 10))[0]
-                labels = observed["Config"]["Labels"]
-                require(
-                    labels.get("ww.release.run") == run_id
-                    and labels.get("ww.release.sandbox") == self.owner
-                    and labels.get("com.docker.compose.project") == self.project
-                    and observed["Image"] == bundle.manifest.runtime_identity.id,
-                    "chart_helper_identity",
-                )
-                print(
-                    "Owned chart failure state/caps:",
-                    {
-                        key: observed["State"][key]
-                        for key in ("Running", "ExitCode", "OOMKilled", "StartedAt", "FinishedAt")
-                    },
-                    {
-                        key: observed["HostConfig"][key]
-                        for key in ("NanoCpus", "Memory", "PidsLimit")
-                    },
-                    flush=True,
-                )
-            except Exception as diagnostic_error:
-                print(
-                    "Owned chart failure metadata unavailable:",
-                    type(diagnostic_error).__name__,
-                    flush=True,
+                observation = capture_chart(output, job, queue, started_ns, time.monotonic_ns())
+                _chart_diagnostic("Owned chart observation:", canonical(observation).decode())
+                for stage in observation["stages"]:
+                    _chart_diagnostic("Owned chart captured stage:", stage)
+                for note in observation["failures"]:
+                    _chart_diagnostic("Owned chart first-use failure:", canonical(note).decode())
+            except Exception:
+                _chart_diagnostic("Owned chart observation unavailable")
+            metadata = self._chart_failure_metadata(name, bundle, run_id)
+            if metadata is None:
+                _chart_diagnostic("Owned chart failure metadata unavailable")
+            else:
+                _chart_diagnostic(
+                    "Owned chart failure state/caps:", metadata["state"], metadata["caps"]
                 )
             raise
+        try:
+            _chart_diagnostic(
+                "Owned chart observation:",
+                canonical(
+                    chart_observation(raw, job, queue, started_ns, time.monotonic_ns(), True)
+                ).decode(),
+            )
+        except Exception:
+            _chart_diagnostic("Owned chart observation unavailable")
         item = json.loads(self.command(["docker", "inspect", name]))[0]
         labels = item["Config"]["Labels"]
         require(
@@ -1295,6 +1298,7 @@ class _OwnedNative(Native):
 
     def __init__(self, sandbox: OwnedSandbox) -> None:
         self._owned = sandbox
+        self._readiness_seen: dict[str, str] | None = None
         super().__init__(sandbox.profile(), sandbox.store())
 
     def helper_compose(self, bundle: Bundle, operation: str) -> list[str]:
@@ -1305,11 +1309,39 @@ class _OwnedNative(Native):
         self._owned.helper_observation(item, operation)
 
     def containers(self, service: str, *, deadline: float | None = None) -> list[dict]:
+        if self._readiness_seen is not None:
+            self._readiness_seen.pop(service, None)
         values = super().containers(service, deadline=deadline)
         if service in ("bot", "worker", "scheduler"):
             for item in values:
                 self._owned.resource_caps(item, helper=False, phase="runtime")
+            if self._readiness_seen is not None and len(values) == 1:
+                self._readiness_seen[service] = values[0]["Id"]
         return values
+
+    def _readiness(
+        self, roles: tuple[str, ...], bundle: Bundle, timeout: int, renew: bool = True
+    ) -> tuple[dict[str, object], ...]:
+        from scripts.release_lib.probe_observation import role_log_observation
+
+        self._readiness_seen = {}
+        try:
+            return super()._readiness(roles, bundle, timeout, renew)
+        except Exception as error:
+            # Only exact IDs just observed through owned resource/identity guards.
+            # No extra FULL, exec, replacement lookup or acknowledgement of exit.
+            for role, identity in self._readiness_seen.items():
+                try:
+                    observation = role_log_observation(identity)
+                    error.add_note(
+                        "Owned resident probe observation: "
+                        + canonical({"role": role, **observation}).decode()
+                    )
+                except Exception:
+                    error.add_note("Owned resident probe observation unavailable")
+            raise
+        finally:
+            self._readiness_seen = None
 
 
 def topology(

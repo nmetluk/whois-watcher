@@ -1,17 +1,18 @@
 ---
 id: TASK-0154
 title: Разобрать периодические отказы репетиции выпуска в CI
-status: open
+status: in_review
 milestone: service-core-remediation
 adr: ""
 area: infra
 depends_on: [TASK-0129]
-branch: ""
-owner: ""
-session: ""
-pr: ""
+branch: task/0154-release-ci-intermittent-failures
+owner: codex
+session: docs/sessions/2026-12-13_executor-task-0154.md
+pr: https://github.com/nmetluk/whois-watcher/pull/129
 created: 2026-12-13
 issue: https://github.com/nmetluk/whois-watcher/issues/125
+validated_head_sha: beb9622ed2b4967e4b6170f2f8f4df3fbc6c5d19
 ---
 
 # TASK-0154 — Разобрать периодические отказы репетиции выпуска в CI

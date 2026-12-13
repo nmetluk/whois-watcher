@@ -171,6 +171,21 @@ def download(path: Path, asset: tuple[str, int, str, int]) -> None:
             raise ValueError("tool_checksum")
         stage = "permissions"
         path.chmod(0o700)
+        # Same bounds/hash/permissions above; an observation is not artifact admission.
+        with suppress(Exception):
+            print(
+                "Tool download verified: "
+                + json.dumps(
+                    {
+                        "tool": label,
+                        "bytes_returned": count,
+                        "expected_bytes": size,
+                        "elapsed_seconds": round(time.monotonic() - started, 3),
+                    },
+                    separators=(",", ":"),
+                ),
+                flush=True,
+            )
     except BaseException as exc:
         category = next(
             (

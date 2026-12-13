@@ -1,13 +1,13 @@
 ---
 id: TASK-0151
 title: Привести инструкции обновления и отката к принятому порядку выпуска
-status: open
+status: claimed
 milestone: service-core-remediation
 adr: 049
 area: docs
 depends_on: [TASK-0129]
-branch: ""
-owner: ""
+branch: task/0151-release-operator-guide
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-13

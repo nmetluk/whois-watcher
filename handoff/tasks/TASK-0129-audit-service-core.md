@@ -1,13 +1,13 @@
 ---
 id: TASK-0129
 title: Аудит завершённого WebApp и выпуска
-status: open
+status: claimed
 milestone: audit
 adr: ""
 area: audit
 depends_on: [TASK-0104, TASK-0105, TASK-0106, TASK-0107, TASK-0108, TASK-0109, TASK-0110, TASK-0113, TASK-0114, TASK-0127, TASK-0128]
-branch: ""
-owner: ""
+branch: task/0129-audit-service-core
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-08

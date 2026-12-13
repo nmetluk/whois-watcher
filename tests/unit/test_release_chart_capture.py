@@ -137,3 +137,38 @@ def test_first_chart_diagnostic_bug_cannot_replace_original_error(
     assert "private-sentinel" not in capsys.readouterr().out
     diagnostic.assert_called_once()
     constructor.return_value.execute.assert_called_once()
+
+
+@pytest.mark.parametrize("cancelled", [False, True])
+def test_first_chart_closed_stdout_never_replaces_primary_outcome(tmp_path, monkeypatch, cancelled):
+    import asyncio
+    import sys
+
+    artifact = bundle(tmp_path)
+    adapter = Native(target(tmp_path), Store(tmp_path / "private"))
+    monkeypatch.setattr(
+        adapter, "compose", create_autospec(adapter.compose, return_value=["docker", "compose"])
+    )
+    sandbox = object.__new__(OwnedSandbox)
+    sandbox.owner, sandbox.project, sandbox.run_ids = "a" * 32, "own-project", set()
+    sandbox._save = create_autospec(sandbox._save)
+    sandbox.command = create_autospec(
+        sandbox.command, side_effect=RuntimeError("metadata unavailable")
+    )
+    failure = asyncio.CancelledError() if cancelled else ReleaseError("native_outcome_unknown")
+    constructor = create_autospec(runner.Runner)
+    constructor.return_value.execute.side_effect = failure
+    monkeypatch.setattr(runner, "Runner", constructor)
+    read_fd, write_fd = os.pipe()
+    os.close(read_fd)
+    with os.fdopen(write_fd, "wb", buffering=0) as pipe:
+        import io
+
+        closed_peer = io.TextIOWrapper(pipe, write_through=True)
+        with monkeypatch.context() as context:
+            context.setattr(sys, "stdout", closed_peer)
+            with pytest.raises(type(failure)) as caught:
+                sandbox.first_chart(adapter, artifact)
+            assert caught.value is failure
+    constructor.return_value.execute.assert_called_once()
+    assert all(call.args[0][:2] != ["docker", "rm"] for call in sandbox.command.call_args_list)

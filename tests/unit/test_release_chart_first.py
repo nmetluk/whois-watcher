@@ -14,6 +14,7 @@ from tests.release_helpers import bundle
 from tests.unit.test_release_portable import target
 
 
+@pytest.mark.parametrize("observation_output_lost", [False, True])
 @pytest.mark.parametrize(
     "broken",
     [
@@ -35,8 +36,19 @@ from tests.unit.test_release_portable import target
     ],
 )
 def test_native_first_chart_checks_real_outcome_and_never_removes_unproven_helper(
-    tmp_path, monkeypatch, broken
+    tmp_path, monkeypatch, broken, observation_output_lost
 ):
+    if observation_output_lost:
+        import builtins
+
+        original_print = builtins.print
+
+        def print_observation(*args, **kwargs):
+            if args and args[0] == "Owned chart observation:":
+                raise BrokenPipeError("controlled closed observation sink")
+            return original_print(*args, **kwargs)
+
+        monkeypatch.setattr(builtins, "print", print_observation)
     artifact = bundle(tmp_path)
     adapter = Native(target(tmp_path), Store(tmp_path / "private"))
     monkeypatch.setattr(

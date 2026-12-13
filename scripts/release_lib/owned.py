@@ -19,6 +19,7 @@ import tempfile
 import time
 import uuid
 from collections.abc import Callable
+from contextlib import suppress
 from pathlib import Path
 
 from scripts.release_lib.bundle import Bundle
@@ -44,6 +45,12 @@ from scripts.release_lib.sandbox_registry import (
 )
 from scripts.release_lib.state import Action, Run, Store, atomic_bytes
 from scripts.release_lib.transport import agent_hash
+
+
+def _chart_diagnostic(*values: object) -> None:
+    # Optional observation output never replaces the primary outcome.
+    with suppress(Exception):
+        print(*values, flush=True)
 
 
 @functools.lru_cache(maxsize=1)
@@ -712,31 +719,30 @@ class OwnedSandbox:
             output = adapter.store.runs / (run_id + "-" + operation + ".stdout")
             try:
                 observation = capture_chart(output, job, queue, started_ns, time.monotonic_ns())
-                print("Owned chart observation:", canonical(observation).decode(), flush=True)
+                _chart_diagnostic("Owned chart observation:", canonical(observation).decode())
                 for stage in observation["stages"]:
-                    print("Owned chart captured stage:", stage, flush=True)
+                    _chart_diagnostic("Owned chart captured stage:", stage)
                 for note in observation["failures"]:
-                    print("Owned chart first-use failure:", canonical(note).decode(), flush=True)
+                    _chart_diagnostic("Owned chart first-use failure:", canonical(note).decode())
             except Exception:
-                print("Owned chart observation unavailable", flush=True)
+                _chart_diagnostic("Owned chart observation unavailable")
             metadata = self._chart_failure_metadata(name, bundle, run_id)
             if metadata is None:
-                print("Owned chart failure metadata unavailable", flush=True)
+                _chart_diagnostic("Owned chart failure metadata unavailable")
             else:
-                print(
-                    "Owned chart failure state/caps:",
-                    metadata["state"],
-                    metadata["caps"],
-                    flush=True,
+                _chart_diagnostic(
+                    "Owned chart failure state/caps:", metadata["state"], metadata["caps"]
                 )
             raise
-        print(
-            "Owned chart observation:",
-            canonical(
-                chart_observation(raw, job, queue, started_ns, time.monotonic_ns(), True)
-            ).decode(),
-            flush=True,
-        )
+        try:
+            _chart_diagnostic(
+                "Owned chart observation:",
+                canonical(
+                    chart_observation(raw, job, queue, started_ns, time.monotonic_ns(), True)
+                ).decode(),
+            )
+        except Exception:
+            _chart_diagnostic("Owned chart observation unavailable")
         item = json.loads(self.command(["docker", "inspect", name]))[0]
         labels = item["Config"]["Labels"]
         require(

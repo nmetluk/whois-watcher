@@ -1,6 +1,6 @@
 {
   "task": "TASK-0152",
-  "date": "2026-12-13",
+  "date": "2026-12-14",
   "baseline_source": "ddb0cab7abfe1038a3f8be4025ef7c711c724e1f",
   "platform_scope": "local macOS arm64; Linux PG/Redis/native evidence is recorded separately in CI",
   "audit_tool": "pip-audit 2.10.1 (isolated uvx, not a project dependency)",
@@ -413,8 +413,105 @@
     "otherwise_changed": [
       "whois-watcher direct dependency and requires-dist removal only"
     ],
-    "fully_identical_remaining_package_records": 94,
+    "fully_identical_remaining_package_records": 96,
     "top_level_markers_and_overrides_identical": true,
-    "method": "uv lock --offline; parsed TOML equality compares complete retained package records, including sources, wheels, hashes and markers."
+    "method": "uv lock --offline; complete retained records keyed by (name,version,source), including duplicate-name marker branches anyio/cffi; full sources/wheels/hashes/markers equality.",
+    "before_package_records": 98,
+    "after_package_records": 97,
+    "fully_identical_remaining_unique_names": 94
+  },
+  "output_reproduction": {
+    "bytes": 771,
+    "sha256": "e32f84f87aaecb34a619cb7cfe22832ce876ba939a1a52d46d48754b4192c51f",
+    "encoding": "UTF-8; explicit binary stdout + one LF",
+    "executions": "Exact session probe fence extracted and run in all four real frozen runtime environments; rc0/nonempty/8fields/equal bytes",
+    "review_fix": "R152-01: assertion-only original fence had zero stdout; corrected exact emitting code and verifier are in session.",
+    "rechecked_date": "2026-12-14"
+  },
+  "resumed_verification": {
+    "date": "2026-12-14",
+    "main": "e323961e79559ff5f750d00826e2eb196f475853",
+    "merge": "633e32897df59a741cba8cafb052bb1157915e7f",
+    "baseline_lock_unchanged": true,
+    "exact_four_installed_runtime_inventories_rechecked": true,
+    "runtime_third_party_before": 60,
+    "runtime_third_party_after": 59,
+    "frozen_dev_third_party_after": 91,
+    "fresh_audits": {
+      "before-py311": {
+        "packages": 60,
+        "records": [
+          {
+            "package": "orjson",
+            "id": "PYSEC-2026-4405",
+            "aliases": [
+              "GHSA-xx49-6mph-j9xm",
+              "CVE-2026-111189"
+            ]
+          },
+          {
+            "package": "orjson",
+            "id": "PYSEC-2026-4403",
+            "aliases": [
+              "GHSA-8w9h-qcf8-jg86",
+              "CVE-2026-111182"
+            ]
+          },
+          {
+            "package": "orjson",
+            "id": "PYSEC-2026-4406",
+            "aliases": [
+              "CVE-2026-120506",
+              "GHSA-x24x-6cph-g679"
+            ]
+          }
+        ]
+      },
+      "before-py312": {
+        "packages": 60,
+        "records": [
+          {
+            "package": "orjson",
+            "id": "PYSEC-2026-4405",
+            "aliases": [
+              "GHSA-xx49-6mph-j9xm",
+              "CVE-2026-111189"
+            ]
+          },
+          {
+            "package": "orjson",
+            "id": "PYSEC-2026-4403",
+            "aliases": [
+              "CVE-2026-111182",
+              "GHSA-8w9h-qcf8-jg86"
+            ]
+          },
+          {
+            "package": "orjson",
+            "id": "PYSEC-2026-4406",
+            "aliases": [
+              "CVE-2026-120506",
+              "GHSA-x24x-6cph-g679"
+            ]
+          }
+        ]
+      },
+      "after-py311": {
+        "packages": 59,
+        "records": []
+      },
+      "after-py312": {
+        "packages": 59,
+        "records": []
+      },
+      "after-dev311": {
+        "packages": 91,
+        "records": []
+      },
+      "after-dev312": {
+        "packages": 91,
+        "records": []
+      }
+    }
   }
 }

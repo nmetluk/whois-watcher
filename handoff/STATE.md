@@ -5,7 +5,13 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено 2026-12-13.** Аудит TASK-0129 принят в `main`, merge `0416c365bd85dcc11e46c081f4204ec5dd0e964e`. Исполнителю назначена [TASK-0150](tasks/TASK-0150-release-required-checks.md). [Issue #121](https://github.com/nmetluk/whois-watcher/issues/121) · [Текущее назначение](ACTIVE.md).
+**Обновлено 2026-12-13.** A129-01 закрыто в `main`. TASK-0150 вошла коммитом `bb81546ffce19ddea838ef7ad9ee3e96f6ca31df`, CLI подтвердил слияние. Все шесть обязательных проверок финального `1cfc47e` прошли с первой попытки. После слияния проверка исходного коммита по опубликованным метаданным GitHub прошла успешно. [Ревью](https://github.com/nmetluk/whois-watcher/pull/126#pullrequestreview-6320019865) · [CI](https://github.com/nmetluk/whois-watcher/actions/runs/49109329231).
+
+Текущее назначение — [TASK-0151](tasks/TASK-0151-release-operator-guide.md), руководство по управляемому выпуску и откату. A129-02 остаётся открытым блокером аудита. [Issue #122](https://github.com/nmetluk/whois-watcher/issues/122) · [Отчёт архитектора](../docs/sessions/2026-12-13_architect-task-0150-accepted-task-0151.md).
+
+## История назначения TASK-0150
+
+**На момент назначения первого исправления.** Аудит TASK-0129 принят в `main`, merge `0416c365bd85dcc11e46c081f4204ec5dd0e964e`. Исполнителю назначена [TASK-0150](tasks/TASK-0150-release-required-checks.md). [Issue #121](https://github.com/nmetluk/whois-watcher/issues/121) · [Текущее назначение](ACTIVE.md).
 
 Выпуск удерживают A129-01 и A129-02. Сначала дополняем автоматический допуск двумя обязательными результатами CI, затем исправляем порядок обновления и отката в руководстве оператора. A129-03 и A129-04 вынесены в TASK-0152 и TASK-0153. Диагностика нестабильности Release CI заведена отдельно в TASK-0154. Реальный мобильный Telegram остаётся непроверенным. [Аудит](audits/AUDIT-2026-12-13-service-core.md) · [Решения архитектора](../docs/sessions/2026-12-13_architect-audit-0129-remediation.md).
 

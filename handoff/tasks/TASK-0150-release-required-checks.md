@@ -1,7 +1,7 @@
 ---
 id: TASK-0150
 title: Учитывать восстановление и браузерные тесты при допуске к выпуску
-status: in_review
+status: done
 milestone: service-core-remediation
 adr: 049
 area: code
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/126
 created: 2026-12-13
 issue: https://github.com/nmetluk/whois-watcher/issues/121
 validated_head_sha: d14a9227632c9f4ede1bced3b2fde6872692ea98
+merge_commit: bb81546ffce19ddea838ef7ad9ee3e96f6ca31df
 ---
 
 # TASK-0150 — Учитывать восстановление и браузерные тесты при допуске к выпуску

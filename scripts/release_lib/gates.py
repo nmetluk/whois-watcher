@@ -23,9 +23,13 @@ REPOSITORY = "nmetluk/whois-watcher"
 CORE_CHECKS = (
     "Lint, type-check, tests",
     "WebApp build",
+    "WebApp browser scenarios",
     "Validate handoff tasks",
     "Release contract",
+    "Restore drill contract",
 )
+CHECKS_PER_PAGE = 100
+MAX_CHECK_PAGES = 10
 
 
 class SourceGate:
@@ -58,26 +62,51 @@ class SourceGate:
             ),
             "source_not_approved_merged",
         )
-        response = self.api(f"commits/{source}/check-runs?per_page=100")
-        require(
-            isinstance(response, dict) and isinstance(response.get("check_runs"), list),
-            "source_checks",
-        )
         newest = {}
-        for check in response["check_runs"]:
-            if isinstance(check, dict) and check.get("name") in CORE_CHECKS:
-                name = check["name"]
+        seen: set[int] = set()
+        total = None
+        # All attempts, including pending retries. A complete bounded snapshot is
+        # required even after finding six successes: later pages can supersede them.
+        for number in range(1, MAX_CHECK_PAGES + 1):
+            response = self.api(
+                f"commits/{source}/check-runs?filter=all&per_page={CHECKS_PER_PAGE}&page={number}"
+            )
+            require(
+                isinstance(response, dict)
+                and isinstance(response.get("check_runs"), list)
+                and isinstance(response.get("total_count"), int)
+                and not isinstance(response.get("total_count"), bool)
+                and 0 <= response["total_count"] <= CHECKS_PER_PAGE * MAX_CHECK_PAGES,
+                "source_checks",
+            )
+            if total is None:
+                total = response["total_count"]
+            require(response["total_count"] == total, "source_checks")
+            rows = response["check_runs"]
+            require(len(rows) == min(CHECKS_PER_PAGE, total - len(seen)), "source_checks")
+            for check in rows:
+                require(isinstance(check, dict), "source_checks")
+                required = check.get("name") in CORE_CHECKS
                 require(
-                    check.get("head_sha") == source
-                    and isinstance(check.get("app"), dict)
-                    and check["app"].get("slug") == "github-actions"
-                    and (
-                        isinstance(check.get("id"), int) and not isinstance(check.get("id"), bool)
-                    ),
-                    "source_check_identity",
+                    isinstance(check.get("id"), int)
+                    and not isinstance(check.get("id"), bool)
+                    and check["id"] > 0,
+                    "source_check_identity" if required else "source_checks",
                 )
-                if name not in newest or newest[name]["id"] < check["id"]:
-                    newest[name] = check
+                require(check["id"] not in seen, "source_checks")
+                seen.add(check["id"])
+                if required:
+                    name = check["name"]
+                    require(
+                        check.get("head_sha") == source
+                        and isinstance(check.get("app"), dict)
+                        and check["app"].get("slug") == "github-actions",
+                        "source_check_identity",
+                    )
+                    if name not in newest or newest[name]["id"] < check["id"]:
+                        newest[name] = check
+            if len(seen) == total:
+                break
         require(
             set(newest) == set(CORE_CHECKS)
             and all(

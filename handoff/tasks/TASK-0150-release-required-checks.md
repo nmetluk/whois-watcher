@@ -8,7 +8,7 @@ area: code
 depends_on: [TASK-0129]
 branch: task/0150-release-required-checks
 owner: codex
-session: ""
+session: docs/sessions/2026-12-13_executor-task-0150.md
 pr: ""
 created: 2026-12-13
 issue: https://github.com/nmetluk/whois-watcher/issues/121

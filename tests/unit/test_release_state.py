@@ -210,13 +210,17 @@ def test_shipping_uses_latest_each_required_check(monkeypatch):
     data = [
         {"status": "ahead"},
         [{"merged_at": "recorded", "base": {"ref": "main"}}],
-        {"check_runs": valid},
+        {"total_count": len(valid), "check_runs": valid},
     ]
     api = create_autospec(gate.api, side_effect=data)
     monkeypatch.setattr(gate, "api", api)
     gate.shipping(SOURCE)
     failed = {**valid[0], "id": 100, "conclusion": "failure"}
-    api.side_effect = [data[0], data[1], {"check_runs": [failed, *valid]}]
+    api.side_effect = [
+        data[0],
+        data[1],
+        {"total_count": len(valid) + 1, "check_runs": [failed, *valid]},
+    ]
     with pytest.raises(ReleaseError, match="source_checks"):
         gate.shipping(SOURCE)
 

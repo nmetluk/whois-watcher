@@ -132,6 +132,27 @@ async def test_real_listener_client_uses_fresh_producer_and_closed_echo(listener
     await until(lambda: not server.handlers)
 
 
+@pytest.mark.parametrize("fatal", [True, False])
+async def test_resident_negative_observation_does_not_change_reply_or_classification(
+    listener, capsys, fatal
+):
+    from scripts.release_lib.probe_observation import read
+
+    server, settings, _, observer = listener
+    observer.side_effect = (
+        ValueError("schema") if fatal else ConnectionRefusedError("private-sentinel")
+    )
+    assert await client(server) == (2 if fatal else 1, {"ready": False, "stage": "managed_probe"})
+    observer.assert_awaited_once_with(settings)
+    await until(lambda: not server.handlers)
+    stderr = capsys.readouterr().err
+    records = read(stderr.encode())
+    assert records[0]["origin"] == "resident" and records[0]["boundary"] == "work"
+    assert records[0]["status"] == (2 if fatal else 1)
+    assert records[0]["reason"] == ("schema" if fatal else "unclassified")
+    assert "private-sentinel" not in stderr
+
+
 @pytest.mark.parametrize("entry", ["inspect.sock", "ready.json"])
 async def test_replaced_path_is_not_adopted_even_with_valid_matching_identity(listener, entry):
     server, _, packet, observer = listener

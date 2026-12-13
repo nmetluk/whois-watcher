@@ -46,6 +46,18 @@ _active: Observation | None = None
 def stage(name: str) -> None:
     # Fixed stage token only; no payload, settings, job IDs or arbitrary errors.
     print("OWNED_CHART_STAGE:" + name, flush=True)
+    print(
+        "OWNED_CHART_TIMING:"
+        + canonical(
+            {
+                "version": 1,
+                "stage": name,
+                "monotonic_ns": time.monotonic_ns(),
+                "cpu_ns": time.process_time_ns(),
+            }
+        ).decode(),
+        flush=True,
+    )
 
 
 def current() -> Observation:
@@ -202,6 +214,7 @@ def run(queue_name: str, job_id: str) -> None:
         )
         proof.validate()
         print(PREFIX + canonical(proof.data()).decode(), flush=True)
+        stage("proof_written")
     except BaseException as error:
         value = current()
         print(
@@ -229,3 +242,4 @@ def run(queue_name: str, job_id: str) -> None:
         _active = None
         worker.loop.close()
         asyncio.set_event_loop(None)
+        stage("loop_closed")

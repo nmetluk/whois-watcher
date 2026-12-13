@@ -467,3 +467,29 @@ def test_q127_actual_cancellation_signal_during_download_is_not_success(
     assert record["category"] == "cancelled" and record["stage"] == "read"
     assert record["bytes_returned"] == 0 and target.stat().st_mode & 0o111 == 0
     fetch.assert_called_once()
+
+
+def test_verified_download_observation_is_separate_from_failures_and_never_echoes_path(
+    tmp_path, monkeypatch, capsys
+):
+    import json
+
+    body = b"ordinary-small-fixture"
+    fetch = create_autospec(
+        ci_release.urllib.request.urlopen, side_effect=lambda *a, **k: io.BytesIO(body)
+    )
+    monkeypatch.setattr(ci_release.urllib.request, "urlopen", fetch)
+    target = tmp_path / "private-sentinel"
+    spec = (ci_release.BUILDX[0], len(body), hashlib.sha256(body).hexdigest(), 1)
+    ci_release.download(target, spec)
+    output = capsys.readouterr().out
+    record = json.loads(output.removeprefix("Tool download verified: "))
+    assert record["tool"] == "buildx" and record["bytes_returned"] == len(body)
+    assert record["expected_bytes"] == len(body) and record["elapsed_seconds"] >= 0
+    assert target.read_bytes() == body and target.stat().st_mode & 0o777 == 0o700
+    assert "private-sentinel" not in output and "https:" not in output
+    with pytest.raises(ValueError, match="tool_checksum"):
+        ci_release.download(tmp_path / "bad", (spec[0], spec[1], "0" * 64, 1))
+    output = capsys.readouterr().out
+    assert "Tool download verified:" not in output
+    assert "Tool download failure:" in output

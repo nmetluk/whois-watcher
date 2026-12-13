@@ -26,6 +26,12 @@ Low/P3 A129-03:runtime orjson3.11.9 с актуальными primary disclosure
 расходится; различия и unknown GHSA severity сохранены, а не исправлены догадкой.
 Направления fixes/impact/источники/полный expected regression — в audit.
 
+Дополнительный low/P3 A129-04:detail передаёт весь CT-кэш в tracked IN-query
+до slice100. Ordinary parser/handler/repository compilation на101имени даёт
+100response rows/101query inputs/102binds; expected len==100 падает на101.
+Autospec, без SQL execution/network/нагрузок. Возможный отказ больших кэшей
+остаётся inference, не подтверждённый500. Полный повтор и направление в audit.
+
 Новых tasks/Issue/fixes нет; назначения и архитектурное решение по full source
 admission policy — архитектору. Product/schema/workflows/locks сохранены.
 STATE/ACTIVE и чужие задачи не переписывались; findings опубликованы в Issue119

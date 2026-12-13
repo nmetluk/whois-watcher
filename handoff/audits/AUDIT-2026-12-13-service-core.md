@@ -11,8 +11,9 @@
 
 Два medium/P2 замечания требуют отдельных исправлений до выпуска: drift
 source admission относительно новых обязательных CI gates и противоречивые
-операционные инструкции. Дополнительно один low/P3: установленный, по reviewed
-paths неиспользуемый orjson с актуальными security disclosures. Нет подтверждённых
+операционные инструкции. Дополнительно два low/P3: установленный, по reviewed
+paths неиспользуемый orjson с актуальными security disclosures и tracked-query
+карточки, который растёт со всем CT-кэшем вместо100отображаемых имён. Нет подтверждённых
 cross-user writes, повреждения backup или активной orjson exploitability в
 приложении; это не утверждение об отсутствии всех возможных дефектов.
 
@@ -123,6 +124,34 @@ untrusted-data call не установлен, поэтому application priori
 обнаружится — выбрать поддерживаемый safe serializer по контракту. Не предлагать
 blind version bump как fix и не добавлять новый fork/shim/override в этом аудите.
 
+### A129-04 — detail ограничивает ответ после необязательного полного tracked-query (low/P3)
+
+**Пути:**src/bot/webapp/api.py:domain_detail, src/db/repositories/domains.py:
+DomainRepository.bulk_existing_for_user, src/subdomains/parser.py и
+src/tasks/check_subdomains.py. Карточка возвращает sub_names[:100], но перед этим
+передаёт весь sub_names в user-scoped IN-query. Parser/cache producer не ограничивает
+число сохранённых имён этим display cap. Это зависит от размера общего CT-кэша,
+а не только от числа личных подписок пользователя.
+
+**Обычная проверка:**101синтетическое valid имя проходит настоящий parser; direct
+handler с autospec repositories возвращает100строк, но вызов tracked получает101.
+Настоящий repository statement компилируется asyncpg dialect в102bind parameters
+(имена плюс user_id). Expected bound assertion len(requested)==100 падает именно
+на101. Сеть и БД не вызываются; большой fixture/нагрузка/driver-limit experiment
+не выполнялись. Полный минимальный повтор — ниже.
+
+**Влияние:**подтверждены лишние SQL bind inputs для невидимых строк и рост
+statement по всему CT-кэшу при ограниченном100элементами ответе. Возможный отказ
+при очень больших кэшах/лимитах драйвера — inference, не воспроизведённый500 или
+измеренный production latency. Scoped user predicate сохраняется; утечки
+принадлежности между пользователями не показано. Поэтому low/P3.
+
+**Направление:**определить bounded displayed subset до tracked lookup и проверять
+tracked только для него; по необходимости отдельно ограничить чтение большого
+JSON-кэша, сохранив total count/порядок и shared parent/original semantics.
+Regression должна независимо сравнивать101+cached names с<=100query inputs,
+возвращаемыми строками и верными user-scoped tracked flags. Product fix здесь нет.
+
 ## WebApp, первый экран и владение данными
 
 Повторены18 настоящих browser journeys RU/EN: built dist → script SDK request →
@@ -175,8 +204,8 @@ identity, parent mutex nonce и restore/cascade/retention guards сохране�
 Transient followups/fanout не названы durable Telegram delivery/exactly-once.
 
 Freshness048 хранит subsystem-specific nullable result/attempt, различает unknown/
-failed/stale и не изобретает timestamp для historical data. Detail reads bounded
-и readonly: чтение карточки не делает live DNS/WHOIS и не меняет clocks.
+failed/stale и не изобретает timestamp для historical data. Detail reads readonly; bounded subdomain lookup имеет исключение A129-04:
+чтение карточки не делает live DNS/WHOIS и не меняет clocks.
 Release compatibility/taint/reset очищает только утверждённые metadata, сохраняя
 snapshots; restore сравнивает эти поля как данные, не лечит их автоматически.
 Это ограниченный source/test review, не production crash/recovery certificate.
@@ -396,4 +425,113 @@ def test_source_requires_restore_and_browser_success():
     ])
     with pytest.raises(ReleaseError, match='source_checks'):
         gate.shipping(source)
+```
+
+## Повторение A129-04 без сети и БД
+
+Временный Python module из корня clone, frozen env и PYTHONPATH=.; нужны только
+синтетические required Settings BOT_TOKEN=123:TEST,
+WEBHOOK_BASE_URL=https://local.example, WEBHOOK_SECRET=synthetic,
+POSTGRES_PASSWORD=synthetic для import существующих test helpers. Никакой сервис
+не запускается. Ожидаемый bound assertion падает; вход101/выход100/SQL102.
+
+```python
+import asyncio, json
+from contextlib import asynccontextmanager
+from unittest.mock import create_autospec, patch
+from aiohttp.test_utils import make_mocked_request
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.engine import Result, ScalarResult
+from sqlalchemy.dialects.postgresql.asyncpg import dialect
+from src.bot.webapp import api
+from src.bot.webapp.dependencies import WEBAPP_USER
+from src.db.models import SubdomainEnumCache
+from src.db.repositories import (
+    DomainRepository,
+    WhoisCacheRepository,
+    SubdomainEnumCacheRepository,
+)
+from src.db.repositories.webapp_portfolio import WebAppPortfolioRepository
+from src.subdomains.parser import parse_crtsh_response
+from tests.unit.test_webapp_settings import make_domain, make_user
+
+
+async def main():
+    names = parse_crtsh_response(
+        "example.com", [{"name_value": f"s{i:03}.example.com"} for i in range(101)]
+    )
+    assert len(names) == 101
+    sql = create_autospec(AsyncSession, instance=True)
+    result = create_autospec(Result, instance=True)
+    scalars = create_autospec(ScalarResult, instance=True)
+    scalars.all.return_value = []
+    result.scalars.return_value = scalars
+    sql.execute.return_value = result
+
+    @asynccontextmanager
+    async def session():
+        yield sql
+
+    domains = create_autospec(DomainRepository, instance=True)
+    domains.get_by_id.return_value = make_domain()
+    domains.bulk_existing_for_user.return_value = {names[0]}
+    whois = create_autospec(WhoisCacheRepository, instance=True)
+    whois.get.return_value = None
+    sub = create_autospec(SubdomainEnumCacheRepository, instance=True)
+    sub.get.return_value = SubdomainEnumCache(
+        registrable_domain="example.com", subdomains=names
+    )
+    portfolio = create_autospec(WebAppPortfolioRepository, instance=True)
+    portfolio.pending_tracked.return_value = set()
+    request = make_mocked_request("GET", "/domain/23", match_info={"domain_id": "23"})
+    request[WEBAPP_USER] = make_user()
+    with patch.object(
+        api, "get_session", create_autospec(api.get_session, side_effect=session)
+    ), patch.object(
+        api, "DomainRepository", create_autospec(DomainRepository, return_value=domains)
+    ), patch.object(
+        api,
+        "WhoisCacheRepository",
+        create_autospec(WhoisCacheRepository, return_value=whois),
+    ), patch.object(
+        api,
+        "SubdomainEnumCacheRepository",
+        create_autospec(SubdomainEnumCacheRepository, return_value=sub),
+    ), patch.object(
+        api,
+        "WebAppPortfolioRepository",
+        create_autospec(WebAppPortfolioRepository, return_value=portfolio),
+    ), patch.object(
+        api,
+        "_batch_caches",
+        create_autospec(api._batch_caches, return_value=({}, {}, {}, {})),
+    ), patch.object(
+        api, "_batch_groups", create_autospec(api._batch_groups, return_value={})
+    ):
+        response = await api.domain_detail(request)
+    body = json.loads(response.text)
+    assert response.status == 200 and len(body["subdomains"]) == 100
+    assert body["subdomains"][0]["tracked"] is True
+    requested = domains.bulk_existing_for_user.await_args.args[1]
+    await DomainRepository(sql).bulk_existing_for_user(17, requested)
+    compiled = sql.execute.await_args.args[0].compile(
+        dialect=dialect(), compile_kwargs={"render_postcompile": True}
+    )
+    print(
+        json.dumps(
+            {
+                "cached": len(names),
+                "returned": len(body["subdomains"]),
+                "requested_tracked": len(requested),
+                "bind_parameters": len(compiled.params),
+                "owner": domains.bulk_existing_for_user.await_args.args[0],
+            }
+        )
+    )
+    assert (
+        len(requested) == 100
+    ), "tracked query should be limited to the 100 displayed names"
+
+
+asyncio.run(main())
 ```

@@ -559,7 +559,7 @@ class Native:
                 rejection = ProbeNegative.packet(error.output or b"", error.returncode)
                 live(end)  # Parsing cannot turn a late outcome into an admitted one.
                 if error.returncode == 2:
-                    from src.release_probe_observation import read as observation
+                    from scripts.release_lib.probe_observation import read as observation
 
                     fatal = ReleaseError("readiness_fatal")
                     fatal.add_note(

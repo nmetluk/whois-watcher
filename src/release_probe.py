@@ -11,6 +11,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from scripts.release_lib.probe_observation import Boundary, emit
 from src.release_ipc import (
     WINDOW_NS,
     Context,
@@ -20,7 +21,6 @@ from src.release_ipc import (
     private_file,
     remaining,
 )
-from src.release_probe_observation import Boundary, emit
 
 KEYS = ("WW_RELEASE_MANIFEST", "WW_RELEASE_DIR", "WW_RELEASE_ROLE", "WW_RELEASE_ID")
 

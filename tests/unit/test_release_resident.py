@@ -136,7 +136,7 @@ async def test_real_listener_client_uses_fresh_producer_and_closed_echo(listener
 async def test_resident_negative_observation_does_not_change_reply_or_classification(
     listener, capsys, fatal
 ):
-    from src.release_probe_observation import read
+    from scripts.release_lib.probe_observation import read
 
     server, settings, _, observer = listener
     observer.side_effect = (

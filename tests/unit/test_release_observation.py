@@ -6,9 +6,10 @@ from unittest.mock import create_autospec
 
 import pytest
 
+from scripts.release_lib import probe_observation as release_probe_observation
 from scripts.release_lib.chart_observation import chart_observation
 from scripts.release_lib.contracts import ChartProof, canonical
-from src import release_probe, release_probe_observation
+from src import release_probe
 from tests.unit.test_release_probe_entry import marker, probe_env
 
 
@@ -173,8 +174,6 @@ def test_cli_source_cancellation_has_no_negative_or_success_output(tmp_path, mon
 def test_owned_readiness_logs_only_exact_observed_ids_without_masking_original(
     tmp_path, monkeypatch, capsys, condition
 ):
-    import subprocess
-
     from scripts.release_lib.contracts import ReleaseError
     from scripts.release_lib.native import Native
     from scripts.release_lib.owned import OwnedSandbox, _OwnedNative
@@ -220,11 +219,11 @@ def test_owned_readiness_logs_only_exact_observed_ids_without_masking_original(
     release_probe_observation.emit("resident", "work", 2, ValueError("schema"))
     record = capsys.readouterr().err.encode()
     process = create_autospec(
-        subprocess.run,
-        return_value=subprocess.CompletedProcess([], 0, stdout=b"private-sentinel", stderr=record),
+        release_probe_observation.role_log_observation,
+        return_value={"capture_state": "read", "records": release_probe_observation.read(record)},
         side_effect=OSError("private-sentinel") if condition == "log_error" else None,
     )
-    monkeypatch.setattr(subprocess, "run", process)
+    monkeypatch.setattr(release_probe_observation, "role_log_observation", process)
     with pytest.raises(ReleaseError) as caught:
         adapter._readiness(("worker",), artifact, 120)
     if condition == "foreign":
@@ -235,9 +234,7 @@ def test_owned_readiness_logs_only_exact_observed_ids_without_masking_original(
         process.assert_not_called()
     else:
         assert caught.value is failure
-        process.assert_called_once_with(
-            ["docker", "logs", "--tail", "30", "c" * 64], capture_output=True, timeout=10
-        )
+        process.assert_called_once_with("c" * 64)
         notes = "\n".join(caught.value.__notes__)
         assert "private-sentinel" not in notes
         assert ("schema" in notes) == (condition == "valid")

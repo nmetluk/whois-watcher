@@ -11,6 +11,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+from scripts.release_lib.probe_observation import emit
 from src.release_ipc import (
     CAP,
     SOCKET_NAME,
@@ -26,7 +27,6 @@ from src.release_ipc import (
     reply,
     require,
 )
-from src.release_probe_observation import emit
 from src.services.release_probe_work import Work
 
 if TYPE_CHECKING:

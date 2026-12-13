@@ -6,8 +6,6 @@ import json
 import sys
 from typing import Literal
 
-from src.release_ipc import exact
-
 Origin = Literal["cli", "resident"]
 Boundary = Literal[
     "configuration",
@@ -65,6 +63,10 @@ REASONS = (
     "managed_identity",
     "probe_marker_changed",
 )
+
+
+def exact(value: object, kind: type[object]) -> bool:
+    return type(value) is kind
 
 
 def emit(
@@ -126,3 +128,39 @@ def read(raw: bytes) -> list[dict[str, object]]:
         except Exception:
             pass
     return result
+
+
+def role_log_observation(identity: str) -> dict[str, object]:
+    """Drain only our read-only log child with bounded transfer and ring buffers.
+
+    Raw pipe buffers live only in this non-raising frame, never in the caller's
+    traceback locals. This does not inspect readiness or acknowledge a target child.
+    """
+    from scripts.release_lib.runtime import ProcessStream
+
+    output = bytearray()
+    error = bytearray()
+    cap = 16 * 1024**2
+
+    def stderr(chunk: bytes) -> None:
+        error.extend(chunk)
+        del error[:-4096]
+
+    try:
+        count = 0
+        with ProcessStream(
+            ["docker", "logs", "--tail", "30", identity],
+            10,
+            stderr_cap=cap,
+            stderr_observer=stderr,
+        ) as process:
+            while chunk := process.read(4096):
+                count += len(chunk)
+                if count > cap:
+                    return {"capture_state": "oversize", "records": []}
+                output.extend(chunk)
+                del output[:-4096]
+            process.finish()
+        return {"capture_state": "read", "records": (read(bytes(output)) + read(bytes(error)))[:4]}
+    except Exception:
+        return {"capture_state": "unavailable", "records": []}

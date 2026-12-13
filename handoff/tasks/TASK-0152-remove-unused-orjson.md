@@ -1,13 +1,13 @@
 ---
 id: TASK-0152
 title: Удалить неиспользуемую зависимость orjson из окружения приложения
-status: open
+status: claimed
 milestone: service-core-remediation
 adr: ""
 area: code
 depends_on: [TASK-0129]
-branch: ""
-owner: ""
+branch: task/0152-remove-unused-orjson
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-13

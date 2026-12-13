@@ -1,17 +1,18 @@
 ---
 id: TASK-0128
 title: Автотесты пользовательских сценариев WebApp
-status: open
+status: in_review
 milestone: service-core
 adr: ""
 area: code
 depends_on: [TASK-0104, TASK-0105, TASK-0106, TASK-0107, TASK-0108, TASK-0109]
-branch: ""
-owner: ""
-session: ""
-pr: ""
-issue: https://github.com/nmetluk/whois-watcher/issues/117
+branch: task/0128-webapp-e2e
+owner: codex
+session: docs/sessions/2026-12-13_executor-task-0128.md
+pr: https://github.com/nmetluk/whois-watcher/pull/118
 created: 2026-12-08
+issue: https://github.com/nmetluk/whois-watcher/issues/117
+validated_head_sha: 429c49ea2fb2f48221d54f79636db8ea10d68dd3
 ---
 
 # TASK-0128 — Автотесты пользовательских сценариев WebApp

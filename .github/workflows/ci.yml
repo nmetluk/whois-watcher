@@ -45,6 +45,81 @@ jobs:
       - run: npm run build
         working-directory: webapp
 
+  webapp-e2e:
+    name: WebApp browser scenarios
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_POOL == 'vds' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","linux","x64","whois-watcher-ci"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: 20
+    env:
+      BOT_TOKEN: "123456:synthetic-e2e-migration-token"
+      WEBHOOK_BASE_URL: "https://synthetic.invalid"
+      WEBHOOK_SECRET: "synthetic-e2e-migration-secret"
+      ENVIRONMENT: development
+      POSTGRES_HOST: "127.0.0.1"
+      POSTGRES_USER: "whoiswatcher"
+      POSTGRES_PASSWORD: "synthetic-e2e-password"
+      POSTGRES_DB: "ww_e2e_ci"
+      REDIS_HOST: "127.0.0.1"
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: whoiswatcher
+          POSTGRES_PASSWORD: synthetic-e2e-password
+          POSTGRES_DB: ww_e2e_ci
+        options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=512m
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 127.0.0.1::5432
+      redis:
+        image: redis:7
+        options: >-
+          --tmpfs /data:rw,size=64m
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 127.0.0.1::6379
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: webapp/package-lock.json
+      - uses: astral-sh/setup-uv@v8.1.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --frozen
+      - run: uv run --frozen alembic upgrade head
+        env:
+          POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
+      - run: npm ci
+        working-directory: webapp
+      - run: npm run build
+        working-directory: webapp
+      - name: Browser ownership guards
+        run: node --test scripts/browser-server.check.mjs
+        working-directory: webapp
+      # Q128-01: no OS installs or runner changes. Only the browser is in the
+      # pinned nonroot container; Node22/API/PG/Redis remain on the host.
+      - name: Actual browser entry cancellation and cleanup
+        run: node scripts/browser-cancel.check.mjs
+        working-directory: webapp
+      - name: Browser journeys through private server
+        run: node scripts/browser-ci.mjs
+        env:
+          POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
+          REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+        working-directory: webapp
+
   lint-and-test:
     name: Lint, type-check, tests
     runs-on: ${{ fromJSON(vars.CI_RUNNER_POOL == 'vds' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","linux","x64","whois-watcher-ci"]' || '["ubuntu-latest"]') }}

@@ -86,7 +86,9 @@ class SourceGate:
             require(len(rows) == min(CHECKS_PER_PAGE, total - len(seen)), "source_checks")
             for check in rows:
                 require(isinstance(check, dict), "source_checks")
-                required = check.get("name") in CORE_CHECKS
+                name = check.get("name")
+                require(isinstance(name, str) and bool(name.strip()), "source_checks")
+                required = name in CORE_CHECKS
                 require(
                     isinstance(check.get("id"), int)
                     and not isinstance(check.get("id"), bool)
@@ -96,7 +98,6 @@ class SourceGate:
                 require(check["id"] not in seen, "source_checks")
                 seen.add(check["id"])
                 if required:
-                    name = check["name"]
                     require(
                         check.get("head_sha") == source
                         and isinstance(check.get("app"), dict)

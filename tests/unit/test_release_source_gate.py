@@ -11,7 +11,7 @@ from scripts.release_lib import drill_authorization
 from scripts.release_lib.contracts import ReleaseError
 from scripts.release_lib.engine import Engine
 from scripts.release_lib.gates import CORE_CHECKS, SourceGate
-from tests.release_helpers import SOURCE
+from tests.release_helpers import SOURCE, bundle
 from tests.unit.test_release_state import controls
 
 # Deliberately independent of the production policy: deleting a policy entry must fail.
@@ -78,6 +78,21 @@ def test_all_six_required_but_conditional_vds_failure_is_independent(monkeypatch
         monkeypatch, page([*successes(), check("VDS smoke", 90, conclusion="failure")])
     )
     gate.shipping(SOURCE)
+
+
+@pytest.mark.parametrize("name", [None, "", " \t", 7, [], {}])
+def test_unclassifiable_name_cannot_certify_complete_inventory(monkeypatch, name):
+    gate, _ = gate_with(monkeypatch, page([*successes(), check(name, 100)]))
+    with pytest.raises(ReleaseError, match="source_checks"):
+        gate.shipping(SOURCE)
+
+
+def test_missing_name_cannot_certify_complete_inventory(monkeypatch):
+    row = check("unrelated", 100)
+    del row["name"]
+    gate, _ = gate_with(monkeypatch, page([*successes(), row]))
+    with pytest.raises(ReleaseError, match="source_checks"):
+        gate.shipping(SOURCE)
 
 
 @pytest.mark.parametrize("name", NEW)
@@ -268,6 +283,61 @@ def test_new_mandatory_result_can_be_found_after_first_page(monkeypatch):
     first.extend(check("unrelated", i) for i in range(10, 105))
     gate, _ = gate_with(monkeypatch, page(first, 101), page([check(NEW[1], 200)], 101))
     gate.shipping(SOURCE)
+
+
+@pytest.mark.parametrize("denied_source", [None, "b" * 40, "c" * 40])
+def test_rollback_admits_retained_previous_and_tools_not_current(
+    tmp_path, monkeypatch, denied_source
+):
+    current, store, plan, _, snapshot, ops, rehearsal_gate = controls(tmp_path, monkeypatch)
+    previous = bundle(tmp_path / "previous", source="c" * 40)
+    directory = store.root / "bundles"
+    directory.mkdir()
+    previous.stage(directory / previous.manifest.release[7:])
+    plan = replace(plan, previous=previous.manifest.release, control_source="b" * 40)
+    snapshot = replace(snapshot, plan=plan.identity, previous=plan.previous)
+    store.update_current(replace(store.current(), release=plan.previous))
+    run = Engine(store, ops, rehearsal_gate)._begin(plan, snapshot, current)
+    ops.reset_mock()
+    gate = SourceGate()
+
+    def api_response(path):
+        if path.startswith("compare/"):
+            return {"status": "ahead"}
+        if path.endswith("/pulls"):
+            return [{"merged_at": "recorded", "base": {"ref": "main"}}]
+        source = path.split("/")[1]
+        rows = [dict(row, head_sha=source) for row in successes()]
+        # Current is intentionally ineligible: its SHA must not replace previous.
+        if source in (SOURCE, denied_source):
+            rows = [row for row in rows if row["name"] != "Restore drill contract"]
+        return page(rows)
+
+    api = create_autospec(gate.api, side_effect=api_response)
+    monkeypatch.setattr(gate, "api", api)
+    controller = Engine(store, ops, gate)
+    continuation = create_autospec(controller._rollback, return_value=run)
+    monkeypatch.setattr(controller, "_rollback", continuation)
+    before = {
+        p.relative_to(store.root): p.read_bytes() for p in store.root.rglob("*") if p.is_file()
+    }
+    if denied_source is None:
+        assert controller.rollback(run, current, previous.manifest.release) is run
+        continuation.assert_called_once_with(run, current, previous.manifest.release)
+    else:
+        with pytest.raises(ReleaseError, match="source_checks"):
+            controller.rollback(run, current, previous.manifest.release)
+        continuation.assert_not_called()
+    expected = [f"compare/{previous.manifest.payload.source}...main"]
+    if denied_source != previous.manifest.payload.source:
+        expected.append(f"compare/{plan.control_source}...main")
+    assert [
+        call.args[0] for call in api.call_args_list if call.args[0].startswith("compare/")
+    ] == expected
+    assert {
+        p.relative_to(store.root): p.read_bytes() for p in store.root.rglob("*") if p.is_file()
+    } == before
+    assert ops.mock_calls == []
 
 
 def test_complete_inventory_at_page_cap_has_valid_control(monkeypatch):

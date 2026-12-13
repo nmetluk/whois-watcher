@@ -72,7 +72,19 @@ journaled maintenance/private readiness/compatible app-static rollback. R114-01/
 TASK-0127 принята 2026-12-13, merge `d4773d8`. CI восстановил пустую и
 заполненную базы PostgreSQL, сверил данные и подтвердил очистку. [PR #116](https://github.com/nmetluk/whois-watcher/pull/116).
 
-TASK-0128 принята 2026-12-13, merge `7e84aab`. В CI проходят 18 сквозных сценариев WebApp на русском и английском. Проверка запуска браузера прошла на трёх VDS. Следующий этап — независимый аудит TASK-0129. [Приёмка PR #118](https://github.com/nmetluk/whois-watcher/pull/118#pullrequestreview-6317286328) · [Issue #119](https://github.com/nmetluk/whois-watcher/issues/119).
+TASK-0128 принята 2026-12-13, merge `7e84aab`. В CI проходят 18 сквозных сценариев WebApp на русском и английском. Проверка запуска браузера прошла на трёх VDS. [Приёмка PR #118](https://github.com/nmetluk/whois-watcher/pull/118#pullrequestreview-6317286328) · [Issue #119](https://github.com/nmetluk/whois-watcher/issues/119).
+
+### Результаты аудита TASK-0129
+
+Отчёт принят 13 декабря 2026 года. До выпуска закрыть оба замечания P2 и повторно проверить критерии допуска и руководство по откату. [Аудит](handoff/audits/AUDIT-2026-12-13-service-core.md) · [Приёмка](https://github.com/nmetluk/whois-watcher/pull/120#pullrequestreview-6319171439).
+
+| Приоритет | Работа | Состояние при назначении |
+| --- | --- | --- |
+| P2, блокирует выпуск | [TASK-0150 — обязательные результаты CI](https://github.com/nmetluk/whois-watcher/issues/121) | Назначена исполнителю |
+| P2, блокирует выпуск | [TASK-0151 — руководство обновления и отката](https://github.com/nmetluk/whois-watcher/issues/122) | Следующая в очереди |
+| P3 | [TASK-0152 — удаление ненужной зависимости orjson](https://github.com/nmetluk/whois-watcher/issues/123) | Запланирована |
+| P3 | [TASK-0153 — ограничение SQL-запроса поддоменами, видимыми в карточке](https://github.com/nmetluk/whois-watcher/issues/124) | Запланирована |
+| Эксплуатация | [TASK-0154 — диагностика сбоев Release CI](https://github.com/nmetluk/whois-watcher/issues/125) | Запланирована |
 
 История0111/
 notification-clarity scope сохраняется без назначения сейчас. Production этими
@@ -80,10 +92,7 @@ merge не обновлялся; bootstrap/adoption/deploy/restore — отде�
 Conditional pytest/AnyIO cap147 и metadata143 сохраняются; scoped audit0 не
 означает нулевой риск или production-ready.
 TASK-0143 сохраняет metadata override removal, TASK-0147 — conditional pytest/AnyIO cap cleanup. Порядок исправлений — ACTIVE/STATE, каждый
-таск назначается отдельно. Принятый аудит
-не означает исправленных findings или production-ready. Он не заменяет
-TASK-0129 для полного service-core/release и не закрывает остальные
-рекомендации. Очередь в handoff/ACTIVE.md.
+таск назначается отдельно. Ранее принятый аудит TASK-0146 охватывал исправления WebApp. Для полного аудита service-core действует решение TASK-0129 выше. Очередь ведётся в handoff/ACTIVE.md.
 
 Предварительный шаг выполнен: PR #62–65 сверены и слиты в main после
 зелёного CI, их изменения уже применялись в production: запуск/безопасная раздача WebApp, IP/NS фильтр, обработка

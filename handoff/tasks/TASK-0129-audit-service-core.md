@@ -1,7 +1,7 @@
 ---
 id: TASK-0129
 title: Аудит завершённого WebApp и выпуска
-status: in_review
+status: done
 milestone: audit
 adr: ""
 area: audit
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/120
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/119
 validated_head_sha: 88e709b58d7e099d1216bcce6aa876e43c58eef1
+merge_commit: 0416c365bd85dcc11e46c081f4204ec5dd0e964e
 ---
 
 # TASK-0129 — Аудит завершённого WebApp и выпуска

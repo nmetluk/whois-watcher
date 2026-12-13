@@ -105,17 +105,16 @@ jobs:
         working-directory: webapp
       - run: npm run build
         working-directory: webapp
-      # No sudo / --with-deps / runner provisioning. Missing browser prerequisites
-      # fail this gate; they require an explicit platform decision.
-      - run: npx playwright install chromium --only-shell
-        env:
-          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ww-e2e-browsers
+      - name: Browser ownership guards
+        run: node --test scripts/browser-server.check.mjs
         working-directory: webapp
-      - run: npm run test:e2e
+      # Q128-01: no OS installs or runner changes. Only the browser is in the
+      # pinned nonroot container; Node22/API/PG/Redis remain on the host.
+      - name: Browser journeys through private server
+        run: node scripts/browser-ci.mjs
         env:
           POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
           REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
-          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ww-e2e-browsers
         working-directory: webapp
 
   lint-and-test:

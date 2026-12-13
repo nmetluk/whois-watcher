@@ -35,12 +35,61 @@ npm run test:e2e
 ```
 
 Можно задать `PLAYWRIGHT_BROWSERS_PATH` в собственный временный каталог.
-Installer не запускается с `--with-deps`, не устанавливает системные пакеты.
-Отсутствующие OS/browser prerequisites — ошибка задания, а не разрешение
-изменять runner или обходить browser sandbox. После завершения удалите только
-свои временные сервисы/данные/browser directory. В CI отдельное задание
-`WebApp browser scenarios` создаёт PostgreSQL/Redis services с random
-loopback ports/tmpfs; принятая VDS/fork routing policy сохранена.
+Нативная команда требует уже доступных OS browser prerequisites. Installer не
+запускается с `--with-deps`, системные пакеты автоматически не устанавливаются.
+После завершения удалите только свои временные сервисы/данные/browser directory.
+
+## CI browser server — Q128-01
+
+[Согласованный вариант](https://github.com/nmetluk/whois-watcher/issues/117#issuecomment-7662341828)
+исключает зависимость от разных OS libraries трёх VDS. Из `webapp/`:
+
+```text
+node --test scripts/browser-server.check.mjs
+node scripts/browser-ci.mjs
+```
+
+Это только native Linux/x64 CI с существующим Docker, без QEMU/нового daemon.
+Host Node22, test driver, API и PG/Redis остаются на прежних путях; PG/Redis
+services имеют random loopback ports/tmpfs. Только Playwright server/Chromium
+запускаются в официальном Noble образе1.66.0:
+`mcr.microsoft.com/playwright:v1.66.0-noble@sha256:53d5d5e3cd8179ce4918b00797931f5bc2c4ea4963349bef423e6d43628308e9`.
+Index digest, сверенный архитектором:
+`sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe`.
+Первый pull — около999MB compressed, не обещание времени загрузки. Pull request
+ограничен180s; измерение в job учитывает возможные уже существующие слои.
+
+Driver берётся из frozen npm installation: проверяются installed/lock versions
+1.66.0; копируются только cli/package/browsers metadata и lib (≤32MiB), без
+symlinks, с отдельными0755/0644 permissions при runner umask0077. Original
+node_modules не chmod'ится. В контейнер монтируется только эта копия readonly.
+Нет Docker socket, host home, application files, tokens/SSH/GitHub credentials,
+привилегированного режима или host network/IPC. `pwuser`, CPU1/memory1GiB/PIDs256,
+actual image ID/platform/user/mounts/ports/caps проверяются inspect/uid перед
+тестами. Это caps отдельного контейнера, не утверждение host-wide CPU ceiling.
+
+Server доступен через random127.0.0.1 port + private64hex WS path. Endpoint
+передаётся только child env, не GITHUB_ENV/консоли. Применяется поддержанный
+`exposeNetwork: '<loopback>'`; dynamic API origin остаётся loopback. Closed
+WS Host header `127.0.0.1:3000` соответствует внутреннему порту сервера при
+случайном внешнем mapping; это только private Playwright transport, не обход
+application Host/auth/CORS. Browser request guards и SDK response перехват
+сохраняются. Child stdout/stderr redacts private path даже при connect failure;
+traces/HAR/video не включаются.
+
+Cleanup использует только записанный CID + UUID + проверенный profile. После
+own stop/wait снимается только этот контейнер и собственная driver copy; images
+и shared networks не удаляются. Потеря записи/несовпадение ownership → UNKNOWN,
+retain/report, без broad scan/label guesses/force rm. Hard crash не даёт обещания
+zero leaks. Current native Release/Restore ownership protocol не меняется.
+
+Существующий VDS smoke проверяет каждый из трёх хостов тем же helper:
+`node scripts/browser-ci.mjs --smoke`. Это настоящий browser launch, localhost
+HTTP200/видимый заголовок/mobile screenshot PNG и cleanup, не full WebApp proof.
+Full18 WebApp tests выполняются отдельным общим job. Routing/fork policy,
+permissions, runner services и прежние10/20min job limits сохраняются.
+Primary: [официальный Docker](https://playwright.dev/docs/docker#remote-connection),
+[connect/exposeNetwork](https://playwright.dev/docs/api/class-browsertype#browser-type-connect).
 
 ## Что проверяется
 

@@ -1,13 +1,13 @@
 ---
 id: TASK-0150
 title: Учитывать восстановление и браузерные тесты при допуске к выпуску
-status: open
+status: claimed
 milestone: service-core-remediation
 adr: 049
 area: code
 depends_on: [TASK-0129]
-branch: ""
-owner: ""
+branch: task/0150-release-required-checks
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-13

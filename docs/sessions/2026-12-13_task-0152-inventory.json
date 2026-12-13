@@ -1,0 +1,420 @@
+{
+  "task": "TASK-0152",
+  "date": "2026-12-13",
+  "baseline_source": "ddb0cab7abfe1038a3f8be4025ef7c711c724e1f",
+  "platform_scope": "local macOS arm64; Linux PG/Redis/native evidence is recorded separately in CI",
+  "audit_tool": "pip-audit 2.10.1 (isolated uvx, not a project dependency)",
+  "audit_command": "uvx --from pip-audit==2.10.1 pip-audit -r EXACT_INSTALLED_THIRD_PARTY_PINS --no-deps --disable-pip --progress-spinner off --format json",
+  "runtime": {
+    "311": {
+      "python": "3.11.15",
+      "before": {
+        "aiofiles": "24.1.0",
+        "aiogram": "3.22.0",
+        "aiohappyeyeballs": "2.6.1",
+        "aiohttp": "3.14.5",
+        "aiosignal": "1.4.0",
+        "alembic": "1.18.4",
+        "annotated-types": "0.7.0",
+        "anyio": "4.14.2",
+        "arq": "0.28.0",
+        "asyncpg": "0.31.0",
+        "attrs": "26.1.0",
+        "certifi": "2026.11.20",
+        "cffi": "2.0.0",
+        "charset-normalizer": "3.4.7",
+        "click": "8.3.3",
+        "contourpy": "1.3.3",
+        "cryptography": "51.0.1",
+        "cycler": "0.12.1",
+        "dnspython": "2.9.2",
+        "filelock": "4.4.2",
+        "fonttools": "4.63.0",
+        "frozenlist": "1.8.0",
+        "greenlet": "3.5.0",
+        "h11": "0.16.0",
+        "hiredis": "3.3.1",
+        "httpcore": "1.0.9",
+        "httpx": "0.28.1",
+        "idna": "3.15",
+        "kiwisolver": "1.5.0",
+        "magic-filter": "1.0.12",
+        "mako": "1.3.12",
+        "markupsafe": "3.0.3",
+        "matplotlib": "3.10.9",
+        "multidict": "7.2.1",
+        "numpy": "2.4.6",
+        "orjson": "3.11.9",
+        "packaging": "26.4",
+        "pillow": "13.0.0",
+        "propcache": "0.5.2",
+        "pycparser": "3.0",
+        "pydantic": "2.11.10",
+        "pydantic-core": "2.33.2",
+        "pydantic-settings": "2.16.4",
+        "pyparsing": "3.3.2",
+        "python-dateutil": "2.9.0.post0",
+        "python-dotenv": "1.2.2",
+        "python-whois": "0.9.6",
+        "redis": "5.2.1",
+        "requests": "2.34.2",
+        "requests-file": "3.0.1",
+        "sentry-sdk": "2.60.0",
+        "six": "1.17.0",
+        "sqlalchemy": "2.0.49",
+        "structlog": "24.4.0",
+        "tldextract": "5.3.1",
+        "typing-extensions": "4.15.0",
+        "typing-inspection": "0.4.2",
+        "urllib3": "2.8.0",
+        "whoisit": "3.1.1",
+        "yarl": "1.25.1"
+      },
+      "after": {
+        "aiofiles": "24.1.0",
+        "aiogram": "3.22.0",
+        "aiohappyeyeballs": "2.6.1",
+        "aiohttp": "3.14.5",
+        "aiosignal": "1.4.0",
+        "alembic": "1.18.4",
+        "annotated-types": "0.7.0",
+        "anyio": "4.14.2",
+        "arq": "0.28.0",
+        "asyncpg": "0.31.0",
+        "attrs": "26.1.0",
+        "certifi": "2026.11.20",
+        "cffi": "2.0.0",
+        "charset-normalizer": "3.4.7",
+        "click": "8.3.3",
+        "contourpy": "1.3.3",
+        "cryptography": "51.0.1",
+        "cycler": "0.12.1",
+        "dnspython": "2.9.2",
+        "filelock": "4.4.2",
+        "fonttools": "4.63.0",
+        "frozenlist": "1.8.0",
+        "greenlet": "3.5.0",
+        "h11": "0.16.0",
+        "hiredis": "3.3.1",
+        "httpcore": "1.0.9",
+        "httpx": "0.28.1",
+        "idna": "3.15",
+        "kiwisolver": "1.5.0",
+        "magic-filter": "1.0.12",
+        "mako": "1.3.12",
+        "markupsafe": "3.0.3",
+        "matplotlib": "3.10.9",
+        "multidict": "7.2.1",
+        "numpy": "2.4.6",
+        "packaging": "26.4",
+        "pillow": "13.0.0",
+        "propcache": "0.5.2",
+        "pycparser": "3.0",
+        "pydantic": "2.11.10",
+        "pydantic-core": "2.33.2",
+        "pydantic-settings": "2.16.4",
+        "pyparsing": "3.3.2",
+        "python-dateutil": "2.9.0.post0",
+        "python-dotenv": "1.2.2",
+        "python-whois": "0.9.6",
+        "redis": "5.2.1",
+        "requests": "2.34.2",
+        "requests-file": "3.0.1",
+        "sentry-sdk": "2.60.0",
+        "six": "1.17.0",
+        "sqlalchemy": "2.0.49",
+        "structlog": "24.4.0",
+        "tldextract": "5.3.1",
+        "typing-extensions": "4.15.0",
+        "typing-inspection": "0.4.2",
+        "urllib3": "2.8.0",
+        "whoisit": "3.1.1",
+        "yarl": "1.25.1"
+      },
+      "removed": {
+        "orjson": "3.11.9"
+      },
+      "other_versions_identical": true,
+      "after_orjson_find_spec": false,
+      "after_runtime_requirements_mentioning_orjson": [],
+      "audits": {
+        "before": {
+          "packages": 60,
+          "raw_records": 3,
+          "affected": [
+            {
+              "name": "orjson",
+              "version": "3.11.9",
+              "vulns": [
+                {
+                  "id": "PYSEC-2026-4405",
+                  "fix_versions": [],
+                  "aliases": [
+                    "CVE-2026-111189",
+                    "GHSA-xx49-6mph-j9xm"
+                  ],
+                  "description": "`orjson.loads()` reads the buffer address and length of a C-contiguous `memoryview` without checking whether the view has been released. If an application passes a released view after its backing storage has been freed, the decoder reads from freed memory. This can crash the process or expose data from another request if the allocator has reused the memory for that request. "
+                },
+                {
+                  "id": "PYSEC-2026-4403",
+                  "fix_versions": [],
+                  "aliases": [
+                    "CVE-2026-111182",
+                    "GHSA-8w9h-qcf8-jg86"
+                  ],
+                  "description": "`orjson.loads()` caches JSON object keys by a 64-bit hash. When two keys have the same hash, the decoder reuses the cached key without comparing the strings.  An attacker can supply a colliding key to make the decoder assign a value to the wrong field in the same document or in a later request handled by the same process. This can hide or overwrite a field used for authorization and bypass access controls, even if the application verifies a signature over the original JSON bytes. "
+                },
+                {
+                  "id": "PYSEC-2026-4406",
+                  "fix_versions": [],
+                  "aliases": [
+                    "CVE-2026-120506",
+                    "GHSA-x24x-6cph-g679"
+                  ],
+                  "description": "When `orjson.dumps()` serializes nested arrays in its default compact format, the array contents can exhaust the space reserved for the closing brackets. In release builds, the serializer can then write `]` past the end of the output buffer and corrupt the heap.  Versions 3.10.6 through 3.13.0 are affected on all platforms. In the 3.8.x series, only the following PyPI wheels are affected.  - macOS and glibc-based Linux (manylinux), 3.8.4 through 3.8.9 - musl-based Linux (musllinux), 3.8.4 through 3.8.6 - Windows, 3.8.4 and 3.8.6 "
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "packages": 59,
+          "raw_records": 0,
+          "affected": []
+        }
+      },
+      "ordinary_json_arq_output_sha256": "e32f84f87aaecb34a619cb7cfe22832ce876ba939a1a52d46d48754b4192c51f"
+    },
+    "312": {
+      "python": "3.12.13",
+      "before": {
+        "aiofiles": "24.1.0",
+        "aiogram": "3.22.0",
+        "aiohappyeyeballs": "2.6.1",
+        "aiohttp": "3.14.5",
+        "aiosignal": "1.4.0",
+        "alembic": "1.18.4",
+        "annotated-types": "0.7.0",
+        "anyio": "4.14.2",
+        "arq": "0.28.0",
+        "asyncpg": "0.31.0",
+        "attrs": "26.1.0",
+        "certifi": "2026.11.20",
+        "cffi": "2.0.0",
+        "charset-normalizer": "3.4.7",
+        "click": "8.3.3",
+        "contourpy": "1.3.3",
+        "cryptography": "51.0.1",
+        "cycler": "0.12.1",
+        "dnspython": "2.9.2",
+        "filelock": "4.4.2",
+        "fonttools": "4.63.0",
+        "frozenlist": "1.8.0",
+        "greenlet": "3.5.0",
+        "h11": "0.16.0",
+        "hiredis": "3.3.1",
+        "httpcore": "1.0.9",
+        "httpx": "0.28.1",
+        "idna": "3.15",
+        "kiwisolver": "1.5.0",
+        "magic-filter": "1.0.12",
+        "mako": "1.3.12",
+        "markupsafe": "3.0.3",
+        "matplotlib": "3.10.9",
+        "multidict": "7.2.1",
+        "numpy": "2.4.6",
+        "orjson": "3.11.9",
+        "packaging": "26.4",
+        "pillow": "13.0.0",
+        "propcache": "0.5.2",
+        "pycparser": "3.0",
+        "pydantic": "2.11.10",
+        "pydantic-core": "2.33.2",
+        "pydantic-settings": "2.16.4",
+        "pyparsing": "3.3.2",
+        "python-dateutil": "2.9.0.post0",
+        "python-dotenv": "1.2.2",
+        "python-whois": "0.9.6",
+        "redis": "5.2.1",
+        "requests": "2.34.2",
+        "requests-file": "3.0.1",
+        "sentry-sdk": "2.60.0",
+        "six": "1.17.0",
+        "sqlalchemy": "2.0.49",
+        "structlog": "24.4.0",
+        "tldextract": "5.3.1",
+        "typing-extensions": "4.15.0",
+        "typing-inspection": "0.4.2",
+        "urllib3": "2.8.0",
+        "whoisit": "3.1.1",
+        "yarl": "1.25.1"
+      },
+      "after": {
+        "aiofiles": "24.1.0",
+        "aiogram": "3.22.0",
+        "aiohappyeyeballs": "2.6.1",
+        "aiohttp": "3.14.5",
+        "aiosignal": "1.4.0",
+        "alembic": "1.18.4",
+        "annotated-types": "0.7.0",
+        "anyio": "4.14.2",
+        "arq": "0.28.0",
+        "asyncpg": "0.31.0",
+        "attrs": "26.1.0",
+        "certifi": "2026.11.20",
+        "cffi": "2.0.0",
+        "charset-normalizer": "3.4.7",
+        "click": "8.3.3",
+        "contourpy": "1.3.3",
+        "cryptography": "51.0.1",
+        "cycler": "0.12.1",
+        "dnspython": "2.9.2",
+        "filelock": "4.4.2",
+        "fonttools": "4.63.0",
+        "frozenlist": "1.8.0",
+        "greenlet": "3.5.0",
+        "h11": "0.16.0",
+        "hiredis": "3.3.1",
+        "httpcore": "1.0.9",
+        "httpx": "0.28.1",
+        "idna": "3.15",
+        "kiwisolver": "1.5.0",
+        "magic-filter": "1.0.12",
+        "mako": "1.3.12",
+        "markupsafe": "3.0.3",
+        "matplotlib": "3.10.9",
+        "multidict": "7.2.1",
+        "numpy": "2.4.6",
+        "packaging": "26.4",
+        "pillow": "13.0.0",
+        "propcache": "0.5.2",
+        "pycparser": "3.0",
+        "pydantic": "2.11.10",
+        "pydantic-core": "2.33.2",
+        "pydantic-settings": "2.16.4",
+        "pyparsing": "3.3.2",
+        "python-dateutil": "2.9.0.post0",
+        "python-dotenv": "1.2.2",
+        "python-whois": "0.9.6",
+        "redis": "5.2.1",
+        "requests": "2.34.2",
+        "requests-file": "3.0.1",
+        "sentry-sdk": "2.60.0",
+        "six": "1.17.0",
+        "sqlalchemy": "2.0.49",
+        "structlog": "24.4.0",
+        "tldextract": "5.3.1",
+        "typing-extensions": "4.15.0",
+        "typing-inspection": "0.4.2",
+        "urllib3": "2.8.0",
+        "whoisit": "3.1.1",
+        "yarl": "1.25.1"
+      },
+      "removed": {
+        "orjson": "3.11.9"
+      },
+      "other_versions_identical": true,
+      "after_orjson_find_spec": false,
+      "after_runtime_requirements_mentioning_orjson": [],
+      "audits": {
+        "before": {
+          "packages": 60,
+          "raw_records": 3,
+          "affected": [
+            {
+              "name": "orjson",
+              "version": "3.11.9",
+              "vulns": [
+                {
+                  "id": "PYSEC-2026-4405",
+                  "fix_versions": [],
+                  "aliases": [
+                    "GHSA-xx49-6mph-j9xm",
+                    "CVE-2026-111189"
+                  ],
+                  "description": "`orjson.loads()` reads the buffer address and length of a C-contiguous `memoryview` without checking whether the view has been released. If an application passes a released view after its backing storage has been freed, the decoder reads from freed memory. This can crash the process or expose data from another request if the allocator has reused the memory for that request. "
+                },
+                {
+                  "id": "PYSEC-2026-4403",
+                  "fix_versions": [],
+                  "aliases": [
+                    "CVE-2026-111182",
+                    "GHSA-8w9h-qcf8-jg86"
+                  ],
+                  "description": "`orjson.loads()` caches JSON object keys by a 64-bit hash. When two keys have the same hash, the decoder reuses the cached key without comparing the strings.  An attacker can supply a colliding key to make the decoder assign a value to the wrong field in the same document or in a later request handled by the same process. This can hide or overwrite a field used for authorization and bypass access controls, even if the application verifies a signature over the original JSON bytes. "
+                },
+                {
+                  "id": "PYSEC-2026-4406",
+                  "fix_versions": [],
+                  "aliases": [
+                    "GHSA-x24x-6cph-g679",
+                    "CVE-2026-120506"
+                  ],
+                  "description": "When `orjson.dumps()` serializes nested arrays in its default compact format, the array contents can exhaust the space reserved for the closing brackets. In release builds, the serializer can then write `]` past the end of the output buffer and corrupt the heap.  Versions 3.10.6 through 3.13.0 are affected on all platforms. In the 3.8.x series, only the following PyPI wheels are affected.  - macOS and glibc-based Linux (manylinux), 3.8.4 through 3.8.9 - musl-based Linux (musllinux), 3.8.4 through 3.8.6 - Windows, 3.8.4 and 3.8.6 "
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "packages": 59,
+          "raw_records": 0,
+          "affected": []
+        }
+      },
+      "ordinary_json_arq_output_sha256": "e32f84f87aaecb34a619cb7cfe22832ce876ba939a1a52d46d48754b4192c51f"
+    }
+  },
+  "development": {
+    "311": {
+      "python": "3.11.15",
+      "after_packages_excluding_project": 91,
+      "after_orjson_find_spec": false,
+      "requirement_references": [
+        {
+          "name": "mypy",
+          "requirement": "orjson; extra == \"faster-cache\""
+        }
+      ],
+      "audit_raw_records": 0
+    },
+    "312": {
+      "python": "3.12.13",
+      "after_packages_excluding_project": 91,
+      "after_orjson_find_spec": false,
+      "requirement_references": [
+        {
+          "name": "mypy",
+          "requirement": "orjson; extra == \"faster-cache\""
+        }
+      ],
+      "audit_raw_records": 0
+    }
+  },
+  "known_metadata_exception": "TASK-0143: aiogram3.22.0 requires aiohttp<3.13; approved explicit root override retains aiohttp3.14.5. uv pip check exit1 both before and after, no other mismatch.",
+  "optional_integration": {
+    "consumer": "mypy1.20.2 opportunistic dev cache JSON",
+    "metadata": "orjson; extra == \"faster-cache\" (extra not enabled)",
+    "decision": "https://github.com/nmetluk/whois-watcher/issues/123#issuecomment-7676126627",
+    "result": "Remove runtime direct dependency; retain supported stdlib fallback, no new dev dependency/config switch."
+  },
+  "primary_sources": [
+    "https://kb.cert.org/vuls/id/691395",
+    "https://blog.trailofbits.com/2026/12/10/unpatched-critical-vulnerabilities-in-orjson/"
+  ],
+  "limitations": "Feed records are not incident counts or a complete security assessment; removal does not prove absence of all risks. No PoC/production probes.",
+  "lock_proof": {
+    "before_sha256": "5f100283b83435d4837496dbabd9a6a14e9ae5c016b6bf98de336e1626bb8d67",
+    "after_sha256": "c6dc0bcbf92176ea1a50af64c7132053d2c7802e7841446149e27f1567f7f2d7",
+    "removed": [
+      "orjson3.11.9"
+    ],
+    "added": [],
+    "otherwise_changed": [
+      "whois-watcher direct dependency and requires-dist removal only"
+    ],
+    "fully_identical_remaining_package_records": 94,
+    "top_level_markers_and_overrides_identical": true,
+    "method": "uv lock --offline; parsed TOML equality compares complete retained package records, including sources, wheels, hashes and markers."
+  }
+}

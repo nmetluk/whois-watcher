@@ -1,7 +1,7 @@
 ---
 id: TASK-0154
 title: Разобрать периодические отказы репетиции выпуска в CI
-status: in_review
+status: done
 milestone: service-core-remediation
 adr: ""
 area: infra
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/129
 created: 2026-12-13
 issue: https://github.com/nmetluk/whois-watcher/issues/125
 validated_head_sha: beb9622ed2b4967e4b6170f2f8f4df3fbc6c5d19
+merge_commit: cfb4ce3867bd08089e4aa9a363f4d7481150e914
 ---
 
 # TASK-0154 — Разобрать периодические отказы репетиции выпуска в CI

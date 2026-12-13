@@ -1,7 +1,7 @@
 ---
 id: TASK-0151
 title: Привести инструкции обновления и отката к принятому порядку выпуска
-status: claimed
+status: in_review
 milestone: service-core-remediation
 adr: 049
 area: docs
@@ -9,9 +9,10 @@ depends_on: [TASK-0129]
 branch: task/0151-release-operator-guide
 owner: codex
 session: docs/sessions/2026-12-13_executor-task-0151.md
-pr: ""
+pr: https://github.com/nmetluk/whois-watcher/pull/127
 created: 2026-12-13
 issue: https://github.com/nmetluk/whois-watcher/issues/122
+validated_head_sha: df043002b26b315e4bca51d008f159557093b40f
 ---
 
 # TASK-0151 — Привести инструкции обновления и отката к принятому порядку выпуска

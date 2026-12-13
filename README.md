@@ -48,24 +48,29 @@ uv sync
 docker compose up -d postgres redis
 uv run alembic upgrade head
 
-# запустить процессы локально (для прода — docker compose up -d)
+# запустить процессы локально; production — только по руководству оператора
 uv run python -m src.main           # бот (webhook-сервер)
 uv run python -m src.worker         # воркер и планировщик
 ```
 
-Полная инструкция деплоя на VPS — в [docs/deployment.md](docs/deployment.md).
+Для работающей установки — [руководство оператора](docs/release-operator-guide.md);
+[deployment.md](docs/deployment.md) сохраняет исторические шаги подготовки VPS.
 
 ## 🔄 Обновление
 
-Для уже развёрнутого бота — одна команда:
+Работающую установку обновляют согласованной app/static/schema парой по
+[руководству оператора](docs/release-operator-guide.md). До обслуживания выберите
+допустимую предыдущую пару, проверьте шесть обязательных checks на точных SHA
+артефактов и tools, затем выполните plan/preflight и свежий проверенный ручной
+backup. Неизвестная/не принятая установка — UNMANAGED/HOLD и отдельный план принятия.
 
-```bash
-bash scripts/deploy.sh
+```text
+python scripts/release.py --help
 ```
 
-Скрипт автоматически: проверит чистоту дерева, подтянет последние коммиты,
-пересоберёт образы, накатит миграции, перезапустит сервисы и убедится, что
-всё запустилось. Подробности — в [docs/deployment.md](docs/deployment.md).
+Операция CLI обязательна. `deploy.sh` только делегирует ему аргументы; вызов
+без аргументов не обновляет бот. Status/recover, reviewed resume, application
+rollback и ручное восстановление данных различаются — см. руководство.
 
 ## Команды бота
 

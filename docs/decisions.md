@@ -2205,17 +2205,20 @@ submit/in_review/done/validated_head_sha or next task. Phase2 stays in same PR.
 
 ## 049. Immutable paired release and journaled maintenance cutover (TASK-0114)
 
-**Status: accepted-design,2026-12-11.** [Gate review](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6292222115)
-approves phase2 with binding refinements in the design/task. Implementation is
-not accepted; no production deployment/migration permission. Inspected main
-`eb79f07758fae4ad71516455e3d78a1fa51a80a7`;048 is the latest prior ADR.
+**Status: implementation accepted in main,2026-12-13.**
+[Acceptance](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6311031413).
+[Текущий операторский порядок](release-operator-guide.md) отделяет adoption,
+выпуск/recovery/rollback; публикация кода не разрешает production.
+Accepted-design gate2026-12-11 и inspected main
+`eb79f07758fae4ad71516455e3d78a1fa51a80a7` ниже — история проектирования;
+позднейшие pending-review addenda сохраняют статус на дату их публикации.
 [Task](../handoff/tasks/TASK-0114-unified-release.md),
 [Issue113](https://github.com/nmetluk/whois-watcher/issues/113),
 [concrete contract](release-design.md).
 
 ### Problem and recommendation
 
-Backend deploy currently pulls main/builds latest/migrates/recreates without a
+Historical pre-implementation inventory: backend deploy pulls main/builds latest/migrates/recreates without a
 machine backup gate. Static deploy separately checks a fresh dump and retains
 assets/atomically replaces index; neither flow proves a backend/schema/frontend
 pair. Build info may be unknown, `/health` is liveness-only, worker health is

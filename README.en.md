@@ -46,25 +46,30 @@ uv sync
 docker compose up -d postgres redis
 uv run alembic upgrade head
 
-# run processes locally (for production, use `docker compose up -d`)
+# run locally; production follows the operator guide
 uv run python -m src.main           # bot (webhook server)
 uv run python -m src.worker         # worker + scheduler
 ```
 
-Full VPS deployment guide: [docs/deployment.md](docs/deployment.md).
+For an existing installation, use the [operator guide](docs/release-operator-guide.md).
+[deployment.md](docs/deployment.md) retains historical VPS setup material.
 
 ## 🔄 Updates
 
-For an already-deployed bot — one command:
+Update an existing managed installation as one sealed app/static/schema pair,
+following the [operator guide](docs/release-operator-guide.md) (Russian). Before
+maintenance, select an eligible retained previous pair and check all six required
+results on exact artifact/tool SHAs, then plan/preflight and a fresh verified
+manual backup. An unknown/unadopted installation is UNMANAGED/HOLD and needs a
+separate reviewed adoption plan.
 
-```bash
-bash scripts/deploy.sh
+```text
+python scripts/release.py --help
 ```
 
-The script handles everything: clean working tree check, git pull, build
-info regeneration, Docker image rebuild, Alembic migrations, service
-recreation, and healthchecks. See [docs/deployment.md](docs/deployment.md)
-for details.
+A CLI operation is required. `deploy.sh` only forwards arguments; calling it
+without arguments does not update the bot. Status/recover, explicit resume,
+application rollback and manual data restoration have different prerequisites.
 
 ## Bot commands
 

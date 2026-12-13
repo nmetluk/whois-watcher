@@ -323,9 +323,12 @@ mypy src
 # Pre-commit
 pre-commit run --all-files
 
-# Деплой на сервер
-bash scripts/deploy.sh
+# Справка release CLI; production — только по отдельному поручению
+python scripts/release.py --help
 ```
+
+Работающая установка: [руководство оператора](docs/release-operator-guide.md).
+Вызов wrapper без операции не выполняет деплой.
 
 ## Workflow: handoff + PR (GitHub — источник правды)
 

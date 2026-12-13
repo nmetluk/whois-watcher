@@ -8,7 +8,7 @@ area: docs
 depends_on: [TASK-0129]
 branch: task/0151-release-operator-guide
 owner: codex
-session: ""
+session: docs/sessions/2026-12-13_executor-task-0151.md
 pr: ""
 created: 2026-12-13
 issue: https://github.com/nmetluk/whois-watcher/issues/122

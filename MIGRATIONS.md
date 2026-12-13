@@ -1,6 +1,11 @@
 # Миграции БД (Alembic)
 
-Этот документ описывает процесс работы с миграциями Alembic в проекте.
+Этот документ описывает разработку и round-trip миграций на отдельной
+синтетической PostgreSQL. Его upgrade/downgrade примеры не являются ручным
+обновлением/откатом работающей установки. Для неё действует
+[руководство оператора](docs/release-operator-guide.md): identified migration
+в составе paired release, отдельный fresh manual backup, без автоматического
+DB downgrade/restore. Не направляйте dev-команды на рабочую БД.
 
 ## Общие правила
 
@@ -86,7 +91,7 @@ uv run alembic current
 # Список ревизий
 uv run alembic history --verbose
 
-# Применить/откатить
+# Применить/откатить ТОЛЬКО на отдельной dev/test БД
 uv run alembic upgrade head
 uv run alembic downgrade -1
 uv run alembic downgrade base

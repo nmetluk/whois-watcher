@@ -1,15 +1,21 @@
 # Unified release contract — TASK-0114
 
-**Accepted-design (2026-12-11); implementation pending review, no production authorization.**
-[Gate review](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6292222115) approves phase2 with the binding refinements below. Inspected main
-`eb79f07758fae4ad71516455e3d78a1fa51a80a7`.
+**Implementation accepted in main,2026-12-13; no production authorization.**
+[Acceptance](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6311031413).
+Текущие операторские команды и предусловия:
+[руководство обновления и отката](release-operator-guide.md).
+TASK-0150 дополняет source admission шестью обязательными результатами (ниже).
+Принятие кода не означает принятия конкретной установки под управление.
+
+Документ сохраняет историю accepted-design и binding refinements.
+Инвентаризация/предложенные интерфейсы ниже относятся к inspected main
+`eb79f07758fae4ad71516455e3d78a1fa51a80a7` до реализации; заметки pending review
+описывают соответствующий исторический этап, а не текущую приёмку.
 [Task](../handoff/tasks/TASK-0114-unified-release.md),
 [Issue113](https://github.com/nmetluk/whois-watcher/issues/113).
-Recommend one protocol: **build one sealed backend/frontend/schema bundle, then
-perform a journaled maintenance cutover on one Linux target with a manual backup
-gate**. No rolling mixed writers, rebuild-on-target, automatic DB restore or
-exactly-once deployment claim. The binding protocol below is accepted-design; implementation is pending review.
-Commands describe the interface; no production execution is authorized by this document.
+Протокол: sealed backend/frontend/schema bundle и journaled maintenance cutover
+с ручным backup gate. No rolling mixed writers, rebuild-on-target, automatic
+DB restore or exactly-once deployment claim. Production здесь не разрешён.
 
 ## 1. Source evidence and scope
 
@@ -241,6 +247,11 @@ Increasing caps requires a new reviewed plan.
 ## 3. Python control and persisted operation model (D2)
 
 ### 3.1 Proposed interfaces, not existing executables
+
+**Исторический проект интерфейса.** Формы команд в этом разделе не являются
+актуальными копируемыми рецептами. Точные обязательные параметры и результат
+каждой операции — в [руководстве оператора](release-operator-guide.md) и
+`python scripts/release.py --help`.
 
 One stdlib Python3.11+ control `scripts/release.py`, with bounded subprocess argv
 and shell=False. Control runs Windows/macOS/Linux; build needs Docker/Buildx and

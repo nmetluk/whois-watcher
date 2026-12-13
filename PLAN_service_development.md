@@ -71,7 +71,8 @@ journaled maintenance/private readiness/compatible app-static rollback. R114-01/
 
 TASK-0127 принята 2026-12-13, merge `d4773d8`. CI восстановил пустую и
 заполненную базы PostgreSQL, сверил данные и подтвердил очистку. [PR #116](https://github.com/nmetluk/whois-watcher/pull/116).
-Далее идут сквозные тесты WebApp и независимый аудит TASK-0129. [TASK-0128](https://github.com/nmetluk/whois-watcher/issues/117).
+
+TASK-0128 принята 2026-12-13, merge `7e84aab`. В CI проходят 18 сквозных сценариев WebApp на русском и английском. Проверка запуска браузера прошла на трёх VDS. Следующий этап — независимый аудит TASK-0129. [Приёмка PR #118](https://github.com/nmetluk/whois-watcher/pull/118#pullrequestreview-6317286328) · [Issue #119](https://github.com/nmetluk/whois-watcher/issues/119).
 
 История0111/
 notification-clarity scope сохраняется без назначения сейчас. Production этими

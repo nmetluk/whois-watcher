@@ -1,7 +1,7 @@
 ---
 id: TASK-0128
 title: Автотесты пользовательских сценариев WebApp
-status: in_review
+status: done
 milestone: service-core
 adr: ""
 area: code
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/118
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/117
 validated_head_sha: 429c49ea2fb2f48221d54f79636db8ea10d68dd3
+merge_commit: 7e84aab8a9c152004ebfce463687db41d47fd8f3
 ---
 
 # TASK-0128 — Автотесты пользовательских сценариев WebApp

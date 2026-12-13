@@ -73,8 +73,15 @@ image IDs, index/assets, схемы, Compose/Nginx mappings, PGDATA и томо�
 
 ## Подготовка вне обслуживаемой цели
 
-Control работает на Python3.11+ Windows/macOS/Linux; native verifier и agent —
-Linux. Нужны заранее проверенные Docker/Compose, OCI builder и поддержанный
+Control использует Python3.11+; часть интерфейсов рассчитана на Windows/macOS/Linux,
+но весь показанный operational путь выполняйте с согласованного Linux control.
+Native verifier и agent требуют Linux. **Для показанной формы backup --output
+нужен control с POSIX-семантикой путей; нативную Windows не считайте поддержанной**:
+argparse создаёт локальный Path, преобразование
+к строке меняет POSIX separators, а agent требует абсолютный POSIX path. Справка
+и parse-only проверка на macOS не доказывают эту операцию на Windows. Для неё
+используйте согласованный control с POSIX-семантикой путей; native Windows fix
+потребовал бы отдельного изменения CLI, здесь его нет. Нужны заранее проверенные Docker/Compose, OCI builder и поддержанный
 runtime adapter `docker-containerd-platform-manifest-v1`. Неизвестный store,
 classic ID, неподдержанный descriptor/платформа — остановка. Shipping CLI не
 устанавливает инструменты; CI-only bootstrap не является инструкцией для хоста.
@@ -86,13 +93,14 @@ Build path также использует Git/uv/Node22/npm из согласо
 Ниже формы команд, **не разрешение на их выполнение**. Замените условные имена
 по приватному reviewed plan. `PRIVATE` — защищённый каталог вне git. Нужны
 согласованные control checkout/agent source+hash, соответствующие verification.
-Сохраняйте JSON stdout в отдельные private файлы без редактирования содержимого;
-при ненулевом exit/error JSON следующий шаг не выполняется.
+Не считайте stdout каждого шага одним JSON-документом: `verify-artifact` пишет
+также ход репетиции. Полный stdout/stderr сохраняйте приватно; итоговую Verification
+извлекайте и проверяйте отдельно по примеру ниже. При ненулевом exit, пустом или
+неверном результате следующий шаг не выполняется.
 
 ```text
 python scripts/release.py --help
 python scripts/release.py prepare --source-sha FULL_SHA --output BUNDLE --platform linux/amd64 --builder EXPLICIT_BUILDER --previous PREVIOUS_BUNDLE --contract-evidence IMMUTABLE_REVIEWED_CONTRACT_URL
-python scripts/release.py verify-artifact --bundle BUNDLE --sandbox-profile PRIVATE/synthetic.json
 ```
 
 `prepare` возвращает release/bundle, не verification. Его stdout не является
@@ -100,18 +108,105 @@ python scripts/release.py verify-artifact --bundle BUNDLE --sandbox-profile PRIV
 контракты ранее достижимой статики. Evidence URL должен начинаться с
 `https://github.com/nmetluk/whois-watcher/`; указывайте reviewed permalink
 контракта с фиксированным source SHA, не mutable branch URL.
-`verify-artifact` проверяет sealed bytes на
-новом синтетическом окружении и выдаёт verification JSON; сохраните его как
-`PRIVATE/verification.json`. `synthetic.json` имеет ровно `format:1` и
-`previous_bundle` с абсолютным путём к предыдущему sealed Bundle. Это не target
-profile и не адрес работающей установки. Pre-merge isolated rehearsal возможен,
-но не разрешает shipping до main/merged PR/шести checks.
+
+### Приватный лог и итоговая Verification
+
+Форма самой операции:
+
+```text
+python scripts/release.py verify-artifact --bundle BUNDLE --sandbox-profile PRIVATE/synthetic.json
+```
+
+Она создаёт новый синтетический sandbox, проверяет sealed bytes и после успешной
+очистки дописывает **последнюю строку** с Verification. Полный stdout содержит
+и текст/наблюдения OwnedSandbox: передача всего файла в `plan --verification`
+даст invalid_json. Нельзя брать произвольный ранний JSON или редактировать поля.
+
+`synthetic.json` имеет ровно `format:1` и `previous_bundle` с абсолютным путём к
+предыдущему sealed Bundle. Это не Target и не адрес работающей установки.
+Pre-merge isolated rehearsal возможен, но не разрешает shipping до main/merged
+PR/шести checks. Для привязки результата нужен отдельно принятый `target.json`.
+
+Ниже локальный Python-пример захвата/проверки. Сохраните его **вне git**, например
+`PRIVATE/capture-verification.py`; заполните PRIVATE/BUNDLE по reviewed plan.
+PRIVATE — новый owner-only каталог (POSIX0700), не общий лог: примеры observations
+могут содержать private operational metadata. Не публикуйте сырые логи.
+Это пример обработки вывода, не новый release helper или замена проверок CLI.
+
+```python
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import BinaryIO
+
+from scripts.release_lib.bundle import Bundle
+from scripts.release_lib.contracts import Verification, load_json
+from scripts.release_lib.profile import Target
+
+
+def new_private(path: Path) -> BinaryIO:
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    return os.fdopen(fd, "wb")
+
+
+def capture_verification(private: Path, bundle: Path) -> None:
+    artifact = Bundle.open(bundle)
+    target = Target.read(load_json(private / "target.json"))
+    names = ("verify.stdout.log", "verify.stderr.log",
+             "verification.candidate.json", "verification.json")
+    paths = [private / name for name in names]
+    if any(path.exists() or path.is_symlink() for path in paths):
+        raise SystemExit("Use fresh private output paths")
+    log, errors, candidate, verified = paths
+    with new_private(log) as stdout, new_private(errors) as stderr:
+        result = subprocess.run(
+            [sys.executable, "scripts/release.py", "verify-artifact",
+             "--bundle", str(bundle), "--sandbox-profile", str(private / "synthetic.json")],
+            stdout=stdout, stderr=stderr, check=False,
+        )
+    if result.returncode != 0:
+        raise SystemExit(result.returncode)
+    record = b""
+    with log.open("rb") as source:
+        for record in source:
+            pass
+    if not record:
+        raise SystemExit("Empty verification output")
+    with new_private(candidate) as output:
+        output.write(record)
+    proof = Verification.read(load_json(candidate))
+    proof.matches(artifact.manifest, target.agent_source)
+    with new_private(verified) as output:
+        output.write(record)
+
+
+if __name__ == "__main__":
+    capture_verification(Path("PRIVATE"), Path("BUNDLE"))
+```
+
+Из чистого reviewed checkout запустите пример так (полный путь PRIVATE замените):
+
+```text
+python -c "import runpy; runpy.run_path('PRIVATE/capture-verification.py', run_name='__main__')"
+```
+
+Так imports берутся из control checkout. Пример проверяет exit code и читает лог
+по строкам, сохраняя **точные байты последней строки**, включая newline: без
+strip, пересериализации и поиска «похожего» JSON. Пустая/повреждённая/не того типа
+последняя запись, trailing junk, другой Bundle или SHA tools останавливают шаг.
+В `verification.json` ничего не записывается до штатных read/binding checks.
+`verification.candidate.json` и полные stdout/stderr остаются приватным evidence.
+На любой ошибке не переходите к plan; не используйте файл от прошлого запуска.
+Следующие команды получают только этот проверенный `PRIVATE/verification.json`.
 
 ## Plan, ручной backup и apply
 
 Приватный closed target profile задан по
-[`profile.py`](../scripts/release_lib/profile.py). Он связывает target/SSH host
-key/agent source+hash/пути/разрешённую топологию. Секреты и полные inspect/config
+[`profile.py`](../scripts/release_lib/profile.py). Он задаёт target, SSH destination, agent source+hash, пути и разрешённую топологию.
+**Ключ хоста не содержится в Target**: OpenSSH control-машины проверяет заранее
+известный host key через свои known_hosts/config при StrictHostKeyChecking=yes.
+Не подменяйте это auto-accept неизвестного ключа или agent hash. Секреты и полные inspect/config
 выводы не публикуются. Не меняйте профиль для обхода drift; пересогласуйте inventory.
 
 ```text
@@ -128,7 +223,13 @@ Drift/несовместимая схема/недостаток места/не
 До первого изменения цели (включая import/staging образа, gate/config/service)
 нужен отдельный свежий ручной custom dump и его receipt. Выберите новый run UUID
 (32lowercase hex), сохраните его **до запуска** и используйте для backup/apply.
-`backup --output` — абсолютный **путь на target**, а не файл на control машине.
+`backup --output` — абсолютный **POSIX путь на Linux target**, а не файл на
+control машине. Здесь требуется Linux/POSIX control: на нативной Windows локальный
+Path может преобразовать разделители, и agent отвергнет такой путь до dump.
+Наличие --help/parse успеха не является end-to-end Windows proof.
+Офлайн подтверждены преобразование PureWindowsPath и отказ в исходном
+Native.backup до dump, с положительным POSIX path контролем. Реального
+Windows-процесса, SSH и создания дампа эта проверка не выполняла.
 Само создание private backup output — отдельное разрешённое действие, не apply.
 
 ```text

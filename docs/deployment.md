@@ -606,20 +606,14 @@ sudo certbot renew --dry-run
 **Отдельных действий не требуется** — бот сам делает `set_webhook` при старте
 (см. `src/bot/webhook.py`). URL берётся из `WEBHOOK_BASE_URL + WEBHOOK_PATH`.
 
-Если нужно принудительно перерегистрировать (например, после смены домена или
-секрета):
-
-```bash
-docker compose restart bot
-docker compose logs bot --tail 10
-# Ожидаемая строка:
-# INFO  src.bot.webhook: Webhook set: https://...
-```
-
-> **Подводный камень:** `docker compose restart` **не перечитывает** `env_file`.
-> Если вы изменили `.env` — используйте `docker compose up -d` (compose
-> пересоздаст контейнер, подхватив новый env). См. также
-> [Troubleshooting → Изменения .env не применяются](#изменения-env-не-применяются).
+После смены домена, webhook secret или другого env managed установку нельзя
+обновлять выборочным restart/up. Согласуйте config/inventory и выполните
+[штатный выпуск](release-operator-guide.md#plan-ручной-backup-и-apply) с backup,
+журналом и согласованной парой; регистрацию делает startup в этом lifecycle.
+Restart сам по себе не перечитывает env_file. Неизвестный target — HOLD,
+отдельный bootstrap/adoption, не обход через Compose-команду.
+Диагностику регистрации ниже выполняют отдельно разрешённым способом без
+изменения приложения; токен/ответы не публикуются.
 
 Проверка регистрации через Telegram API:
 
@@ -771,17 +765,20 @@ docker exec ww-worker python -c "import dns.resolver; print([str(r) for r in dns
 ```
 
 - Выводит `['10 emx.mail.ru.']` → DNS в воркере работает (проблема не здесь).
-- Падает (`Timeout` / `NoNameservers` / `Temporary failure`) → системный
-  resolver контейнера ограничен. Решение — задать публичные DNS в `.env`:
+- Падает (`Timeout` / `NoNameservers` / `Temporary failure`) → проверьте
+  resolver и egress по принятой топологии. Возможный вариант DNS-конфигурации
+  для отдельного согласования, не инструкция немедленно править live `.env`:
 
   ```dotenv
   DNS_NAMESERVERS=1.1.1.1,8.8.8.8
   ```
 
-  и убедиться, что egress на порт 53 к этим адресам из подсети
-  `172.28.0.0/16` разрешён ufw (ADR 028). Затем пересоздать воркер:
-  `docker compose up -d worker`. Пусто `DNS_NAMESERVERS` = системный resolver
-  (поведение по умолчанию).
+  и проверить egress/DNS по фактической принятой топологии, не исторической
+  подсети по умолчанию. Изменения DNS/env/сетевой политики managed target
+  согласуются отдельно и вводятся через [штатный выпуск](release-operator-guide.md),
+  с plan/backup/журналом и обоими writers, а не выборочным пересозданием worker.
+  При неизвестной установке — HOLD/план принятия. Пусто `DNS_NAMESERVERS` =
+  системный resolver (поведение по умолчанию).
 
 ### `/whois` для `.ru` / `.рф` не работает
 

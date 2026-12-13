@@ -110,6 +110,9 @@ jobs:
         working-directory: webapp
       # Q128-01: no OS installs or runner changes. Only the browser is in the
       # pinned nonroot container; Node22/API/PG/Redis remain on the host.
+      - name: Actual browser entry cancellation and cleanup
+        run: node scripts/browser-cancel.check.mjs
+        working-directory: webapp
       - name: Browser journeys through private server
         run: node scripts/browser-ci.mjs
         env:

@@ -81,7 +81,12 @@ Cleanup использует только записанный CID + UUID + пр
 own stop/wait снимается только этот контейнер и собственная driver copy; images
 и shared networks не удаляются. Потеря записи/несовпадение ownership → UNKNOWN,
 retain/report, без broad scan/label guesses/force rm. Hard crash не даёт обещания
-zero leaks. Current native Release/Restore ownership protocol не меняется.
+zero leaks. Реальный SIGTERM control запускает тот же Node entry, после
+положительного browser/page шага ждёт доставки сигнала в исходный handler и
+требует nonzero + confirmed cleanup; normal-return callback не должен
+превращать cancellation в success. Контроль выполняется один раз в общем
+browser job, sequential с journeys, а не новый параллельный helper. Current
+native Release/Restore ownership protocol не меняется.
 
 Существующий VDS smoke проверяет каждый из трёх хостов тем же helper:
 `node scripts/browser-ci.mjs --smoke`. Это настоящий browser launch, localhost
@@ -114,7 +119,9 @@ Primary: [официальный Docker](https://playwright.dev/docs/docker#remo
 Каждый DB oracle открывает новый `get_session`, читает реальные ORM-поля и
 проверяет committed state. Никаких session/handler/service/limiter mocks.
 Failure fixture меняет ровно свой user write-budget key на некорректное
-состояние; production Lua и error path дают настоящий 503 до записи.
+состояние; production Lua и error path дают настоящий 503 до business subscription write.
+Обычная auth/user lookup/touch семантика сохраняется; нулевой SQL/всеобщий
+rollback auth side effects этим тестом не заявляются.
 Очередь настоящая, workers не запускаются: lookup остаётся pending, а не
 выдаётся за успешный сетевой WHOIS. Проверка TLS/WHOIS здесь не выполняется.
 

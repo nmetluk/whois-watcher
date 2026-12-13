@@ -35,8 +35,22 @@ async function smoke({ endpoint, signal }) {
 }
 
 try {
-  if (process.argv.slice(2).some(arg => arg !== '--smoke')) throw new Error('unknown_browser_mode');
-  if (process.argv.includes('--smoke')) await withBrowserServer(smoke);
+  if (process.argv.slice(2).some(arg => !['--smoke', '--smoke-cancel-control'].includes(arg))) throw new Error('unknown_browser_mode');
+  if (process.argv.includes('--smoke-cancel-control')) {
+    await withBrowserServer(async value => {
+      await smoke(value);
+      // Actual delivery barrier, no replacement of the original signal handler.
+      let timer;
+      const delivered = new Promise((resolve, reject) => {
+        value.signal.addEventListener('abort', resolve, { once: true });
+        timer = setTimeout(() => reject(new Error('controlled_signal_not_delivered')), 5000);
+      });
+      process.kill(process.pid, 'SIGTERM');
+      await delivered.finally(() => clearTimeout(timer));
+      console.log('Browser controlled SIGTERM delivered before cleanup');
+      // Return normally: only the controller's real cancellation guard may fail.
+    });
+  } else if (process.argv.includes('--smoke')) await withBrowserServer(smoke);
   else {
     // Same E2E type check before heavy image work; the normal native command stays available.
     await promisify(execFile)(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.e2e.json'], { timeout: 30_000 });

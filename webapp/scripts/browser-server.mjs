@@ -158,6 +158,7 @@ export async function withBrowserServer(run) {
       if (!cleaned) process.exitCode = 1;
     }
   }
+  if (aborted.signal.aborted) throw new Error('browser_controller_cancelled');
 }
 
 // Keep endpoint paths out of public stdout/stderr, including connect failures.

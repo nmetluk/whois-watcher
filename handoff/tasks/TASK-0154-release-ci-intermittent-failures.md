@@ -1,13 +1,13 @@
 ---
 id: TASK-0154
 title: Разобрать периодические отказы репетиции выпуска в CI
-status: open
+status: claimed
 milestone: service-core-remediation
 adr: ""
 area: infra
 depends_on: [TASK-0129]
-branch: ""
-owner: ""
+branch: task/0154-release-ci-intermittent-failures
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-13

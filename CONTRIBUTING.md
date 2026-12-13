@@ -105,17 +105,17 @@ CI запускает то же самое в [GitHub Actions](.github/workflows
 
 ## Self-hosting
 
-Если запускаете бот на своём сервере, для обновления используйте
-один скрипт:
+Обновление и откат работающей установки — по
+[руководству оператора](docs/release-operator-guide.md), с согласованной парой,
+допуском исходных SHA и свежим проверенным ручным backup. Неизвестный target
+требует отдельного принятия, а не запуска Compose поверх текущей БД.
 
-```bash
-bash scripts/deploy.sh
+```text
+python scripts/release.py --help
 ```
 
-Скрипт проверит чистоту дерева, подтянет последние коммиты, регенерирует
-build info, пересоберёт образы, накатит миграции и убедится, что все
-контейнеры стартовали healthy. Полные инструкции по первичному
-развёртыванию — в [docs/deployment.md](docs/deployment.md).
+Вызов wrapper без operation не обновляет приложение. Исторический bootstrap
+в [deployment.md](docs/deployment.md) не заменяет managed release.
 
 ## Безопасность
 

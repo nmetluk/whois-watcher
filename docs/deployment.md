@@ -1,19 +1,19 @@
 # Развёртывание Whois Watcher
 
-Managed release описан в [paired release control](#paired-release-control-adr049-task-0114)
-и [контракте ADR049](release-design.md). Его implementation evidence и ограничения
-отделены от исторических шагов установки ниже. Production/bootstrap/adoption
-требуют отдельного поручения и свежего проверенного ручного backup.
+Для обновления работающей установки начните с
+[руководства оператора](release-operator-guide.md): там выбор допустимой предыдущей
+пары, шесть обязательных checks, ручной backup и операции apply/recover/resume/rollback.
+Неизвестная или ещё не принятая установка — **UNMANAGED/HOLD**, не повод выполнять
+старые Compose-команды. Первоначальное принятие требует отдельного согласования.
 
-Пошаговая инструкция по поднятию проекта на чистом production-сервере.
-Основана на реальном опыте развёртывания.
-
-В этом документе — конкретные команды и подводные камни, на которые я
-наткнулся в живом деплое. Архитектурные обоснования — в
-[architecture.md](architecture.md) и [decisions.md](decisions.md), сюда
-не дублирую.
-
----
+Разделы подготовки сервера, первоначальных миграций, запуска и Nginx ниже —
+**исторический опыт установки**, не актуальный рецепт обновления или разрешение
+production bootstrap/adoption. Имена контейнеров/томов, schema head и топология
+в них не доказывают фактическое состояние вашей установки. Не приводите живую
+БД к этим примерам. Актуальные операции — в руководстве, контракт —
+[ADR049](release-design.md); production требует отдельного поручения и свежего
+проверенного ручного бекапа. Архитектурный контекст:
+[architecture.md](architecture.md), [decisions.md](decisions.md).
 
 ## Системные требования
 
@@ -179,6 +179,10 @@ git log --oneline -5
 
 ## Настройка .env
 
+> Исторический bootstrap-фрагмент. Для работающей managed установки изменения
+> конфигурации сначала согласуются по [руководству оператора](release-operator-guide.md);
+> не заменяйте ими принятый private inventory.
+
 ```bash
 cp .env.example .env
 ```
@@ -235,6 +239,10 @@ unset WEBHOOK_SECRET POSTGRES_PASSWORD WEBHOOK_PATH
 
 ## Подъём базы данных и Redis
 
+> Исторический bootstrap, не обновление существующей БД. На живой установке
+> не создавайте/не переименовывайте data volumes по этому примеру.
+> При неизвестном состоянии — [UNMANAGED/HOLD](release-operator-guide.md#сначала-определите-применимый-путь).
+
 ```bash
 cd ~/projects/whois-watcher
 docker compose up -d postgres redis
@@ -270,25 +278,27 @@ LOG:  database system is ready to accept connections
 поднялся на новом пустом томе (переименование тома), а автоматических бекапов
 ещё не было — данные восстановить не удалось (тогда — тестовые аккаунты).
 
-```bash
-# 1. Ручной дамп ПЕРЕД деплоем (custom-формат)
-docker exec ww-postgres pg_dump -U whoiswatcher -d whoiswatcher -Fc \
-  > "predeploy-$(date -u +%Y%m%dT%H%M%SZ).dump"
+Для managed установки используйте отдельную операцию
+[`release.py backup`](release-operator-guide.md#plan-ручной-backup-и-apply),
+сохраните receipt и передайте его в apply. До изменений проверяются rc0,
+ненулевой regular dump, стабильные size/hash, непустой успешный TOC и identity
+DB/head/previous/plan/run; completion≤3600s проверяется повторно. Нельзя
+подменять это mtime или автоматическим hourly backup.
 
-# 2. Проверить, что дамп валиден и непустой
-ls -lh predeploy-*.dump            # размер заметно больше нуля
-pg_restore --list predeploy-*.dump | head   # без ошибок = дамп читаем
-
-# 3. Только теперь — деплой/миграции.
-```
+До первого принятия/установки agent нужна отдельно согласованная процедура
+ручного `pg_dump -Fc` существующей БД с проверкой rc0/непустоты/читаемости и
+идентичности источника. Пример с фиксированным `ww-postgres` и wildcard dump
+не подтверждает вашу live DB; если источник нельзя установить — HOLD.
+Ещё не установленный agent не может сделать первый backup. TOC не доказывает
+полный restore или нулевой RPO. Сам production backup здесь не выполнялся.
 
 Чек-лист перед деплоем:
 
 - [ ] Снят ручной `pg_dump`, файл непустой, `pg_restore --list` без ошибок.
-- [ ] Не менялось имя тома Postgres (`ww_postgres_data`) и `PGDATA`
-      (`/var/lib/postgresql/data/pgdata`) — иначе БД стартует пустой.
-- [ ] Если меняли `docker-compose.yml` — проверить, что `postgres` всё ещё
-      монтирует тот же том (`docker compose config | grep -A2 volumes`).
+- [ ] Источник тома Postgres, PGDATA и DB identity совпадают с принятым
+      private inventory; не менять/не создавать data volume по историческому имени.
+- [ ] Изменения Compose/mounts согласованы; effective mapping сохраняет
+      существующую БД/Redis/backups и подтверждён preflight.
 - [ ] **Никогда** не запускать `docker compose down -v` / `docker volume rm` /
       `docker volume prune` на проде.
 
@@ -299,6 +309,11 @@ pg_restore --list predeploy-*.dump | head   # без ошибок = дамп ч�
 ---
 
 ## Накат миграций
+
+> Исторический пример первоначальной установки: приведённые ниже старые head/
+> число таблиц не являются текущим schema contract. На работающей установке
+> миграция выполняется только identified runner в [paired release](release-operator-guide.md),
+> не повторным запуском этой цепочки.
 
 ```bash
 docker compose run --rm bot alembic upgrade head
@@ -331,6 +346,10 @@ docker compose run --rm bot alembic current
 ---
 
 ## Запуск всех сервисов
+
+> Исторический bootstrap. Не выполнять этот Compose up как обновление managed
+> пары: используйте [apply](release-operator-guide.md#plan-ручной-backup-и-apply)
+> после допуска, plan и проверенного manual backup.
 
 ```bash
 docker compose up -d
@@ -368,6 +387,10 @@ INFO  src.bot.webhook: Webhook set: https://<ваш-домен>:8443/webhook/<..
 ---
 
 ## Reverse proxy и SSL (nginx + Let's Encrypt)
+
+> Историческая host-настройка, не инструкция изменения принятого managed target.
+> Agent/gate/Nginx bootstrap и текущая топология требуют отдельного согласования
+> и fresh verified backup; [условия принятия](release-operator-guide.md#сначала-определите-применимый-путь).
 
 Бот слушает HTTP на `127.0.0.1:8080` внутри docker-сети.
 Снаружи нужен HTTPS на 8443 — поднимаем через nginx + Let's Encrypt.
@@ -528,26 +551,19 @@ sudo systemctl reload nginx
 
 ### Обновление WebApp
 
-Нельзя запускать `npm run build` в каталоге, чью `dist/` сейчас отдаёт nginx:
-Vite очищает старые assets, хотя открытые WebView ещё могут их запрашивать.
-Сначала снимите свежий ручной `pg_dump` (см. обязательный раздел выше), затем:
+Для managed установки UI выпускается **в одной sealed паре с backend и схемой**
+по [руководству оператора](release-operator-guide.md). Отдельная выкладка статики
+не является поддержанным обновлением. Нельзя запускать `npm run build` в served
+`dist/`: открытые WebView могут ещё запрашивать старые assets.
 
-```bash
-cd /path/to/whois-watcher
-python scripts/deploy_webapp.py --db-backup /path/to/fresh-manual.dump
-```
+Прежний пример `deploy_webapp.py` с параметром `--db-backup` удалён: текущий
+wrapper делегирует `release.py`, требует operation и не выполняет прежнюю
+standalone-выкладку. Fresh manual dump/receipt и artifact verification —
+разные обязательные звенья, см. [backup/apply](release-operator-guide.md#plan-ручной-backup-и-apply).
 
-Зависимости frontend предварительно устанавливаются `npm ci` в `webapp/`.
-Скрипт проверяет свежесть и читаемость дампа, собирает UI во временный каталог,
-сохраняет прежнюю статику рядом с бекапом, добавляет assets без удаления старых
-и атомарно заменяет `index.html`. Выведенный release fingerprint можно добавить
-как `?v=<release>` к URL кнопки меню для сброса кэша старых WebView.
-Сборка WebApp проверяется отдельным job в CI.
-
-У кнопки меню и основного Mini App разные настройки. После смены домена URL
-основного приложения нужно отдельно обновить в `@BotFather` → `/mybots` → бот
-→ Bot Settings → Configure Mini App. Изменение `setChatMenuButton` не меняет
-основное приложение. См. [Telegram Mini Apps](https://core.telegram.org/api/bots/webapps).
+У кнопки меню и основного Mini App разные настройки. Изменение домена/URL
+согласуется отдельно: `setChatMenuButton` не меняет Configure Mini App
+в BotFather. Оно не заменяет проверку согласованного публичного приложения.
 
 ### Проверки доступности
 
@@ -590,20 +606,14 @@ sudo certbot renew --dry-run
 **Отдельных действий не требуется** — бот сам делает `set_webhook` при старте
 (см. `src/bot/webhook.py`). URL берётся из `WEBHOOK_BASE_URL + WEBHOOK_PATH`.
 
-Если нужно принудительно перерегистрировать (например, после смены домена или
-секрета):
-
-```bash
-docker compose restart bot
-docker compose logs bot --tail 10
-# Ожидаемая строка:
-# INFO  src.bot.webhook: Webhook set: https://...
-```
-
-> **Подводный камень:** `docker compose restart` **не перечитывает** `env_file`.
-> Если вы изменили `.env` — используйте `docker compose up -d` (compose
-> пересоздаст контейнер, подхватив новый env). См. также
-> [Troubleshooting → Изменения .env не применяются](#изменения-env-не-применяются).
+После смены домена, webhook secret или другого env managed установку нельзя
+обновлять выборочным restart/up. Согласуйте config/inventory и выполните
+[штатный выпуск](release-operator-guide.md#plan-ручной-backup-и-apply) с backup,
+журналом и согласованной парой; регистрацию делает startup в этом lifecycle.
+Restart сам по себе не перечитывает env_file. Неизвестный target — HOLD,
+отдельный bootstrap/adoption, не обход через Compose-команду.
+Диагностику регистрации ниже выполняют отдельно разрешённым способом без
+изменения приложения; токен/ответы не публикуются.
 
 Проверка регистрации через Telegram API:
 
@@ -688,59 +698,26 @@ WHOIS_PROXY_ENABLED=false
 
 ## Обновление до новой версии
 
-Одна команда — `bash scripts/deploy.sh` — выполняет всё, что нужно:
+Актуальный путь — [руководство оператора: обновление и откат](release-operator-guide.md).
+Сначала определите managed/UNMANAGED и допустимую предыдущую пару, проверьте
+шесть exact-SHA checks артефактов и tools **до окна обслуживания**. Затем
+prepare/verify → readonly plan/preflight → свежий проверенный ручной backup →
+apply с maintenance. Команда без operation не выполняет обновление:
+`deploy.sh` только передаёт аргументы `release.py`, без git pull/build/миграций.
 
-```bash
-cd ~/projects/whois-watcher
-bash scripts/deploy.sh
-```
-
-Что делает скрипт по порядку:
-
-1. **Проверка чистоты working tree** — отказ, если есть uncommitted-изменения.
-2. **Сохранение текущего commit** в `.last-deployed-commit` (для будущего
-   rollback).
-3. **`git pull origin main`** — если HEAD не изменился, выходит с
-   «Already up to date» (идемпотентный no-op).
-4. **`scripts/generate_build_info.sh`** — пишет `src/_build_info.py`
-   с новым commit/branch/tag/timestamp.
-5. **`docker compose build bot worker scheduler`** — пересборка образа
-   (кэш слоёв ускоряет если изменения локализованы).
-6. **`alembic upgrade head`** — накат миграций (идемпотентно).
-7. **`docker compose up -d bot worker scheduler`** — пересоздание трёх
-   сервисов; postgres/redis не трогает.
-8. **Wait for healthy** — поллит `docker compose ps` до 30с, пока
-   healthcheck'и не позеленеют.
-9. **HTTP-проверка** `/health` через `curl` — гарантирует, что бот
-   реально отвечает на запросы.
-10. **Финальный статус** — `docker compose ps` + последние 10 строк
-    логов бота.
-
-Скрипт `set -euo pipefail` — на любой ошибке прерывается с ненулевым кодом
-возврата (удобно для cron / CI).
+Без принятого inventory/agent/gate — HOLD и отдельный план первоначального
+принятия. При обрыве/неизвестном исходе не повторяйте apply: используйте
+[status/recover и reviewed resume](release-operator-guide.md#status-recovery-и-явное-продолжение).
 
 ### Ручной режим (если деплой нужно сделать пошагово)
 
-```bash
-git pull origin main
-bash scripts/generate_build_info.sh   # без этого /version покажет "unknown/dev"
-docker compose build
-docker compose run --rm bot alembic upgrade head
-docker compose up -d
-docker compose ps
-docker compose logs bot --tail 30
-```
-
-Для откатки на предыдущий коммит:
-
-```bash
-git log --oneline -10
-git checkout <commit-sha>
-docker compose build
-docker compose up -d
-# Откат миграций (если новая версия их добавляла) — отдельно:
-# docker compose run --rm bot alembic downgrade -1
-```
+Прежние цепочки git checkout/pull → build → Compose up и ручной downgrade
+не являются альтернативой managed release и удалены из копируемых рецептов.
+Пошаговое выполнение — те же операции CLI с сохранёнными plan/receipts/run UUID.
+[Rollback-app](release-operator-guide.md#откат-приложения-и-восстановление-данных)
+допустим лишь для незавершённого run и его retained previous пары; не для
+произвольного старого commit или завершённого ACTIVE. Восстановление БД —
+отдельная разрешённая процедура, не побочный эффект отката приложения.
 
 ---
 
@@ -788,17 +765,20 @@ docker exec ww-worker python -c "import dns.resolver; print([str(r) for r in dns
 ```
 
 - Выводит `['10 emx.mail.ru.']` → DNS в воркере работает (проблема не здесь).
-- Падает (`Timeout` / `NoNameservers` / `Temporary failure`) → системный
-  resolver контейнера ограничен. Решение — задать публичные DNS в `.env`:
+- Падает (`Timeout` / `NoNameservers` / `Temporary failure`) → проверьте
+  resolver и egress по принятой топологии. Возможный вариант DNS-конфигурации
+  для отдельного согласования, не инструкция немедленно править live `.env`:
 
   ```dotenv
   DNS_NAMESERVERS=1.1.1.1,8.8.8.8
   ```
 
-  и убедиться, что egress на порт 53 к этим адресам из подсети
-  `172.28.0.0/16` разрешён ufw (ADR 028). Затем пересоздать воркер:
-  `docker compose up -d worker`. Пусто `DNS_NAMESERVERS` = системный resolver
-  (поведение по умолчанию).
+  и проверить egress/DNS по фактической принятой топологии, не исторической
+  подсети по умолчанию. Изменения DNS/env/сетевой политики managed target
+  согласуются отдельно и вводятся через [штатный выпуск](release-operator-guide.md),
+  с plan/backup/журналом и обоими writers, а не выборочным пересозданием worker.
+  При неизвестной установке — HOLD/план принятия. Пусто `DNS_NAMESERVERS` =
+  системный resolver (поведение по умолчанию).
 
 ### `/whois` для `.ru` / `.рф` не работает
 
@@ -838,54 +818,28 @@ docker compose logs <service> --tail 80
 
 ### Изменения `.env` не применяются
 
-`docker compose restart` **не перечитывает** `env_file`. Используйте:
-
-```bash
-docker compose up -d bot worker scheduler
-```
-
-Compose пересоздаст контейнеры с актуальным `.env`. Проверить, что env реально
-применился:
-
-```bash
-docker compose exec bot env | grep WHOIS_PROXY
-```
+`docker compose restart` не перечитывает env_file. Для managed установки это
+не разрешение вручную выполнить Compose up: изменение конфигурации может
+нарушить принятый inventory/verification. Сначала отдельная проверка private
+config, новый согласованный plan/backup и [штатный выпуск](release-operator-guide.md).
+Секреты и полные env/inspect/config выводы не помещайте в git или публичные логи.
 
 ### Образ worker / scheduler устарел после `docker compose build bot`
 
-Когда вы пересобираете один сервис (`build bot`), tag `whois-watcher:latest`
-обновляется, но **запущенные контейнеры** `worker` и `scheduler` продолжают
-работать на старом image ID. Чтобы они подхватили новый код:
-
-```bash
-docker compose up -d worker scheduler
-```
-
-Проверить hash:
-
-```bash
-docker compose images bot worker scheduler
-# IMAGE ID у всех трёх должен совпадать
-```
+Одинаковый tag не доказывает image ID уже запущенных контейнеров. Не исправляйте
+managed установку выборочным Compose up: нужны согласованная пара, остановка
+обоих writers и проверка actual image/process/schema/static identity через
+[порядок выпуска](release-operator-guide.md). При неизвестной смешанной версии — HOLD.
 
 ### Миграция Alembic упала
 
-```bash
-# Текущая ревизия
-docker compose run --rm bot alembic current
-
-# История миграций
-docker compose run --rm bot alembic history
-
-# Подробный лог последней попытки
-docker compose run --rm bot alembic upgrade head 2>&1 | tail -50
-```
-
-Типичные причины:
-- БД не запущена / неправильный DSN → проверьте `docker compose ps postgres`
-  и `POSTGRES_*` переменные в `.env`.
-- Сломанная история миграций (конфликт ревизий) → `alembic heads` покажет,
-  если есть несколько head'ов.
+Сохраните run UUID/evidence и начните с
+[status/recover](release-operator-guide.md#status-recovery-и-явное-продолжение).
+Живой identified migration runner, потерянное подтверждение или неизвестный head
+не разрешают повторный upgrade/downgrade. Не удалять lock и не убивать runner
+по догадке. Повторные изменения возможны только после reviewed evidence и
+явного продолжения/отдельного recovery plan; новая миграция не запускается
+вручную из troubleshooting. Local-dev round-trip описан в [MIGRATIONS.md](../MIGRATIONS.md).
 
 ### Сертификат Let's Encrypt не обновляется
 
@@ -942,13 +896,13 @@ BOT_NAME="Whois Watcher"
    помимо `WEBHOOK_SECRET` в заголовке.
 7. **`chmod 600 .env`** — файл доступен только владельцу.
 
-### Watchtower для авто-обновления контейнеров (опционально)
+### Автоматическая замена контейнеров
 
-[Watchtower](https://containrrr.dev/watchtower/) автоматически обновляет
-запущенные контейнеры, когда выходит новый тег их образа. Полезно для
-обновления Postgres/Redis между минорными версиями. Бот / worker / scheduler
-тегированы как `whois-watcher:latest` — для них обновление пойдёт после
-`git pull && docker compose build`, watchtower не нужен.
+Для managed app/worker/scheduler запрещено обновление по движению mutable tag
+в обход paired release. Обновление PostgreSQL/Redis также не является побочным
+шагом выпуска приложения: ему нужны отдельные проверка совместимости, backup
+и поручение. Исторический совет использовать Watchtower не является текущим
+операторским порядком.
 
 ---
 
@@ -999,88 +953,13 @@ PostgreSQL и Redis (для ARQ-очереди). Это значит:
 
 ## Paired release control (ADR049, TASK-0114)
 
-Статус механизма и фактически выполненные проверки см. в
-[design](release-design.md) и
-[implementation session](sessions/2026-12-11_task-0114-release-implementation.md).
-Публикация этого интерфейса не разрешает production bootstrap/adoption/deploy.
-Прежние команды в документе описывают историческую установку; для managed
-release wrappers `deploy.sh`/`deploy_webapp.py` делегируют `scripts/release.py`
-и не выполняют отдельную backend/static выкатку.
+Единственный актуальный операторский порядок и полные формы команд —
+[обновление и откат](release-operator-guide.md). Этот anchor сохранён для старых
+ссылок. [Контракт](release-design.md) и
+[принятие реализации](https://github.com/nmetluk/whois-watcher/pull/114#pullrequestreview-6311031413)
+не разрешают production bootstrap/adoption/deploy автоматически.
 
-Control — Python stdlib на Windows/macOS/Linux; native artifact rehearsal и agent
-требуют Linux. Реальный Windows запуск отдельно не заявляется. Требуются заранее
-проверенные Docker/Compose и Buildx remote OCI builder. Shipping CLI ничего не
-устанавливает. CI-only pinned RootlessKit/BuildKit bootstrap не является
-инструкцией установки на сервер. Поддерживаемый runtime adapter — только
-`docker-containerd-platform-manifest-v1`: direct platform manifest как actual
-Docker/container Image ID, отдельные config/слои и bounded streaming readback.
-Classic store, неизвестный descriptor или multi-platform archive дают отказ.
-
-Оператор сначала отдельно согласует установку protected agent/Nginx gate и
-private inventory ранее managed пары. Неизвестный старый image/static/schema
-означает UNMANAGED/HOLD; CLI не придумывает previous identity и не содержит
-скрытого adopt/bootstrap. До первой такой установки нужен независимо сделанный
-свежий ручной `pg_dump`, проверенный по правилам этого документа. Нельзя считать
-ещё не установленный agent способом получить этот первый backup.
-
-После отдельного разрешения managed release путь имеет следующие формы команд
-(полные параметры также проверяются `--help`; JSON stdout сохраняет оператор).
-PRIVATE — защищённый каталог вне git с plan/receipt/backup/profile:
-
-```text
-python scripts/release.py prepare --source-sha FULL_SHA --output BUNDLE --platform linux/amd64 --builder EXPLICIT_BUILDER --previous PREVIOUS_BUNDLE --contract-evidence REVIEWED_CONTRACT
-python scripts/release.py verify-artifact --bundle BUNDLE --sandbox-profile SYNTHETIC.json
-python scripts/release.py plan --target-profile PRIVATE/target.json --bundle BUNDLE --verification PRIVATE/verification.json
-python scripts/release.py preflight --target-profile PRIVATE/target.json --bundle BUNDLE --verification PRIVATE/verification.json
-python scripts/release.py backup --target-profile PRIVATE/target.json --plan PRIVATE/plan.json --output /absolute/private/manual.dump --run RUN_UUID --ack manual
-python scripts/release.py apply --target-profile PRIVATE/target.json --bundle BUNDLE --verification PRIVATE/verification.json --plan PRIVATE/plan.json --backup PRIVATE/backup.json --ack maintenance
-python scripts/release.py status --target-profile PRIVATE/target.json --run RUN_UUID
-python scripts/release.py recover --target-profile PRIVATE/target.json --run RUN_UUID
-python scripts/release.py resume --target-profile PRIVATE/target.json --run RUN_UUID --expect-state OBSERVED --ack reviewed
-python scripts/release.py rollback-app --target-profile PRIVATE/target.json --run RUN_UUID --to PREVIOUS_RELEASE_ID --ack reviewed
-```
-
-SYNTHETIC.json имеет только `format: 1` и `previous_bundle` с абсолютным путём к
-предыдущему sealed bundle. Verifier сам создаёт новое временное окружение; он не
-принимает адрес существующего target. Verification связывает фактически
-проверенные image/platform/source/control/schema/role/static identities. Отдельно
-apply/resume/rollback требуют merged approved source и точные зелёные checks.
-Нельзя подменять source CI artifact receipt или пересобирать bundle на target.
-
-Target profile — private closed JSON по `scripts/release_lib/profile.py`, без
-паролей. Agent path/source/hash заранее согласованы. Source DB credentials
-остаются в existing Compose environment; manifest/receipt/log их не содержат.
-Public/private probes доступны только через loopback/unix на target; публичного
-header/query bypass и нового readiness endpoint нет. Четыре `WW_RELEASE_*`
-поля генерируются совместно override; обычная dev-конфигурация их не требует.
-
-Backup — отдельное ручное действие. Custom dump должен иметь rc0, ненулевой
-размер, streamed hash, непустой `pg_restore --list` и receipt с фактической
-DB identity/head/previous release/plan/run. Возраст от completion не более3600s,
-проверяется снова под lock и перед переходами. TOC не доказывает restore или
-нулевой RPO: записи после snapshot могут отсутствовать в backup. Renewal для того
-же run не заменяет исходный pre-migration snapshot; передайте новый receipt через
-`resume --renewal PRIVATE/renewal.json` после проверки observed state.
-
-Timeout/потеря SSH/прерывание — UNKNOWN, не разрешение повторить apply. Сохраните
-известный RUN_UUID, прочитайте status/recover; живые PID/start/child блокируют
-перехват. Противоречивые/missing evidence, неполный artifact, неизвестный schema
-или index оставляют HOLD. Не удаляйте lock, не меняйте JSON вручную и не
-повторяйте migration. Explicit resume выполняется только после reviewed evidence.
-Контроллер не прекращает target migration ради исчезнувшего клиента.
-
-Cutover закрывает persistent gate, останавливает bot и оба реальных ARQ
-cron/consumer процесса, подтверждает exit, выполняет identified schema operation,
-затем writers→bot→static→bounded checks→gate open. Это cleanup/drain с сохранением
-ADR047 intents/leases/cursor, а не обещание закончить все jobs перед остановкой.
-Readiness подтверждает actual image/PID/start/nonce/schema и раздельные renewed
-heartbeat keys; running container сам по себе недостаточен. Старые hashed assets
-сохраняются. Нет автоматического prune/DB downgrade/restore.
-
-Совместимый app/static rollback касается незавершённого run и только предыдущей
-sealed пары; expanded schema остаётся. При старом freshness writer persistent
-048 taint переживает runs. Перед повторным включением новых readers/writers
-нужны остановка старых, fresh backup и подтверждённая metadata-only invalidation
-четырёх result codes/email attempt; snapshots и остальные clocks сохраняются.
-Restore0127, browser/e2e0128 и независимый audit0129 — отдельные задачи. Настоящие
-production/mobile/Telegram-network проверки этим CI не подтверждаются.
+Обязательны согласованная app/static/schema пара, свежий matching manual
+backup receipt, остановка bot/обоих writers, совместимость схемы и actual
+readiness/static/API proof. UNKNOWN не даёт разрешения на replay или снятие lock.
+Ручной DB restore, restore drill и application rollback — разные действия.

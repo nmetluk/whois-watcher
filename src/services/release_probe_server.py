@@ -26,6 +26,7 @@ from src.release_ipc import (
     reply,
     require,
 )
+from src.release_probe_observation import emit
 from src.services.release_probe_work import Work
 
 if TYPE_CHECKING:
@@ -243,12 +244,14 @@ class Handler:
                 from src.services.release_probe import known_transient
 
                 status = 1 if known_transient(error) else 2
+                emit("resident", "work", status, error)
                 packet = {"ready": False, "stage": "managed_probe"}
             await self.send(request, status, packet)
         except asyncio.CancelledError:
             self.invalid = True
             raise
-        except Exception:
+        except Exception as error:
+            emit("resident", "admission", 2, error)
             if request is not None and self.context is not None and self.work is None:
                 # Closed/expired/unsafe transport is not positive or busy.
                 with suppress(Exception):

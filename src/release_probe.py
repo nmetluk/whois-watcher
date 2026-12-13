@@ -20,6 +20,7 @@ from src.release_ipc import (
     private_file,
     remaining,
 )
+from src.release_probe_observation import Boundary, emit
 
 KEYS = ("WW_RELEASE_MANIFEST", "WW_RELEASE_DIR", "WW_RELEASE_ROLE", "WW_RELEASE_ID")
 
@@ -85,9 +86,12 @@ def main() -> int:
         return legacy()  # schema/reset/dump unchanged, never socket RPC methods.
     deadline_ns = time.monotonic_ns() + WINDOW_NS
     context = None
+    boundary: Boundary = "configuration"
     try:
         active = configuration()
+        boundary = "context"
         context = Context(active.path)
+        boundary = "marker"
         try:
             marker = os.stat("ready.json", dir_fd=context.parent, follow_symlinks=False)
         except FileNotFoundError:
@@ -95,23 +99,31 @@ def main() -> int:
             remaining(deadline_ns)
             return negative("starting", 1)
         private_file(marker)
+        boundary = "lock"
         if not context.acquire():
             remaining(deadline_ns)
             return negative("busy", 1)
         context.release()  # Authoritative FULL lock is acquired/owned by resident server.
+        boundary = "identity"
         identity = context.marker()
         if identity.role != active.role or identity.release != active.release:
             raise ValueError("managed_identity")
+        boundary = "ipc"
         status, packet = inspect_result(context, identity, deadline_ns)
+        boundary = "recheck"
         context.check()
         if context.marker() != identity:
             raise ValueError("probe_marker_changed")
         data = json.dumps(packet) + "\n"
+        boundary = "output"
         remaining(deadline_ns)  # No late positive, including configuration/codec cost.
         sys.stdout.write(data)
         sys.stdout.flush()
+        if status in (1, 2) and packet.get("stage") == "managed_probe":
+            emit("cli", "resident_reply", status)
         return status
-    except Exception:
+    except Exception as error:
+        emit("cli", boundary, 2, error)
         return negative("managed_probe", 2)
     finally:
         if context is not None:

@@ -220,8 +220,9 @@ async def test_real_photo_transport_failure_after_reception_cannot_pass_oracle(m
     await asyncio.sleep(0)
 
 
+@pytest.mark.parametrize("final", ["missing", "valid", "invalid", "multiple"])
 def test_unknown_chart_operation_reports_only_fixed_stages_and_preserves_failure(
-    tmp_path, monkeypatch, capsys
+    tmp_path, monkeypatch, capsys, final
 ):
     artifact = bundle(tmp_path)
     adapter = Native(target(tmp_path), Store(tmp_path / "private"))
@@ -243,6 +244,29 @@ def test_unknown_chart_operation_reports_only_fixed_stages_and_preserves_failure
             b"unstructured-private-sentinel",
         ]
         notes.extend([b"OWNED_CHART_STAGE:job_start"] * 20)
+        if final != "missing":
+            proof = ChartProof(
+                1,
+                args[-1],
+                args[-2],
+                True,
+                60000,
+                30000,
+                1,
+                0,
+                1,
+                "PNG",
+                "sha256:" + "b" * 64,
+                50000,
+                1400,
+                900,
+                -100123,
+                "📈 Daily graphs (last 14 days, 21:00 MSK)",
+            )
+            record = b"OWNED_CHART_FIRST_USE:" + (
+                canonical(proof.data()) if final != "invalid" else b"{}"
+            )
+            notes.extend([record] * (2 if final == "multiple" else 1))
         (adapter.store.runs / (run + "-chart_first.stdout")).write_bytes(b"\n".join(notes) + b"\n")
         raise failure
 
@@ -259,6 +283,9 @@ def test_unknown_chart_operation_reports_only_fixed_stages_and_preserves_failure
     assert "OWNED_CHART_STAGE:driver_enter" in output
     assert "OWNED_CHART_STAGE:job_start" in output
     assert "private-sentinel" not in output
+    observation = json.loads(output.split("Owned chart observation: ", 1)[1].splitlines()[0])
+    assert observation["runner_acknowledged"] is False
+    assert observation["final_record"] == ("valid_bound" if final == "valid" else final)
     assert output.count("Owned chart captured stage:") == 16
     assert sandbox.command.call_count == 1
     assert sandbox.command.call_args.args[0][:2] == ["docker", "inspect"]

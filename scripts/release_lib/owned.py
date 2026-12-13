@@ -649,6 +649,7 @@ class OwnedSandbox:
 
     def first_chart(self, adapter: Native, bundle: Bundle) -> ChartProof:
         """One actual cold existing job on a fresh own helper, before any render warmup."""
+        from scripts.release_lib.chart_observation import chart_observation
         from scripts.release_lib.runner import Runner
 
         run_id = uuid.uuid4().hex
@@ -679,12 +680,30 @@ class OwnedSandbox:
             queue,
             job,
         ]
+        started_ns = time.monotonic_ns()
         try:
             raw = Runner(adapter.store, run_id).execute(args, operation, 120, container=name)
         except BaseException:
             # Read ONLY already captured controlled metadata, no new dependency
             # execution and no assumption the remote helper has stopped.
             output = adapter.store.runs / (run_id + "-" + operation + ".stdout")
+            try:
+                captured = (
+                    output.read_bytes()
+                    if output.is_file() and output.stat().st_size <= 16 * 1024**2
+                    else b""
+                )
+                print(
+                    "Owned chart observation:",
+                    canonical(
+                        chart_observation(
+                            captured, job, queue, started_ns, time.monotonic_ns(), False
+                        )
+                    ).decode(),
+                    flush=True,
+                )
+            except Exception:
+                print("Owned chart observation unavailable", flush=True)
             if output.is_file() and output.stat().st_size <= 16 * 1024**2:
                 prefix = b"OWNED_CHART_FIRST_USE_ERROR:"
                 stage_count = 0
@@ -740,6 +759,13 @@ class OwnedSandbox:
                     flush=True,
                 )
             raise
+        print(
+            "Owned chart observation:",
+            canonical(
+                chart_observation(raw, job, queue, started_ns, time.monotonic_ns(), True)
+            ).decode(),
+            flush=True,
+        )
         item = json.loads(self.command(["docker", "inspect", name]))[0]
         labels = item["Config"]["Labels"]
         require(
@@ -1295,6 +1321,7 @@ class _OwnedNative(Native):
 
     def __init__(self, sandbox: OwnedSandbox) -> None:
         self._owned = sandbox
+        self._readiness_seen: dict[str, str] | None = None
         super().__init__(sandbox.profile(), sandbox.store())
 
     def helper_compose(self, bundle: Bundle, operation: str) -> list[str]:
@@ -1305,11 +1332,50 @@ class _OwnedNative(Native):
         self._owned.helper_observation(item, operation)
 
     def containers(self, service: str, *, deadline: float | None = None) -> list[dict]:
+        if self._readiness_seen is not None:
+            self._readiness_seen.pop(service, None)
         values = super().containers(service, deadline=deadline)
         if service in ("bot", "worker", "scheduler"):
             for item in values:
                 self._owned.resource_caps(item, helper=False, phase="runtime")
+            if self._readiness_seen is not None and len(values) == 1:
+                self._readiness_seen[service] = values[0]["Id"]
         return values
+
+    def _readiness(
+        self, roles: tuple[str, ...], bundle: Bundle, timeout: int, renew: bool = True
+    ) -> tuple[dict[str, object], ...]:
+        from src.release_probe_observation import read as observation
+
+        self._readiness_seen = {}
+        try:
+            return super()._readiness(roles, bundle, timeout, renew)
+        except Exception as error:
+            # Only exact IDs just observed through owned resource/identity guards.
+            # No extra FULL, exec, replacement lookup or acknowledgement of exit.
+            for role, identity in self._readiness_seen.items():
+                try:
+                    result = subprocess.run(
+                        ["docker", "logs", "--tail", "30", identity],
+                        capture_output=True,
+                        timeout=10,
+                    )
+                    notes = (
+                        (observation(result.stdout[-4096:]) + observation(result.stderr[-4096:]))[
+                            :4
+                        ]
+                        if result.returncode == 0
+                        else []
+                    )
+                    error.add_note(
+                        "Owned resident probe observation: "
+                        + canonical({"role": role, "records": notes}).decode()
+                    )
+                except Exception:
+                    error.add_note("Owned resident probe observation unavailable")
+            raise
+        finally:
+            self._readiness_seen = None
 
 
 def topology(

@@ -558,7 +558,15 @@ class Native:
                 live(end)
                 rejection = ProbeNegative.packet(error.output or b"", error.returncode)
                 live(end)  # Parsing cannot turn a late outcome into an admitted one.
-                require(error.returncode != 2, "readiness_fatal")
+                if error.returncode == 2:
+                    from src.release_probe_observation import read as observation
+
+                    fatal = ReleaseError("readiness_fatal")
+                    fatal.add_note(
+                        "Managed probe observation: "
+                        + canonical(observation(error.stderr or b"")).decode()
+                    )
+                    raise fatal from error
                 outcomes[role][rejection.stage] += 1
                 if rejection.stage in ("starting", "busy"):
                     attempts[role] -= 1  # Only this certified NOT-FULL reservation is exempt.

@@ -76,13 +76,13 @@ TASK-0128 принята 2026-12-13, merge `7e84aab`. В CI проходят 18 
 
 ### Результаты аудита TASK-0129
 
-Отчёт принят 13 декабря 2026 года. Автоматический допуск исправлен в main. До решения о выпуске остаётся принять руководство по обновлению и откату и сверить оба результата. [Аудит](handoff/audits/AUDIT-2026-12-13-service-core.md) · [Приёмка](https://github.com/nmetluk/whois-watcher/pull/120#pullrequestreview-6319171439).
+Оба блокера выпуска, выявленные аудитом 13 декабря 2026 года, закрыты в `main`. После слияния PR #127 архитектор повторно проверил автоматический допуск и опубликованное руководство по обновлению и откату. Решение о выкладке для конкретной установки принимается отдельно. [Аудит](handoff/audits/AUDIT-2026-12-13-service-core.md) · [Повторная проверка](docs/sessions/2026-12-13_architect-task-0151-accepted-task-0152.md).
 
 | Приоритет | Работа | Состояние |
 | --- | --- | --- |
 | P2 | [TASK-0150 — обязательные результаты CI](https://github.com/nmetluk/whois-watcher/issues/121) | Закрыта в main, [PR #126](https://github.com/nmetluk/whois-watcher/pull/126) |
-| P2, блокирует выпуск | [TASK-0151 — руководство обновления и отката](https://github.com/nmetluk/whois-watcher/issues/122) | Назначена исполнителю |
-| P3 | [TASK-0152 — удаление ненужной зависимости orjson](https://github.com/nmetluk/whois-watcher/issues/123) | Запланирована |
+| P2 | [TASK-0151 — руководство обновления и отката](https://github.com/nmetluk/whois-watcher/issues/122) | Закрыта в main, [PR #127](https://github.com/nmetluk/whois-watcher/pull/127) |
+| P3 | [TASK-0152 — удаление ненужной зависимости orjson](https://github.com/nmetluk/whois-watcher/issues/123) | Назначена исполнителю |
 | P3 | [TASK-0153 — ограничение SQL-запроса поддоменами, видимыми в карточке](https://github.com/nmetluk/whois-watcher/issues/124) | Запланирована |
 | Эксплуатация | [TASK-0154 — диагностика сбоев Release CI](https://github.com/nmetluk/whois-watcher/issues/125) | Запланирована |
 

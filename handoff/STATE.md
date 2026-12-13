@@ -5,7 +5,13 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено 2026-12-13.** A129-01 закрыто в `main`. TASK-0150 вошла коммитом `bb81546ffce19ddea838ef7ad9ee3e96f6ca31df`, CLI подтвердил слияние. Все шесть обязательных проверок финального `1cfc47e` прошли с первой попытки. После слияния проверка исходного коммита по опубликованным метаданным GitHub прошла успешно. [Ревью](https://github.com/nmetluk/whois-watcher/pull/126#pullrequestreview-6320019865) · [CI](https://github.com/nmetluk/whois-watcher/actions/runs/49109329231).
+**Обновлено 2026-12-13.** Оба блокера аудита TASK-0129 закрыты в `main`. TASK-0150 проверяет шесть результатов CI для исходного коммита, а руководство TASK-0151 описывает выбор допустимой предыдущей пары, ручной бекап, продолжение операции и откат. PR #127 вошёл коммитом `b3747fe037f0aef420c52e1ea0c958e944512ab5`. После слияния проверка происхождения и CI для финальных SHA обоих PR прошла на данных GitHub. [Итог проверки](../docs/sessions/2026-12-13_architect-task-0151-accepted-task-0152.md) · [Руководство](../docs/release-operator-guide.md).
+
+Исполнителю назначена [TASK-0152](tasks/TASK-0152-remove-unused-orjson.md) по зависимости `orjson`. Отдельно запланированы TASK-0153 и TASK-0154. Развёртывание в production требует отдельного решения. [Issue #123](https://github.com/nmetluk/whois-watcher/issues/123) · [План](../PLAN_service_development.md).
+
+## История назначения TASK-0151
+
+**На момент назначения.** A129-01 закрыто в `main`. TASK-0150 вошла коммитом `bb81546ffce19ddea838ef7ad9ee3e96f6ca31df`, CLI подтвердил слияние. Все шесть обязательных проверок финального `1cfc47e` прошли с первой попытки. После слияния проверка исходного коммита по опубликованным метаданным GitHub прошла успешно. [Ревью](https://github.com/nmetluk/whois-watcher/pull/126#pullrequestreview-6320019865) · [CI](https://github.com/nmetluk/whois-watcher/actions/runs/49109329231).
 
 Текущее назначение — [TASK-0151](tasks/TASK-0151-release-operator-guide.md), руководство по управляемому выпуску и откату. A129-02 остаётся открытым блокером аудита. [Issue #122](https://github.com/nmetluk/whois-watcher/issues/122) · [Отчёт архитектора](../docs/sessions/2026-12-13_architect-task-0150-accepted-task-0151.md).
 

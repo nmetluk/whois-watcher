@@ -1,17 +1,18 @@
 ---
 id: TASK-0153
 title: Ограничить запрос подписок отображаемыми поддоменами карточки
-status: open
+status: in_review
 milestone: service-core-remediation
 adr: ""
 area: code
 depends_on: [TASK-0129]
-branch: ""
-owner: ""
-session: ""
-pr: ""
+branch: task/0153-bound-detail-subdomain-lookup
+owner: codex
+session: docs/sessions/2026-12-14_executor-task-0153.md
+pr: https://github.com/nmetluk/whois-watcher/pull/130
 created: 2026-12-13
 issue: https://github.com/nmetluk/whois-watcher/issues/124
+validated_head_sha: 6d8d3f8633ba1ee7918636c832202beb3495aa0a
 ---
 
 # TASK-0153 — Ограничить запрос подписок отображаемыми поддоменами карточки

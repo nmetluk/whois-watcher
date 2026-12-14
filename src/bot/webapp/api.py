@@ -184,11 +184,10 @@ async def domain_detail(request: web.Request) -> web.Response:
         # TASK-0087: реальные имена поддоменов для вкладки «Поддомены»
         # (из subdomain_enum_cache) + признак «уже отслеживается».
         sub_cache = await SubdomainEnumCacheRepository(session).get(reg)
-        sub_names: list[str] = list(sub_cache.subdomains or []) if sub_cache else []
+        sub_names: list[str] = list(sub_cache.subdomains or [])[:100] if sub_cache else []
         tracked = await dom_repo.bulk_existing_for_user(user.id, sub_names)
         obj["subdomains"] = [
-            {"name": n, "unicode": from_punycode(n), "tracked": n in tracked}
-            for n in sub_names[:100]
+            {"name": n, "unicode": from_punycode(n), "tracked": n in tracked} for n in sub_names
         ]
         return web.json_response(obj)
 

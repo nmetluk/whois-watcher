@@ -736,6 +736,33 @@ later helpers, retaining max16containers/max4runs. Uncertain failure is reported
 not assumed stopped. Both genuine A(code)/B(docs) snapshots must contain revised
 probe+lazy charts; full unchanged native protocol/code/final CI/review still gate.
 
+### Q152-CI-01: owned cold-chart command window (accepted exception)
+
+[Decision2026-12-14](https://github.com/nmetluk/whois-watcher/issues/123#issuecomment-7683831902)
+permits a named135s bound only for `OwnedSandbox.first_chart` passing the
+`chart_first` command to `Runner.execute` in the isolated artifact rehearsal.
+It is one command window, not a fresh135s per stage or retry: cold container
+startup, the existing ARQ job and confirmed command exit must fit together.
+The ARQ job still has60s for collection/first imports/font initialization/render/
+controlled real send. Generic Runner, readiness/smoke120/10/20/3FULL, other helper
+operation bounds, total CI60/55min and CPU/memory/Pids/ownership remain unchanged.
+
+Two d9712f3 runs had valid PNG/final records and loop closure but no confirmed
+exit at120s. Four other runs observed5.295/6.134/7.073/8.747s from loop closure to
+controller acknowledgement; one later failed elsewhere. These are measurements,
+not minimums/SLA or proof of the particular process/thread/Compose delay. The
+135s bound is an approved experiment in bounded waiting, not a claim that the
+cause is fixed or related to orjson. Record actual acknowledgement time and
+whether it exceeded120s; success before120s does not exercise the extra15s.
+
+Success still requires Runner acknowledgement, the exact owned stopped helper
+with exit0, original job/PNG/send/identity/caps checks and removal of only that
+confirmed ID. A valid final record or loop_closed alone cannot pass. No ack at135s
+remains native_outcome_unknown, without inferred exit/kill/adoption/replay. Both
+genuine source snapshots must contain the same revised cap and accepted probe
+observations. Full unchanged native/code/final CI gates implementation acceptance;
+a further135s failure returns measured stages/outcome for a new decision.
+
 ### Q114-08: closed fresh-owned runtime/helper CPU allocation
 
 [Decision](https://github.com/nmetluk/whois-watcher/issues/113#issuecomment-7627849802)

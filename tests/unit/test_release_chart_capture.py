@@ -45,7 +45,7 @@ def test_first_chart_capture_outcomes_preserve_original_unknown(
     def execute(args, operation, timeout, *, container=None, **kwargs):
         [run] = sandbox.run_ids
         output = store.runs / (run + "-chart_first.stdout")
-        assert timeout == 120
+        assert timeout == 135
         if kind != "absent":
             with output.open("wb") as stream:
                 if kind == "oversize":

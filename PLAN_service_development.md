@@ -86,7 +86,7 @@ TASK-0128 принята 2026-12-13, merge `7e84aab`. В CI проходят 18 
 | P3 | [TASK-0153 — ограничение SQL-запроса поддоменами, видимыми в карточке](https://github.com/nmetluk/whois-watcher/issues/124) | Закрыта в main, [PR #130](https://github.com/nmetluk/whois-watcher/pull/130) |
 | Эксплуатация | [TASK-0154 — диагностика сбоев Release CI](https://github.com/nmetluk/whois-watcher/issues/125) | Закрыта в main, [PR #129](https://github.com/nmetluk/whois-watcher/pull/129) |
 
-Все четыре замечания TASK-0129 закрыты в `main`. Следующий раздел плана начинается с TASK-0111. Исполнителю назначен проект истории изменений WHOIS, DNS, SSL и email с прежним и новым значениями и состоянием доставки. [Приёмка последнего исправления](docs/sessions/2026-12-14_architect-task-0153-accepted-task-0111.md) · [Назначение](https://github.com/nmetluk/whois-watcher/issues/131).
+Все четыре замечания TASK-0129 закрыты в `main`. Для TASK-0111 принят проект истории изменений WHOIS, DNS, SSL и email. Исполнителю поручена реализация в PR #132. [Приёмка замечаний аудита](docs/sessions/2026-12-14_architect-task-0153-accepted-task-0111.md) · [Решение по истории домена](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7689840498).
 
 Операции с production оформляются отдельно. Исключение метаданных зависимостей учтено в TASK-0143, условие пересмотра ограничения pytest/AnyIO — в TASK-0147. [Очередь исполнителя](handoff/ACTIVE.md).
 

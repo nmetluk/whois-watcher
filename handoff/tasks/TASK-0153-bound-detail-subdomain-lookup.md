@@ -8,7 +8,7 @@ area: code
 depends_on: [TASK-0129]
 branch: task/0153-bound-detail-subdomain-lookup
 owner: codex
-session: ""
+session: docs/sessions/2026-12-14_executor-task-0153.md
 pr: ""
 created: 2026-12-13
 issue: https://github.com/nmetluk/whois-watcher/issues/124

@@ -44,7 +44,7 @@ function HistoryEvent({item,timezone,original}:{item:HistoryItem;timezone:string
 function Snapshot({label,value}:{label:string;value:HistorySnapshot}) {
  const m=useMessages();
  return <details><summary>{label}</summary>{!value.complete&&<p>{m.historyIncomplete}</p>}
- <dl>{Object.entries(value.values).map(([field,data])=><div key={field}><dt>{m.historyFields[field as keyof typeof m.historyFields]}</dt><dd style={{overflowWrap:'anywhere',whiteSpace:'pre-wrap'}}>{data===null?m.historyUnknown:typeof data==='boolean'?(data?m.historyYes:m.historyNo):JSON.stringify(data)}</dd></div>)}</dl>
+ <dl>{Object.entries(value.values).map(([field,data])=><div key={field}><dt>{m.historyFields[field as keyof typeof m.historyFields]}</dt><dd style={{overflowWrap:'anywhere',whiteSpace:'pre-wrap'}}>{field==='changed_keys'&&Array.isArray(data)?data.map(key=>key==='issuer'?m.historyChangedIssuer:m.historyFields.not_after).join(', '):data===null?m.historyUnknown:typeof data==='boolean'?(data?m.historyYes:m.historyNo):JSON.stringify(data)}</dd></div>)}</dl>
  {!!value.unavailable.length&&<p>{m.historyUnknown}: {value.unavailable.map(key=>m.historyFields[key as keyof typeof m.historyFields]).join(', ')}</p>}
  {Object.keys(value.omittedItems).length>0&&<p>{m.historyIncomplete}: {JSON.stringify(value.omittedItems)}</p>}
  </details>;

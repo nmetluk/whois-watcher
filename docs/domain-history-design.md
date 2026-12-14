@@ -552,7 +552,7 @@ Phase1 diff только этот design/proposed ADR/session/свой task+INDE
 Предлагаемый config touch list: Settings.domain_history_enabled=false;
 workers получают Settings через существующий ctx DI, API — active
 request.config_dict[WEBAPP_SETTINGS]. Limits: history_retention_days=90
-(1..365), history_snapshot_max_bytes=65536 (positive, v1 upper65536),
+(1..365), history_snapshot_max_bytes=65536 (v1 writer512..65536),
 history_snapshot_array_items=256 (1..256), history_snapshot_string_bytes=1024
 (1..1024), history_page_max=100 (1..100), history_export_records=10000
 (1..10000), history_export_bytes=16777216 (262144..16777216),
@@ -678,3 +678,48 @@ owner-scoped read/export/RUEN и описанные PG/ARQ/UI tests. Обычн�
 код/dev-CI migration. Claimed/draft до полного implementation/codeCI, затем
 ready/CLI submit→status commit→полный finalSHA CI→архитектурная приёмка.
 Production и следующие задачи не разрешены.
+
+### 9.1 Уточнения реализации после review R111-03–06
+
+Исторический v1 ещё не выпускался. `context.values.ns_unchanged` для DNS
+сохраняет исходное решение diff до усечения: это fixed decision metadata,
+а не производное от усечённых NS. Для SSL certificate_changed сохраняется
+`context.values.changed_keys`: непустой уникальный closed набор `issuer`,
+`not_after` исходного SSLDiff. При обоих признаках прежний один notice и
+journal type — issuer. Эти признаки резервируются до display fields,
+не усекутся по пределу строки/наблюдаемого массива и не уступят место
+подробностям. Весь envelope по-прежнему входит в configured byte budget;
+если даже обязательное metadata не помещается, это контролируемая ошибка,
+не молчаливая отправка с другими правилами. Optional error_code на успешном
+DNS result отсутствует: это не новая ошибка/наблюдение. Unknown arrays
+сохраняют SQL NULL отдельно от подтверждённого пустого массива.
+
+Enum/date нельзя превращать в строковый префикс: неподходящее целиком поле
+отсутствует в values и явно перечислено в unavailable. Например, quarantine
+при string budget4 не станет `quar` и не откатит cache/accepted/history;
+пользователь увидит неполные детали, а не поддельное новое значение.
+
+Opaque cursors по-прежнему version1/base64url/closed JSON, максимум512ASCII.
+Короткие внутренние aliases cursor `{v,t,i}` и part
+`{v,d,s,a,r,u,l}` (u/l — те же cursor) вмещают bigint ID и все четыре UTC
+времени с6microseconds. API paths/headers/DTO имена не меняются. Query
+ownership/filter/window/actual last delivered key и guard512 сохраняются.
+До release нет обещания принимать длинную экспериментальную форму курсора.
+
+Для настоящего fixed schema capture разрешён только временный reorder двух
+reference/observations test paths после native tests в existing Restore
+controller: [Q111-CI-01](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7694882525).
+Это bootstrap evidence, не shipping bypass: все проверки/exit codes/limits
+сохраняются, красный первый capture фиксируется, исходный argv order должен
+быть возвращён с нулевым итоговым diff контроллера до полного code CI.
+
+
+R111-05 configuration refinement: writer byte budget512..65536, default прежний.
+Старые permissive395bytes не вмещают обязательные omission/privacy markers всех
+kinds: минимальная SPF-структура сама занимает405bytes до полезных значений.
+Предел512 проверяется при конфигурации; маленькие string/array limits остаются
+1..1024/1..256, typed enum omitted целиком. Воспроизведение старого395 сохранено
+как red evidence; текущая матрица использует минимально допустимые512 и обычные
+65536. Независимость fixed decision facts остаётся нужна: прежний projector
+теряет NS-признак и на512 при допустимом AAAA-наборе. Runtime reader старых v1
+snapshots сохраняет static64KiB/256/1024, не новый writer minimum.

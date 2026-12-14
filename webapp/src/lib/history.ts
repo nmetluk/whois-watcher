@@ -18,7 +18,7 @@ const scopes:Record<HistorySubsystem,readonly string[]> = {
  ssl:[`not_after`,`issuer_cn`,`issuer_o`,`is_reachable`],
  email:[`mx_records`,`spf_mode`,`spf_is_multiple`,`dmarc_policy`,`dmarc_subpolicy`,`dmarc_pct`,`dkim_selectors`,`is_reachable`],
 };
-const contextFields = [`ns_unchanged`,`old_ns`,`new_ns`,`whois_ns`,`error_code`,`incomplete`,`content_changed`,`values_not_stored`,`legacy_type`];
+const contextFields = [`changed_keys`,`ns_unchanged`,`old_ns`,`new_ns`,`whois_ns`,`error_code`,`incomplete`,`content_changed`,`values_not_stored`,`legacy_type`];
 const allFields = [...new Set(Object.values(scopes).flat()),...contextFields,`registrant_identity`,`spf_content`];
 const reasons = [`mute`,`toggle`,`blocked`,`same_ns`,`parent_route_not_supported`,`missing_subscription`,`provider_forbidden`,`provider_bad_request`,`network_unknown`,`cancelled`,`commit_unknown`,`local_render_error`,`queue_unavailable`,`queue_unknown`,`privacy_summary`];
 const queueStates = [`not_requested`,`pending`,`job_returned`,`dedup_unconfirmed`,`enqueue_failed`,`enqueue_unknown`];
@@ -42,6 +42,7 @@ function strings(value:unknown):string[] {if(!Array.isArray(value)||value.length
 function valueFor(field:string,value:unknown):HistoryValue {
  if(value===null)return null;
  if([`name_servers`,`status`,`a_records`,`aaaa_records`,`ns_records`,`dkim_selectors`,`old_ns`,`new_ns`,`whois_ns`].includes(field))return strings(value);
+ if(field===`changed_keys`){const result=strings(value);if(!result.length||new Set(result).size!==result.length||result.some(key=>![`issuer`,`not_after`].includes(key)))invalid();return result;}
  if(field===`asn_set`){if(!Array.isArray(value)||value.length>256)invalid();return value.map(item=>integer(item,0));}
  if(field===`mx_records`){if(!Array.isArray(value)||value.length>256)invalid();return value.map(item=>{const row=closed(item,[`host`,`priority`]);return {host:text(row.host,true),priority:integer(row.priority,0,65535)};});}
  if([`is_redacted`,`is_reachable`,`ns_mismatch_active`,`spf_is_multiple`,`ns_unchanged`,`incomplete`,`content_changed`,`values_not_stored`].includes(field))return bool(value);

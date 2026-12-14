@@ -2526,3 +2526,15 @@ function transport/rollback start fence с короткими sequences/PG+ARQ c
 До письменного approval этих двух уточнений:
 claimed/draft/proposed, без product/migration/new tests/submit/validated SHA.
 После него реализация в том же task/branch/PR. Production не поручен.
+
+
+### Уточнения phase2 после review R111-03–06
+
+[Решение/контроли](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7694882525)
+уточняет неизменность decision facts при усечении, SSL changedKeys исходного
+SSLDiff, атомарность enum и физический нижний предел writer envelope512bytes.
+Оpaque cursor aliases вмещают прежний bound512, bigint и microseconds.
+Новых таблиц/полей/таймеров/ресурсов этим не добавляется. Временный capture
+reorder обязан исчезнуть до полного code CI; actual PG16.16 source/target
+provenance обязательна. Подробный протокол — §9.1 design; реализация всё ещё
+ожидает полной приёмки кода, не объявлена accepted-implementation.

@@ -60,3 +60,14 @@ it('original/parent target guards keep scoped identity, without trimming literal
  expect(readHistory(value,23).items[0].target).toBe('example.com');
  entry.target='foreign.example';expect(()=>readHistory(value,23)).toThrow('invalid_response');
 });
+it('accepts original SSL change identity and rejects malformed/duplicate fixed flags',async()=>{
+ const value=wire();const entry=(value.items as Record<string,unknown>[])[0];entry.subsystem='ssl';entry.kind='certificate_changed';
+ (entry.old as {values:object}).values={issuer_cn:'Issu',not_after:null};(entry.new as {values:object}).values={issuer_cn:'Issu',not_after:null};
+ const context=entry.context as {values:Record<string,unknown>};context.values={changed_keys:['issuer','not_after']};
+ vi.stubGlobal('fetch',vi.fn().mockResolvedValue(Response.json(value)));
+ expect((await fetchHistory(23)).items[0].context.values.changed_keys).toEqual(['issuer','not_after']);
+ for(const flags of [['issuer','issuer'],['unknown'],[],true]){
+  context.values.changed_keys=flags;vi.stubGlobal('fetch',vi.fn().mockResolvedValue(Response.json(value)));
+  await expect(fetchHistory(23)).rejects.toThrow('invalid_response');
+ }
+});

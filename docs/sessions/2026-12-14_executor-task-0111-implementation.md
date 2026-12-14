@@ -111,3 +111,91 @@ fixtures:2807passed/35Linux-only skipped/2failed (159.02s). Оба отказа 
 прежние54 ошибки устранены. Никаких skip/xfail или ослабления reference guard
 для переснятия нет. Первый all-files hook исправил формат tuple-yield одной
 новой fixture; повтор hooks выполняется после stage этого исправления.
+
+
+Публикация b4b8dcb(A)/672683a(B) вместе: full CI49259785961,
+Handoff49259785897. Hooks all-files после исправления formatting passed.
+В fresh3.12 strict signed HTTP повторе4passed (2.20s). Чувствительность
+accepted-order guard проверена без изменения файлов: in-memory mutant
+accepted<ticket→0<ticket в двух методах допустил старую запись; targeted DNS
+late/no-diff/reverse regression упал именно на `assert not accept(old)`.
+Обычная версия ранее прошла в72PG; mutant не опубликован.
+
+Во время уже запущенного CI отдельно уточнена проекция nullable массивов:
+старый SQL NULL сохраняется как unknown/null, а observed [] как пустой список,
+вместо `old or []`; current diff/first-fetch/notification policy не меняются.
+Постоянные controls на реальных ORM DNS/WHOIS/email: оба случая NULL/[];
+7snapshot tests3.12 и21snapshot/read tests3.11 passed. Actual writers/delivery
+после проекции24PostgreSQL tests passed (11.47s), mypy233files clean. Эти
+последние правки пока только локальные; не приписываются CI672683a и будут
+опубликованы после завершения started native вместе с capture/evidence.
+
+
+## Q111-CI-01 — capture bootstrap требует решения
+
+[Точный вопрос/вариант](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7694810534)
+передан архитектору ДО изменения scripts/workflow. Restore151550574606
+actual672683a:69passed/1failed16.70s (42s wholejob), profile_version в
+reference unit; `-x` завершил общий pytest до tests/restore. Docker/PGcapture
+не запускались. Owned cleanup CONFIRMED10:01:08.154593UTC; controller exit
+10:01:08.154691UTC/exit1. Initial план unchanged CI capture оказался ошибочным
+из-за порядка tests. Новый fixed reference/provenance не выдумывается.
+Current Release/остальные jobs оставлены завершаться. Последующие EOF у GH
+log-fetch/watcher — локальные сетевые ошибки чтения, не CI rerun/verdict.
+
+## Review R111-03–06
+
+[Решение/temporary capture approval](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7694882525)
+разрешило точный reorder, без новых ресурсов/таймеров/гейтов. До завершения
+started workflow новый push не выполняется.
+
+Постоянные real PG→worker→actual Bot/journal regressions воспроизвели
+R111-03: старый projector395bytes дал1SendMessage вместо0, standard65536
+positive прошёл (in-memory HEAD function, файловый mutant не публиковался).
+R111-05: width4 превратил quarantine в quar/Pydantic error,1024positive прошёл.
+R111-06: issuer-only и combined width4 дали неправильный ssl_not_after_change,
+прочие standard/expiry positive прошли. Первый локальный тестовый запуск
+дополнительно обнаружил незарегистрированную зависимую fixture и повторный
+autospec уже mocked resolver; исправлены сами fixtures до смысловых red/green.
+R111-04 actual signed HTTP обоих factories:3events/ID1234567 и bigint max-1,
+fullCSV200, первая filtered part400; причины — length512 старой verbose формы.
+
+После исправлений20 review cases прошли (6.25s), затем29cases вместе с прежними
+DNS/HTTP/partial/ownership guards (7.36s). SSL теперь проверяется наRU/EN,
+issuer-only/expiry-only/combined и width4/1024; current original flags
+сохраняются даже при совпадающем display prefix. Без новых columns/миграции:
+changed_keys — closed JSON metadata unreleased v1. Cursor compact aliases
+сохраняют прежний guard512 и full bigint+microsecond window. Все3части
+HTTP экспорта совпадают с full CSV по порядку/составу, без потери последней
+доставленной строки. Enum полностью omitted+unavailable, cache/accepted=2/2
+и1publication сохраняются. Дополнительные26 snapshot/read unit controls
+проходят, включая array-limit1 для двух fixed SSL change flags.
+
+
+Первый implementation workflow49259785961 завершился штатно без моей отмены:
+WebApp build/browser/Handoff success; Restore expected old profile failure;
+backend151550574507 cancelled после20min, последняя запись — первый real ARQ
+history case FAILED, traceback не успел выйти до остановки job. Это НЕ зелёный
+ARQ proof. Точная причина пока не установлена: добавлены bounded single-job
+worker controls (max_burst_jobs1/actual join in finally, test-only wait30s),
+production job60/970/Redis policy без изменений. Следующий CI должен дать
+исходный failure вместо бесконечного burst/незавершённого cleanup; не xfail.
+
+Release151550574546: tools все verified, затем22passed/1failed1275.86s,
+managed worker IPC FileNotFoundError/exit2/readiness_fatal; resident capture
+read/records[] worker+scheduler. Это не socket timeout и не успешная готовность;
+причина FileNotFound ещё не доказана.4pidfd-owned descendants exit proof;
+controller exit10:19:57.399058UTC. Ни сроков/ресурсов, ни probe predicates
+для этого не менялось. Точный исход сохранён отдельно от historical UNKNOWNs.
+
+R111-05 lower-bound refinement после чтения полного inline: конфигурация
+snapshot512..65536, default прежний64KiB; SPF omission/privacy структура сама
+требует405bytes, поэтому старые395 не являются общим безопасным минимумом.
+1/287/395/511 отвергаются до worker;512 представляет все current writer
+структуры/controls. Старый395 red сохранён, новая48-case DNS matrix использует
+512/default, A/AAAA, same/changed/unknown NS, muteoff/on,RU/EN.62 review cases
+прошли18.96s. При sameNS/muteoff sender явно поясняет неизменность и доступные
+имена, при muteon ноль отправок; fixed flags не уступают место display values.
+Новые enum/date omission и configuration controls:31unitpassed3.12. Frontend
+452tests/lint0/types/build/icons passed. Q111-CI-01 временный diff — только
+перестановка2paths вci_restore; перед итоговым code CI будет полностью удалён.

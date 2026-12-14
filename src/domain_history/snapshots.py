@@ -65,6 +65,7 @@ class Values(ClosedModel):
 
 
 class Context(ClosedModel):
+    changed_keys: list[Literal["issuer", "not_after"]] | None = None
     ns_unchanged: bool | None = None
     old_ns: list[str] | None = None
     new_ns: list[str] | None = None
@@ -126,6 +127,15 @@ class Context(ClosedModel):
         ]
         | None
     ) = None
+
+    @field_validator("changed_keys")
+    @classmethod
+    def change_identity(
+        cls, value: list[Literal["issuer", "not_after"]] | None
+    ) -> list[Literal["issuer", "not_after"]] | None:
+        if value is not None and (not value or len(set(value)) != len(value)):
+            raise ValueError("history_ssl_change_identity")
+        return value
 
 
 M = TypeVar("M", Values, Context)
@@ -321,10 +331,26 @@ def project(
     )
     if len(encoded(payload)) > limits.history_snapshot_max_bytes:
         raise ValueError("history_snapshot_budget")
+    # Decision facts are fixed closed metadata, not display values. Admit them
+    # BEFORE snapshots and never truncate/omit them to make room for a record.
+    controls = {
+        key: value
+        for key, value in ctx_raw.items()
+        if key in {"ns_unchanged", "changed_keys", "legacy_type"}
+    }
     groups: tuple[tuple[Literal["old", "new", "context"], dict[str, JsonValue]], ...] = (
+        ("context", controls),
+        ("context", {key: value for key, value in ctx_raw.items() if key in {"new_ns", "old_ns"}}),
         ("old", old_raw),
         ("new", new_raw),
-        ("context", ctx_raw),
+        (
+            "context",
+            {
+                key: value
+                for key, value in ctx_raw.items()
+                if key not in controls and key not in {"new_ns", "old_ns"}
+            },
+        ),
     )
     for group, raw in groups:
         for key, item in raw.items():
@@ -334,8 +360,24 @@ def project(
                 PayloadWire, payload.model_dump(mode="json", by_alias=True, exclude_unset=True)
             )
             snapshot = candidate[group]
-            projected, changed, omitted = _clip(item, limits)
-            if key in ("expires_at", "not_after") and changed:
+            control = group == "context" and key in controls
+            projected, changed, omitted = (item, False, 0) if control else _clip(item, limits)
+            # Dates/enums are atomic typed values; a clipped prefix is neither
+            # a valid observation nor an allowed vocabulary member.
+            if (
+                key
+                in {
+                    "expires_at",
+                    "not_after",
+                    "resolution_state",
+                    "spf_mode",
+                    "dmarc_policy",
+                    "dmarc_subpolicy",
+                    "error_code",
+                    "legacy_type",
+                }
+                and changed
+            ):
                 continue
             snapshot["values"][key] = projected
             snapshot["unavailable"].remove(key)
@@ -349,6 +391,8 @@ def project(
             validated = Payload.model_validate(candidate)
             if len(encoded(validated)) <= limits.history_snapshot_max_bytes:
                 payload = validated
+            elif control:
+                raise ValueError("history_control_budget")
     return read_payload(
         payload.model_dump(mode="json", by_alias=True, exclude_unset=True), subsystem, kind
     )

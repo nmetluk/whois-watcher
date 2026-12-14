@@ -23,9 +23,13 @@ def drafts(
                 (
                     "mx_changed",
                     Values(
-                        mx_records=sorted(
-                            [MXValue.model_validate(item) for item in old.mx_records or []],
-                            key=lambda item: (item.host, item.priority),
+                        mx_records=(
+                            sorted(
+                                [MXValue.model_validate(item) for item in old.mx_records],
+                                key=lambda item: (item.host, item.priority),
+                            )
+                            if old.mx_records is not None
+                            else None
                         )
                     ),
                     Values(
@@ -72,7 +76,13 @@ def drafts(
             changes.append(
                 (
                     "dkim_changed",
-                    Values(dkim_selectors=sorted(set(old.dkim_selectors or []))),
+                    Values(
+                        dkim_selectors=(
+                            sorted(set(old.dkim_selectors))
+                            if old.dkim_selectors is not None
+                            else None
+                        )
+                    ),
                     Values(
                         dkim_selectors=sorted(set(result.dkim.selectors if result.dkim else []))
                     ),

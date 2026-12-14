@@ -42,6 +42,28 @@ def format_history_notice(
     ]
     if target != domain:
         plain.append(t("history.notice.parent", lang, domain=from_punycode(target)))
+    if (
+        subsystem == "dns"
+        and kind in ("a_changed", "aaaa_changed")
+        and payload.context.values.ns_unchanged is True
+    ):
+        available = payload.context.values.new_ns or payload.context.values.old_ns or []
+        names = ", ".join(available[:3])
+        ns_field = "new_ns" if payload.context.values.new_ns else "old_ns"
+        if (
+            len(names) > _VALUE_PREVIEW
+            or len(available) > 3
+            or ns_field in payload.context.truncated
+            or ns_field in payload.context.omitted_items
+        ):
+            names = names[:_VALUE_PREVIEW] + "…"
+        plain.append(
+            t(
+                "history.notice.same_ns",
+                lang,
+                names=names or t("history.notice.ns_unavailable", lang),
+            )
+        )
     footer = t("history.notice.details", lang, domain=domain)
     used = sum(units(line) + 1 for line in plain) + units(footer) + 1
     trimmed = False
@@ -52,6 +74,18 @@ def format_history_notice(
     ):
         for field, value in snapshot.values.model_dump(mode="json", exclude_unset=True).items():
             rendered = json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+            if field == "changed_keys" and isinstance(value, list):
+                rendered = ", ".join(
+                    t(
+                        (
+                            "history.certificate.issuer"
+                            if key == "issuer"
+                            else "history.field.not_after"
+                        ),
+                        lang,
+                    )
+                    for key in value
+                )
             if len(rendered) > _VALUE_PREVIEW:
                 rendered = rendered[:_VALUE_PREVIEW] + "…"
                 trimmed = True

@@ -12,7 +12,7 @@ from src.config.limits import Limits
 from src.db.repositories.domain_history import HistoryWindow
 from src.domain_history.reads import Cursor, HistoryQuery, PartCursor, decode, encode, part_window
 
-NOW = datetime(2026, 12, 14, 9, tzinfo=UTC)
+NOW = datetime(2026, 12, 14, 9, 0, 0, 123456, tzinfo=UTC)
 
 
 def key(stamp=NOW):
@@ -25,13 +25,13 @@ def test_cursor_positive_and_strict_types_dates_identity_duplicate_keys():
     assert cursor.key().recorded_at == NOW
     raw = cursor.model_dump(by_alias=True)
     for update in (
-        {"version": True},
-        {"version": "1"},
+        {"v": True},
+        {"v": "1"},
         {"extra": 1},
-        {"recordedAt": "2026-12-14"},
-        {"recordedAt": "2026-12-14T09:00:00"},
-        {"recipientId": "1"},
-        {"recipientId": str(uuid4()).upper()},
+        {"t": "2026-12-14"},
+        {"t": "2026-12-14T09:00:00"},
+        {"i": "1"},
+        {"i": str(uuid4()).upper()},
     ):
         with pytest.raises(ValueError):
             Cursor.model_validate({**raw, **update})
@@ -103,8 +103,8 @@ def test_part_binding_closed_window_server_cutoff_and_cursor_bound():
             "whois",
         )
     raw = part.model_dump(by_alias=True)
-    raw["asOf"] = "bad"
+    raw["a"] = "bad"
     with pytest.raises(ValueError):
         PartCursor.model_validate(raw)
     # No phone clock participates in any read cursor contract.
-    assert json.loads(base64.urlsafe_b64decode(token + "=" * ((-len(token)) % 4)))["version"] == 1
+    assert json.loads(base64.urlsafe_b64decode(token + "=" * ((-len(token)) % 4)))["v"] == 1

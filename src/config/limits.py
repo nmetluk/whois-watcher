@@ -55,7 +55,10 @@ class Limits(BaseSettings):
         return self
 
     history_retention_days: int = Field(90, ge=1, le=365)
-    history_snapshot_max_bytes: int = Field(65536, ge=1, le=65536)
+    # v1 envelope + fixed control facts + explicit omission markers for every
+    # current producer fit in 512 bytes. Smaller configurations cannot safely
+    # represent all event kinds (SPF's minimum structure alone exceeds 400).
+    history_snapshot_max_bytes: int = Field(65536, ge=512, le=65536)
     history_snapshot_array_items: int = Field(256, ge=1, le=256)
     history_snapshot_string_bytes: int = Field(1024, ge=1, le=1024)
     history_page_max: int = Field(100, ge=1, le=100)

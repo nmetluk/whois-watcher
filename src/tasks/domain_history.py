@@ -35,12 +35,10 @@ def notification_type(attempt: SendAttempt) -> str:
         }[event.kind]
     if event.subsystem == "ssl":
         if event.kind == "certificate_changed":
-            before, after = attempt.payload.old.values, attempt.payload.new.values
-            return (
-                "ssl_issuer_change"
-                if (before.issuer_cn, before.issuer_o) != (after.issuer_cn, after.issuer_o)
-                else "ssl_not_after_change"
-            )
+            changed = attempt.payload.context.values.changed_keys
+            if not changed or len(set(changed)) != len(changed):
+                raise ValueError("history_ssl_change_identity")
+            return "ssl_issuer_change" if "issuer" in changed else "ssl_not_after_change"
         return "ssl_unreachable" if event.kind == "became_unreachable" else "ssl_reachable"
     suffix = {
         "a_changed": "a_change",
@@ -81,6 +79,7 @@ async def send_domain_history_notice_v1(ctx: dict[str, Any], recipient_id: str) 
     if attempt is None:
         return
     try:
+        notice_type = notification_type(attempt)
         body = format_history_notice(
             attempt.item.original_domain,
             attempt.item.event.target_domain,
@@ -146,7 +145,7 @@ async def send_domain_history_notice_v1(ctx: dict[str, Any], recipient_id: str) 
             await NotificationRepository(session).record_sent(
                 user_id=attempt.user.id,
                 domain=attempt.item.original_domain,
-                notification_type=notification_type(attempt),
+                notification_type=notice_type,
             )
 
 

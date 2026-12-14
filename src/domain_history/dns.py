@@ -26,7 +26,7 @@ def drafts(
             changes.append(
                 (
                     "a_changed",
-                    Values(a_records=old.a_records or [], asn_set=old.asn_set or []),
+                    Values(a_records=old.a_records, asn_set=old.asn_set),
                     Values(a_records=list(result.a_records), asn_set=asn),
                 )
             )
@@ -34,7 +34,7 @@ def drafts(
             changes.append(
                 (
                     "aaaa_changed",
-                    Values(aaaa_records=old.aaaa_records or [], asn_set=old.asn_set or []),
+                    Values(aaaa_records=old.aaaa_records, asn_set=old.asn_set),
                     Values(aaaa_records=list(result.aaaa_records), asn_set=asn),
                 )
             )
@@ -42,7 +42,7 @@ def drafts(
             changes.append(
                 (
                     "ns_changed",
-                    Values(ns_records=old.ns_records or []),
+                    Values(ns_records=old.ns_records),
                     Values(ns_records=list(result.ns_records)),
                 )
             )
@@ -72,12 +72,15 @@ def drafts(
             if isinstance(result, DNSRecords) and old.ns_records and result.ns_records
             else None
         ),
-        old_ns=old.ns_records or [],
+        old_ns=old.ns_records,
         new_ns=list(result.ns_records) if isinstance(result, DNSRecords) else None,
         whois_ns=whois_ns or None,
-        error_code=result.error_type if isinstance(result, DNSError) else None,
         incomplete=result.incomplete if isinstance(result, DNSError) else False,
     )
+    # A successful result has no failure category. Absence of this optional
+    # diagnostic does not fabricate an error or spend the minimum envelope.
+    if isinstance(result, DNSError):
+        context.error_code = result.error_type
     return [
         EventDraft(
             kind,

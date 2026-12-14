@@ -147,9 +147,10 @@ def item_dto(item: HistoryItem) -> ItemDTO:
 
 
 class Cursor(DTO):
-    version: Literal[1]
-    recorded_at: str
-    recipient_id: str
+    # Opaque v1 cursor: compact closed keys leave room for every bigint/UTC value.
+    version: Literal[1] = Field(alias="v")
+    recorded_at: str = Field(alias="t")
+    recipient_id: str = Field(alias="i")
 
     @model_validator(mode="after")
     def valid(self) -> "Cursor":
@@ -165,13 +166,13 @@ class Cursor(DTO):
 
 
 class PartCursor(DTO):
-    version: Literal[1]
-    domain_id: int = Field(ge=1)
-    subsystem: Subsystem | None
-    as_of: str
-    retained_from: str
-    upper: Cursor
-    last: Cursor
+    version: Literal[1] = Field(alias="v")
+    domain_id: int = Field(ge=1, alias="d")
+    subsystem: Subsystem | None = Field(alias="s")
+    as_of: str = Field(alias="a")
+    retained_from: str = Field(alias="r")
+    upper: Cursor = Field(alias="u")
+    last: Cursor = Field(alias="l")
 
     @model_validator(mode="after")
     def dates(self) -> "PartCursor":

@@ -28,7 +28,11 @@ def drafts(old: WhoisCache, result: WhoisData, diff: WhoisDiff, limits: Limits) 
         changes.append(
             (
                 "ns",
-                Values(name_servers=sorted(set(old.name_servers or []))),
+                Values(
+                    name_servers=(
+                        sorted(set(old.name_servers)) if old.name_servers is not None else None
+                    )
+                ),
                 Values(name_servers=sorted(set(result.name_servers))),
             )
         )
@@ -36,7 +40,7 @@ def drafts(old: WhoisCache, result: WhoisData, diff: WhoisDiff, limits: Limits) 
         changes.append(
             (
                 "status",
-                Values(status=sorted(set(old.status or []))),
+                Values(status=sorted(set(old.status)) if old.status is not None else None),
                 Values(status=sorted(set(result.status))),
             )
         )

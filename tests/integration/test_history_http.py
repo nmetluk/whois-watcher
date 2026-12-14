@@ -184,3 +184,103 @@ async def test_history_off_is_unavailable_not_empty_and_active_limit_is_lazy(
             f"{prefix}/domain/{subscriptions[0].id}/history?limit=2", headers=headers
         )
         assert response.status == 400
+
+
+@pytest.mark.parametrize("mounted", [False, True])
+async def test_history_read_and_csv_share_real_redis_admission_before_business_sql(
+    history_fixture, real_redis, monkeypatch, mounted
+):
+    from src.services.webapp_rate_limits import RedisApiRateLimiter
+
+    _, _, users, subscriptions = history_fixture
+    user_id = users[0].id
+    keys = [f"webapp:rate:v1:{user_id}:{name}" for name in ("read", "export")]
+    limits = Limits(webapp_read_requests=3, webapp_export_requests=1)
+    try:
+        async with public_client(
+            history_fixture,
+            monkeypatch,
+            mounted,
+            limits=limits,
+            redis=real_redis,
+            limiter=RedisApiRateLimiter(real_redis),
+        ) as (client, prefix, headers):
+            business = create_autospec(api.get_session, side_effect=api.get_session)
+            monkeypatch.setattr(api, "get_session", business)
+            path = f"{prefix}/domain/{subscriptions[0].id}/history"
+            response = await client.get(path, headers=headers)
+            assert response.status == 200 and (await response.json())["items"] == []
+            assert business.call_count == 1
+            export = f"{prefix}/export?kind=history&domainId={subscriptions[0].id}"
+            response = await client.get(export, headers=headers)
+            assert response.status == 200 and (await response.read()).startswith(b"\xef\xbb\xbf")
+            assert business.call_count == 2
+            # HEAD still consumes the same named export admission; decline does
+            # not debit the generic read budget or enter a business transaction.
+            rejected = await client.head(export, headers=headers)
+            assert rejected.status == 429 and int(rejected.headers["Retry-After"]) > 0
+            assert business.call_count == 2
+            assert await real_redis.get(keys[0]) == "2"
+            assert await real_redis.get(keys[1]) == "1"
+            assert (await client.get(path, headers=headers)).status == 200
+            assert business.call_count == 3
+            rejected = await client.get(path, headers=headers)
+            assert rejected.status == 429 and await rejected.json() == {"error": "rate_limited"}
+            assert business.call_count == 3
+        assert await real_redis.ping()  # lifecycle borrows the existing root client
+    finally:
+        await real_redis.delete(*keys)
+
+
+@pytest.mark.parametrize("mounted", [False, True])
+@pytest.mark.parametrize("owner_id", [1234567, MAX_ID - 1])
+async def test_signed_filtered_export_parts_cover_large_ids_and_real_microsecond_times(
+    history_fixture, monkeypatch, mounted, owner_id
+):
+    import csv
+    import io
+
+    from sqlalchemy import update
+
+    from src.db.models import UserDomain
+
+    engine, name, _, subscriptions = history_fixture
+    async with AsyncSession(engine) as session:
+        for offset, sub in enumerate(subscriptions):
+            await session.execute(
+                update(UserDomain).where(UserDomain.id == sub.id).values(id=owner_id + offset)
+            )
+        await session.commit()
+    for offset, sub in enumerate(subscriptions):
+        sub.id = owner_id + offset
+    for _ in range(3):
+        await stage(engine, name)
+    async with public_client(history_fixture, monkeypatch, mounted) as (client, prefix, headers):
+        path = f"{prefix}/export?kind=history&domainId={owner_id}&subsystem=dns"
+        full = await client.get(path, headers=headers)
+        assert full.status == 200
+        full_rows = list(
+            csv.reader(io.StringIO((await full.read()).decode("utf-8-sig"), newline=""))
+        )
+        assert len(full_rows) == 4
+        identifiers = []
+        cursor = None
+        for index in range(3):
+            url = path + "&partLimit=1"
+            if cursor is not None:
+                url += "&partCursor=" + cursor
+            response = await client.get(url, headers=headers)
+            assert response.status == 200, await response.text()
+            rows = list(
+                csv.reader(io.StringIO((await response.read()).decode("utf-8-sig"), newline=""))
+            )
+            assert len(rows) == 2 and rows[0] == full_rows[0]
+            identifiers.append(rows[1][2])
+            cursor = response.headers.get("X-History-Next-Cursor")
+            assert response.headers["X-History-Has-More"] == ("true" if index < 2 else "false")
+            if index < 2:
+                assert cursor is not None and len(cursor) <= 512
+            else:
+                assert cursor is None
+        assert identifiers == [row[2] for row in full_rows[1:]]
+        assert len(set(identifiers)) == 3

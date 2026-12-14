@@ -1,5 +1,6 @@
 """Real pinned ARQ/Redis dispatch: old registry cannot rebind v1 jobs after re-add."""
 
+import asyncio
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
@@ -83,14 +84,19 @@ async def test_old_registry_v1_failure_then_compatible_retry_and_legacy_positive
                 queue_name=queue.default_queue_name,
                 ctx={"bot": bot},
                 burst=True,
+                max_burst_jobs=1,
                 poll_delay=0,
                 job_timeout=60,
                 keep_result=10,
                 handle_signals=False,
             )
-            await worker.async_run()
-            await worker.close()
-            return worker
+            try:
+                await asyncio.wait_for(worker.async_run(), 30)
+                return worker
+            finally:
+                # Own worker must join before SQL fixture/resource teardown,
+                # including a failed registry proof. No surviving dispatch.
+                await asyncio.wait_for(worker.close(), 30)
 
         old = await run([legacy.send_dns_change_notice])
         assert old.jobs_failed == 1 and old.jobs_complete == 0 and transport.calls == []

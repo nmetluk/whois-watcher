@@ -1,5 +1,7 @@
 """One combined certificate rotation event, with retained previous good values."""
 
+from typing import Literal
+
 from src.config.limits import Limits
 from src.db.models import SSLCache
 from src.db.repositories.domain_history import EventDraft
@@ -15,6 +17,12 @@ def drafts(
         return []
     changes: list[tuple[str, Values, Values]] = []
     context = Context(error_code=result.error_type if isinstance(result, SSLError) else None)
+    changed_keys: list[Literal["issuer", "not_after"]] = []
+    if diff.issuer_changed:
+        changed_keys.append("issuer")
+    if diff.not_after_changed:
+        changed_keys.append("not_after")
+    certificate_context = Context(changed_keys=changed_keys or None)
     if isinstance(result, SSLCertificate) and (diff.issuer_changed or diff.not_after_changed):
         changes.append(
             (
@@ -44,7 +52,14 @@ def drafts(
     return [
         EventDraft(
             kind,
-            project("ssl", kind, before, after, context, limits),
+            project(
+                "ssl",
+                kind,
+                before,
+                after,
+                certificate_context if kind == "certificate_changed" else context,
+                limits,
+            ),
             old.last_checked_at if kind.startswith("became_") else old.last_successful_check_at,
         )
         for kind, before, after in changes

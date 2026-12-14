@@ -103,3 +103,11 @@ prebuild/check-icons.mjs, он выполнен. Local Node26 не заменя�
 зелёной сдачей. После получения exact native source/target evidence будут
 обновлены только фиксированный reference/observations и связанные пояснения.
 Task остаётся claimed, PR draft; validated_head_sha не записывается.
+
+
+Полный fresh unit повтор3.12 с разрешёнными собственными loopback/process
+fixtures:2807passed/35Linux-only skipped/2failed (159.02s). Оба отказа относятся
+к намеренно ещё старому PG16.16 schema reference/native observations; остальные
+прежние54 ошибки устранены. Никаких skip/xfail или ослабления reference guard
+для переснятия нет. Первый all-files hook исправил формат tuple-yield одной
+новой fixture; повтор hooks выполняется после stage этого исправления.

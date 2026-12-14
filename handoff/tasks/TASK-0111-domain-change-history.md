@@ -8,7 +8,7 @@ area: code
 depends_on: [TASK-0104]
 branch: task/0111-domain-change-history
 owner: codex
-session: ""
+session: docs/sessions/2026-12-14_executor-task-0111-design.md
 pr: ""
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/131
@@ -27,6 +27,16 @@ issue: https://github.com/nmetluk/whois-watcher/issues/131
 ## Проект до реализации
 
 В первом draft PR описать хранение изменений на примере реальных путей WHOIS, DNS, SSL и email. Предложить привязку к владельцу и подписке, разрешённые поля снимка, срок хранения, правила повторной обработки, состояния доставки и контракт чтения и экспорта. Для DNS разобрать ротацию IP при прежних NS, для email — повторное наблюдение тех же DKIM-селекторов. Отдельно разобрать историю после удаления и повторного добавления домена. Исполнитель передаёт проект в [Issue #131](https://github.com/nmetluk/whois-watcher/issues/131) и продолжает реализацию в той же задаче после согласования ADR.
+
+## Пакет первой фазы — предложен 2026-12-14
+
+[Конкретный проект](../../docs/domain-history-design.md) и
+[proposed ADR051](../../docs/decisions.md#051-история-изменений-домена-task-0111)
+выносят D1–D6 на решение архитектора; source inventory и проверки —
+[session](../../docs/sessions/2026-12-14_executor-task-0111-design.md).
+До письменного approval: claimed / draft PR / proposed ADR, только документы.
+Проект не разрешает реализацию, DDL, миграцию или production. Не submit,
+in_review/done/validated_head_sha; продолжение после решения в этой же ветке/PR.
 
 ## Файлы и критерии приёмки
 

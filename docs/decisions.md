@@ -2456,3 +2456,53 @@ Accepted-design is not accepted implementation; actual restore/new connection/
 oracle/cleanup/full new CI+old0114 matrix/review remain required. No schema/new
 server/daemon/production/store/real SSH/adoption/deploy; residual/unsupported
 source/unknown operator host admission stays explicit. All old UNKNOWNs retained.
+
+
+## 051. История изменений домена (TASK-0111)
+
+**Статус: PROPOSED, 2026-12-14; только design phase1.**
+[Проект с полным source inventory, схемой и D1–D6](domain-history-design.md),
+[задача](../handoff/tasks/TASK-0111-domain-change-history.md),
+[Issue131](https://github.com/nmetluk/whois-watcher/issues/131).
+Baseline `42d820caee17d38948c81f92c7219a3576bfaaf6`; последний ADR050.
+Открытые PR29/44/45/46/47/48/60 не меняют decisions.md/не занимают051.
+
+### Проблема
+
+SentNotification хранит тип/дату отправки без old/new и subscription lifetime.
+WHOIS очередь несёт captured values, SSL и часть DNS используют более поздний
+cache; email notice не показывает снимок. Cache overwrite и успешный enqueue
+не являются доказательством содержания старого события или доставки.
+
+### Один рекомендуемый вариант
+
+Две таблицы: immutable privacy-safe domain_change_events на observation/kind
+и owner/subscription-scoped domain_change_recipients с delivery evidence.
+Cache/events/links/valid ADR047 receipt атомарны; network вне transaction,
+Redis fanout только после confirmed commit и остаётся best-effort.
+Сравнение с locked persisted cache, first fetch не событие, partial/error не
+пустой snapshot, DKIM set repeat не ротация ключей. Parent WHOIS и original
+DNS/SSL/email разделены. Closed whitelist исключает контакты/raw/error secrets;
+privacy summaries и bounded completeness отмечают недоступные детали явно.
+
+Ownership FK связывает recipient с конкретной lifetime UD; удаление cascade,
+re-add не получает прошлую историю. Recipient read/export не join по одному
+имени. Рекомендуются90дней, indexed bounded cleanup, scoped keyset history и
+history kind существующего authenticated export (без обхода narrow budget).
+RU/EN показывают exact recorded old/new, источник/время обнаружения и известное
+состояние отправки; нет fake no-change/read/resolved/success или backfill.
+
+Связь notice через ARQ job_id→recipient UUID с прежними signatures; immutable
+snapshot используется новым sender. Job/None не send. Одна CAS-guarded application
+attempt: pre-wire unknown, durable Telegram acceptance/rejection отдельно;
+неопределённый исход не повторяется автоматически. Delivery не превращается в
+новую exactly-once/outbox guarantee. Rollback ниже history-aware code теряет
+новые evidence; feature off/совместимость/drain и unknown оговариваются явно.
+
+### Gate
+
+Нужны решения D1–D6 проекта: source/first-fetch semantics, schema/ownership/
+parent/lifetime, whitelist/bounds/privacy, delivery/CAS/ambiguity, retention/
+read/export/UI, и transaction/rollout/test touch list. До письменного approval:
+claimed/draft/proposed, без product/migration/new tests/submit/validated SHA.
+После него реализация в том же task/branch/PR. Production не поручен.

@@ -1,7 +1,7 @@
 ---
 id: TASK-0152
 title: Удалить неиспользуемую зависимость orjson из окружения приложения
-status: claimed
+status: in_review
 milestone: service-core-remediation
 adr: ""
 area: code
@@ -9,9 +9,10 @@ depends_on: [TASK-0129]
 branch: task/0152-remove-unused-orjson
 owner: codex
 session: docs/sessions/2026-12-13_executor-task-0152.md
-pr: ""
+pr: https://github.com/nmetluk/whois-watcher/pull/128
 created: 2026-12-13
 issue: https://github.com/nmetluk/whois-watcher/issues/123
+validated_head_sha: e419f2fd12a1e57a8101de74c11a9b52008a08ff
 ---
 
 # TASK-0152 — Удалить неиспользуемую зависимость orjson из окружения приложения

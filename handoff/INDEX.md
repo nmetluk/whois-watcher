@@ -27,7 +27,7 @@
 | TASK-0143 | open | webapp-audit-followup | — | code | Remove temporary aiohttp override after upstream compatibility | — |
 | TASK-0147 | open | webapp-audit-followup | — | infra | Remove pytest <9.2 AnyIO compatibility cap | — |
 | TASK-0153 | open | service-core-remediation | — | code | Ограничить запрос подписок отображаемыми поддоменами карточки | — |
-| TASK-0152 | claimed | service-core-remediation | — | code | Удалить неиспользуемую зависимость orjson из окружения приложения | task/0152-remove-unused-orjson |
+| TASK-0152 | in_review | service-core-remediation | — | code | Удалить неиспользуемую зависимость orjson из окружения приложения | task/0152-remove-unused-orjson |
 | TASK-0001 | done | v0.8.1 | 034 | code | Багфикс wishlist ↔ tracked (авто-промоут) | task/0001-wishlist-tracked-fix |
 | TASK-0002 | done | v0.9.0 | 035 | code | PSL — зависимость tldextract + src/utils/domains.py | task/0002-psl-utils-domains |
 | TASK-0003 | done | v0.9.0 | 035 | code | Схема user_domains (registrable_domain, is_subdomain) + WHOIS-джойны | task/0003-subdomain-schema-whois-joins |

@@ -1,13 +1,13 @@
 ---
 id: TASK-0111
 title: История домена: было → стало
-status: open
+status: claimed
 milestone: notification-clarity
 adr: ""
 area: code
 depends_on: [TASK-0104]
-branch: ""
-owner: ""
+branch: task/0111-domain-change-history
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-08

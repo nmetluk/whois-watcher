@@ -82,8 +82,8 @@ TASK-0128 принята 2026-12-13, merge `7e84aab`. В CI проходят 18 
 | --- | --- | --- |
 | P2 | [TASK-0150 — обязательные результаты CI](https://github.com/nmetluk/whois-watcher/issues/121) | Закрыта в main, [PR #126](https://github.com/nmetluk/whois-watcher/pull/126) |
 | P2 | [TASK-0151 — руководство обновления и отката](https://github.com/nmetluk/whois-watcher/issues/122) | Закрыта в main, [PR #127](https://github.com/nmetluk/whois-watcher/pull/127) |
-| P3 | [TASK-0152 — удаление ненужной зависимости orjson](https://github.com/nmetluk/whois-watcher/issues/123) | [PR #128](https://github.com/nmetluk/whois-watcher/pull/128) возобновлён после слияния диагностики |
-| P3 | [TASK-0153 — ограничение SQL-запроса поддоменами, видимыми в карточке](https://github.com/nmetluk/whois-watcher/issues/124) | Запланирована |
+| P3 | [TASK-0152 — удаление ненужной зависимости orjson](https://github.com/nmetluk/whois-watcher/issues/123) | Закрыта в main, [PR #128](https://github.com/nmetluk/whois-watcher/pull/128) |
+| P3 | [TASK-0153 — ограничение SQL-запроса поддоменами, видимыми в карточке](https://github.com/nmetluk/whois-watcher/issues/124) | [Назначена исполнителю](https://github.com/nmetluk/whois-watcher/issues/124#issuecomment-7686510832) |
 | Эксплуатация | [TASK-0154 — диагностика сбоев Release CI](https://github.com/nmetluk/whois-watcher/issues/125) | Закрыта в main, [PR #129](https://github.com/nmetluk/whois-watcher/pull/129) |
 
 История0111/

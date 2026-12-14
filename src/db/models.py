@@ -35,6 +35,27 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
+from src.domain_history.vocabulary import (
+    DELIVERY_STATES,
+    KIND_CHECK,
+    ORDER_CHECK,
+    PRODUCERS,
+    QUEUE_STATES,
+    REASONS,
+    SOURCES,
+    sql_members,
+)
+
+
+class ObservationOrdered:
+    """Reservation metadata; a reservation is never successful freshness."""
+
+    observation_generation: Mapped[UUID | None] = mapped_column(Uuid, nullable=True)
+    observation_issued: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
+    observation_accepted: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, server_default="0"
+    )
+
 
 class Base(DeclarativeBase):
     """Базовый декларативный класс. Один MetaData на весь пакет.
@@ -118,6 +139,7 @@ class UserDomain(Base):
     __tablename__ = "user_domains"
     __table_args__ = (
         UniqueConstraint("user_id", "domain", name="uq_user_domains_user_domain"),
+        UniqueConstraint("id", "user_id", name="uq_user_domains_id_owner"),
         Index("ix_user_domains_user_id", "user_id"),
         Index("ix_user_domains_domain", "domain"),
         Index("ix_user_domains_registrable_domain", "registrable_domain"),
@@ -316,7 +338,7 @@ def _freshness_checks(kind: str, attempt: str, success: str) -> tuple[CheckConst
     )
 
 
-class WhoisCache(Base):
+class WhoisCache(ObservationOrdered, Base):
     """Общий кэш WHOIS-данных по доменам (ADR 006).
 
     PK = ``domain`` (punycode). Одна запись на домен на всех подписчиков.
@@ -333,6 +355,7 @@ class WhoisCache(Base):
         ),
         Index("ix_whois_cache_expires_at", "expires_at"),
         *_freshness_checks("whois", "fetched_at", "last_successful_fetch_at"),
+        CheckConstraint(ORDER_CHECK, name="ck_whois_observation_order"),
     )
 
     last_result_code: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -515,7 +538,7 @@ class AuditLog(Base):
 # ---------------------------------------------------------------------------
 # ssl_cache (Этап 12, ADR 030)
 # ---------------------------------------------------------------------------
-class SSLCache(Base):
+class SSLCache(ObservationOrdered, Base):
     """Общий кэш SSL-сертификатов по доменам (ADR 030).
 
     Параллельно ``whois_cache``: одна запись на домен (PK ``domain``),
@@ -531,6 +554,7 @@ class SSLCache(Base):
         ),
         Index("ix_ssl_cache_not_after", "not_after"),
         *_freshness_checks("ssl", "last_checked_at", "last_successful_check_at"),
+        CheckConstraint(ORDER_CHECK, name="ck_ssl_observation_order"),
     )
 
     last_result_code: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -577,7 +601,7 @@ class SSLCache(Base):
 # ---------------------------------------------------------------------------
 # dns_cache (Этап 14, ADR 032)
 # ---------------------------------------------------------------------------
-class DNSCache(Base):
+class DNSCache(ObservationOrdered, Base):
     """Общий кэш DNS-записей по доменам (ADR 032).
 
     Параллельно ``ssl_cache`` и ``whois_cache``: одна запись на домен
@@ -592,6 +616,7 @@ class DNSCache(Base):
     __table_args__ = (
         Index("ix_dns_cache_next_check_at", "next_check_at"),
         *_freshness_checks("dns", "last_checked_at", "last_successful_check_at"),
+        CheckConstraint(ORDER_CHECK, name="ck_dns_observation_order"),
     )
 
     last_result_code: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -648,7 +673,7 @@ class DNSCache(Base):
 # ---------------------------------------------------------------------------
 # email_intel_cache (TASK-0015, ADR 036)
 # ---------------------------------------------------------------------------
-class EmailIntelCache(Base):
+class EmailIntelCache(ObservationOrdered, Base):
     """Общий кэш email/policy-записей по доменам (ADR 036).
 
     Параллельно ``whois_cache``, ``ssl_cache``, ``dns_cache``: одна запись
@@ -666,6 +691,7 @@ class EmailIntelCache(Base):
     __table_args__ = (
         Index("ix_email_intel_cache_next_check_at", "next_check_at"),
         *_freshness_checks("email_intel", "last_attempt_at", "last_successful_check_at"),
+        CheckConstraint(ORDER_CHECK, name="ck_email_intel_observation_order"),
         CheckConstraint(
             "(last_result_code IS NULL) = (last_attempt_at IS NULL)",
             name="ck_email_intel_result_pair",
@@ -1062,3 +1088,135 @@ class WhoisCheckIntent(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     outcome: Mapped[str | None] = mapped_column(Text, nullable=True)
     last_error_code: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class DomainChangeEvent(Base):
+    """One immutable allowlisted snapshot, shared only via owned recipients."""
+
+    __tablename__ = "domain_change_events"
+    __table_args__ = (
+        UniqueConstraint("observation_id", "kind", name="uq_history_observation_kind"),
+        UniqueConstraint(
+            "subsystem",
+            "target_domain",
+            "cache_generation",
+            "observation_order",
+            "kind",
+            name="uq_history_order_kind",
+        ),
+        UniqueConstraint("id", "recorded_at", "subsystem", name="uq_history_event_metadata"),
+        CheckConstraint("schema_version=1", name="ck_history_version"),
+        CheckConstraint(KIND_CHECK, name="ck_history_kind"),
+        CheckConstraint("observation_order>0", name="ck_history_order"),
+        CheckConstraint(
+            "(subsystem='whois' AND scope='registrable') OR (subsystem IN ('dns','ssl','email') AND scope='original')",
+            name="ck_history_scope",
+        ),
+        CheckConstraint("producer IN (" + sql_members(PRODUCERS) + ")", name="ck_history_producer"),
+        CheckConstraint("source_code IN (" + sql_members(SOURCES) + ")", name="ck_history_source"),
+        CheckConstraint("jsonb_typeof(payload)='object'", name="ck_history_payload"),
+        Index("ix_history_events_retention", "recorded_at", "id"),
+    )
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    observation_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    schema_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    subsystem: Mapped[str] = mapped_column(Text, nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    target_domain: Mapped[str] = mapped_column(Text, nullable=False)
+    scope: Mapped[str] = mapped_column(Text, nullable=False)
+    cache_generation: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    observation_order: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    detected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    previous_observed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    producer: Mapped[str] = mapped_column(Text, nullable=False)
+    source_code: Mapped[str] = mapped_column(Text, nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+
+
+class DomainChangeRecipient(Base):
+    """A concrete subscription lifetime and at-most-one application send attempt."""
+
+    __tablename__ = "domain_change_recipients"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_domain_id", "user_id"],
+            ["user_domains.id", "user_domains.user_id"],
+            ondelete="CASCADE",
+            name="fk_history_recipient_owner",
+        ),
+        ForeignKeyConstraint(
+            ["event_id", "recorded_at", "subsystem"],
+            [
+                "domain_change_events.id",
+                "domain_change_events.recorded_at",
+                "domain_change_events.subsystem",
+            ],
+            ondelete="CASCADE",
+            name="fk_history_recipient_event",
+        ),
+        UniqueConstraint("user_domain_id", "event_id", name="uq_history_recipient_event"),
+        CheckConstraint(
+            "queue_state IN (" + sql_members(QUEUE_STATES) + ")", name="ck_history_queue_state"
+        ),
+        CheckConstraint(
+            "delivery_state IN (" + sql_members(DELIVERY_STATES) + ")",
+            name="ck_history_delivery_state",
+        ),
+        CheckConstraint("reason IN (" + sql_members(REASONS) + ")", name="ck_history_reason"),
+        CheckConstraint(
+            "(attempt_token IS NULL) = (started_at IS NULL)", name="ck_history_attempt_pair"
+        ),
+        CheckConstraint(
+            "delivery_state NOT IN ('unknown','telegram_accepted','rejected') OR attempt_token IS NOT NULL",
+            name="ck_history_attempt_required",
+        ),
+        CheckConstraint(
+            "delivery_state <> 'telegram_accepted' OR (accepted_at IS NOT NULL AND telegram_message_id IS NOT NULL AND telegram_message_id>0 AND finished_at IS NOT NULL)",
+            name="ck_history_acceptance",
+        ),
+        CheckConstraint(
+            "error_code IN (" + sql_members(REASONS) + ")", name="ck_history_error_code"
+        ),
+        CheckConstraint(
+            "delivery_state='telegram_accepted' OR (accepted_at IS NULL AND telegram_message_id IS NULL)",
+            name="ck_history_acceptance_only",
+        ),
+        CheckConstraint(
+            "attempt_token IS NOT NULL OR finished_at IS NULL", name="ck_history_finish_attempt"
+        ),
+        CheckConstraint(
+            "delivery_state <> 'rejected' OR (reason IS NOT NULL AND finished_at IS NOT NULL)",
+            name="ck_history_rejection",
+        ),
+        CheckConstraint(
+            "delivery_state NOT IN ('not_requested','awaiting','suppressed') OR attempt_token IS NULL",
+            name="ck_history_no_attempt",
+        ),
+        Index("ix_history_recipient_feed", "user_id", "user_domain_id", "recorded_at", "id"),
+        Index(
+            "ix_history_recipient_filter",
+            "user_id",
+            "user_domain_id",
+            "subsystem",
+            "recorded_at",
+            "id",
+        ),
+        Index("ix_history_recipient_retention", "recorded_at", "id"),
+        Index("ix_history_recipient_event", "event_id", "id"),
+    )
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    event_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    user_domain_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    subsystem: Mapped[str] = mapped_column(Text, nullable=False)
+    queue_state: Mapped[str] = mapped_column(Text, nullable=False)
+    delivery_state: Mapped[str] = mapped_column(Text, nullable=False)
+    reason: Mapped[str | None] = mapped_column(Text)
+    attempt_token: Mapped[UUID | None] = mapped_column(Uuid)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    telegram_message_id: Mapped[int | None] = mapped_column(BigInteger)
+    error_code: Mapped[str | None] = mapped_column(Text)

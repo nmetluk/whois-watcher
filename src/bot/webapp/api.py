@@ -47,7 +47,8 @@ from src.db.repositories import (
 from src.db.repositories.webapp_portfolio import WebAppPortfolioRepository
 from src.db.repositories.whois_intents import WhoisIntentRepository
 from src.db.session import get_session
-from src.services import webapp_reads
+from src.domain_history.reads import HistoryQuery
+from src.services import webapp_history, webapp_reads
 from src.services.audit import audit
 from src.services.csv_io import generate_user_csv, parse_domain_file
 from src.services.domains import DomainService, WhoisIntentConfigurationError
@@ -646,8 +647,76 @@ async def import_domains(request: web.Request) -> web.Response:
         return web.json_response({"error": "import_failed"}, status=503)
 
 
+def _history_enabled(request: web.Request) -> bool:
+    settings = request.config_dict.get(WEBAPP_SETTINGS)
+    return (settings if settings is not None else get_settings()).domain_history_enabled
+
+
+def _history_limits(request: web.Request) -> Limits:
+    active = request.config_dict.get(WEBAPP_LIMITS)
+    return active if active is not None else get_limits()
+
+
+@routes.get("/domain/{domain_id}/history")
+async def domain_history(request: web.Request) -> web.Response:
+    user: User = request[WEBAPP_USER]
+    domain_id = parse_id(request.match_info["domain_id"])
+    if domain_id is None:
+        return web.json_response({"error": "not found"}, status=404)
+    if not _history_enabled(request):
+        return web.json_response({"error": "history_unavailable"}, status=501)
+    limits = _history_limits(request)
+    try:
+        query = HistoryQuery(request.query, limits)
+    except ValueError:
+        return web.json_response({"error": "invalid_history_query"}, status=400)
+    try:
+        async with get_session() as session:
+            page = await webapp_history.page(session, user.id, domain_id, query, limits)
+        return web.json_response(
+            page.model_dump(mode="json", by_alias=True), headers={"Cache-Control": "no-store"}
+        )
+    except webapp_history.HistoryNotFoundError:
+        return web.json_response({"error": "not found"}, status=404)
+    except (ValueError, SQLAlchemyError):
+        logger.error("webapp history read unavailable")
+        return web.json_response({"error": "history_unavailable"}, status=503)
+
+
+async def _export_history(request: web.Request) -> web.Response:
+    if not _history_enabled(request):
+        return web.json_response({"error": "history_unavailable"}, status=501)
+    user: User = request[WEBAPP_USER]
+    try:
+        async with get_session() as session:
+            exported = await webapp_history.export(
+                session, user.id, request.query, _history_limits(request)
+            )
+    except webapp_history.HistoryNotFoundError:
+        return web.json_response({"error": "not found"}, status=404)
+    except webapp_history.HistoryExportTooLargeError:
+        return web.json_response({"error": "history_export_too_large"}, status=413)
+    except ValueError:
+        return web.json_response({"error": "invalid_history_query"}, status=400)
+    except (SQLAlchemyError, webapp_history.HistoryStoredDataError):
+        logger.error("webapp history export unavailable")
+        return web.json_response({"error": "history_unavailable"}, status=503)
+    headers = {
+        "Content-Disposition": f'attachment; filename="{exported.filename}"',
+        "Cache-Control": "no-store",
+        "X-History-Has-More": "true" if exported.has_more else "false",
+    }
+    if exported.next_cursor is not None:
+        headers["X-History-Next-Cursor"] = exported.next_cursor
+    return web.Response(
+        body=exported.content, content_type="text/csv", charset="utf-8", headers=headers
+    )
+
+
 @routes.get("/export", name="webapp-export")
 async def export_domains(request: web.Request) -> web.Response:
+    if "kind" in request.query:
+        return await _export_history(request)
     user: User = request[WEBAPP_USER]
     try:
         content, _ = await generate_user_csv(user.id)
@@ -704,7 +773,9 @@ def create_webapp_app(
                 )
                 resp.headers["Access-Control-Allow-Methods"] = "GET,POST,PATCH,PUT,DELETE,OPTIONS"
                 resp.headers["Access-Control-Allow-Credentials"] = "true"
-                resp.headers["Access-Control-Expose-Headers"] = "Content-Disposition, Retry-After"
+                resp.headers["Access-Control-Expose-Headers"] = (
+                    "Content-Disposition, Retry-After, X-History-Has-More, X-History-Next-Cursor"
+                )
             return resp
 
         sub.middlewares.insert(0, cors_mw)  # type: ignore[arg-type]

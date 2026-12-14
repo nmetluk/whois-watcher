@@ -1,8 +1,10 @@
 # История изменений домена — проект TASK-0111 / ADR051
 
-**Статус: PROPOSED, фаза 1, revision R111-01/02, 2026-12-14.** Проверенный source baseline:
-`42d820caee17d38948c81f92c7219a3576bfaaf6`. Это предложение, не принятая
-схема/реализация. [Решение по первой версии](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7689380305) согласовало D1/D2/D3/D5 и принцип D4, но оставило R111-01/02 открытыми. Эта revision просит узкое повторное review, не открывает фазу2. [Задача](../handoff/tasks/TASK-0111-domain-change-history.md),
+**Статус: ACCEPTED-DESIGN, фаза2 разрешена 2026-12-14.** Проверенный source baseline:
+`42d820caee17d38948c81f92c7219a3576bfaaf6`. Проект принят, реализация ещё не принята.
+[Письменное phase2 решение](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7689840498)
+и [review](https://github.com/nmetluk/whois-watcher/pull/132#pullrequestreview-6325672566)
+закрыли R111-01/02 наf87f836. [Решение по первой версии](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7689380305) согласовало D1/D2/D3/D5 и принцип D4, но оставило R111-01/02 открытыми. Это история первого gate; последующее решение выше открыло фазу2. [Задача](../handoff/tasks/TASK-0111-domain-change-history.md),
 [Issue131](https://github.com/nmetluk/whois-watcher/issues/131),
 [ADR051](decisions.md#051-история-изменений-домена-task-0111).
 
@@ -663,3 +665,16 @@ ADR051 **PROPOSED**, без product/DDL/migration/new tests/submit/in_review/don
 validated_head_sha. Phase2 только в той же task/branch/PR после явного gate.
 Production/migration/deploy и следующие задачи не поручены. Материальное
 отклонение от принятого проекта — точный Issue131 question до такого кода.
+
+
+## 9. Phase2 assignment — 2026-12-14
+
+R111-01/02 закрыты, accepted-design f87f836 разрешён к реализации в том же
+claim/branch/PR132. Разрешены одна additive migration, две таблицы и12порядковых
+cache columns, typed reserve/commit/receipt/history, v1 consumer, retention,
+owner-scoped read/export/RUEN и описанные PG/ARQ/UI tests. Обычная доставка
+при flag off сохраняется; при flag on нет legacy+history double-send.
+Прежние phase1 запреты выше — история gate, не текущий запрет на согласованный
+код/dev-CI migration. Claimed/draft до полного implementation/codeCI, затем
+ready/CLI submit→status commit→полный finalSHA CI→архитектурная приёмка.
+Production и следующие задачи не разрешены.

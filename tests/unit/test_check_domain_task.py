@@ -20,8 +20,17 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from src.config.limits import Limits
+from src.config.settings import Settings
 from src.db.models import WhoisCache
 from src.whois.types import WhoisData, WhoisError
+
+
+@pytest.fixture(autouse=True)
+def observation_boundary(monkeypatch):
+    from src.tasks import check_domain as module
+    from tests.observation_helpers import patch_observations
+
+    patch_observations(monkeypatch, module, "WhoisCacheRepository")
 
 
 def _ctx(*, sync_redis: AsyncMock, bot: AsyncMock | None = None) -> dict[str, object]:
@@ -30,7 +39,7 @@ def _ctx(*, sync_redis: AsyncMock, bot: AsyncMock | None = None) -> dict[str, ob
         "sync_redis": sync_redis,
         "redis": AsyncMock(),  # ArqRedis (для enqueue_job)
         "bot": bot or AsyncMock(),
-        "settings": AsyncMock(),
+        "settings": Settings(),
         "limits": Limits(),
     }
 

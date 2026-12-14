@@ -33,12 +33,19 @@ from uuid import uuid4
 from aiogram import Bot
 from redis.asyncio import Redis as AsyncRedis
 
+from src.config.limits import Limits, get_limits
+from src.config.settings import Settings
 from src.db.models import UserDomain, WhoisCache
 from src.db.repositories import DomainRepository, UserRepository, WhoisCacheRepository
+from src.db.repositories.domain_history import DomainHistoryRepository
+from src.db.repositories.observations import ObservationRepository
 from src.db.repositories.whois_intents import Receipt, WhoisIntentRepository
 from src.db.session import get_session
+from src.domain_history.order import ObservationToken
+from src.domain_history.whois import drafts as whois_history_drafts
 from src.locales import t
 from src.observability import bind_log_context, clear_log_context
+from src.services.domain_history_publish import publish_history
 from src.services.formatters import format_whois_response
 from src.services.pending_followups import followup_key, parse_hint
 from src.services.whois_facade import _cache_to_data
@@ -108,17 +115,15 @@ async def check_domain(ctx: dict[str, Any], domain: str, *, receipt: Receipt | N
 
         try:
             async with get_session() as session:
-                cache_repo = WhoisCacheRepository(session)
-                existing = await cache_repo.get(domain)
-                old_data = _cache_to_data(existing, domain) if existing is not None else None
+                token = await ObservationRepository(session).reserve("whois", domain)
             # 2. Live-lookup.
             result = await lookup_domain(domain)
 
             if isinstance(result, WhoisError):
-                await _handle_failure(domain, result, ctx, receipt=receipt)
+                await _handle_failure(domain, result, ctx, receipt=receipt, token=token)
                 return
 
-            await _handle_success(domain, result, old_data, ctx, bot, receipt=receipt)
+            await _handle_success(domain, result, ctx, bot, receipt=receipt, token=token)
         finally:
             await redis.eval(  # type: ignore[no-untyped-call]
                 "if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) else return 0 end",
@@ -138,11 +143,11 @@ async def check_domain(ctx: dict[str, Any], domain: str, *, receipt: Receipt | N
 async def _handle_success(
     domain: str,
     new_data: WhoisData,
-    old_data: WhoisData | None,
     ctx: dict[str, Any],
     bot: Bot,
     *,
     receipt: Receipt | None = None,
+    token: ObservationToken,
 ) -> None:
     """UPSERT в кэш, diff, постановка уведомлений, followup, wishlist-trigger."""
     now = datetime.now(tz=UTC)
@@ -190,23 +195,44 @@ async def _handle_success(
         "last_error": None,
     }
 
+    settings: Settings | None = ctx.get("settings")
+    limits: Limits = ctx.get("limits") or get_limits()
+    enabled = settings is not None and settings.domain_history_enabled
+    pending = []
     async with get_session() as session:
+        history = DomainHistoryRepository(session)
+        history_subscriptions = await history.lock_subscriptions(token) if enabled else []
         cache_repo = WhoisCacheRepository(session)
         intents = WhoisIntentRepository(session)
         current = await intents.lock_receipt(receipt) if receipt is not None else None
         if receipt is not None and current is None:
             return
+        order = ObservationRepository(session)
+        existing = await order.lock_current(token)
+        if existing is None:
+            return
+        if not isinstance(existing, WhoisCache):
+            raise ValueError("whois_observation_cache")
+        old_data = _cache_to_data(existing, domain)
+        diff = compute_diff(old_data if old_data.is_registered else None, new_data)
+        drafts = whois_history_drafts(existing, new_data, diff, limits) if enabled else []
+        order.mark_accepted(existing, token)
         await cache_repo.upsert(domain, **fields)
+        if enabled:
+            pending = await history.stage(
+                token, history_subscriptions, drafts, detected_at=now, source=new_data.source
+            )
         if current is not None:
             await intents.complete(current, success=True)
+    if enabled:
+        await publish_history(ctx.get("redis"), pending)
 
-    diff = compute_diff(old_data, new_data)
     # old_data.is_registered=False означает, что в кэше была placeholder-запись
     # (создана через ``DomainService.add_for_user`` при ``/add`` до первого
     # успешного fetch'а), а не настоящие данные. В этом случае не считаем
     # переход NULL → реальные значения «изменением» — иначе сразу после /add
     # пользователь получает фейковые «registrar changed»/«expires_at changed».
-    if diff.has_any_changes and old_data is not None and old_data.is_registered:
+    if not enabled and diff.has_any_changes and old_data.is_registered:
         await _enqueue_change_notices(domain, diff, ctx)
 
     # Wishlist (Этап 9): зарегистрированный → освободился → уведомить.
@@ -418,21 +444,33 @@ async def _handle_failure(
     ctx: dict[str, Any],
     *,
     receipt: Receipt | None = None,
+    token: ObservationToken,
 ) -> None:
     """UPDATE fail_count + next_check_at; при долгих проблемах — notify."""
     from arq import ArqRedis
 
     arq_redis: ArqRedis = ctx["redis"]
-    limits = ctx["limits"]
     now = datetime.now(tz=UTC)
 
+    settings: Settings | None = ctx.get("settings")
+    limits: Limits = ctx.get("limits") or get_limits()
+    enabled = settings is not None and settings.domain_history_enabled
     async with get_session() as session:
+        if enabled:
+            # Keep the same UD→batch→intent→cache order for failed observations too.
+            await DomainHistoryRepository(session).lock_subscriptions(token)
         cache_repo = WhoisCacheRepository(session)
         intents = WhoisIntentRepository(session)
         current = await intents.lock_receipt(receipt) if receipt is not None else None
         if receipt is not None and current is None:
             return
-        existing = await cache_repo.get(domain)
+        order = ObservationRepository(session)
+        existing = await order.lock_current(token)
+        if existing is None:
+            return
+        if not isinstance(existing, WhoisCache):
+            raise ValueError("whois_observation_cache")
+        order.mark_accepted(existing, token)
         fail_count = (existing.fail_count if existing is not None else 0) + 1
         next_check = calculate_retry_after_failure(fail_count, now=now)
         await cache_repo.update_fail(

@@ -2460,7 +2460,10 @@ source/unknown operator host admission stays explicit. All old UNKNOWNs retained
 
 ## 051. История изменений домена (TASK-0111)
 
-**Статус: PROPOSED, 2026-12-14; только design phase1.**
+**Статус: ACCEPTED-DESIGN, 2026-12-14; реализация не принята.**
+[Phase2 approval](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7689840498)
+и [review](https://github.com/nmetluk/whois-watcher/pull/132#pullrequestreview-6325672566)
+закрыли R111-01/02 редакцииf87f836.
 [Проект с полным source inventory, схемой и D1–D6](domain-history-design.md),
 [задача](../handoff/tasks/TASK-0111-domain-change-history.md),
 [Issue131](https://github.com/nmetluk/whois-watcher/issues/131).
@@ -2513,7 +2516,7 @@ rollback-ом; unknown wire не повторяется. Исторически�
 уменьшенные write Limits, а explicit export parts используют (time,UUID) cursor
 и не пропускают группу одинакового времени. Gate decisions/refinements —
 [review](https://github.com/nmetluk/whois-watcher/pull/132#pullrequestreview-6325465038);
-R111-01/02 ещё требуют узкого повторного принятия.
+R111-01/02 приняты письменным решением, linked выше.
 
 ### Gate
 

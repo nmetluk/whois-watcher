@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from scripts.release_lib.schema import PROFILE_DIGEST
-from src.db.repositories.restore_inspection_sql import RELATIONS
+from src.db.repositories.restore_inspection_sql import HEAD, RELATIONS
 from src.services.backup_store import BackupStore
 from src.services.restore_contracts import CompletedArchive, ProducerIdentity, SnapshotIdentity
 from src.services.restore_oracle import COPY_HEADER, CopyOracle, OracleBudget
@@ -40,9 +40,7 @@ def archive(store: BackupStore) -> CompletedArchive:
         NOW.isoformat(),
         NOW.isoformat(),
         ProducerIdentity("own", "b" * 40, HASH, "docker-containerd-platform-manifest-v1", HASH),
-        SnapshotIdentity(
-            "123456", "synthetic", 160016, "UTF8", "C", "C", "c", None, "20261211_freshness", 8192
-        ),
+        SnapshotIdentity("123456", "synthetic", 160016, "UTF8", "C", "C", "c", None, HEAD, 8192),
         HASH,
         HASH,
         PROFILE_DIGEST,

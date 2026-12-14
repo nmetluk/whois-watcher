@@ -42,11 +42,16 @@ from aiogram import Bot
 from arq import ArqRedis
 from redis.asyncio import Redis as AsyncRedis
 
+from src.config.limits import Limits, get_limits
+from src.config.settings import Settings
+from src.db.models import DNSCache
 from src.db.repositories import (
     DNSCacheRepository,
     DomainRepository,
     WhoisCacheRepository,
 )
+from src.db.repositories.domain_history import DomainHistoryRepository
+from src.db.repositories.observations import ObservationRepository
 from src.db.session import get_session
 from src.dns_monitor import (
     DNSRecords,
@@ -56,6 +61,7 @@ from src.dns_monitor import (
     enrich_with_asn,
     resolve_records,
 )
+from src.domain_history.dns import drafts as dns_history_drafts
 from src.locales import t
 from src.observability import bind_log_context, clear_log_context
 from src.services.formatters import format_dns_block
@@ -108,9 +114,8 @@ async def _check_dns_locked(
 
     # 1. Снимок старого состояния + WHOIS-NS (для detect_ns_mismatch).
     async with get_session() as session:
-        cache_repo = DNSCacheRepository(session)
         whois_repo = WhoisCacheRepository(session)
-        old = await cache_repo.get(domain)
+        token = await ObservationRepository(session).reserve("dns", domain)
         whois_cache = await whois_repo.get(domain)
         whois_ns = list(whois_cache.name_servers or []) if whois_cache is not None else []
 
@@ -125,53 +130,73 @@ async def _check_dns_locked(
 
     completed_at = datetime.now(tz=UTC)
 
-    # 4. Diff ДО мутации (тот же инвариант что в SSL).
-    diff = compute_dns_diff(old, result, asn_set)
-
-    # 5. NS-mismatch transitions (ortogonal к compute_dns_diff —
-    # последний сравнивает только DNS-состояния между собой).
-    new_ns_mismatch_active = bool(old.ns_mismatch_active) if old is not None else False
-    if isinstance(result, DNSRecords) and result.ns_records and whois_ns:
-        new_ns_mismatch_active = detect_ns_mismatch(result.ns_records, whois_ns)
-    old_ns_mismatch_active = bool(old.ns_mismatch_active) if old is not None else False
-
-    ns_mismatch_changes: list[str] = []
-    if old is not None:
-        if new_ns_mismatch_active and not old_ns_mismatch_active:
-            ns_mismatch_changes.append("ns_mismatch_detected")
-        elif old_ns_mismatch_active and not new_ns_mismatch_active:
-            ns_mismatch_changes.append("ns_mismatch_resolved")
-
-    # 6. Adaptive TTL.
-    if diff.has_any_changes:
-        last_changed_at: datetime | None = now
-    elif old is not None:
-        last_changed_at = old.last_changed_at
-    else:
-        last_changed_at = None
-
-    if isinstance(result, DNSRecords):
-        last_successful_at: datetime | None = now
-        fail_count = 0
-    else:
-        last_successful_at = old.last_successful_check_at if old is not None else None
-        fail_count = (old.fail_count if old is not None else 0) + 1
-
-    next_check_at = calculate_next_dns_check(
-        last_successful_at=last_successful_at,
-        last_changed_at=last_changed_at,
-        fail_count=fail_count,
-        ns_mismatch_active=new_ns_mismatch_active,
-        last_change_was_asn=diff.a_asn_changed or diff.aaaa_asn_changed,
-        now=now,
-    )
-
-    # 7. Persist. Используем upsert и в success, и в error-ветке —
-    # это сохраняет ``ns_mismatch_active`` синхронным с реальностью и
-    # покрывает случай "первый fetch упал" (запись могла отсутствовать,
-    # если scheduler bootstrap ещё не отработал).
+    settings: Settings | None = ctx.get("settings")
+    limits: Limits = ctx.get("limits") or get_limits()
+    history_enabled = settings is not None and settings.domain_history_enabled
+    pending = []
     async with get_session() as session:
+        history = DomainHistoryRepository(session)
+        subscriptions = await history.lock_subscriptions(token) if history_enabled else []
+        order = ObservationRepository(session)
+        old = await order.lock_current(token)
+        if old is None:
+            return
+        if not isinstance(old, DNSCache):
+            raise ValueError("dns_observation_cache")
         cache_repo = DNSCacheRepository(session)
+        # 4. Diff ДО мутации (тот же инвариант что в SSL).
+        diff = compute_dns_diff(
+            old if old.last_successful_check_at is not None else None, result, asn_set
+        )
+
+        # 5. NS-mismatch transitions (ortogonal к compute_dns_diff —
+        # последний сравнивает только DNS-состояния между собой).
+        new_ns_mismatch_active = bool(old.ns_mismatch_active) if old is not None else False
+        if isinstance(result, DNSRecords) and result.ns_records and whois_ns:
+            new_ns_mismatch_active = detect_ns_mismatch(result.ns_records, whois_ns)
+        old_ns_mismatch_active = bool(old.ns_mismatch_active) if old is not None else False
+
+        ns_mismatch_changes: list[str] = []
+        if old.last_successful_check_at is not None:
+            if new_ns_mismatch_active and not old_ns_mismatch_active:
+                ns_mismatch_changes.append("ns_mismatch_detected")
+            elif old_ns_mismatch_active and not new_ns_mismatch_active:
+                ns_mismatch_changes.append("ns_mismatch_resolved")
+
+        # 6. Adaptive TTL.
+        if diff.has_any_changes:
+            last_changed_at: datetime | None = now
+        elif old is not None:
+            last_changed_at = old.last_changed_at
+        else:
+            last_changed_at = None
+
+        if isinstance(result, DNSRecords):
+            last_successful_at: datetime | None = now
+            fail_count = 0
+        else:
+            last_successful_at = old.last_successful_check_at if old is not None else None
+            fail_count = (old.fail_count if old is not None else 0) + 1
+
+        next_check_at = calculate_next_dns_check(
+            last_successful_at=last_successful_at,
+            last_changed_at=last_changed_at,
+            fail_count=fail_count,
+            ns_mismatch_active=new_ns_mismatch_active,
+            last_change_was_asn=diff.a_asn_changed or diff.aaaa_asn_changed,
+            now=now,
+        )
+
+        # 7. Persist. Используем upsert и в success, и в error-ветке —
+        # это сохраняет ``ns_mismatch_active`` синхронным с реальностью и
+        # покрывает случай "первый fetch упал" (запись могла отсутствовать,
+        # если scheduler bootstrap ещё не отработал).
+        history_drafts = (
+            dns_history_drafts(old, result, asn_set, diff, ns_mismatch_changes, whois_ns, limits)
+            if history_enabled
+            else []
+        )
+        order.mark_accepted(old, token)
         if isinstance(result, DNSRecords):
             await cache_repo.upsert(
                 domain,
@@ -192,32 +217,6 @@ async def _check_dns_locked(
                 next_check_at=next_check_at,
             )
 
-            # TASK-0076: доставка DNS обновления для whois карточки
-            if deliver_chat_id:
-                bot: Bot = ctx.get("bot")  # type: ignore[assignment]
-                if bot:
-                    try:
-                        async with get_session() as session:
-                            cr = DNSCacheRepository(session)
-                            cache = await cr.get(domain)
-                        if cache:
-                            block = format_dns_block(
-                                cache, whois_ns=whois_ns, lang=deliver_lang or "ru"
-                            )
-                            if block:
-                                header = t(
-                                    "tasks.deliver.dns_update",
-                                    deliver_lang or "ru",
-                                    domain=domain,
-                                )
-                                await bot.send_message(deliver_chat_id, f"{header}\n{block}")
-                                logger.info(
-                                    "Delivered DNS update to chat %s for %s",
-                                    deliver_chat_id,
-                                    domain,
-                                )
-                    except Exception as dexc:
-                        logger.warning("Failed DNS deliver to %s: %s", deliver_chat_id, dexc)
         else:
             # invalid_domain / disabled — конфигурационные, не сетевые:
             # is_reachable не трогаем (становится / остаётся True или None).
@@ -234,10 +233,48 @@ async def _check_dns_locked(
                 fields["is_reachable"] = False
             await cache_repo.upsert(domain, **fields)
 
-            # TASK-0086: on-demand (с кнопки) — сообщить о фейле, а не молчать
-            await deliver_ondemand_failure(
-                ctx, deliver_chat_id, deliver_lang, kind="dns", domain=domain
+        if history_enabled:
+            pending = await history.stage(
+                token, subscriptions, history_drafts, detected_at=completed_at, source="dns"
             )
+
+    # User-requested delivery happens only after a confirmed write commit.
+    if isinstance(result, DNSRecords):
+        # TASK-0076: доставка DNS обновления для whois карточки
+        if deliver_chat_id:
+            bot: Bot = ctx.get("bot")  # type: ignore[assignment]
+            if bot:
+                try:
+                    async with get_session() as session:
+                        cr = DNSCacheRepository(session)
+                        cache = await cr.get(domain)
+                    if cache:
+                        block = format_dns_block(
+                            cache, whois_ns=whois_ns, lang=deliver_lang or "ru"
+                        )
+                        if block:
+                            header = t(
+                                "tasks.deliver.dns_update",
+                                deliver_lang or "ru",
+                                domain=domain,
+                            )
+                            await bot.send_message(deliver_chat_id, f"{header}\n{block}")
+                            logger.info(
+                                "Delivered DNS update to chat %s for %s",
+                                deliver_chat_id,
+                                domain,
+                            )
+                except Exception as dexc:
+                    logger.warning("Failed DNS deliver to %s: %s", deliver_chat_id, dexc)
+    else:
+        await deliver_ondemand_failure(
+            ctx, deliver_chat_id, deliver_lang, kind="dns", domain=domain
+        )
+    if history_enabled:
+        from src.services.domain_history_publish import publish_history
+
+        await publish_history(ctx.get("redis"), pending)
+        return
 
     # 8. Enqueue notifications. Собираем change_types из diff'а + NS.
     change_types: list[str] = []

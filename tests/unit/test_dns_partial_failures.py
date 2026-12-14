@@ -114,15 +114,19 @@ async def test_one_failed_dkim_selector_invalidates_other_successful_selectors()
     assert isinstance(result, dns.exception.Timeout)
 
 
-async def test_repeated_email_failure_does_not_repeat_unreachable_notice():
+async def test_repeated_email_failure_does_not_repeat_unreachable_notice(monkeypatch):
     from contextlib import asynccontextmanager
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from src.db.models import EmailIntelCache
     from src.db.repositories import EmailIntelCacheRepository
+    from src.tasks import check_email_intel as module
     from src.tasks.check_email_intel import _handle_failure
+    from tests.observation_helpers import patch_observations
 
+    patch_observations(monkeypatch, module, "EmailIntelCacheRepository")
+    token = await module.ObservationRepository(None).reserve("email", "example.com")
     repo = create_autospec(EmailIntelCacheRepository, instance=True)
     repo.get.return_value = EmailIntelCache(
         domain="example.com",
@@ -151,6 +155,7 @@ async def test_repeated_email_failure_does_not_repeat_unreachable_notice():
             "example.com",
             EmailIntelError(domain="example.com", error_type="dns_unreachable", message="timeout"),
             {},
+            token=token,
         )
     repo.update_fail.assert_awaited_once()
     repo.upsert.assert_not_awaited()

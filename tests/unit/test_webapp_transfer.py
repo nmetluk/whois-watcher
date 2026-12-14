@@ -377,7 +377,8 @@ async def test_export_import_auth_and_cors(store, monkeypatch):
     async with TestClient(TestServer(app)) as c:
         response = await c.get("/export", headers={"Origin": "https://allowed.example"})
         assert (
-            response.headers["Access-Control-Expose-Headers"] == "Content-Disposition, Retry-After"
+            response.headers["Access-Control-Expose-Headers"]
+            == "Content-Disposition, Retry-After, X-History-Has-More, X-History-Next-Cursor"
         )
     monkeypatch.setattr(api, "create_webapp_auth_middleware", create_webapp_auth_middleware)
     app = api.create_webapp_app(rate_limiter=admitted_limiter(), settings=settings)

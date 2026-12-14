@@ -24,6 +24,14 @@ from src.db.models import DNSCache
 from src.dns_monitor import DNSError, DNSRecords
 
 
+@pytest.fixture(autouse=True)
+def observation_boundary(monkeypatch):
+    from src.tasks import check_dns as module
+    from tests.observation_helpers import patch_observations
+
+    patch_observations(monkeypatch, module, "DNSCacheRepository")
+
+
 def _ctx(*, sync_redis: AsyncMock, arq_redis: AsyncMock | None = None) -> dict[str, object]:
     return {
         "sync_redis": sync_redis,

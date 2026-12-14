@@ -16,6 +16,14 @@ from src.email_intel.types import DKIMInfo, EmailIntelResult
 from src.tasks.check_email_intel import _cache_to_result, _enqueue_change_notices, check_email_intel
 
 
+@pytest.fixture(autouse=True)
+def observation_boundary(monkeypatch):
+    from src.tasks import check_email_intel as module
+    from tests.observation_helpers import patch_observations
+
+    patch_observations(monkeypatch, module, "EmailIntelCacheRepository")
+
+
 @pytest.mark.parametrize(
     ("old_selectors", "new_selectors", "changed"),
     [

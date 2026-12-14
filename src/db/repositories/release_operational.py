@@ -19,9 +19,9 @@ SELECT jsonb_build_object(
   JOIN pg_attribute a ON a.attrelid=c.oid
   LEFT JOIN pg_attrdef d ON d.adrelid=c.oid AND d.adnum=a.attnum
   WHERE n.nspname='public' AND a.attnum>0 AND NOT a.attisdropped AND
-   (c.relname IN ('whois_check_intents','whois_check_download_batches') OR
+   (c.relname IN ('whois_check_intents','whois_check_download_batches','domain_change_events','domain_change_recipients') OR
     (c.relname IN ('whois_cache','dns_cache','ssl_cache','email_intel_cache')
-     AND a.attname='last_result_code') OR
+     AND a.attname IN ('last_result_code','observation_generation','observation_issued','observation_accepted')) OR
     (c.relname='email_intel_cache' AND a.attname='last_attempt_at'))
  ),
  'constraints', (
@@ -30,14 +30,14 @@ SELECT jsonb_build_object(
   FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid
   JOIN pg_namespace n ON n.oid=c.relnamespace
   WHERE n.nspname='public' AND
-   (c.relname IN ('whois_check_intents','whois_check_download_batches') OR
+   (c.relname IN ('whois_check_intents','whois_check_download_batches','domain_change_events','domain_change_recipients') OR
     (c.relname IN ('whois_cache','dns_cache','ssl_cache','email_intel_cache')
-     AND k.conname LIKE 'ck_%_result_%'))
+     AND (k.conname LIKE 'ck_%_result_%' OR k.conname LIKE 'ck_%_observation_order')) OR (c.relname='user_domains' AND k.conname='uq_user_domains_id_owner'))
  ),
  'indexes', (
   SELECT jsonb_agg(jsonb_build_array(tablename,indexname,indexdef) ORDER BY tablename,indexname)
   FROM pg_indexes WHERE schemaname='public' AND
-      tablename IN ('whois_check_intents','whois_check_download_batches')
+      tablename IN ('whois_check_intents','whois_check_download_batches','domain_change_events','domain_change_recipients')
  ))
 """
 

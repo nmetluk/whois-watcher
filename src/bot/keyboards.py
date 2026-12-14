@@ -668,6 +668,17 @@ def change_notification(domain: str, *, lang: str) -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
+def history_notification(domain: str, *, lang: str) -> InlineKeyboardMarkup | None:
+    """Use the existing open-card callback when it fits; body retains /whois for long FQDN."""
+    try:
+        callback = NotifyAction(action="refresh", domain=domain).pack()
+    except ValueError:
+        return None
+    builder = InlineKeyboardBuilder()
+    builder.button(text=t("notifications.change.button_open", lang), callback_data=callback)
+    return builder.as_markup()
+
+
 def problem_notification(domain: str, *, lang: str) -> InlineKeyboardMarkup:
     """Кнопки под уведомлением о длительных проблемах с WHOIS."""
     builder = InlineKeyboardBuilder()

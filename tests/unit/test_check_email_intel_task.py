@@ -28,6 +28,14 @@ from src.email_intel.types import (
 )
 
 
+@pytest.fixture(autouse=True)
+def observation_boundary(monkeypatch):
+    from src.tasks import check_email_intel as module
+    from tests.observation_helpers import patch_observations
+
+    patch_observations(monkeypatch, module, "EmailIntelCacheRepository")
+
+
 def _ctx(*, sync_redis: AsyncMock, arq_redis: AsyncMock | None = None) -> dict[str, object]:
     return {
         "sync_redis": sync_redis,

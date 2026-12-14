@@ -150,6 +150,7 @@ def _build_functions() -> list[Any]:
     from src.tasks.daily_graph_report import daily_graph_report
     from src.tasks.daily_stats import send_daily_summary
     from src.tasks.dns_scheduler import dns_scheduler_tick
+    from src.tasks.domain_history import cleanup_domain_history, send_domain_history_notice_v1
     from src.tasks.email_intel_scheduler import email_intel_scheduler_tick
     from src.tasks.expiry_scheduler import expiry_notification_scheduler
     from src.tasks.hourly_ops_report import hourly_ops_report
@@ -186,6 +187,8 @@ def _build_functions() -> list[Any]:
         check_email_deep,
         scheduler_tick,
         send_change_notice,
+        send_domain_history_notice_v1,
+        cleanup_domain_history,
         send_problem_notice,
         send_expiry_reminder,
         expiry_notification_scheduler,
@@ -232,6 +235,7 @@ def _build_cron_jobs() -> list[Any]:
     from src.tasks.daily_graph_report import daily_graph_report
     from src.tasks.daily_stats import send_daily_summary
     from src.tasks.dns_scheduler import dns_scheduler_tick
+    from src.tasks.domain_history import cleanup_domain_history
     from src.tasks.email_intel_scheduler import email_intel_scheduler_tick
     from src.tasks.expiry_scheduler import expiry_notification_scheduler
     from src.tasks.hourly_ops_report import hourly_ops_report
@@ -246,6 +250,11 @@ def _build_cron_jobs() -> list[Any]:
     from src.tasks.whois_intents import cleanup_whois_intents, publish_whois_intents
 
     return [
+        cron(
+            cleanup_domain_history,
+            name="cleanup_domain_history",
+            minute={0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55},
+        ),
         cron(
             publish_whois_intents,
             name="publish_whois_intents",

@@ -1,3 +1,4 @@
+import { historyRu } from './history';
 import { freshnessRu } from './freshness';
 import { rateRu } from './rate';
 import { readsRu } from './reads';
@@ -7,6 +8,7 @@ import { groupsRu } from './groups';
 import { settingsRu } from './settings';
 
 export const messages = {
+  ...historyRu,
   ...freshnessRu,
   ...rateRu,
   ...readsRu,

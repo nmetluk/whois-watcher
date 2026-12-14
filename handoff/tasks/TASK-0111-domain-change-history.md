@@ -3,13 +3,13 @@ id: TASK-0111
 title: История домена: было → стало
 status: claimed
 milestone: notification-clarity
-adr: ""
+adr: "051"
 area: code
 depends_on: [TASK-0104]
 branch: task/0111-domain-change-history
 owner: codex
-session: docs/sessions/2026-12-14_executor-task-0111-design.md
-pr: ""
+session: docs/sessions/2026-12-14_executor-task-0111-implementation.md
+pr: https://github.com/nmetluk/whois-watcher/pull/132
 created: 2026-12-08
 issue: https://github.com/nmetluk/whois-watcher/issues/131
 ---

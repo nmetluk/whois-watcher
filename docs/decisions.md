@@ -2456,3 +2456,85 @@ Accepted-design is not accepted implementation; actual restore/new connection/
 oracle/cleanup/full new CI+old0114 matrix/review remain required. No schema/new
 server/daemon/production/store/real SSH/adoption/deploy; residual/unsupported
 source/unknown operator host admission stays explicit. All old UNKNOWNs retained.
+
+
+## 051. История изменений домена (TASK-0111)
+
+**Статус: ACCEPTED-DESIGN, 2026-12-14; реализация не принята.**
+[Phase2 approval](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7689840498)
+и [review](https://github.com/nmetluk/whois-watcher/pull/132#pullrequestreview-6325672566)
+закрыли R111-01/02 редакцииf87f836.
+[Проект с полным source inventory, схемой и D1–D6](domain-history-design.md),
+[задача](../handoff/tasks/TASK-0111-domain-change-history.md),
+[Issue131](https://github.com/nmetluk/whois-watcher/issues/131).
+Baseline `42d820caee17d38948c81f92c7219a3576bfaaf6`; последний ADR050.
+Открытые PR29/44/45/46/47/48/60 не меняют decisions.md/не занимают051.
+
+### Проблема
+
+SentNotification хранит тип/дату отправки без old/new и subscription lifetime.
+WHOIS очередь несёт captured values, SSL и часть DNS используют более поздний
+cache; email notice не показывает снимок. Cache overwrite и успешный enqueue
+не являются доказательством содержания старого события или доставки.
+
+### Один рекомендуемый вариант
+
+Две таблицы: immutable privacy-safe domain_change_events на observation/kind
+и owner/subscription-scoped domain_change_recipients с delivery evidence.
+Cache/events/links/valid ADR047 receipt атомарны; network вне transaction,
+Redis fanout только после confirmed commit и остаётся best-effort.
+R111-01 revision: до network резервируется per-cache generation/issued ticket;
+accepted high-water mark в той же transaction, что cache/receipt/events.
+Три metadata columns на каждом basic cache, sparse first UPSERT и generation
+fence после delete/recreate. Более старый ticket не пишет cache/notice, даже
+когда winner baseline/no-diff не оставил event. Valid WHOIS receipt без completion
+уходит по existing check_domain_intent→parent_busy retry, не fake success/error.
+
+Сравнение с locked persisted cache, first fetch не событие, partial/error не
+пустой snapshot, DKIM set repeat не ротация ключей. Parent WHOIS и original
+DNS/SSL/email разделены. Closed whitelist исключает контакты/raw/error secrets;
+privacy summaries и bounded completeness отмечают недоступные детали явно.
+
+Ownership FK связывает recipient с конкретной lifetime UD; удаление cascade,
+re-add не получает прошлую историю. Recipient read/export не join по одному
+имени. Рекомендуются90дней, indexed bounded cleanup, scoped keyset history и
+history kind существующего authenticated export (без обхода narrow budget).
+RU/EN показывают exact recorded old/new, источник/время обнаружения и известное
+состояние отправки; нет fake no-change/read/resolved/success или backfill.
+
+R111-02 revision: новые history jobs имеют отдельную registered function
+send_domain_history_notice_v1(recipientUUID), не только job_id prefix при старом
+function name. Нет legacy fallback/alias/rewrite при retry. Old ARQ registry
+не dispatch-ит неизвестную function в DNS sender; ordinary legacy path прежний.
+Existing049 same-head/schema/identity/source gate блокирует pre051 rollback
+до old consumer start; unknown compatibility/live old work — HOLD. Immutable
+snapshot используется новым lifetime-aware handler. Job/None не send. Одна CAS-guarded application
+attempt: pre-wire unknown, durable Telegram acceptance/rejection отдельно;
+неопределённый исход не повторяется автоматически. Delivery не превращается в
+новую exactly-once/outbox guarantee. Уже accepted/unknown result не изменяется
+rollback-ом; unknown wire не повторяется. Исторический v1 reader не использует
+уменьшенные write Limits, а explicit export parts используют (time,UUID) cursor
+и не пропускают группу одинакового времени. Gate decisions/refinements —
+[review](https://github.com/nmetluk/whois-watcher/pull/132#pullrequestreview-6325465038);
+R111-01/02 приняты письменным решением, linked выше.
+
+### Gate
+
+D1/D2/D3/D5 и принцип D4 поддержаны решением по6fd201f. На узкое повторное
+review вынесены только R111-01 reservation ordering/receipt и R111-02 отдельный
+function transport/rollback start fence с короткими sequences/PG+ARQ controls.
+До письменного approval этих двух уточнений:
+claimed/draft/proposed, без product/migration/new tests/submit/validated SHA.
+После него реализация в том же task/branch/PR. Production не поручен.
+
+
+### Уточнения phase2 после review R111-03–06
+
+[Решение/контроли](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7694882525)
+уточняет неизменность decision facts при усечении, SSL changedKeys исходного
+SSLDiff, атомарность enum и физический нижний предел writer envelope512bytes.
+Оpaque cursor aliases вмещают прежний bound512, bigint и microseconds.
+Новых таблиц/полей/таймеров/ресурсов этим не добавляется. Временный capture
+reorder обязан исчезнуть до полного code CI; actual PG16.16 source/target
+provenance обязательна. Подробный протокол — §9.1 design; реализация всё ещё
+ожидает полной приёмки кода, не объявлена accepted-implementation.

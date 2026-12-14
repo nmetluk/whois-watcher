@@ -356,6 +356,8 @@ class Settings(BaseSettings):
         ge=0,
         description="Minimum acceptable dump file size (bytes) for verify to pass.",
     )
+    domain_history_enabled: bool = False
+
     restore_drill_enabled: bool = False
     restore_drill_control_profile: Path | None = None
     restore_drill_hour_utc: int = Field(2, ge=0, le=23)

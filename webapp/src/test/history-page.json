@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "asOf": "2026-12-14T09:00:00Z",
+  "retainedFrom": "2026-09-15T09:00:00Z",
+  "retentionDays": 90,
+  "domainId": 23,
+  "original": "example.com",
+  "coverage": "no_backfill",
+  "items": [
+    {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "eventId": "00000000-0000-0000-0000-000000000002",
+      "observationId": "00000000-0000-0000-0000-000000000003",
+      "version": 1,
+      "subsystem": "dns",
+      "kind": "a_changed",
+      "target": "example.com",
+      "scope": "original",
+      "detectedAt": "2026-12-14T09:00:00Z",
+      "previousObservedAt": null,
+      "recordedAt": "2026-12-14T09:00:00Z",
+      "source": "dns",
+      "old": {
+        "values": {
+          "a_records": [
+            "192.0.2.1"
+          ]
+        },
+        "complete": true,
+        "omittedItems": {},
+        "truncated": [],
+        "unavailable": []
+      },
+      "new": {
+        "values": {
+          "a_records": [
+            "192.0.2.2"
+          ]
+        },
+        "complete": true,
+        "omittedItems": {},
+        "truncated": [],
+        "unavailable": []
+      },
+      "context": {
+        "values": {
+          "ns_unchanged": true
+        },
+        "complete": true,
+        "omittedItems": {},
+        "truncated": [],
+        "unavailable": []
+      },
+      "completeness": true,
+      "queueState": "pending",
+      "deliveryState": "awaiting",
+      "reason": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "acceptedAt": null,
+      "telegramMessageId": null,
+      "errorCode": null
+    }
+  ],
+  "nextCursor": null
+}

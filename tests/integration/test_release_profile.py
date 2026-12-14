@@ -9,9 +9,9 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from src.db.models import DNSCache, EmailIntelCache, SSLCache, WhoisCache
 from src.db.repositories.release_status import PROFILE_DIGEST, ReleaseStatusRepository
+from src.utils.restore_sql import HEAD
 
 pytestmark = pytest.mark.arq
-HEAD = "20261211_freshness"
 
 
 async def test_real_profile_rejects_missing_index_constraint_and_wrong_head(real_db_session):

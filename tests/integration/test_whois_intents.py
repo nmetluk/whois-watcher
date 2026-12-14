@@ -31,6 +31,7 @@ from src.db.repositories import (
     WhoisCacheRepository,
     WishlistRepository,
 )
+from src.db.repositories.observations import ObservationRepository
 from src.db.repositories.whois_intents import WhoisIntentRepository
 from src.services import whois_intent_publisher as publisher
 from src.services.domains import DomainService
@@ -942,16 +943,18 @@ async def test_expired_consumer_epoch_cannot_persist_cache_or_receipt(
             .where(WhoisCheckIntent.id == row.id)
             .values(lease_token=uuid4(), dispatch_epoch=1)
         )
+    async with tx() as session:
+        token = await ObservationRepository(session).reserve("whois", row.target_domain)
     monkeypatch.setattr(check, "get_session", tx)
     ctx = {"limits": cfg, "redis": queue}
     if success:
         await check._handle_success(
             row.target_domain,
             WhoisData(domain=row.target_domain, is_registered=True, registrar="Stale"),
-            None,
             ctx,
             create_autospec(Bot, instance=True),
             receipt=receipt,
+            token=token,
         )
     else:
         await check._handle_failure(
@@ -959,6 +962,7 @@ async def test_expired_consumer_epoch_cannot_persist_cache_or_receipt(
             WhoisError(domain=row.target_domain, error_type="timeout", message="stale"),
             ctx,
             receipt=receipt,
+            token=token,
         )
     async with tx() as session:
         cache = await session.get(WhoisCache, row.target_domain)
@@ -1079,7 +1083,7 @@ async def test_migration_catalog_and_active_backlog_downgrade_refusal(protocol):
         assert await session.get(WhoisCheckIntent, row.id) is not None
         assert (
             await session.scalar(text("SELECT version_num FROM alembic_version"))
-            == "20261211_freshness"
+            == "20261214_domain_history"
         )
 
 
@@ -1350,6 +1354,8 @@ async def test_actual_cache_branch_rollback_includes_receipt(protocol, monkeypat
     [row] = await stage(tx, user, queue, cfg, [f"branch-rollback-{user.id}.com"])
     async with tx() as session:
         receipt = await WhoisIntentRepository(session).claim_processing(row.id, 0, cfg)
+    async with tx() as session:
+        token = await ObservationRepository(session).reserve("whois", row.target_domain)
     completed = [False]
     actual = WhoisIntentRepository.complete
 
@@ -1371,10 +1377,10 @@ async def test_actual_cache_branch_rollback_includes_receipt(protocol, monkeypat
             await check._handle_success(
                 row.target_domain,
                 WhoisData(domain=row.target_domain, is_registered=True, registrar="Rollback"),
-                None,
                 {"limits": cfg},
                 create_autospec(Bot, instance=True),
                 receipt=receipt,
+                token=token,
             )
         else:
             await check._handle_failure(
@@ -1382,6 +1388,7 @@ async def test_actual_cache_branch_rollback_includes_receipt(protocol, monkeypat
                 WhoisError(domain=row.target_domain, error_type="timeout", message="Rollback"),
                 {"limits": cfg, "redis": queue},
                 receipt=receipt,
+                token=token,
             )
     async with tx() as session:
         current = await session.get(WhoisCheckIntent, row.id)

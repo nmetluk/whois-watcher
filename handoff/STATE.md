@@ -9,6 +9,15 @@
 
 Текущее назначение — реализация [TASK-0111](tasks/TASK-0111-domain-change-history.md) в PR #132. Принята редакция ADR051 `f87f836`. Оба замечания к проекту закрыты. Следующий предмет ревью — работающий код, миграция и проверки записи и доставки. [Решение](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7689840498) · [Отчёт архитектора](../docs/sessions/2026-12-14_architect-task-0111-design-approved.md).
 
+Промежуточный implementation SHA `672683a` опубликован в draft PR #132.
+Вопрос [Q111-CI-01](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7694810534):
+неизменённый Restore controller с `-x` останавливается на старом fixed schema
+reference раньше независимого PG16.16 capture. Архитектор [одобрил](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7694882525)
+временный точный reorder двух binding test paths после native с обязательным
+возвратом до финального CI. R111-03–06 исправляются в той же ветке. Task claimed,
+не submit/validated; current Release не отменяется. Детали —
+[implementation session](../docs/sessions/2026-12-14_executor-task-0111-implementation.md).
+
 A129-03 закрыто коммитом `1296428`. После удаления `orjson` в замороженных окружениях приложения на Python 3.11 и 3.12 осталось 59 сторонних пакетов. [Приёмка TASK-0152](../docs/sessions/2026-12-14_architect-task-0152-accepted-task-0153.md).
 
 TASK-0154 принята в `main` коммитом `cfb4ce3`. Предыдущие таймауты до подтверждения выхода процесса и отдельный отказ готовности сохранены в журнале. [Приёмка диагностики](../docs/sessions/2026-12-14_architect-task-0154-accepted-task-0152-resumed.md).

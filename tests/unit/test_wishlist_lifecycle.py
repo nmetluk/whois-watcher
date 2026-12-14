@@ -23,6 +23,13 @@ from src.tasks import notify_wishlist as nw
 from src.whois.types import WhoisData, WhoisError
 
 
+@pytest.fixture(autouse=True)
+def observation_boundary(monkeypatch):
+    from tests.observation_helpers import patch_observations
+
+    patch_observations(monkeypatch, cd, "WhoisCacheRepository")
+
+
 @asynccontextmanager
 async def session():
     yield create_autospec(AsyncSession, instance=True)
@@ -122,16 +129,23 @@ async def test_real_success_branch_only_explicit_registered_to_free(
     monkeypatch.setattr(
         cd, "_flush_pending_followups", create_autospec(cd._flush_pending_followups)
     )
-    old = (
+    from src.db.models import WhoisCache
+
+    cache.get.return_value = (
         None
         if old_registered is None
-        else WhoisData(domain="example.com", is_registered=old_registered)
+        else WhoisCache(
+            domain="example.com",
+            registrar="Known" if old_registered else None,
+            fail_count=0,
+        )
     )
+    token = await cd.ObservationRepository(None).reserve("whois", "example.com")
     new = WhoisData(
         domain="example.com", is_registered=new_registered
     )  # no expiry alone is not a free event
     await cd._handle_success(
-        "example.com", new, old, {"limits": Limits()}, create_autospec(Bot, instance=True)
+        "example.com", new, {"limits": Limits()}, create_autospec(Bot, instance=True), token=token
     )
     assert enqueue.await_count == int(old_registered is True and not new_registered)
 

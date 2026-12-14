@@ -19,6 +19,7 @@ from src.utils.restore_sql import (
     CATALOG_OBJECT_QUERY,
     CATALOG_QUERY,
     CLUSTER_QUERY,
+    HEAD,
     IDENTITY_QUERY,
     INVARIANTS_QUERY,
     RELATIONS,
@@ -128,7 +129,7 @@ async def test_full_fixed_target_oracle_has_sensitive_identity_and_content_contr
 async def test_data_copy_stream_uses_shared_data_budget_instead_of_metadata_cap():
     expected = SchemaReference(
         1,
-        "20261211_freshness",
+        HEAD,
         HASH,
         HASH,
         "b" * 40,

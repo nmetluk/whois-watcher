@@ -21,11 +21,18 @@ from aiogram import Bot
 from arq import ArqRedis
 from redis.asyncio import Redis as AsyncRedis
 
+from src.config.limits import Limits, get_limits
+from src.config.settings import Settings
 from src.db.models import SSLCache, UserDomain
 from src.db.repositories import DomainRepository, SSLCacheRepository
+from src.db.repositories.domain_history import DomainHistoryRepository
+from src.db.repositories.observations import ObservationRepository
 from src.db.session import get_session
+from src.domain_history.order import ObservationToken
+from src.domain_history.ssl import drafts as ssl_history_drafts
 from src.locales import t
 from src.observability import bind_log_context, clear_log_context
+from src.services.domain_history_publish import publish_history
 from src.services.formatters import format_ssl_block
 from src.ssl.client import fetch_certificate
 from src.ssl.diff import SSLDiff, compute_ssl_diff
@@ -87,23 +94,18 @@ async def check_ssl(
 
         try:
             async with get_session() as session:
-                cache_repo = SSLCacheRepository(session)
-                existing = await cache_repo.get(domain)
-                old_cert = _cache_to_certificate(existing) if existing is not None else None
+                token = await ObservationRepository(session).reserve("ssl", domain)
 
             result = await fetch_certificate(domain)
 
             if isinstance(result, SSLError):
-                await _handle_failure(domain, result, ctx)
-                # TASK-0086: on-demand (с кнопки) — сообщить о фейле, а не молчать
-                await deliver_ondemand_failure(
-                    ctx, deliver_chat_id, deliver_lang, kind="ssl", domain=domain
-                )
+                if await _handle_failure(domain, result, ctx, token=token):
+                    await deliver_ondemand_failure(
+                        ctx, deliver_chat_id, deliver_lang, kind="ssl", domain=domain
+                    )
                 return
 
-            await _handle_success(
-                domain, result, old_cert, existing, ctx, deliver_chat_id, deliver_lang
-            )
+            await _handle_success(domain, result, ctx, deliver_chat_id, deliver_lang, token=token)
         finally:
             await redis.delete(_in_progress_key(domain))
     finally:
@@ -118,11 +120,11 @@ async def check_ssl(
 async def _handle_success(
     domain: str,
     new_cert: SSLCertificate,
-    old_cert: SSLCertificate | None,
-    old_cache: SSLCache | None,
     ctx: dict[str, Any],
     deliver_chat_id: int | None = None,
     deliver_lang: str | None = None,
+    *,
+    token: ObservationToken,
 ) -> None:
     """UPSERT в кэш, diff, постановка change-notice подписчикам."""
     now = datetime.now(tz=UTC)
@@ -148,9 +150,30 @@ async def _handle_success(
         "last_error": None,
     }
 
+    settings: Settings | None = ctx.get("settings")
+    limits: Limits = ctx.get("limits") or get_limits()
+    enabled = settings is not None and settings.domain_history_enabled
+    pending = []
     async with get_session() as session:
-        cache_repo = SSLCacheRepository(session)
-        await cache_repo.upsert(domain, **fields)
+        history = DomainHistoryRepository(session)
+        subscriptions = await history.lock_subscriptions(token) if enabled else []
+        order = ObservationRepository(session)
+        old_cache = await order.lock_current(token)
+        if old_cache is None:
+            return
+        if not isinstance(old_cache, SSLCache):
+            raise ValueError("ssl_observation_cache")
+        old_cert = _cache_to_certificate(old_cache)
+        diff = compute_ssl_diff(old_cert, new_cert)
+        drafts = ssl_history_drafts(old_cache, new_cert, diff, limits) if enabled else []
+        order.mark_accepted(old_cache, token)
+        await SSLCacheRepository(session).upsert(domain, **fields)
+        if enabled:
+            pending = await history.stage(
+                token, subscriptions, drafts, detected_at=now, source="tls"
+            )
+    if enabled:
+        await publish_history(ctx.get("redis"), pending)
 
     # TASK-0076: доставка SSL обновления для whois карточки (если запрошено с deliver)
     if deliver_chat_id:
@@ -171,11 +194,10 @@ async def _handle_success(
             except Exception as dexc:
                 logger.warning("Failed SSL deliver to %s: %s", deliver_chat_id, dexc)
 
-    diff = compute_ssl_diff(old_cert, new_cert)
     # Guard на «первая проверка»: даже если в old_cache была заглушка
     # (созданная ssl_scheduler'ом до первого fetch'а), реальных данных
     # ещё нет — не шлём «issuer changed» из ниоткуда.
-    if diff.has_any_changes and old_cert is not None and old_cache is not None:
+    if not enabled and diff.has_any_changes and old_cert is not None:
         await _enqueue_change_notices(domain, diff, ctx)
 
 
@@ -232,52 +254,49 @@ async def _handle_failure(
     domain: str,
     error: SSLError,
     ctx: dict[str, Any],
-) -> None:
-    """UPDATE fail_count + next_check_at + диф на became_unreachable.
-
-    ВАЖНО: ``compute_ssl_diff`` считаем ПЕРЕД мутацией ``is_reachable``,
-    иначе old.is_reachable уже будет False и переход не зарегистрируется.
-    """
+    *,
+    token: ObservationToken,
+) -> bool:
+    """Persist a current failure; a superseded result has no side effects."""
     completed_at = datetime.now(tz=UTC)
+    settings: Settings | None = ctx.get("settings")
+    limits: Limits = ctx.get("limits") or get_limits()
+    enabled = settings is not None and settings.domain_history_enabled
+    pending = []
     async with get_session() as session:
-        cache_repo = SSLCacheRepository(session)
-        existing = await cache_repo.get(domain)
-
-        # Снимок старого состояния — до записи fail'а.
-        old_cert = _cache_to_certificate(existing) if existing is not None else None
-
-        fail_count = (existing.fail_count if existing is not None else 0) + 1
-        # Берём not_after из старой записи — adaptive scheduler не сбрасывает
-        # интервал в «нет данных», если оно у нас раньше было.
-        not_after = existing.not_after if existing is not None else None
+        history = DomainHistoryRepository(session)
+        subscriptions = await history.lock_subscriptions(token) if enabled else []
+        order = ObservationRepository(session)
+        existing = await order.lock_current(token)
+        if existing is None:
+            return False
+        if not isinstance(existing, SSLCache):
+            raise ValueError("ssl_observation_cache")
+        old_cert = _cache_to_certificate(existing)
+        diff = compute_ssl_diff(old_cert, error)
+        drafts = ssl_history_drafts(existing, error, diff, limits) if enabled else []
         next_check = calculate_next_ssl_check(
-            not_after,
-            fail_count=fail_count,
-            now=datetime.now(tz=UTC),
+            existing.not_after, fail_count=existing.fail_count + 1, now=datetime.now(tz=UTC)
         )
-        await cache_repo.update_fail(
+        order.mark_accepted(existing, token)
+        await SSLCacheRepository(session).update_fail(
             domain,
             error.message,
             next_check_at=next_check,
             result_code=error.error_type,
             attempted_at=completed_at,
         )
-
-        # update_fail не трогает is_reachable намеренно — апдейтим вручную,
-        # чтобы следующая проверка корректно отличала «уже падали» от
-        # «упали в первый раз».
-        if existing is not None and error.error_type != "no_https":
+        if error.error_type != "no_https":
             existing.is_reachable = False
-
-    # became_unreachable шлём сразу, без ожидания следующего успешного
-    # fetch'а — иначе пользователь узнает о падении HTTPS с задержкой
-    # в часы. compute_ssl_diff внутри проверяет old.has_certificate и
-    # old.is_reachable, так что повторов не будет.
-    if old_cert is None:
-        return
-    diff = compute_ssl_diff(old_cert, error)
-    if diff.has_any_changes:
+        if enabled:
+            pending = await history.stage(
+                token, subscriptions, drafts, detected_at=completed_at, source="tls"
+            )
+    if enabled:
+        await publish_history(ctx.get("redis"), pending)
+    elif diff.has_any_changes:
         await _enqueue_change_notices(domain, diff, ctx)
+    return True
 
 
 def _sub_is_ssl_active(sub: UserDomain) -> bool:  # pragma: no cover

@@ -21,6 +21,14 @@ from src.db.models import SSLCache
 from src.ssl.types import SSLCertificate, SSLError
 
 
+@pytest.fixture(autouse=True)
+def observation_boundary(monkeypatch):
+    from src.tasks import check_ssl as module
+    from tests.observation_helpers import patch_observations
+
+    patch_observations(monkeypatch, module, "SSLCacheRepository")
+
+
 def _ctx(*, sync_redis: AsyncMock, arq_redis: AsyncMock | None = None) -> dict[str, object]:
     return {
         "sync_redis": sync_redis,

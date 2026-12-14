@@ -14,6 +14,8 @@ from src.db.models import (
     AuditLog,
     DNSCache,
     DomainChange,
+    DomainChangeEvent,
+    DomainChangeRecipient,
     DomainGroup,
     EmailDeepCache,
     EmailIntelCache,
@@ -108,6 +110,9 @@ async def seed(session: AsyncSession) -> None:
                 last_result_code="partial",
                 fail_count=1,
                 last_error="synthetic partial",
+                observation_generation=UUID(int=135),
+                observation_issued=4,
+                observation_accepted=3,
             ),
             SSLCache(
                 domain=original,
@@ -212,6 +217,59 @@ async def seed(session: AsyncSession) -> None:
                 outcome="lookup_error",
             ),
         ]
+    )
+    await session.flush()
+    # New history data is part of the actual populated dump/oracle, not merely
+    # empty new relations. Order2 changed A→empty; order3 retained it after a
+    # partial error; issued4 is an unfinished reservation, not an observation.
+    from src.config.limits import Limits
+    from src.domain_history.snapshots import Context, Values, project
+
+    payload = project(
+        "dns",
+        "a_changed",
+        Values(a_records=["192.0.2.1"]),
+        Values(a_records=[]),
+        Context(
+            ns_unchanged=True, old_ns=["ns.example.com"], new_ns=["ns.example.com"], whois_ns=None
+        ),
+        Limits(_env_file=None),
+    )
+    recorded = now - timedelta(days=1)
+    event = DomainChangeEvent(
+        id=UUID(int=133),
+        observation_id=UUID(int=134),
+        schema_version=1,
+        subsystem="dns",
+        kind="a_changed",
+        target_domain=original,
+        scope="original",
+        cache_generation=UUID(int=135),
+        observation_order=2,
+        detected_at=recorded,
+        previous_observed_at=now - timedelta(days=2),
+        recorded_at=recorded,
+        producer="check_dns",
+        source_code="dns",
+        payload=payload.model_dump(mode="json", by_alias=True, exclude_unset=True),
+    )
+    session.add(event)
+    await session.flush()
+    session.add(
+        DomainChangeRecipient(
+            id=UUID(int=136),
+            event_id=event.id,
+            user_domain_id=tracks[0].id,
+            user_id=users[0].id,
+            recorded_at=recorded,
+            subsystem="dns",
+            queue_state="job_returned",
+            delivery_state="unknown",
+            reason="network_unknown",
+            error_code="network_unknown",
+            attempt_token=UUID(int=137),
+            started_at=recorded,
+        )
     )
     await session.flush()
     # Real deletion leaves an ordinary sequence gap. No nextval/setval repair.

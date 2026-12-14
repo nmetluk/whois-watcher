@@ -21,16 +21,22 @@ from aiogram import Bot
 from arq import ArqRedis
 from redis.asyncio import Redis as AsyncRedis
 
+from src.config.limits import Limits, get_limits
 from src.config.settings import Settings  # for type in ctx pass-through
 from src.db.models import EmailIntelCache, UserDomain
 from src.db.repositories import DomainRepository, EmailIntelCacheRepository
+from src.db.repositories.domain_history import DomainHistoryRepository
+from src.db.repositories.observations import ObservationRepository
 from src.db.session import get_session
+from src.domain_history.email import drafts as email_history_drafts
+from src.domain_history.order import ObservationToken
 from src.email_intel.client import fetch_email_intel
 from src.email_intel.diff import EmailIntelDiff, compute_email_diff
 from src.email_intel.scheduler import calculate_next_email_check
 from src.email_intel.types import EmailIntelError, EmailIntelResult
 from src.locales import t
 from src.observability import bind_log_context, clear_log_context
+from src.services.domain_history_publish import publish_history
 from src.services.formatters import format_email_block
 from src.tasks._ondemand import deliver_ondemand_failure
 
@@ -114,24 +120,19 @@ async def check_email_intel(
 
         try:
             async with get_session() as session:
-                cache_repo = EmailIntelCacheRepository(session)
-                existing = await cache_repo.get(domain)
-                old_result = _cache_to_result(existing) if existing is not None else None
+                token = await ObservationRepository(session).reserve("email", domain)
 
             settings: Settings | None = ctx.get("settings")
             result = await fetch_email_intel(domain, settings=settings)
 
             if isinstance(result, EmailIntelError):
-                await _handle_failure(domain, result, ctx)
-                # TASK-0086: on-demand (с кнопки) — сообщить о фейле, а не молчать
-                await deliver_ondemand_failure(
-                    ctx, deliver_chat_id, deliver_lang, kind="email", domain=domain
-                )
+                if await _handle_failure(domain, result, ctx, token=token):
+                    await deliver_ondemand_failure(
+                        ctx, deliver_chat_id, deliver_lang, kind="email", domain=domain
+                    )
                 return
 
-            await _handle_success(
-                domain, result, old_result, existing, ctx, deliver_chat_id, deliver_lang
-            )
+            await _handle_success(domain, result, ctx, deliver_chat_id, deliver_lang, token=token)
         finally:
             await redis.delete(_in_progress_key(domain))
     finally:
@@ -146,11 +147,11 @@ async def check_email_intel(
 async def _handle_success(
     domain: str,
     new_result: EmailIntelResult,
-    old_result: EmailIntelResult | None,
-    old_cache: EmailIntelCache | None,
     ctx: dict[str, Any],
     deliver_chat_id: int | None = None,
     deliver_lang: str | None = None,
+    *,
+    token: ObservationToken,
 ) -> None:
     """UPSERT в кэш, diff, постановка change-notice подписчикам."""
     now = datetime.now(tz=UTC)
@@ -182,9 +183,30 @@ async def _handle_success(
         "last_error": None,
     }
 
+    settings: Settings | None = ctx.get("settings")
+    limits: Limits = ctx.get("limits") or get_limits()
+    enabled = settings is not None and settings.domain_history_enabled
+    pending = []
     async with get_session() as session:
-        cache_repo = EmailIntelCacheRepository(session)
-        await cache_repo.upsert(domain, **fields)
+        history = DomainHistoryRepository(session)
+        subscriptions = await history.lock_subscriptions(token) if enabled else []
+        order = ObservationRepository(session)
+        old_cache = await order.lock_current(token)
+        if old_cache is None:
+            return
+        if not isinstance(old_cache, EmailIntelCache):
+            raise ValueError("email_observation_cache")
+        old_result = _cache_to_result(old_cache)
+        diff = compute_email_diff(old_result, new_result)
+        drafts = email_history_drafts(old_cache, new_result, diff, limits) if enabled else []
+        order.mark_accepted(old_cache, token)
+        await EmailIntelCacheRepository(session).upsert(domain, **fields)
+        if enabled:
+            pending = await history.stage(
+                token, subscriptions, drafts, detected_at=now, source="dns"
+            )
+    if enabled:
+        await publish_history(ctx.get("redis"), pending)
 
     # TASK-0076: если enqueue был с deliver (из /whois с pending), досылаем
     # обновлённый email блок пользователю, запросившему /whois.
@@ -210,9 +232,8 @@ async def _handle_success(
             except Exception as dexc:
                 logger.warning("Failed email intel deliver to %s: %s", deliver_chat_id, dexc)
 
-    diff = compute_email_diff(old_result, new_result)
     # Guard на «первая проверка»: не шлём уведомления если старых данных не было
-    if diff.has_any_changes and old_result is not None and old_cache is not None:
+    if not enabled and diff.has_any_changes and old_result is not None:
         await _enqueue_change_notices(domain, diff, ctx)
 
 
@@ -268,44 +289,48 @@ async def _handle_failure(
     domain: str,
     error: EmailIntelError,
     ctx: dict[str, Any],
-) -> None:
-    """UPDATE fail_count + next_check_at + диф на became_unreachable.
-
-    ВАЖНО: ``compute_email_diff`` считаем ПЕРЕД мутацией ``is_reachable``,
-    иначе old.is_reachable уже будет False и переход не зарегистрируется.
-    """
+    *,
+    token: ObservationToken,
+) -> bool:
+    """Retain good records; a current failed observation may establish a transition."""
     completed_at = datetime.now(tz=UTC)
+    settings: Settings | None = ctx.get("settings")
+    limits: Limits = ctx.get("limits") or get_limits()
+    enabled = settings is not None and settings.domain_history_enabled
+    pending = []
     async with get_session() as session:
-        cache_repo = EmailIntelCacheRepository(session)
-        existing = await cache_repo.get(domain)
-
-        # Снимок старого состояния — до записи fail'а
-        old_result = _cache_to_result(existing) if existing is not None else None
-
-        fail_count = (existing.fail_count if existing is not None else 0) + 1
+        history = DomainHistoryRepository(session)
+        subscriptions = await history.lock_subscriptions(token) if enabled else []
+        order = ObservationRepository(session)
+        existing = await order.lock_current(token)
+        if existing is None:
+            return False
+        if not isinstance(existing, EmailIntelCache):
+            raise ValueError("email_observation_cache")
+        old_result = _cache_to_result(existing)
+        fail_count = existing.fail_count + 1
+        diff = compute_email_diff(old_result if fail_count == 1 else None, error)
+        drafts = email_history_drafts(existing, error, diff, limits) if enabled else []
         next_check = calculate_next_email_check(
-            False,
-            False,  # при ошибке считаем что данных нет
-            fail_count=fail_count,
-            now=datetime.now(tz=UTC),
+            False, False, fail_count=fail_count, now=datetime.now(tz=UTC)
         )
-        await cache_repo.update_fail(
+        order.mark_accepted(existing, token)
+        await EmailIntelCacheRepository(session).update_fail(
             domain,
             error.message,
             next_check_at=next_check,
             result_code="partial" if error.incomplete else error.error_type,
             attempted_at=completed_at,
         )
-
-        # became_unreachable шлём сразу, без ожидания следующего успешного
-        # fetch'а — иначе пользователь узнает о падении с задержкой в часы.
-        # update_fail retains the last good record snapshot. fail_count is
-        # therefore the failure-streak marker, not is_reachable alone.
-        if old_result is None or fail_count > 1:
-            return
-        diff = compute_email_diff(old_result, error)
-        if diff.has_any_changes:
-            await _enqueue_change_notices(domain, diff, ctx)
+        if enabled:
+            pending = await history.stage(
+                token, subscriptions, drafts, detected_at=completed_at, source="dns"
+            )
+    if enabled:
+        await publish_history(ctx.get("redis"), pending)
+    elif diff.has_any_changes:
+        await _enqueue_change_notices(domain, diff, ctx)
+    return True
 
 
 def _sub_is_email_active(sub: UserDomain) -> bool:

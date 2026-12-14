@@ -1,11 +1,11 @@
+import { HistoryPanel } from '../components/HistoryPanel';
 import { FreshnessPanel } from '../components/FreshnessPanel';
 import { failure, presentError, type Failure } from '../lib/api-error';
 import { useMessages } from '../locales';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* Карточка домена — порт design/webapp/v1/app/screen-domain.jsx (TASK-0087).
-   Отличия от прототипа: данные из /api/webapp/domain/{id}; «Лента изменений»
-   опущена (на бэкенде нет источника истории); поддомены — реальные имена
-   из subdomain_enum_cache. */
+   Данные из /api/webapp/domain/{id}; история — отдельное scoped чтение.
+   Поддомены — реальные имена из subdomain_enum_cache. */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { Ring } from '../components/Ring';
@@ -87,6 +87,7 @@ const DomainDetail: React.FC<DomainProps> = ({ d: initial, toast, onOpenGroup })
     { id: 'dns', label: 'DNS', icon: 'dns', dot: null },
     { id: 'email', label: 'Email', icon: 'mail', dot: d.email && !d.email.dmarc ? 'var(--pv-gold)' : null },
     { id: 'subs', label: 'Поддомены', icon: 'lan', dot: null },
+    ...(d.id>0&&!d.isWishlist?[{ id: `history`, label: m.historyTitle, icon: 'badge', dot: null }]:[]),
   ];
 
   const share = async () => {
@@ -112,6 +113,7 @@ const DomainDetail: React.FC<DomainProps> = ({ d: initial, toast, onOpenGroup })
     </div>
 
     <div className="tg-pad tg-pad-b">
+      {tab === `history` && d.id>0&&!d.isWishlist && <HistoryPanel key={d.id} domainId={d.id} timezone={d.freshness?.displayTimezone||'UTC'} />}
       {tab === 'overview' && <>
         {d.id > 0 && !d.isWishlist && <DomainGroupsPanel key={d.id} id={d.id} onOpen={onOpenGroup} />}
         <div className="tg-card" style={{ padding: 16 }}>

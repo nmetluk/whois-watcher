@@ -83,16 +83,12 @@ TASK-0128 принята 2026-12-13, merge `7e84aab`. В CI проходят 18 
 | P2 | [TASK-0150 — обязательные результаты CI](https://github.com/nmetluk/whois-watcher/issues/121) | Закрыта в main, [PR #126](https://github.com/nmetluk/whois-watcher/pull/126) |
 | P2 | [TASK-0151 — руководство обновления и отката](https://github.com/nmetluk/whois-watcher/issues/122) | Закрыта в main, [PR #127](https://github.com/nmetluk/whois-watcher/pull/127) |
 | P3 | [TASK-0152 — удаление ненужной зависимости orjson](https://github.com/nmetluk/whois-watcher/issues/123) | Закрыта в main, [PR #128](https://github.com/nmetluk/whois-watcher/pull/128) |
-| P3 | [TASK-0153 — ограничение SQL-запроса поддоменами, видимыми в карточке](https://github.com/nmetluk/whois-watcher/issues/124) | [Назначена исполнителю](https://github.com/nmetluk/whois-watcher/issues/124#issuecomment-7686510832) |
+| P3 | [TASK-0153 — ограничение SQL-запроса поддоменами, видимыми в карточке](https://github.com/nmetluk/whois-watcher/issues/124) | Закрыта в main, [PR #130](https://github.com/nmetluk/whois-watcher/pull/130) |
 | Эксплуатация | [TASK-0154 — диагностика сбоев Release CI](https://github.com/nmetluk/whois-watcher/issues/125) | Закрыта в main, [PR #129](https://github.com/nmetluk/whois-watcher/pull/129) |
 
-История0111/
-notification-clarity scope сохраняется без назначения сейчас. Production этими
-merge не обновлялся; bootstrap/adoption/deploy/restore — отдельное поручение.
-Conditional pytest/AnyIO cap147 и metadata143 сохраняются; scoped audit0 не
-означает нулевой риск или production-ready.
-TASK-0143 сохраняет metadata override removal, TASK-0147 — conditional pytest/AnyIO cap cleanup. Порядок исправлений — ACTIVE/STATE, каждый
-таск назначается отдельно. Ранее принятый аудит TASK-0146 охватывал исправления WebApp. Для полного аудита service-core действует решение TASK-0129 выше. Очередь ведётся в handoff/ACTIVE.md.
+Все четыре замечания TASK-0129 закрыты в `main`. Следующий раздел плана начинается с TASK-0111. Исполнителю назначен проект истории изменений WHOIS, DNS, SSL и email с прежним и новым значениями и состоянием доставки. [Приёмка последнего исправления](docs/sessions/2026-12-14_architect-task-0153-accepted-task-0111.md) · [Назначение](https://github.com/nmetluk/whois-watcher/issues/131).
+
+Операции с production оформляются отдельно. Исключение метаданных зависимостей учтено в TASK-0143, условие пересмотра ограничения pytest/AnyIO — в TASK-0147. [Очередь исполнителя](handoff/ACTIVE.md).
 
 Предварительный шаг выполнен: PR #62–65 сверены и слиты в main после
 зелёного CI, их изменения уже применялись в production: запуск/безопасная раздача WebApp, IP/NS фильтр, обработка

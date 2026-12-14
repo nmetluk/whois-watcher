@@ -1,13 +1,13 @@
 ---
 id: TASK-0153
 title: Ограничить запрос подписок отображаемыми поддоменами карточки
-status: open
+status: claimed
 milestone: service-core-remediation
 adr: ""
 area: code
 depends_on: [TASK-0129]
-branch: ""
-owner: ""
+branch: task/0153-bound-detail-subdomain-lookup
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-13

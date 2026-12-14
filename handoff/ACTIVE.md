@@ -1,10 +1,10 @@
 # Текущее назначение
 
-**Обновлено 2026-12-14.** Исполнителю назначена [TASK-0111](tasks/TASK-0111-domain-change-history.md) — история изменений домена. Первый этап — проект схемы и правил хранения в draft PR. [Issue #131](https://github.com/nmetluk/whois-watcher/issues/131).
+**Обновлено 2026-12-14.** В [TASK-0111](tasks/TASK-0111-domain-change-history.md) принята архитектура истории домена. Исполнителю назначена реализация в открытом [PR #132](https://github.com/nmetluk/whois-watcher/pull/132). [Решение по ADR051](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7689840498).
 
 ## Исполнителю
 
-Взять задачу через handoff CLI от свежего `origin/main`. Проследить, как WHOIS, DNS, SSL и email фиксируют изменения и отправляют уведомления. Предложить, какие прежние и новые значения сохранять, как связать событие с владельцем и как отразить известный результат доставки. Включить удаление подписки, срок хранения, пагинацию и экспорт. Представить ADR архитектору в Issue #131 перед реализацией в той же ветке. [Критерии](https://github.com/nmetluk/whois-watcher/issues/131) · [Инструкция исполнителю](prompts/EXECUTOR.md).
+Продолжать действующую ветку и claim. Реализовать схему и запись истории WHOIS, DNS, SSL и email, доставку с проверкой подписки, чтение и экспорт. На PostgreSQL проверить порядок параллельных наблюдений, на ARQ — выбор обработчика и поведение после удаления подписки. Сдать реализацию через handoff и финальный CI. [Принятый проект](https://github.com/nmetluk/whois-watcher/blob/f87f8360402fe3267e7e7f94b8b3a568359f63fb/docs/domain-history-design.md) · [Критерии приёмки](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7689840498).
 
 ## Завершено
 

@@ -2480,6 +2480,13 @@ cache; email notice не показывает снимок. Cache overwrite и �
 и owner/subscription-scoped domain_change_recipients с delivery evidence.
 Cache/events/links/valid ADR047 receipt атомарны; network вне transaction,
 Redis fanout только после confirmed commit и остаётся best-effort.
+R111-01 revision: до network резервируется per-cache generation/issued ticket;
+accepted high-water mark в той же transaction, что cache/receipt/events.
+Три metadata columns на каждом basic cache, sparse first UPSERT и generation
+fence после delete/recreate. Более старый ticket не пишет cache/notice, даже
+когда winner baseline/no-diff не оставил event. Valid WHOIS receipt без completion
+уходит по existing check_domain_intent→parent_busy retry, не fake success/error.
+
 Сравнение с locked persisted cache, first fetch не событие, partial/error не
 пустой snapshot, DKIM set repeat не ротация ключей. Parent WHOIS и original
 DNS/SSL/email разделены. Closed whitelist исключает контакты/raw/error secrets;
@@ -2492,17 +2499,27 @@ history kind существующего authenticated export (без обход�
 RU/EN показывают exact recorded old/new, источник/время обнаружения и известное
 состояние отправки; нет fake no-change/read/resolved/success или backfill.
 
-Связь notice через ARQ job_id→recipient UUID с прежними signatures; immutable
-snapshot используется новым sender. Job/None не send. Одна CAS-guarded application
+R111-02 revision: новые history jobs имеют отдельную registered function
+send_domain_history_notice_v1(recipientUUID), не только job_id prefix при старом
+function name. Нет legacy fallback/alias/rewrite при retry. Old ARQ registry
+не dispatch-ит неизвестную function в DNS sender; ordinary legacy path прежний.
+Existing049 same-head/schema/identity/source gate блокирует pre051 rollback
+до old consumer start; unknown compatibility/live old work — HOLD. Immutable
+snapshot используется новым lifetime-aware handler. Job/None не send. Одна CAS-guarded application
 attempt: pre-wire unknown, durable Telegram acceptance/rejection отдельно;
 неопределённый исход не повторяется автоматически. Delivery не превращается в
-новую exactly-once/outbox guarantee. Rollback ниже history-aware code теряет
-новые evidence; feature off/совместимость/drain и unknown оговариваются явно.
+новую exactly-once/outbox guarantee. Уже accepted/unknown result не изменяется
+rollback-ом; unknown wire не повторяется. Исторический v1 reader не использует
+уменьшенные write Limits, а explicit export parts используют (time,UUID) cursor
+и не пропускают группу одинакового времени. Gate decisions/refinements —
+[review](https://github.com/nmetluk/whois-watcher/pull/132#pullrequestreview-6325465038);
+R111-01/02 ещё требуют узкого повторного принятия.
 
 ### Gate
 
-Нужны решения D1–D6 проекта: source/first-fetch semantics, schema/ownership/
-parent/lifetime, whitelist/bounds/privacy, delivery/CAS/ambiguity, retention/
-read/export/UI, и transaction/rollout/test touch list. До письменного approval:
+D1/D2/D3/D5 и принцип D4 поддержаны решением по6fd201f. На узкое повторное
+review вынесены только R111-01 reservation ordering/receipt и R111-02 отдельный
+function transport/rollback start fence с короткими sequences/PG+ARQ controls.
+До письменного approval этих двух уточнений:
 claimed/draft/proposed, без product/migration/new tests/submit/validated SHA.
 После него реализация в том же task/branch/PR. Production не поручен.

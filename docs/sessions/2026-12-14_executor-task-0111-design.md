@@ -97,3 +97,63 @@ in_review/done/validated_head_sha. После публикации design/CI/evi
 на review остановиться на gate. Реализация и dev migration — только после
 письменного решения в том же task/branch/PR. Production, внешние данные/stores,
 настоящий телефон/deploy и следующие задачи не поручены.
+
+
+## Revision после review R111-01/02 (тот же design gate)
+
+[Решение](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7689380305)
+и [review](https://github.com/nmetluk/whois-watcher/pull/132#pullrequestreview-6325465038)
+поддержали shared event/lifetime/privacy/DNS-DKIM cases, D3 historical reader
+bounds и D5 equal-time export parts; phase2 **не открыта**. Принимаются авторские
+уточнения old SPF.multiple=NULL/unknown, previousObservedAt per semantic kind,
+и сохранение producer/sender filter placement. Их текст перенесён в design.
+
+R111-01: предложены reservation-before-network generation/issued/accepted
+(три columns на каждом из4basic caches), atomic first UPSERT, accepted guard
+на completion и generation fence при удалении/recreation. Никакого ordering
+по clock/наличию event. Таблица коротких sequences покрывает late A послеB,
+no-diff winner, оба порядка двух first observations, настоящую новую обратную
+смену и ABA. Действующий WHOIS receipt не completes за чужой cache: нормальный
+return сохраняет existing parent_busy CAS/epoch/retry path; stale receipt не
+меняется, cancellation/unknown COMMIT не становятся automatic replay.
+
+R111-02: первоначальный job_id-only transport **отозван как недостаточный**.
+Новые jobs имеют только отдельную function send_domain_history_notice_v1(UUID)
+в прежней queue; нет alias/legacy fallback или переписывания retry в старые
+args. Legacy jobs остаются прежними. По installed ARQ0.28 unknown function
+останавливается до handler. По actual049 Payload.validate compatible_heads
+строго равен собственному schema_head; build previous_incompatible и Native
+rollback_schema проверяются до old compose start. Pre051 artifactH0 не
+admitted приH; неизвестная совместимость или live/uncertain current sender
+останавливают переход. Нет нового shipping bypass/flags/resources.
+
+Future controls: actual Store/Engine/Native old-start counter0; actual ARQ
+unknown-v1 registry queued/delayed/retry Bot0; current v1 UUID + deleted/readded
+UD Bot0; genuine legacy positiveBot1; original unknown/accepted/exception
+сохраняются при controlled in-flight stop/cancel. Эти controls **описаны, не
+новые исполненные tests/experiments** в phase1.
+
+D3: v1 upper reader bounds не уменьшаются при новых write Limits8KiB/32items,
+старый valid payload остаётся доступным без повторной projection. D5: full-file
+mode сохраняет413, explicit partLimit/partCursor и last-delivered (time,UUID)
+разбивают даже одинаковые timestamps; byte-limited prefetched row не теряется.
+Описаны два scoped pagination header, narrow CORS exposure без смены origins,
+и min256KiB export_bytes для старого v1 row; upper16MiB не увеличен.
+
+Current baseline6fd201f оставлен завершаться штатно, без cancel/new docs push.
+Исправленная docs revision готовится локально; после его исхода публикуется в
+том же draft PR и передаётся на узкое повторное review с actual checks.
+Продуктовый код, схемы/миграции и новые runnable tests не меняются. Фаза1,
+claimed/draft/proposed, без submit/in_review/done/validated SHA, сохраняется.
+
+
+Исходный docs baseline **6fd201f / CI49223861733** завершился штатно, без cancel.
+Backend3039passed/27skipped612.62s и static checks217source зелёные; frontend,
+browser, Restore SUCCESS. Единственный failure — Release151431467963 до
+builder/app: BuildKit62914560/94665900returned bytes180.003s/read/timeout;
+Buildx68296864verified8.425s,Compose33692701verified100.751s. Исходный
+TimeoutError(tool_download_deadline), outer controller exit06:07:06.702375Z,
+process exit1. Это не execution нового ordering/transport и не runtime verdict.
+Старый docs SHA ради завершения revision не повторяется: новые документы
+будут иметь собственный полный baseline CI с прежними180s/остальными bounds.
+Измерение скачивания/исход сохранены в Issue131; CI/source code не менялись.

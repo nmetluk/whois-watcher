@@ -34,6 +34,9 @@ issue: https://github.com/nmetluk/whois-watcher/issues/131
 [proposed ADR051](../../docs/decisions.md#051-история-изменений-домена-task-0111)
 выносят D1–D6 на решение архитектора; source inventory и проверки —
 [session](../../docs/sessions/2026-12-14_executor-task-0111-design.md).
+[Первое review](https://github.com/nmetluk/whois-watcher/pull/132#pullrequestreview-6325465038)
+потребовало R111-01 (stale observation/receipt) и R111-02 (old consumer rollback
+fence); revision в design описывает протокол/последовательности/будущие controls.
 До письменного approval: claimed / draft PR / proposed ADR, только документы.
 Проект не разрешает реализацию, DDL, миграцию или production. Не submit,
 in_review/done/validated_head_sha; продолжение после решения в этой же ветке/PR.

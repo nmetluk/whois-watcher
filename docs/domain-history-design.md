@@ -1,8 +1,8 @@
 # История изменений домена — проект TASK-0111 / ADR051
 
-**Статус: PROPOSED, фаза 1, 2026-12-14.** Проверенный source baseline:
+**Статус: PROPOSED, фаза 1, revision R111-01/02, 2026-12-14.** Проверенный source baseline:
 `42d820caee17d38948c81f92c7219a3576bfaaf6`. Это предложение, не принятая
-схема/реализация. [Задача](../handoff/tasks/TASK-0111-domain-change-history.md),
+схема/реализация. [Решение по первой версии](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7689380305) согласовало D1/D2/D3/D5 и принцип D4, но оставило R111-01/02 открытыми. Эта revision просит узкое повторное review, не открывает фазу2. [Задача](../handoff/tasks/TASK-0111-domain-change-history.md),
 [Issue131](https://github.com/nmetluk/whois-watcher/issues/131),
 [ADR051](decisions.md#051-история-изменений-домена-task-0111).
 
@@ -120,7 +120,13 @@ null/false/empty arrays различаются. Set-поля каноничес�
 | WHOIS | expires_at, registrar, name_servers, status; registrant-change **факт**, privacy is_redacted при достоверных обеих сторонах | lookup target=registrable, previous accepted timestamp, observed source enum WhoisData.source; нет cache-конвертерного synthetic rdap как источника нового события |
 | DNS | a_records, aaaa_records, ns_records, asn_set, is_reachable, resolution_state, ns_mismatch_active — только relevant changed fields | original target, observed old/new DNS NS, whois_ns для mismatch, ns_unchanged, safe result_code/incomplete; resolver IP не хранится |
 | SSL | not_after, issuer_cn, issuer_o, is_reachable; при certificate_changed — весь этот небольшой bundle | original target, has_certificate; issuer whitespace сохраняется как строка. Нет PEM/DER, SAN, subject, serial/private key |
-| Email basic | MX host+priority, SPF mode/is_multiple, DMARC policy/subpolicy/pct, DKIM selectors, is_reachable | original target, safe result_code/incomplete; SPF content_changed bool отдельно от mode change |
+| Email basic | MX host+priority, SPF mode/is_multiple (old multiple=NULL/unknown: cache его не хранит), DMARC policy/subpolicy/pct, DKIM selectors, is_reachable | original target, safe result_code/incomplete; SPF content_changed bool отдельно от mode change |
+
+Old SPF.is_multiple=False из _cache_to_result — synthetic default, не наблюдение.
+New multiple берётся из actual result, отдельный diff по нему не добавляется.
+previousObservedAt для record-field — дата retained last-good; для availability
+— известная попытка, установившая прежнее состояние. Неизвестная дата=NULL,
+не время cache read.
 
 **Не сохранять:** registrant name/org/email/country, contacts/raw WHOIS,
 free-form errors/stack traces, TXT/DKIM key material, DMARC rua/ruf addresses,
@@ -146,13 +152,21 @@ projection, поэтому смена за пределом prefix всё рав
 неполного снимка. Full cached payload не подставляется при read/export;
 никаких hashes «скрытого» текста/контактов. В UI/export сокращение явно видно.
 Limits/config положительные, едины для writer/reader; изменение границ после
-v1 требует versioned decision. Эти границы предложены, не измеренный лимит PG.
+v1 требует versioned decision. Reader использует **исторические верхние границы
+schemaVersion1**, не уменьшенные active writer Limits. Например, запись v1
+с64KiB/256items остаётся валидной при новых write Limits8KiB/32items; её не
+обрезают заново в DTO/export. Completeness относится к моменту записи.
+Unknown schema version не угадывается. Это согласованное уточнение D3;
+upper bounds — контракт, не измеренный лимит PG. Size считается по canonical
+UTF-8 JSON ensure_ascii=false, не PG on-disk overhead/экранированному HTTP text;
+export использует ту же UTF-8 сериализацию перед CSV quoting.
 
 ## 4. Конкретная предлагаемая схема и transaction boundary
 
 DDL здесь не создаётся и не исполняется. После approval — одна additive
-Alembic revision от фактического single head; две таблицы и supporting
-UNIQUE constraints для ownership и immutable event metadata, без backfill из cache/sent journal.
+Alembic revision от фактического single head; две таблицы, supporting UNIQUE constraints и **по три ordering metadata columns
+в каждом из четырёх basic caches** (R111-01 ниже). Нет backfill истории из
+cache/sent journal. Нули ordering counters не observation timestamps.
 
 **domain_change_events** (immutable):
 
@@ -162,6 +176,8 @@ UNIQUE constraints для ownership и immutable event metadata, без backfill
 - target_domain normalized ASCII FQDN; scope registrable/original CHECK;
   detected_at timestamptz NOT NULL (actual completed observation);
   previous_observed_at nullable; recorded_at timestamptz database timestamp.
+- cache_generation UUID NOT NULL, observation_order BIGINT>0;
+  UNIQUE(subsystem,target_domain,cache_generation,observation_order,kind).
 - producer closed check_domain/check_dns/check_ssl/check_email_intel;
   source_code closed enum/unknown; old_values/new_values/context JSONB objects.
 - UNIQUE(id,recorded_at,subsystem) для binding recipient metadata;
@@ -214,41 +230,104 @@ certificate_changed с changedKeys и прежним **одним** notice (issu
 изменении, иначе expiry), плюс отдельные reachability kinds. Это существующая
 локальная SSL семантика, не общая корреляция0118.
 
-### 4.1 Commit, concurrency, повтор
+### 4.1 R111-01: admission order, cache generation и receipt
 
-1. Network lookup вне SQL transaction, actual observation UUID создаётся один
-   раз на эту попытку; capture completed_at/source до записи. First-fetch/error
-   eligibility берётся из действующих rules с уточнением DNS bootstrap выше.
-2. В узком history-aware repository/service writer выбрать и key-share lock
-   current recipient UserDomain rows в id order **до** intent/cache locks.
-   Затем неизменённая ADR047 пара batch→intent/valid receipt, затем один
-   target cache row FOR UPDATE. Key-share совместим с другими observers;
-   subscription delete использует тот же UD-before-cascade order. Не добавлять
-   UD lock после intent/cache (инверсия с delete/cascade). Sender lock order
-   также UD→recipient. Это обязательный phase2 PG concurrency gate.
-3. Взять свежий старый snapshot из **locked** cache, заново вычислить diff
-   реальной сохраняемой последовательности; stale detached pre-fetch object
-   не является authoritative old. Network не повторять внутри lock. Не менять
-   scheduler formulas/TTL/ASN policy. Сначала сохранить cache, events и owner
-   links, а при receipt — завершить **тот же** valid receipt в этой transaction.
-4. Typed event immutable INSERT, duplicate(observation_id,kind) принимает только
-   идентичный payload; mismatch — controlled rollback, не overwrite. Recipients
-   добавляются batch INSERT/SELECT, без per-user cache reads/N+1. Repeated same
-   live observation сравнивается с последним committed cache и не создаёт
-   change из порядка массива или повторного DKIM. Новый реальный A→B→A — два
-   события; глобальный content-hash dedup неверен.
-5. Любая write/commit error откатывает cache+events+links+receipt вместе;
-   ambiguous COMMIT/cancellation не объявляются rollback/success и не приводят
-   к blind replay или enqueue. Не менять общий get_session/ADR047 writer.
-   Cancellation cleanup и проброс сохраняются.
-6. После confirmed commit — существующий best-effort fanout, bounded batches
-   получателей. Event/recipient ID уже известны; queue cannot replace old/new
-   поздним cache. Failure публикации не удаляет историю и не становится send.
+Row lock сам по себе не защищает от запоздалого результата. Предлагается
+**reservation order до network**, а не сортировка по clocks/completion/commit
+или наличию event. В WhoisCache/DNSCache/SSLCache/EmailIntelCache добавить:
+
+- observation_generation UUID nullable, без random/default timestamp/backfill;
+- observation_issued BIGINT NOT NULL DEFAULT0;
+- observation_accepted BIGINT NOT NULL DEFAULT0;
+- CHECK: либо generation=NULL и issued=accepted=0 (legacy/bootstrap), либо
+  generation!=NULL и 1<=issued, 0<=accepted<=issued. Counter не циклический;
+  переполнение — controlled unavailable, не reset/wrap.
+
+Это per-target ordering metadata, не scheduler/freshness dates, не новая
+таблица/очередь/lease. Snapshot payload не хранится в reservation. После
+имеющегося Redis mutex и до реального lookup узкий repository одним UPSERT
+резервирует ticket: INSERT sparse cache с generation=app UUID4,issued=1,
+accepted=0; ON CONFLICT сохраняет existing generation (инициализирует NULL
+один раз), увеличивает issued и RETURNING generation/issued. Отдельная короткая
+transaction **закрыта до network**. Token typed и связан с subsystem/точным
+cache target, generation,order и одним observation UUID. Cache hit/skip/queue
+admission не резервируют observation; bootstrap не меняет generation/counters.
+Reservation не ставит новые jobs и не меняет next/last-success/attempt/result.
+Разница issued-accepted может быть cancellation/error gap, не missing-change
+или доказательство выполненной проверки. До confirmed reservation commit не
+начинать lookup. Reservation COMMIT unknown/cancel не даёт разрешения на
+network/complete/replay: возможен только metadata gap;047 lease recovery остаётся
+владельцем незавершённого receipt. Clock columns при reservation не меняются.
+
+Существующий before-network cache read не является authoritative old. После
+lookup completed_at фиксируется; write protocol:
+
+1. Key-share current recipient UD rows в id order; затем существующие
+   ADR047 batch→intent/valid receipt locks; затем существующий target cache
+   row FOR UPDATE. Не создавать строку при completion: missing row или другая
+   generation означают устаревший token, включая orphan deletion/recreation.
+2. Accept только если generation совпадает и
+   `observation_accepted < token.order <= observation_issued`.
+   Более высокий issued **без accepted результата** сам по себе не отменяет
+   более раннюю завершённую попытку. Clock/late ORM object/unique event не gate.
+3. При отказе нет cache/freshness/fail-count/next-check/event/recipient/notice
+   write. При accept взять typed old copy из locked row, вычислить current
+   diff/baseline rules, сохранить candidate fields и accepted=token.order,
+   immutable events/owner links и, если valid receipt, complete **вместе**.
+   Network не повторять внутри transaction. accepted продвигается и для no-diff
+   baseline/успеха, и для сохранённого error; отсутствие history row не стирает
+   high-water mark. Последний good snapshot при error остаётся как сейчас.
+4. Один observation UUID/order на эту live attempt. Duplicate token<=accepted
+   не пишет повторно. Payload mismatch на immutable unique event — controlled
+   rollback, не overwrite. Recipients batch INSERT/SELECT, без per-user cache
+   reads. A→B→A с новым ticket — два изменения; content-hash dedup неверен.
+5. DB write failure откатывает candidate fields/accepted/events/links/receipt;
+   ранее committed issued может оставить gap. Ambiguous COMMIT/cancellation
+   не становятся rollback/success, никакого blind replay/enqueue. Общий
+   get_session/lookup timeout/scheduler formulas/ADR047 epoch/lease не меняются.
+
+**Действующий WHOIS receipt при superseded/missing-generation:** не вызывать
+complete(success=True/False) за чужой более новый cache. check_domain нормально
+возвращается без SQL completion; существующий check_domain_intent затем
+вызывает parent_busy(receipt,limits). Если token receipt ещё valid, неизменённый
+CAS переводит intent в ready, повышает dispatch_epoch, очищает lease, ставит
+next_attempt_at=DBnow+existing retry_base и существующий code parent_busy.
+Publisher позже выполняет **новую live attempt с новым observation ticket**.
+Это существующий no-completion retry path, не новый completed outcome/фиктивный
+lookup_error. Если receipt уже stale/удалён/lease истёк, helper ничего не меняет;
+существующий047 reconciliation владеет восстановлением. Cancellation не входит
+в normal-return branch. Нет немедленного повторного network/новой очереди.
+Legacy scheduled check без receipt просто отбрасывает stale result; действуют
+даты/план winner, не частный немедленный retry.
+
+Короткие последовательности (order — время reservation, не время ответа):
+
+| Шаги | Обязательный результат |
+|---|---|
+| cache A, accepted10; L reserve11/получилA/пауза; N reserve12/получилB/commit; L completion | cacheB/accepted12, один A→B event, L не пишет B→A/notice |
+| cache отсутствует; L reserve создаёт generationG/issued1; N reserve получаетG/2; N пишетB первым; L пишетA позже | один baselineB/accepted2, ни одного change; L stale. Если L пишет первым: baselineA/order1, N затем ровно A→B/order2 |
+| cacheA; L11 получилB; N12 получилA и commit без diff/event; L11 completion | accepted12 остаётся fence даже без event row; ни cacheB, ни notice от L11 |
+| N(order12) ужеB; новая R reserve13 получаетA | принимается реальное B→A с новым event, старый L11 остаётся stale |
+| reserveG/11; row удалён; новая reservation создаётG2/1; старыйG/11 завершён | generation mismatch: не создаёт/не перезаписывает G2; не полагаться лишь на сброшенный counter |
+| L с valid receipt проиграл N | нет completed receipt за N; normal return→existing parent_busy→ready/new epoch; следующая фактическая attempt может атомарно завершить свой receipt |
+
+Все accepting writers обязаны использовать эту boundary, включая success/fail;
+old writers одновременно не допускаются coordinated cutover. После schema
+cutover ordering fence обязателен на всех updated success/fail writers даже
+при history_enabled=false: флаг выключает events/read, не cache safety.
+Новые UUID generation берутся из RETURNING, не из проигравшего INSERT candidate. Legacy row с
+known old snapshot/order0 может сравниваться при первой новой reservation;
+неизвестный snapshot остаётся baseline, без выдуманного backfill. Cache orphan
+cleanup может удалить generation; token её не восстанавливает. Restore/rollout
+сохраняют counters/generation вместе с cache, не обнуляют accepted metadata;
+живые pre-restore writers исключаются действующим049 stop/recovery gate.
+В dev/CI050 catalog добавляются именно фактические columns/CHECKs после
+synthetic migration, не guessed hash/ослабленный oracle.
 
 No network/Telegram внутри новой history transaction. Существующий DNS
 on-demand deliver сейчас находится внутри cache context; при phase2 перенос
-его за confirmed commit обязателен для этой boundary, с сохранением отдельной
-semantics followup и без обещания его durable delivery.
+его за confirmed commit сохраняет отдельную best-effort followup semantics.
+При superseded result он не досылает устаревший блок как новый результат.
 
 ### 4.2 Subscription lifetime и parent/original
 
@@ -277,15 +356,32 @@ subscription lifetime и не точное время внешнего изме�
 
 ## 5. Доставка: что известно и что обещается
 
-Сохраняются существующие registered sender names/signatures/legacy arguments.
-Рекомендуемая связь: `_job_id='history:'+recipientUUID` у уже существующего
-ARQ enqueue; pinned ARQ0.28 передаёт job_id в ctx. Closed prefix требует canonical UUID и совпадения owner/subscription,
-wire domain/type с immutable event routing; malformed/missing/mismatched link
-не откатывается в legacy/cache renderer. Никакого поиска «по domain и
-похожему времени» и новых контактов в persistent snapshots. New sender по
-closed job-id namespace читает immutable event **через recipient/user/UD**, а
-legacy job без этого ID остаётся прежним unlinked notice. Это даёт совместимые
-вызовы без перегрузки domain/change_type строк или нового dispatch framework.
+### 5.1 R111-02: отдельная transport function, не job_id-only fence
+
+Прежние sender names/signatures сохраняются **только для legacy jobs**.
+Новые history jobs публикуются исключительно как
+`send_domain_history_notice_v1(recipientUUID)` в существующей ARQ queue;
+_job_id=history:v1:<recipientUUID>. Без user_id/domain/change_type/старого
+payload в arguments и без fallback enqueue на прежнее sender name. Новая
+зарегистрированная function валидирует UUID/job-id binding и читает точный
+recipient + immutable event + **тот же UD lifetime**. Она не делегирует legacy
+sender, который делает get_for_user(user,domain); общие renderer/formatting
+helpers можно переиспользовать после history ownership gate.
+
+Это новая запись в прежнем function registry, не новая очередь/worker pool/
+publisher framework или изменение старых cron/таймеров. В pinned ARQ0.28
+Worker.run_job self.functions[function_name] при KeyError завершает job_failed
+**до** вызова handler. Старый registry, в котором нет имени v1, не исполняет
+legacy DNS sender для этого job. Retry/reschedule сохраняет **то же** function
+name/UUID; нет bridge, alias/relabel к send_dns_change_notice, domain-string
+recovery или доверия к одному prefix job_id. Old function+history-like ID не
+считается валидным v1 transport; именно этот небезопасный control сохраняется
+в tests как причина отказа от первоначального proposal.
+
+Unknown/malformed/missing/deleted/mismatched link у нового handler — no legacy
+fallback, no Bot call. queue Job/None не доказывают, что v1 был выполнен.
+Отсутствие old-registry function или потеря queue не превращаются в not_sent/
+accepted history evidence и не приводят к автоматическому replay.
 
 | Момент | Persisted evidence / пользовательский текст |
 |---|---|
@@ -299,7 +395,7 @@ legacy job без этого ID остаётся прежним unlinked notice.
 | TelegramForbidden/BadRequest с определённым reject | rejected + closed code, прежнее blocked handling; не raw exception string |
 | timeout/connection loss/cancellation/crash/успешный send + неизвестный SQL commit | unknown; возможно сообщение принято. Не обещать отсутствие отправки, не повторять автоматически |
 
-CAS допускает **одну application send attempt на recipient**. Duplicate ARQ
+CAS в новом handler допускает **одну application send attempt на recipient**. Duplicate ARQ
 execution не повторяет unknown/accepted/rejected/suppressed. Если crash был
 после CAS, но до wire, останется консервативный unknown; это выбранная цена
 отсутствия дублей, не доказательство реально выполненного вызова. Message ID
@@ -310,6 +406,11 @@ telegram_accepted допустимы при такой гонке: delivery evid
 в UI. Accepted требует attempt_token/started_at/accepted_at/message_id;
 rejected — attempt_token и known reject code; suppressed — no wire attempt.
 Nonraising optional diagnostics не подменяют outcome.
+
+Место каждого policy filter сохраняется: producer применяет прежний свой
+selection, sender — прежний current-state gate. В частности DNS individual
+toggle/mute_ip_same_ns не переносится незаметно из sender в enqueue; initial
+not_requested отражает реальный producer skip, а не guessed sender outcome.
 
 Eligibility на отправке повторно проверяет **тот же subscription ID**, mute,
 track/toggle, blocked, DNS mute_ip_same_ns по observed context, а для email и
@@ -380,13 +481,39 @@ queue/delivery/reason. JSON strings сохраняют null/false/[]; челов
 Unicode line separators не превращают note/ячеечный текст в новые records.
 Нет notes/контактов/secret payload и CSV portfolio import side effects.
 
-Export читается одним read-only REPEATABLE READ snapshot, SQL keyset chunks200;
-предел10000records и16MiB response. Лимит проверяется **до** выдачи успешного
-attachment: превышение413 history_export_too_large, предложить меньший диапазон
-UTC from-inclusive/to-exclusive. Нет молчаливого truncation/частично успешного
-CSV. Полный retained interval доступен несколькими явно выбранными окнами;
-это не background export framework. Current storage shared snapshot не делает
-экспорт глобальным. Frontend authenticated Blob/manual download без window.open.
+Export каждой части/полного файла читается одним read-only REPEATABLE READ
+snapshot, SQL keyset chunks200. Без partLimit требуется **весь** выбранный
+interval: >10000records или16MiB —413 history_export_too_large до attachment,
+с предложением явного режима частей, а не только уменьшения date window.
+Один timestamp с >10000events нельзя разделить временем; это не тупик.
+
+**Явный part mode:** partLimit=1..active_export_records и optional partCursor.
+Версионированный cursor содержит fixed upper key и last-delivered lower key
+(recorded_at,recipientUUID), bind domain/filter/window. Он bounded/closed,
+не authority token. Следующая часть выбирает key **строго меньше** последнего
+возвращённого key, в том числе при равном recorded_at. Не использовать только
+дату, offset, last fetched row или +/-microsecond. Initial upper bound остаётся
+тем же; effective retention cutoff не ослабляется старым cursor.
+
+Часть содержит только целые rows до explicit partLimit/byte budget. Соседняя
+непоместившаяся row не пропускается: cursor строится по последней **выданной**,
+а не prefetched row. Ответ CSV имеет X-History-Has-More:true|false и, только при
+true, X-History-Next-Cursor; frontend проверяет headers, именует download как
+part и даёт manual next-part action. В существующей CORS exposure добавить
+только эти два header наряду с Retry-After; allowed origins/auth/admission
+не меняются. Full mode не превращается незаметно в part. Malformed/missing
+part metadata — error/retry, не вид полного экспорта.
+
+Если не помещается ни одной строки/даже header,413 без cursor progress,
+не бесконечная empty part. Active export_bytes минимум256KiB (v1 single stored
+payload<=64KiB, CSV quoting/metadata укладываются), максимум прежние16MiB;
+снижение writer snapshot limits не запрещает экспорт старых v1 rows.
+Проверяется фактически отрендеренный UTF-8 CSV size до выдачи headers/bytes.
+На фиксированном retained set объединение всех частей даёт каждую row ровно
+один раз, даже когда **все** timestamps одинаковы; в каждой части собственный
+repeatable snapshot. Общий долгоживущий cross-request MVCC snapshot/экспортный
+job не обещается: concurrent late commits/удаление/retention требуют reload,
+как у live pages. Ни global archive, ни background export framework не нужны.
 
 ### Два обязательных пользовательских примера
 
@@ -426,7 +553,7 @@ request.config_dict[WEBAPP_SETTINGS]. Limits: history_retention_days=90
 (1..365), history_snapshot_max_bytes=65536 (positive, v1 upper65536),
 history_snapshot_array_items=256 (1..256), history_snapshot_string_bytes=1024
 (1..1024), history_page_max=100 (1..100), history_export_records=10000
-(1..10000), history_export_bytes=16777216 (positive..16777216),
+(1..10000), history_export_bytes=16777216 (262144..16777216),
 history_cleanup_batch=1000 (1..1000), history_cleanup_chunks=4 (1..4).
 Lazy active WEBAPP_LIMITS resolver с global fallback только при отсутствии,
 без eager get_limits. Worker/cleanup те же typed context Limits; export SQL
@@ -436,54 +563,103 @@ bounded retention, без изменения существующих schedules/
 После approval: frozen graph, одна revision от fresh single head; dev/CI PG
 upgrade/downgrade/re-upgrade/new Session. История выключена до schema expansion
 и coordinated all-writer/sender cutover по ADR049; первоначальная активация
-не backfill. Legacy queued jobs с прежними job IDs/signatures продолжаются
-legacy path и не получают выдуманную историю. Новый history job связывается по
-ctx.job_id, поэтому old signatures не ломаются при старом receiver, но старый
-receiver не пишет новые delivery evidence. Rollback ниже history-aware code
-требует feature off и явного признания оставшихся outcomes unknown; повторная
-активация не восстанавливает acceptance из legacy log/Redis result и не
-повторяет неизвестные sends. Strong history-aware delivery rollback требует
-совместимый предыдущий artifact/контролируемый drain, не просто старый SHA.
+не backfill. Legacy queued jobs с прежними names/signatures продолжаются legacy path,
+не получают synthetic history. Новые jobs всегда отдельной function v1.
+
+### 7.1 R111-02: обязательный rollback admission до old consumer start
+
+После history migration H автоматический rollback на pre051 artifact H0
+**не допускается**, даже если SQL кажется additive-compatible. Это проверяемый
+existing049 guard: [Payload.validate](../scripts/release_lib/contracts.py)
+требует compatible_heads==(schema_head,), [build](../scripts/release_lib/build.py)
+rejects previous_incompatible, [Native.rollback](../scripts/release_lib/native.py)
+проверяет rollback_schema
+до compose stop/up old roles. Нельзя дописать H в старый sealed manifest,
+подменить registry/function name или обойти guard старым deploy wrapper.
+Approved source/Verification/identity/schema checks обязательны, flag off сам
+по себе не rollback permission. Unknown consumer/artifact/schema compatibility
+— HOLD/error **до запуска** старого worker/scheduler/bot, не failed smoke после
+того, как он уже мог отправить сообщение.
+
+Допуск app rollback требует проверенного совместимого artifact **на том же H**
+с реализованным v1 handler и теми же lifetime/CAS guards. Не выводить consumer
+совместимость только из включённого flag/похожего registry name: она входит в
+source/CI/actual registration-and-dispatch controls этой версии. Переход на
+неподтверждённый или pre051 artifact закрыт. Initial cross-head production
+upgrade/rollback здесь не исполняется и не получает новый bypass: существующая
+049 same-head совместимость сохраняется, production activation требует
+отдельного согласованного rollout и свежего verified manual backup.
+
+Уже выполняющаяся history send остаётся под ownership текущего worker.
+Quiescence/stop uses unchanged049 exact-owned process/container/child proofs;
+пока остановка/join не доказаны или исход неизвестен, transition HOLD и
+**никакого** old consumer start. Wire call мог быть принят до остановки:
+unknown/accepted evidence не переписывается rollback-ом, неизвестная отправка
+не повторяется. Нельзя обещать unsend или смерть remote work по одному timeout.
+
+| Последовательность | Проверяемый fence / ожидаемый Bot count |
+|---|---|
+| history v1 queued/delayed; delete oldUD; re-add same name; requested pre051 rollback | existing schema/source admission отвергает переход **до old role start**. Отдельный old ARQ registry control не находит v1 function: Bot0, без get_for_user нового UD |
+| тот же v1 job retry/republication после re-add | function/recipient UUID неизменны, не перекодируются в legacy args; compatible v1 handler видит missing old recipient/UD: Bot0. Old registry по-прежнему не вызывает legacy handler |
+| unknown candidate registry/head/identity | HOLD, no compose old up/no legacy sender invocation; ни schema assumption, ни flag off не refund |
+| v1 sender уже CAS unknown и заблокирован в controlled send | пока live/uncertain rollback start blocked. При Telegram success сохраняется исходный accepted; при cancellation/ambiguous completion unknown остаётся, retry не даёт второй call |
+| обычный genuine legacy job | unchanged legacy callable/args/filters работает как раньше (positive Bot1 при разрешённой отправке), не объявляется history и не ломается новым registry |
+
+Критерии: tests actual Engine/Store/Native admission с валидным previous bundle
+и wrong/unknown head, счётчик старых start commands=0; real pinned ARQ dispatch
+queued+delayed+retry v1 через registry без v1 — Bot0 и unchanged UUID/function.
+Actual legacy sender direct/job control с history-like job_id должен показать,
+почему prefix один не защита; новый producer никогда не делает такой job.
+Compatible v1 handler tests на real PG/new Session/deleted+readded UD/CAS и
+controlled in-flight Bot transport сохраняют original result/exception,
+не подменяют failure наблюдениями. Existing full two-bundle native proof
+сохраняется; не обещается третий heavy image/новый runtime эксперимент.
+
 Это не production enable permission. Не удалять таблицы с пользовательскими
 данными для app rollback; downgrade destructive только на dev fixture.
 ADR048 freshness taint-reset/ADR047 receipts и release backup gates сохраняются.
 Новый schema catalog для ADR050 получить на утверждённой synthetic migration
 baseline; hash не придумывать, oracle/checks не отключать.
 
+### 7.2 Будущие проверки после gate
+
 | Будущий meaningful gate | Что должен обнаруживать |
 |---|---|
 | Actual worker→real PG commit→new Session→HTTP | cache+event+recipients+valid receipt atomic; later cache/queue payload не меняют snapshots; first fetch/legacy/partial/no_https/DENIC |
-| Concurrency/rollback/cancellation | два observers same target, duplicate observation, A→B→A, delete/readd/foreign owner, UD→batch→intent→cache order; DB errors/ambiguous commit не дают false publication |
-| Sender real Bot boundary + locales | new ctx.job_id→immutable event, legacy paths, mute/track/toggle/blocked/sameNS, original/parent, queue Job/None/failure/consumer-before-mark, duplicate CAS, send/DB ambiguity/cancel без replay |
+| Concurrency/rollback/cancellation | reservation order+generation §4.1: stale/no-diff/две initial UPSERT/ABA/error winner/A→B→A, valid/stale WHOIS receipt; UD→batch→intent→cache locks; DB errors/ambiguous commit/cancel не дают false publication |
+| Sender real Bot boundary + locales | отдельный v1 function transport→immutable event, old-registry no-dispatch/re-add/rollback-start fences §7.1, legacy positive, mute/track/toggle/blocked/sameNS, original/parent, queue Job/None/failure/consumer-before-mark, duplicate CAS, send/DB ambiguity/cancel без replay |
 | Actual DNS/DKIM producer cases | IP rotation unchanged NS retained+suppressed/normal; new NS/mismatch; DKIM set repeat/None[]/changed/partial; real t() RUEN и privacy-sensitive synthetic sentinel exclusion |
-| Read/export real PG/new connection | composite ownership FK, missing/foreign/negative IDs, pagination/ties/retention, query count/shape, full stored projection, >window cap отказ до bytes, BOM/formula/quotes/CRLF/U+2028/29/0085/VT/FF round-trip |
+| Read/export real PG/new connection | composite ownership FK, missing/foreign/negative IDs, pagination/ties/retention, query count/shape, старые v1 payload при меньших write Limits, equal-time export parts without gaps/duplicates/byte cursor skip, full-mode cap отказ до bytes, BOM/formula/quotes/CRLF/U+2028/29/0085/VT/FF round-trip |
 | App/fetch tests real locales | initial/empty/invalid200/error/retry/rate/404, actual page and Blob, owner switch/late/unmount/card→back; SDK/portfolio state preserved |
 | Rollout + all current CI | baseline rows no fabricated history, flag off/unavailable, old job/new job/rollback outcomes; actual migration/catalog/047/048; frozen lint/type/hooks/frontend/browser/Restore/Release unchanged bounds |
 
-## 8. Конкретные решения архитектору (все пока предложены)
+## 8. Узкое повторное review R111-01/02
 
-- **D1:** принять immutable persisted transition + actual guards, baseline
-  NS-mismatch/first-error-before-good baseline corrections; не расширять reachability/free/recovery policy за
-  описанные источником правила, не превращать partial в record removal?
-- **D2:** принять две таблицы/shared safe event + composite owner/subscription
-  receipt FK и каскад; WHOIS history по registrable, legacy exact-domain notice
-  selection без расширения; delete/readd без старых links; track=false без
-  новых subsystem links, mute/toggles с сохранением истории при наблюдении?
-- **D3:** принять whitelist и privacy-only registrant/SPF summaries,64KiB/
-  256items/1024UTF8 с явной completeness; snapshot/data не читаются из позднего
-  cache? Это сознательная потеря private/oversized detail, а не полный raw audit.
-- **D4:** принять best-effort publication и одну application send attempt,
-  CAS unknown перед wire, Job/None отдельно, accepted только с durable SQL
-  evidence; без автоматического retry unknown/new delivery outbox/framework?
-- **D5:** принять90дней с read cutoff+bounded cleanup, scoped keyset live pages,
-  `/export?kind=history` с прежним admission,10000/16MiB cap/no silent truncation,
-  честное no_backfill и WebApp RU/EN/manual retry/state/privacy UI?
-- **D6:** принять конкретные lock/write/sender adapters, proposed cleanup cron,
-  additive migration + supporting ownership/event metadata UNIQUE constraints, phase2 touch list/tests и
-  rollout/rollback ограничения (особенно old receiver и unknown outcomes)?
+[Решение по6fd201f](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7689380305)
+поддержало D1/D2 (baseline/partial/parent/lifetime), D3 (privacy/верхние пределы
+и исторические reader bounds), D5 (retention/read/export parts) и D4 принцип
+одной попытки/accepted/unknown. Принятые группы не предлагается согласовывать
+заново. SPF/time/filter-stage уточнения уже включены, не новые cache columns
+ради восстановления SPF. Whole phase2 gate остаётся закрытым до двух пунктов:
 
-До письменного решения: TASK-0111 **CLAIMED**, PR **DRAFT**, ADR051 **PROPOSED**.
-Не submit/in_review/done/validated_head_sha. После gate реализация в этой же
-ветке/PR без второго claim; production/migration/deploy и следующие задачи
-не поручены. Материальное отклонение от принятого проекта — отдельный точный
-вопрос в Issue131 до реализации.
+- **R111-01 / D6:** принять конкретные generation/issued/accepted reservation
+  protocol и12cache metadata columns §4.1, включая first INSERT/ABA/no-diff
+  winner/late stale и действующий WHOIS receipt через existing no-completion
+  parent_busy retry. Приёмка — описанная управляемая PG перестановка, а не
+  фиксация времени/unique event или вторая копия SQL helper.
+- **R111-02 / D4,D6:** принять отдельную v1 registered ARQ function, неизменяемые
+  function/recipient identity при delay/retry, отсутствие legacy fallback и
+  проверяемый existing049 same-head/source/ownership admission до old start
+  (§5.1/7.1). Legacy positive/in-flight result/unknown не стираются.
+
+Сохранены два обязательных дополнения: старый valid v1 snapshot читается при
+пониженных write Limits без повторной обрезки; explicit export parts используют
+(time,UUID) **last-delivered** cursor, включая равные timestamps/byte boundary.
+Full export mode по-прежнему отказывает413 при cap, не делает silent truncation.
+Новые part headers narrowly exposed тем же allowed origin, auth/budgets прежние.
+
+До письменного решения по revision: TASK-0111 **CLAIMED**, PR **DRAFT**,
+ADR051 **PROPOSED**, без product/DDL/migration/new tests/submit/in_review/done/
+validated_head_sha. Phase2 только в той же task/branch/PR после явного gate.
+Production/migration/deploy и следующие задачи не поручены. Материальное
+отклонение от принятого проекта — точный Issue131 question до такого кода.

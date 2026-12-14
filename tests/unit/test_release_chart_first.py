@@ -64,7 +64,7 @@ def test_native_first_chart_checks_real_outcome_and_never_removes_unproven_helpe
     def execute(args, operation, timeout, *, container=None, **kwargs):
         assert len(saved) == 1 and len(saved[0]) == 1
         [run] = saved[0]
-        assert operation == "chart_first" and timeout == 120
+        assert operation == "chart_first" and timeout == 135
         assert container == "ww-release-" + run + "-chart_first"
         assert args[args.index("-e") + 1] == "ADMIN_CHANNEL_ID=-100123"
         proof = ChartProof(
@@ -248,7 +248,7 @@ def test_unknown_chart_operation_reports_only_fixed_stages_and_preserves_failure
 
     def execute(args, operation, timeout, *, container=None, **kwargs):
         [run] = sandbox.run_ids
-        assert timeout == 120 and operation == "chart_first"
+        assert timeout == 135 and operation == "chart_first"
         notes = [
             b"OWNED_CHART_STAGE:driver_enter",
             b"OWNED_CHART_STAGE:job_start",

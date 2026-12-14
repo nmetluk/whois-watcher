@@ -46,6 +46,9 @@ from scripts.release_lib.sandbox_registry import (
 from scripts.release_lib.state import Action, Run, Store, atomic_bytes
 from scripts.release_lib.transport import agent_hash
 
+# One owned rehearsal command: cold startup, the unchanged 60s ARQ job and exit ack.
+FIRST_CHART_COMMAND_SECONDS = 135
+
 
 def _chart_diagnostic(*values: object) -> None:
     # Optional observation output never replaces the primary outcome.
@@ -712,7 +715,9 @@ class OwnedSandbox:
         ]
         started_ns = time.monotonic_ns()
         try:
-            raw = Runner(adapter.store, run_id).execute(args, operation, 120, container=name)
+            raw = Runner(adapter.store, run_id).execute(
+                args, operation, FIRST_CHART_COMMAND_SECONDS, container=name
+            )
         except BaseException:
             # I/O and raw bytes are confined to non-raising helper frames. Only
             # closed observations survive in this frame rendered by --showlocals.

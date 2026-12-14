@@ -199,3 +199,21 @@ snapshot512..65536, default прежний64KiB; SPF omission/privacy струк
 Новые enum/date omission и configuration controls:31unitpassed3.12. Frontend
 452tests/lint0/types/build/icons passed. Q111-CI-01 временный diff — только
 перестановка2paths вci_restore; перед итоговым code CI будет полностью удалён.
+
+Review-fix code `cef75c103b66e464fafb5b05b56548c9dd65029c`:
+полный локальный набор истории138PostgreSQL passed/2realRedis-only deselected
+(28.27s);31 snapshot/read unit controls на каждой frozen3.11/3.12;
+452frontend/lint0/types/build/icons и all-files hooks clean. Новый511lower-bound
+negative не ослабляет старый defensive projector guard: invalid config через
+model_copy используется только в отдельном direct-call test, штатный constructor
+проверяется отдельно. Исходный projector672683a in-memory при НОВОМ допустимом
+минимуме512 снова дал2неправильные отправки (RU/EN AAAA sameNS+mute), тогда как
+4changed/unknown positive cases прошли; файлы mutant не менялись/не публикуются.
+То есть повышение нижней границы не маскирует R111-03: исправление fixed facts
+необходимо и чувствительно проверено при актуальном допустимом минимуме.
+
+Парный docs commit не меняет schema/runtime: обе genuine A/B версии содержат
+все исправления и тот же temporary capture controller. Новый CI должен получить
+actual PG16.16 capture и честные Redis/ARQ/native исходы; до них claimed/draft,
+без validated SHA/submit. Старый672683a целиком завершён, не отменялся и не
+перезапускается. Его неуспех не выдаётся за исправленный новым source.

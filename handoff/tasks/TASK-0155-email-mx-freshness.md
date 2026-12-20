@@ -1,14 +1,14 @@
 ---
 id: TASK-0155
 title: Свежие MX в ответах бота и суточном мониторинге
-status: in_review
+status: claimed
 milestone: email-reliability
 adr: ""
 area: code
 depends_on: []
 branch: task/0155-email-mx-freshness
 owner: codex
-session: docs/sessions/2026-12-20_executor-task-0155-email-mx-freshness.md
+session: docs/sessions/2026-12-20_executor-task-0155-review-fix.md
 pr: https://github.com/nmetluk/whois-watcher/pull/135
 created: 2026-12-20
 issue: https://github.com/nmetluk/whois-watcher/issues/133

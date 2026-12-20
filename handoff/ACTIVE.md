@@ -1,10 +1,10 @@
 # Текущее назначение
 
-**Обновлено 2026-12-14.** В [TASK-0111](tasks/TASK-0111-domain-change-history.md) принята архитектура истории домена. Исполнителю назначена реализация в открытом [PR #132](https://github.com/nmetluk/whois-watcher/pull/132). [Решение по ADR051](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7689840498).
+**Обновлено 2026-12-20.** Исполнителю назначена [TASK-0155 — свежесть MX](tasks/TASK-0155-email-mx-freshness.md). Начать в отдельной ветке от свежего `main`. Первый приоритет — исключить использование устаревших MX при ответах бота и проверять активные домены минимум раз в сутки. [Issue #133](https://github.com/nmetluk/whois-watcher/issues/133).
 
-## Исполнителю
+После приёмки TASK-0155 следующее назначение — [TASK-0156 — доставка нового отчёта после commit](tasks/TASK-0156-deep-email-post-commit-delivery.md). Требуется отдельный PR с проверкой на реальном PostgreSQL от нажатия кнопки до доставки в чат. [Issue #134](https://github.com/nmetluk/whois-watcher/issues/134).
 
-Продолжать действующую ветку и claim. Реализовать схему и запись истории WHOIS, DNS, SSL и email, доставку с проверкой подписки, чтение и экспорт. На PostgreSQL проверить порядок параллельных наблюдений, на ARQ — выбор обработчика и поведение после удаления подписки. Сдать реализацию через handoff и финальный CI. [Принятый проект](https://github.com/nmetluk/whois-watcher/blob/f87f8360402fe3267e7e7f94b8b3a568359f63fb/docs/domain-history-design.md) · [Критерии приёмки](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7689840498).
+Работа по истории доменов отложена на время этих двух исправлений. Существующий [PR #132](https://github.com/nmetluk/whois-watcher/pull/132), ветка и материалы TASK-0111 сохраняются. Точка возврата — R111-07 и полное восстановление целевой БД после получения эталона PG16.16. [Последнее архитектурное ревью](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7695824758).
 
 ## Завершено
 

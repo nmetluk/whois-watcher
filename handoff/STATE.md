@@ -5,6 +5,10 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
+**Обновлено 2026-12-20.** Разобраны два дефекта глубокого email-анализа. Исполнителю передаётся [TASK-0155](tasks/TASK-0155-email-mx-freshness.md) о суточной свежести MX для пользователя и мониторинга, затем [TASK-0156](tasks/TASK-0156-deep-email-post-commit-delivery.md) о доставке результата после commit. Ветку истории доменов сохраняем для возобновления после этих исправлений. [Назначение](ACTIVE.md) · [Issue #133](https://github.com/nmetluk/whois-watcher/issues/133) · [Issue #134](https://github.com/nmetluk/whois-watcher/issues/134).
+
+## Состояние на 14 декабря 2026 года
+
 **Обновлено 2026-12-14.** Все четыре замечания аудита TASK-0129 закрыты в `main`. Последнее, A129-04, исправлено в PR #130 (`fa48e65`). На PostgreSQL проверено, что карточка запрашивает подписки только для отображаемых имён и применяет ID текущего владельца. [Приёмка](https://github.com/nmetluk/whois-watcher/pull/130#pullrequestreview-6325221127) · [Итог аудита](../docs/sessions/2026-12-14_architect-task-0153-accepted-task-0111.md).
 
 Текущее назначение — реализация [TASK-0111](tasks/TASK-0111-domain-change-history.md) в PR #132. Принята редакция ADR051 `f87f836`. Оба замечания к проекту закрыты. Следующий предмет ревью — работающий код, миграция и проверки записи и доставки. [Решение](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7689840498) · [Отчёт архитектора](../docs/sessions/2026-12-14_architect-task-0111-design-approved.md).

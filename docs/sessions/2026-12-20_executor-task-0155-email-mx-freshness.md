@@ -215,3 +215,24 @@ Additional in-memory mutant снял ТОЛЬКО original observed_at age condi
 new_basic_confirmation case дал intended failure, changed-set positive прошёл
 (1failed/1passed). Это не подавление warnings/не опубликованная mutation.
 Baseline completed до push; новый CI должен проверять именно новый SHA.
+
+
+## Code CI ad759ab — deterministic existing-double adaptation
+
+[Backend156299450501](https://github.com/nmetluk/whois-watcher/actions/runs/50653281541/job/156299450501):
+1failed/3111passed/27skipped,770.17s. Единственный failure — existing
+PG ADR048 lifecycle case email_intel, await Redis.get получил MagicMock.
+set/delete/eval уже были awaitable doubles, get до nonce guard не использовался.
+Новая узкая test-only адаптация: AsyncMock(spec=Redis.get), exact domain key
+и token фактического preceding worker SET. Все прежние success/failure/recovery/
+cancel/rollback asserts сохранены, src/таймеры/ресурсы не меняются.
+
+Исправленный срез4 ADR048 real-PG lifecycle cases (Redis boundary spec-double)
++46 новых real PG/Redis/bot cases:50passed на3.12.13(7.16s) и3.11.15(7.79s).
+Новые46cases уже прошли и в первом Linux backend job; source failure не найден.
+Restore/WebApp build/browser/Handoff наad759ab SUCCESS; текущий Release
+156299450374 оставлен завершаться. Old failed backend не перезапускается без
+исправления. После Release — publish test/session commit и full CI нового SHA,
+затем обычные submit/status/final CI. Claimed/draft, validated_head_sha отсутствует.
+Локальные ownPG/Redis кратко перезапущены для этого воспроизведения; исторические
+и чужие ресурсы не тронуты.

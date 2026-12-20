@@ -155,3 +155,28 @@ Product/source commit6049a47 сформирован локально после 
 HEAD^/HEAD репетиции содержат полную реализацию0155. Dependency locks,
 workflow/resource policy, auth/schema/assets не менялись (git diff проверен).
 Этот evidence checkpoint не submit; statusclaimed/PRdraft сохраняются.
+
+
+### Дополнительные normal-entry controls перед публикацией
+
+Новый actual-subscription case: два конкурентных manual/scheduled вызова и
+последующее identical observation дают ровно один реальный ARQ notice
+(user_id, original domain, mx_changed), не просто mock count. Expired-lease
+case теперь также имеет active subscriber: новый committed snapshot/time
+и replacement nonce сохраняются, старый worker не ставит notice. Delayed
+owned test tasks имеют finally cancel+join даже при падающем negative control.
+Successful empty/failed resolver и DKIM selector-set semantics не менялись.
+
+Отдельный positive current basic snapshot с НОВЫМ временем, но тем же MX set,
+не продлевает source старого deep report. Это изолирует именно original-source
+24h, а не только текущую stale basic строку; проверено pure reader и настоящим
+callback RU/EN (own report age3min). Все created email/deep/DNS/SSL cache rows
+fixture удаляет только по своим exact generated domains, queue — по своим IDs.
+Actual scheduler job infos подтверждают function=check_email_intel и args.
+
+Итоговая расширенная матрица219cases (46PG/Redis/bot +173unit), 1 existing
+live integration smoke deselected. Python3.11.15:219passed/9.82s;
+Python3.12.13:219passed/11.72s. Product src не менялся
+после6049a47; full unit2812 выше относится к этому product code до добавления
+одного pure regression, который включён в219. Full CI обязан проверить всё
+актуальное дерево. Никаких warning filters/skip новых cases/resources changes.

@@ -14,6 +14,9 @@ NOW = datetime(2026, 12, 20, 12, tzinfo=UTC)
 def basic(observed):
     return EmailIntelCache(
         domain="example.net",
+        is_reachable=True,
+        fail_count=0,
+        last_error=None,
         fetched_at=observed,
         last_successful_check_at=observed,
         mx_records=[{"host": "mx-a.example.net", "priority": 10}],
@@ -42,6 +45,15 @@ def test_original_mx_expires_inside_deep_ten_minute_window():
     deep = report(cache)
     assert deep_report_is_fresh(deep, cache, now=NOW)
     assert not deep_report_is_fresh(deep, cache, now=NOW + timedelta(minutes=3))
+
+
+def test_new_basic_confirmation_of_same_set_does_not_extend_original_report_source():
+    cache = basic(NOW - timedelta(hours=23, minutes=58))
+    deep = report(cache)
+    later = NOW + timedelta(minutes=3)
+    cache.last_successful_check_at = cache.fetched_at = later
+    assert current_mx_source(cache, now=later) is not None
+    assert not deep_report_is_fresh(deep, cache, now=later)
 
 
 def test_changed_mx_or_priority_invalidates_otherwise_fresh_report():

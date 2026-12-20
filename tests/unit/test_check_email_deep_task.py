@@ -31,6 +31,9 @@ def fresh_mx(monkeypatch):
     stamp = datetime.now(UTC) - timedelta(hours=1)
     cache = EmailIntelCache(
         domain="example.com",
+        is_reachable=True,
+        fail_count=0,
+        last_error=None,
         fetched_at=stamp,
         last_successful_check_at=stamp,
         mx_records=[{"host": "mx.example.com", "priority": 10}],

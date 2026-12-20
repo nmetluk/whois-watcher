@@ -39,6 +39,9 @@ def _make_deep_cache(*, next_check_at: datetime | None = None, **kwargs) -> Emai
 def _make_basic_cache(now):
     return EmailIntelCache(
         domain="example.com",
+        is_reachable=True,
+        fail_count=0,
+        last_error=None,
         fetched_at=now,
         last_successful_check_at=now,
         mx_records=[{"host": "mx.example.com", "priority": 10}],

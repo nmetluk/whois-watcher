@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from src.bot.handlers import whois
 from src.config.limits import Limits
 from src.config.settings import Settings
-from src.db.models import EmailDeepCache, EmailIntelCache, User, UserDomain
+from src.db.models import DNSCache, EmailDeepCache, EmailIntelCache, SSLCache, User, UserDomain
 from src.db.repositories import EmailIntelCacheRepository, UserRepository
 from src.email_intel import client, deep_client
 from src.email_intel.freshness import MX_SOURCE_KEY
@@ -120,12 +120,10 @@ async def mx(real_db_session, integration_redis_url, monkeypatch):
     finally:
         async with transaction() as session:
             await session.execute(delete(User).where(User.id == user.id))
-            await session.execute(
-                delete(EmailDeepCache).where(EmailDeepCache.domain.in_([domain, "sub." + domain]))
-            )
-            await session.execute(
-                delete(EmailIntelCache).where(EmailIntelCache.domain.in_([domain, "sub." + domain]))
-            )
+            for model in (EmailDeepCache, EmailIntelCache, DNSCache, SSLCache):
+                await session.execute(
+                    delete(model).where(model.domain.in_([domain, "sub." + domain]))
+                )
         jobs = await queue.zrange(queue.default_queue_name, 0, -1)
         for job in jobs:
             jid = job.decode() if isinstance(job, bytes) else job
@@ -295,7 +293,9 @@ async def test_real_deep_worker_calls_real_dane_with_refreshed_mx_and_stores_pro
 
 
 @pytest.mark.parametrize("lang", ["ru", "en"])
-@pytest.mark.parametrize("mode", ["fresh", "expired_source", "changed_mx", "legacy"])
+@pytest.mark.parametrize(
+    "mode", ["fresh", "expired_source", "renewed_same_mx", "changed_mx", "legacy"]
+)
 async def test_real_ready_callback_checks_original_source_not_only_own_ten_minutes(mx, mode, lang):
     await seed(mx, age=timedelta(hours=23, minutes=58))
     async with mx.tx() as session:
@@ -317,8 +317,12 @@ async def test_real_ready_callback_checks_original_source_not_only_own_ten_minut
         )
         if mode == "changed_mx":
             basic.mx_records = [{"host": "mx-a.example.net", "priority": 15}]
-    if mode == "expired_source":
+    if mode in ("expired_source", "renewed_same_mx"):
         mx.clock.now += timedelta(minutes=3)
+    if mode == "renewed_same_mx":
+        async with mx.tx() as session:
+            basic = await session.get(EmailIntelCache, mx.domain)
+            basic.fetched_at = basic.last_successful_check_at = basic.last_attempt_at = mx.clock.now
     query = create_autospec(CallbackQuery, instance=True)
     query.answer = AsyncMock(spec=CallbackQuery.answer)
     query.message = create_autospec(Message, instance=True)
@@ -344,6 +348,9 @@ async def test_real_ready_callback_checks_original_source_not_only_own_ten_minut
                 "_25._tcp.mx-a.example.net",
                 "_25._tcp.mx-b.example.net",
             }
+        elif mode == "renewed_same_mx":
+            assert (mx.domain, "MX") not in mx.state.calls
+            assert ("_25._tcp.mx-old.example.net", "TLSA") in mx.state.calls
 
 
 async def test_weekly_active_row_selected_bounded_and_scheduler_deduplicates_before_daily_refresh(
@@ -368,8 +375,16 @@ async def test_weekly_active_row_selected_bounded_and_scheduler_deduplicates_bef
     await scheduler.email_intel_scheduler_tick(mx.ctx)
     await scheduler.email_intel_scheduler_tick(mx.ctx)
     queued = await mx.queue.zrange(mx.queue.default_queue_name, 0, -1)
-    infos = [await Job(jid.decode(), mx.queue).info() for jid in queued]
+    infos = [
+        await Job(jid.decode(), mx.queue, _queue_name=mx.queue.default_queue_name).info()
+        for jid in queued
+    ]
     assert sum(info is not None and info.args == (mx.domain,) for info in infos) == 1
+    assert all(
+        info.function == "check_email_intel"
+        for info in infos
+        if info is not None and info.args == (mx.domain,)
+    )
     await basic_task.check_email_intel(mx.ctx, mx.domain)
     async with mx.tx() as session:
         cache = await session.get(EmailIntelCache, mx.domain)
@@ -458,6 +473,17 @@ async def test_actual_whois_distinguishes_unavailable_mx_from_successful_absence
 
 async def test_expired_worker_cannot_overwrite_new_snapshot_or_release_new_lease(mx, monkeypatch):
     await seed(mx)
+    async with mx.tx() as session:
+        session.add(
+            UserDomain(
+                user_id=mx.user.id,
+                domain=mx.domain,
+                registrable_domain=mx.domain,
+                track_email=True,
+                notify_email_change=True,
+                is_muted=False,
+            )
+        )
     original = client.fetch_email_intel
     entered, finish = asyncio.Event(), asyncio.Event()
 
@@ -471,20 +497,84 @@ async def test_expired_worker_cannot_overwrite_new_snapshot_or_release_new_lease
         basic_task, "fetch_email_intel", create_autospec(original, side_effect=delayed)
     )
     old = asyncio.create_task(basic_task.check_email_intel(mx.ctx, mx.domain))
-    await asyncio.wait_for(entered.wait(), 5)
-    key = "email_intel_check_in_progress:" + mx.domain
-    await mx.queue.set(key, "replacement-token", ex=60)
+    try:
+        await asyncio.wait_for(entered.wait(), 5)
+        key = "email_intel_check_in_progress:" + mx.domain
+        await mx.queue.set(key, "replacement-token", ex=60)
+        async with mx.tx() as session:
+            await EmailIntelCacheRepository(session).upsert(
+                mx.domain,
+                mx_records=[{"host": "mx-newest.example.net", "priority": 20}],
+                fetched_at=mx.clock.now,
+                last_successful_check_at=mx.clock.now,
+                last_attempt_at=mx.clock.now,
+                last_result_code="ok",
+                next_check_at=mx.clock.now + timedelta(days=1),
+            )
+        finish.set()
+        await asyncio.wait_for(old, 5)
+        assert await mx.queue.get(key) == b"replacement-token"
+        async with mx.tx() as session:
+            cache = await session.get(EmailIntelCache, mx.domain)
+            assert cache.mx_records == [{"host": "mx-newest.example.net", "priority": 20}]
+            assert cache.last_successful_check_at == mx.clock.now
+        assert await mx.queue.zcard(mx.queue.default_queue_name) == 0
+    finally:
+        finish.set()
+        if not old.done():
+            old.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await old
+
+
+async def test_concurrent_explicit_and_scheduled_checks_send_one_real_change_notice(
+    mx, monkeypatch
+):
+    await seed(mx)
     async with mx.tx() as session:
-        await EmailIntelCacheRepository(session).upsert(
-            mx.domain, mx_records=[{"host": "mx-newest.example.net", "priority": 20}]
+        session.add(
+            UserDomain(
+                user_id=mx.user.id,
+                domain=mx.domain,
+                registrable_domain=mx.domain,
+                track_email=True,
+                notify_email_change=True,
+                is_muted=False,
+            )
         )
-    finish.set()
-    await asyncio.wait_for(old, 5)
-    assert await mx.queue.get(key) == b"replacement-token"
-    async with mx.tx() as session:
-        cache = await session.get(EmailIntelCache, mx.domain)
-        assert cache.mx_records == [{"host": "mx-newest.example.net", "priority": 20}]
-    assert await mx.queue.zcard(mx.queue.default_queue_name) == 0
+    actual = client.fetch_email_intel
+    entered, finish = asyncio.Event(), asyncio.Event()
+
+    async def delayed(domain, *, settings=None):
+        result = await actual(domain, settings=settings)
+        entered.set()
+        await finish.wait()
+        return result
+
+    fetch = create_autospec(actual, side_effect=delayed)
+    monkeypatch.setattr(basic_task, "fetch_email_intel", fetch)
+    running = asyncio.create_task(basic_task.check_email_intel(mx.ctx, mx.domain))
+    try:
+        await asyncio.wait_for(entered.wait(), 5)
+        await basic_task.check_email_intel(mx.ctx, mx.domain)
+        fetch.assert_awaited_once()
+        finish.set()
+        await asyncio.wait_for(running, 5)
+        # A later explicit identical observation must not notify again either.
+        await basic_task.check_email_intel(mx.ctx, mx.domain)
+        queued = await mx.queue.zrange(mx.queue.default_queue_name, 0, -1)
+        infos = [await Job(jid.decode(), mx.queue).info() for jid in queued]
+        notices = [info for info in infos if info and info.function == "send_email_change_notice"]
+        assert [info.args for info in notices] == [(mx.user.id, mx.domain, "mx_changed")]
+        async with mx.tx() as session:
+            cache = await session.get(EmailIntelCache, mx.domain)
+            assert current_mx_source(cache, now=mx.clock.now) is not None
+    finally:
+        finish.set()
+        if not running.done():
+            running.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await running
 
 
 @pytest.mark.parametrize("during_collection", ["expiry", "changed_mx"])

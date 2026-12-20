@@ -18,7 +18,7 @@ from aiogram.types import CallbackQuery, Chat, Message
 from arq import create_pool
 from arq.connections import RedisSettings
 from arq.jobs import Job
-from sqlalchemy import delete, select
+from sqlalchemy import DateTime, delete, func, literal, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from src.bot.handlers import whois
@@ -39,6 +39,68 @@ from src.utils.mx_freshness import MX_SOURCE_KEY
 from src.whois.types import WhoisData
 
 pytestmark = pytest.mark.arq
+
+
+@pytest.mark.parametrize("zone", ["UTC", "Europe/Berlin"])
+@pytest.mark.parametrize(
+    "age,fresh",
+    [
+        (timedelta(hours=24) - timedelta(microseconds=1), True),
+        (timedelta(hours=24), False),
+        (timedelta(hours=24, microseconds=1), False),
+    ],
+)
+async def test_sql_due_uses_utc_elapsed_day_even_across_dst(
+    real_db_session, monkeypatch, zone, age, fresh
+):
+    import src.db.repositories.email_intel_cache as repository_module
+
+    anchor = datetime(2026, 10, 25, 1, 30, tzinfo=UTC)  # Berlin's 25-hour calendar day.
+    # Control only the SQL clock boundary. All other functions/SQL run on PG.
+    monkeypatch.setattr(
+        repository_module,
+        "func",
+        SimpleNamespace(
+            now=lambda: literal(anchor, type_=DateTime(timezone=True)),
+            least=func.least,
+            coalesce=func.coalesce,
+            jsonb_typeof=func.jsonb_typeof,
+            timezone=func.timezone,
+        ),
+    )
+    domain = uuid4().hex + ".net"
+    s = real_db_session
+    user = await UserRepository(s).create(int(uuid4().hex[:12], 16))
+    try:
+        s.add(
+            UserDomain(
+                user_id=user.id,
+                domain=domain,
+                registrable_domain=domain,
+                track_email=True,
+                is_muted=False,
+            )
+        )
+        s.add(
+            EmailIntelCache(
+                domain=domain,
+                fetched_at=anchor - age,
+                last_successful_check_at=anchor - age,
+                next_check_at=anchor + timedelta(days=7),
+                is_reachable=True,
+                mx_records=[],
+            )
+        )
+        await s.commit()
+        maker = async_sessionmaker(s.bind, expire_on_commit=False)
+        async with maker() as reader:
+            await reader.execute(select(func.set_config("TimeZone", zone, True)))
+            due = await EmailIntelCacheRepository(reader).get_due_for_check(limit=500)
+            assert (domain in [row.domain for row in due]) is not fresh
+    finally:
+        await s.execute(delete(User).where(User.id == user.id))
+        await s.execute(delete(EmailIntelCache).where(EmailIntelCache.domain == domain))
+        await s.commit()
 
 
 @pytest.fixture

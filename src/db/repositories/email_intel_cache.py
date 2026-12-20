@@ -80,6 +80,12 @@ class EmailIntelCacheRepository(BaseRepository):
         # A failed refresh still observes its persisted retry backoff.
         now = func.now()
         success = EmailIntelCache.last_successful_check_at
+        # PostgreSQL timestamptz +/- a Python timedelta(days=1) follows the
+        # session's calendar day (23/25 hours at DST). Compare/order in UTC
+        # timestamps so this is the same elapsed 24h policy as the bot reader.
+        now_utc = func.timezone("UTC", now)
+        success_utc = func.timezone("UTC", success)
+        next_utc = func.timezone("UTC", EmailIntelCache.next_check_at)
         failed = or_(
             EmailIntelCache.fail_count > 0,
             EmailIntelCache.last_error.is_not(None),
@@ -91,7 +97,7 @@ class EmailIntelCacheRepository(BaseRepository):
         expired = or_(
             success.is_(None),
             success > now,
-            success <= now - MX_MAX_AGE,
+            success_utc <= now_utc - MX_MAX_AGE,
             EmailIntelCache.fetched_at.is_distinct_from(success),
             EmailIntelCache.mx_records.is_(None),
             func.jsonb_typeof(EmailIntelCache.mx_records) != "array",
@@ -108,12 +114,12 @@ class EmailIntelCacheRepository(BaseRepository):
                     (
                         forced,
                         func.least(
-                            EmailIntelCache.next_check_at,
-                            func.coalesce(success + MX_MAX_AGE, now),
-                            now,
+                            next_utc,
+                            func.coalesce(success_utc + MX_MAX_AGE, now_utc),
+                            now_utc,
                         ),
                     ),
-                    else_=EmailIntelCache.next_check_at,
+                    else_=next_utc,
                 ).asc(),
                 EmailIntelCache.domain.asc(),
             )

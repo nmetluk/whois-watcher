@@ -236,3 +236,24 @@ Restore/WebApp build/browser/Handoff наad759ab SUCCESS; текущий Release
 затем обычные submit/status/final CI. Claimed/draft, validated_head_sha отсутствует.
 Локальные ownPG/Redis кратко перезапущены для этого воспроизведения; исторические
 и чужие ресурсы не тронуты.
+
+
+## UTC elapsed-day SQL correction before next code CI
+
+В дополнительном real-PG check найдено различие Python UTC elapsed24h и
+PostgreSQL timestamptz ± interval(days=1) при DST session timezone. SQL clock
+управляется только в test boundary, timezone устанавливается SET LOCAL в своей
+transaction. Anchor2026-10-25T01:30Z, UTC/Europe-Berlin и age24h−1us/exact24h/+1us:
+до исправления2failed/4passed (Berlin exact/+1us delayed), после6passed.
+Нормализованы вычисляемые WHERE/ORDER BY timestamps в UTC до interval arithmetic;
+stored dates/backoff/limit500/clock/config/schema/resources не менялись.
+Это соблюдение исходного UTC24h контракта, не новая семантика/clock override.
+
+Final combined current-tree230passed/1existing-live-smoke deselected:
+Python3.12.13 14.37s, Python3.11.15 11.15s. Это56real-PG cases (52MX SQL/Redis/bot,
+включая6SQL-only DST, и4existing lifecycle с Redis boundary double) +174unit.
+Mypy src обеPython clean; прежний full unit2814 наad759ab сохраняется как
+предыдущий measured full slice; SQL predicate покрыт новой реальной матрицей,
+полный CI нового SHA обязателен. Runtime/dependency/workflow policy неизменны.
+Issue evidence: https://github.com/nmetluk/whois-watcher/issues/133#issuecomment-7891388153 .
+Current Releasead759ab всё ещё выполнялся при этой записи; push пока отложен.

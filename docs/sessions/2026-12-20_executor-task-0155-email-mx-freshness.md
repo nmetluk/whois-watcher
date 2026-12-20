@@ -3,7 +3,8 @@
 Исполнитель codex. Clean clone main e043605f2421fb5fdea6960e3ffbd64222fe468d,
 frozen Python3.12 environment, hooks installed. Claim9706fcb опубликован в
 ветке task/0155-email-mx-freshness. Scope — Issue133/task;0156 отдельно после
-приёмки. Production/пользовательские данные/DNS/Telegram network не читались.
+приёмки. Production/пользовательские данные/Telegram network не использовались;
+финальная назначенная DNS-матрица подменяет resolver boundary (оговорка о раннем запуске ниже).
 
 ## Исходное наблюдение
 
@@ -136,3 +137,21 @@ case deselected на frozen3.12.13(11.75s) и3.11.15(9.91s).
 и handoff validation153tasks clean. Final local unit suite:2812passed,35 Linux-only skips/1 live integration deselected,
 149.35s на3.12.13. Реальный mobile smoke не выполнялся. Full current-code CI ещё
 предстоит; claimed/draft сохраняются.
+
+
+### Уточнение границ локального запуска
+
+В раннем запуске двух старых unit files без marker exclusion был по ошибке
+захвачен существующий integration-marked google.com smoke. Этот запуск не
+учитывается как контролируемое synthetic DNS доказательство задания; новых
+live probes не добавлялось. Последующие и все финальные локальные команды
+используют -m "not integration", сохраняя реальные arq/PG cases (их marker arq).
+Существующий live smoke не удалён/не ослаблен; полный штатный CI остаётся
+неизменным. Измерения215/2812 выше относятся именно к указанным финальным
+срезам с исключением этого одного case.
+
+Product/source commit6049a47 сформирован локально после hooks. Следующий
+локальный docs/evidence commit сохраняет тот же product code: обе версии
+HEAD^/HEAD репетиции содержат полную реализацию0155. Dependency locks,
+workflow/resource policy, auth/schema/assets не менялись (git diff проверен).
+Этот evidence checkpoint не submit; statusclaimed/PRdraft сохраняются.

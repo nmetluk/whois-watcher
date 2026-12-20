@@ -263,3 +263,11 @@ UTC product checkpoint 923d51c139827ac2867f15adb00e2870962256b2; следующ�
 src/scripts/locks/workflows/schema в HEAD^/HEAD. Обе paired candidates содержат
 SQL UTC correction и актуальный nonce double.230cases обеPython и все hooks
 проверены до публикации; code CI следующего SHA ещё обязателен.
+
+
+Currentad759ab Release завершён штатно2026-12-20T17:43:56Z:
+[156299450374](https://github.com/nmetluk/whois-watcher/actions/runs/50653281541/job/156299450374)
+SUCCESS,25passed/2846.43s. OverallCI FAILURE только из-за вышеописанного Redis
+GET double. Run не отменён, исход сохранён. Теперь publish проверенных local
+commits и полный CI нового SHA. Обе HEAD^/HEAD имеют byte-identical product
+source с UTC SQL correction; statusclaimed/PRdraft/без validated_head_sha.

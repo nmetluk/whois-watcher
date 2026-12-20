@@ -10,10 +10,11 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock, create_autospec, patch
+from unittest.mock import ANY, AsyncMock, create_autospec, patch
 
 import pytest
 from redis.asyncio import Redis
+from redis.exceptions import ConnectionError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db.models import EmailIntelCache
@@ -64,14 +65,19 @@ async def test_redis_guard_already_in_progress_returns_early() -> None:
     result = await check_email_deep(ctx, "example.com")
 
     assert result["status"] == "already_in_progress"
-    redis.set.assert_awaited_once_with(_in_progress_key("example.com"), "1", ex=90, nx=True)
+    redis.set.assert_awaited_once_with(_in_progress_key("example.com"), ANY, ex=90, nx=True)
+    redis.eval.assert_not_called()
 
 
 @pytest.mark.asyncio
-async def test_success_calls_fetch_and_upserts(fresh_mx) -> None:
+@pytest.mark.parametrize("release_fails", [False, True])
+async def test_success_calls_fetch_and_upserts(fresh_mx, release_fails) -> None:
     """Успешный deep сбор → вызван fetch_deep_email + repo.upsert."""
     redis = create_autospec(Redis, instance=True)
     redis.set = AsyncMock(return_value=True)  # guard acquired
+    redis.eval = AsyncMock(spec=Redis.eval, return_value=1)
+    if release_fails:
+        redis.eval.side_effect = ConnectionError("synthetic Redis disconnect")
 
     fake_result = DeepEmailResult(
         domain="example.com",
@@ -103,6 +109,9 @@ async def test_success_calls_fetch_and_upserts(fresh_mx) -> None:
             "example.com", mx_hosts=["mx.example.com"], settings=None
         )
         mock_repo.upsert.assert_awaited()
+        key, token = redis.set.await_args.args
+        redis.eval.assert_awaited_once()
+        assert redis.eval.await_args.args[1:] == (1, key, token)
 
 
 @pytest.mark.asyncio
@@ -110,6 +119,7 @@ async def test_error_from_collector_calls_update_fail(fresh_mx) -> None:
     """Ошибка коллектора (DeepEmailError) → update_fail, статус error."""
     redis = create_autospec(Redis, instance=True)
     redis.set = AsyncMock(return_value=True)
+    redis.eval = AsyncMock(spec=Redis.eval, return_value=1)
 
     err = DeepEmailError(domain="example.com", error_type="timeout", message="timeout")
 
@@ -135,6 +145,7 @@ async def test_error_from_collector_calls_update_fail(fresh_mx) -> None:
         assert result["status"] == "error"
         assert result["error_type"] == "timeout"
         mock_repo.update_fail.assert_awaited()
+        redis.eval.assert_awaited_once()
 
 
 @pytest.mark.asyncio

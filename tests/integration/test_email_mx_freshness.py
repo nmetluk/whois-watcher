@@ -415,6 +415,124 @@ async def test_real_ready_callback_checks_original_source_not_only_own_ten_minut
             assert ("_25._tcp.mx-old.example.net", "TLSA") in mx.state.calls
 
 
+@pytest.mark.parametrize("lang", ["ru", "en"])
+async def test_real_deep_collection_then_button_at_exact_mx_expiry(mx, lang):
+    await seed(mx, age=timedelta(hours=23, minutes=59, seconds=59))
+    first = await deep_task.check_email_deep(mx.ctx, mx.domain)
+    assert first["status"] == "success"
+    assert ("_25._tcp.mx-old.example.net", "TLSA") in mx.state.calls
+    assert (mx.domain, "MX") not in mx.state.calls
+
+    mx.clock.now += timedelta(seconds=1)
+    mx.state.calls.clear()
+    query = create_autospec(CallbackQuery, instance=True)
+    query.answer = AsyncMock(spec=CallbackQuery.answer)
+    query.message = create_autospec(Message, instance=True)
+    query.message.reply = AsyncMock(spec=Message.reply)
+    query.message.chat = Chat(id=123, type="private")
+    await whois.on_whois_action(
+        query=query,
+        callback_data=whois.WhoisAction(action="deep_email", domain=mx.domain),
+        user=mx.user,
+        lang=lang,
+        arq_redis=mx.queue,
+        redis=mx.queue,
+        limits=Limits(),
+        settings=mx.settings,
+    )
+    query.message.reply.assert_awaited_once()
+    assert query.message.reply.await_args.args == (
+        t("deep_email.searching", lang, domain=mx.domain),
+    )
+    (job_id,) = await mx.queue.zrange(mx.queue.default_queue_name, 0, -1)
+    job = await Job(job_id.decode(), mx.queue, _queue_name=mx.queue.default_queue_name).info()
+    assert job is not None
+    assert job.function == "check_email_deep"
+    assert job.args == (mx.domain,)
+    assert job.kwargs == {"deliver_chat_id": 123, "deliver_lang": lang}
+
+    second = await deep_task.check_email_deep(mx.ctx, *job.args, **job.kwargs)
+    assert second["status"] == "success"
+    assert (mx.domain, "MX") in mx.state.calls
+    assert {name for name, kind in mx.state.calls if kind == "TLSA"} == {
+        "_25._tcp.mx-a.example.net",
+        "_25._tcp.mx-b.example.net",
+    }
+    async with mx.tx() as session:
+        cache = await session.get(EmailDeepCache, mx.domain)
+        basic = await session.get(EmailIntelCache, mx.domain)
+        assert cache.fetched_at == mx.clock.now
+        assert deep_report_is_fresh(cache, basic, now=mx.clock.now)
+        assert cache.dane[MX_SOURCE_KEY]["records"] == [
+            {"host": "mx-a.example.net", "priority": 10},
+            {"host": "mx-b.example.net", "priority": 15},
+        ]
+    assert await mx.queue.get("email_deep_in_progress:" + mx.domain) is None
+
+
+@pytest.mark.parametrize("replace_owner", [False, True])
+async def test_deep_lock_only_released_by_owning_worker(mx, monkeypatch, replace_owner):
+    await seed(mx, age=timedelta(hours=1))
+    original = deep_client.fetch_deep_email
+    entered = [asyncio.Event(), asyncio.Event()]
+    finish = [asyncio.Event(), asyncio.Event()]
+    calls = 0
+
+    async def delayed(domain, *, mx_hosts=None, settings=None):
+        nonlocal calls
+        index = calls
+        calls += 1
+        entered[index].set()
+        await finish[index].wait()
+        return await original(domain, mx_hosts=mx_hosts, settings=settings)
+
+    monkeypatch.setattr(
+        deep_task, "fetch_deep_email", create_autospec(original, side_effect=delayed)
+    )
+    key = "email_deep_in_progress:" + mx.domain
+    first = asyncio.create_task(deep_task.check_email_deep(mx.ctx, mx.domain))
+    workers = [first]
+    try:
+        await asyncio.wait_for(entered[0].wait(), timeout=5)
+        owner = await mx.queue.get(key)
+        assert owner is not None
+        assert await mx.queue.ttl(key) > 0
+        duplicate = await deep_task.check_email_deep(mx.ctx, mx.domain)
+        assert duplicate["status"] == "already_in_progress"
+        assert calls == 1
+        assert await mx.queue.get(key) == owner
+
+        if not replace_owner:
+            first.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await first
+            assert await mx.queue.get(key) is None
+            return
+
+        # Expire the original Redis lease immediately without waiting 90 seconds.
+        assert await mx.queue.pexpire(key, 0)
+        second = asyncio.create_task(deep_task.check_email_deep(mx.ctx, mx.domain))
+        workers.append(second)
+        await asyncio.wait_for(entered[1].wait(), timeout=5)
+        replacement = await mx.queue.get(key)
+        assert replacement is not None and replacement != owner
+        finish[0].set()
+        assert (await asyncio.wait_for(first, timeout=5))["status"] == "success"
+        assert await mx.queue.get(key) == replacement
+        assert (await deep_task.check_email_deep(mx.ctx, mx.domain))[
+            "status"
+        ] == "already_in_progress"
+        assert calls == 2
+        finish[1].set()
+        assert (await asyncio.wait_for(second, timeout=5))["status"] == "success"
+        assert await mx.queue.get(key) is None
+    finally:
+        for worker in workers:
+            if not worker.done():
+                worker.cancel()
+        await asyncio.gather(*workers, return_exceptions=True)
+
+
 async def test_weekly_active_row_selected_bounded_and_scheduler_deduplicates_before_daily_refresh(
     mx,
 ):

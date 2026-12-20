@@ -18,9 +18,11 @@ from contextlib import suppress
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from uuid import uuid4
 
 from aiogram import Bot
 from redis.asyncio import Redis as AsyncRedis
+from redis.exceptions import RedisError
 
 from src.config.settings import Settings  # for passing dns_nameservers override (TASK-0079)
 from src.db.repositories import EmailDeepCacheRepository, EmailIntelCacheRepository
@@ -39,6 +41,12 @@ logger = logging.getLogger(__name__)
 
 _IN_PROGRESS_TTL_SECONDS = 90  # чуть дольше, чем типичный сбор deep (MTA-STS + per-MX DANE)
 DEEP_EMAIL_TTL_SECONDS = int(DEEP_REPORT_MAX_AGE.total_seconds())
+_RELEASE_LOCK = """
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+    return redis.call('DEL', KEYS[1])
+end
+return 0
+"""
 
 
 def _in_progress_key(domain: str) -> str:
@@ -71,12 +79,15 @@ async def check_email_deep(
     """
     redis: AsyncRedis[str] = ctx["sync_redis"]
 
+    key = _in_progress_key(domain)
+    token = uuid4().hex
+    acquired: bool | None = None
     bind_log_context(domain=domain, subsystem="email_deep")
     try:
         # Redis-guard: не запускаем параллельно для одного домена
         acquired = await redis.set(
-            _in_progress_key(domain),
-            "1",
+            key,
+            token,
             ex=_IN_PROGRESS_TTL_SECONDS,
             nx=True,
         )
@@ -218,7 +229,17 @@ async def check_email_deep(
             "error": str(exc),
         }
     finally:
-        clear_log_context()
+        try:
+            if acquired:
+                # The lease may have expired while collecting. Release only this invocation's key.
+                await redis.eval(  # type: ignore[no-untyped-call]  # redis-py Lua API is untyped.
+                    _RELEASE_LOCK, 1, key, token
+                )
+        except RedisError:
+            # Keep the task's original outcome. Redis still expires the lease.
+            logger.warning("Failed to release deep email lock for %s", domain)
+        finally:
+            clear_log_context()
 
 
 __all__ = ["DEEP_EMAIL_TTL_SECONDS", "check_email_deep"]

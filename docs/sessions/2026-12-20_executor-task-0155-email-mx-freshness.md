@@ -257,3 +257,9 @@ Mypy src обеPython clean; прежний full unit2814 наad759ab сохра
 полный CI нового SHA обязателен. Runtime/dependency/workflow policy неизменны.
 Issue evidence: https://github.com/nmetluk/whois-watcher/issues/133#issuecomment-7891388153 .
 Current Releasead759ab всё ещё выполнялся при этой записи; push пока отложен.
+
+
+UTC product checkpoint 923d51c139827ac2867f15adb00e2870962256b2; следующий docs commit сохраняет одинаковые
+src/scripts/locks/workflows/schema в HEAD^/HEAD. Обе paired candidates содержат
+SQL UTC correction и актуальный nonce double.230cases обеPython и все hooks
+проверены до публикации; code CI следующего SHA ещё обязателен.

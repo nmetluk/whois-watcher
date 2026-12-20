@@ -271,3 +271,40 @@ SUCCESS,25passed/2846.43s. OverallCI FAILURE только из-за вышеоп
 GET double. Run не отменён, исход сохранён. Теперь publish проверенных local
 commits и полный CI нового SHA. Обе HEAD^/HEAD имеют byte-identical product
 source с UTC SQL correction; statusclaimed/PRdraft/без validated_head_sha.
+
+
+## Полный code CI и штатный submit
+
+Проверенный code head: `fac6f152fd92a693f20946b9114f5bfc39fbb493`.
+[CI50658966325](https://github.com/nmetluk/whois-watcher/actions/runs/50658966325)
+и [Handoff50658966332](https://github.com/nmetluk/whois-watcher/actions/runs/50658966332):
+все шесть check-runs точного SHA завершены SUCCESS.
+Backend3118passed/27skipped,641.56s; WebApp build/browser и Restore SUCCESS.
+
+Первый Release156317239638 завершился FAILURE:22passed/1failed,1604.03s,
+`synthetic_actor_failed:probe_protocol`, runner-github2-whois-watcher.
+Стадия verify_artifact→rollback_after_lost_static_ack→actor(interrupted),
+child74 вместо ожидаемого lost-static-ack72. Причина protocol rejection
+не различима; не доказаны MX regression, нехватка CPU или dependency timeout.
+Cold chart actual job37188ms, PNG/photo valid; controller acknowledgement132999ms
+(не успевало в120s, успело в согласованные135s). Контроллер завершил cleanup,
+четыре pidfd-bound descendant exits подтверждены. Исторические UNKNOWN отдельно.
+[Полный исход](https://github.com/nmetluk/whois-watcher/issues/133#issuecomment-7892111556).
+
+После completed workflow выполнен один rerun только failed job на SAME SHA,
+без source/resource/deadline/policy изменений.
+[Release156329818664](https://github.com/nmetluk/whois-watcher/actions/runs/50658966325/job/156329818664)
+SUCCESS:25passed/2804.08s. Job18:26:11Z→19:14:03Z, controller exit19:13:55.450Z,
+четыре pidfd-bound descendant exits подтверждены. Cold chart valid_bound,
+expected send/PNG; controller acknowledgement129796ms при135s (позже120s),
+loop_closed122304ms; ARQ job и прежние60s/resources сохранены. Этот успешный
+повтор не устанавливает причину предыдущего отказа. Сетевые EOF gh watch
+сверялись по API, не трактовались как исход job и не создавали новых runs.
+
+После чистого дерева и exact-head six-success: PR135 переведён ready,
+штатный handoff submit перевёл TASK-0155 в in_review и сохранил
+validated_head_sha=fac6f152fd92a693f20946b9114f5bfc39fbb493.
+Этот отдельный status/evidence commit не меняет product/scripts/workflows/locks/
+schema. Его полный final-SHA CI ещё должен завершиться; submit для status SHA
+не повторяется. Конечный результат публикуется в Issue133 без бесконечных
+дополнительных docs commits. Merge/done/production/TASK-0156 не выполняются.

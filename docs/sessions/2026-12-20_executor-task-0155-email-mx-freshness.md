@@ -206,3 +206,12 @@ Baseline057e4f4 завершён: все6checks SUCCESS, CI50645430712 и
 Handoff50645430604; Release job156274842037 —25passed/2729.44s,
 завершён2026-12-20T16:37:23Z. Run не отменялся. Это baseline, не verification
 внедрения0155. Теперь можно публиковать code/evidence вместе и проверять новый SHA.
+
+
+Pre-push product checkpoint: f857f8433758c810159543763334792468f8e7a7. Следующий commit меняет только этот
+отчёт; HEAD^/HEAD имеют byte-identical src/scripts/workflows/locks/schema,
+обе genuine snapshots содержат актуальные helpers/nonce/source guards.
+Additional in-memory mutant снял ТОЛЬКО original observed_at age condition:
+new_basic_confirmation case дал intended failure, changed-set positive прошёл
+(1failed/1passed). Это не подавление warnings/не опубликованная mutation.
+Baseline completed до push; новый CI должен проверять именно новый SHA.

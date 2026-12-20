@@ -1,13 +1,13 @@
 ---
 id: TASK-0155
 title: Свежие MX в ответах бота и суточном мониторинге
-status: open
+status: claimed
 milestone: email-reliability
 adr: ""
 area: code
 depends_on: []
-branch: ""
-owner: ""
+branch: task/0155-email-mx-freshness
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-20

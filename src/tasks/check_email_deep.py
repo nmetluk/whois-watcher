@@ -27,8 +27,11 @@ from src.db.repositories import EmailDeepCacheRepository, EmailIntelCacheReposit
 from src.db.session import get_session
 from src.email_intel.deep_client import fetch_deep_email
 from src.email_intel.deep_types import DeepEmailError, DeepEmailResult
+from src.email_intel.freshness import MX_MAX_AGE, MX_SOURCE_KEY
+from src.email_intel.mx_source import current_mx_source, deep_report_is_fresh
 from src.observability import bind_log_context, clear_log_context
 from src.services.audit import audit
+from src.services.email_mx import ensure_fresh_mx
 from src.services.formatters import format_email_deep
 from src.tasks._ondemand import deliver_ondemand_failure
 
@@ -83,13 +86,16 @@ async def check_email_deep(
 
         logger.info("Starting deep email collection for %s", domain)
 
-        # Читаем MX из базового кэша (TASK-0041) — нужно для DANE
-        async with get_session() as intel_session:
-            intel_repo = EmailIntelCacheRepository(intel_session)
-            intel = await intel_repo.get(domain)
-            mx_hosts: list[str] | None = None
-            if intel and intel.mx_records:
-                mx_hosts = [h for m in intel.mx_records if (h := m.get("host")) is not None]
+        intel = await ensure_fresh_mx(ctx, domain)
+        source = current_mx_source(intel, now=datetime.now(UTC))
+        if source is None:
+            await deliver_ondemand_failure(
+                ctx, deliver_chat_id, deliver_lang, kind="email_mx", domain=domain
+            )
+            return {"status": "mx_unavailable", "domain": domain}
+        # [] is a successful empty observation; None must never trigger DANE
+        # against an unknown/stale source.
+        mx_hosts = [record.host for record in source.records]
 
         # TASK-0077: диагностика — какие mx_hosts пришли (пусто → DANE пустой)
         logger.info("check_email_deep mx_hosts=%s for %s", mx_hosts, domain)
@@ -123,6 +129,18 @@ async def check_email_deep(
 
             # Успех — сериализуем и upsert
             data = _serialize_deep_result(result)
+            current = await EmailIntelCacheRepository(session).get_for_update(domain)
+            accepted = current_mx_source(current, now=now)
+            if (
+                accepted is None
+                or source.canonical_records() != accepted.canonical_records()
+                or not source.observed_at <= now < source.observed_at + MX_MAX_AGE
+            ):
+                await deliver_ondemand_failure(
+                    ctx, deliver_chat_id, deliver_lang, kind="email_mx", domain=domain
+                )
+                return {"status": "mx_unavailable", "domain": domain}
+            data["dane"] = {**(data["dane"] or {}), MX_SOURCE_KEY: source.model_dump(mode="json")}
             await repo.upsert(
                 domain,
                 spf=data["spf"],
@@ -153,7 +171,8 @@ async def check_email_deep(
                         async with get_session() as session:
                             repo = EmailDeepCacheRepository(session)
                             cache = await repo.get(domain)
-                        if cache:
+                        if deep_report_is_fresh(cache, current, now=datetime.now(UTC)):
+                            assert cache is not None
                             text = format_email_deep(cache, lang=deliver_lang or "ru")
                             await bot.send_message(deliver_chat_id, text)
                             logger.info(

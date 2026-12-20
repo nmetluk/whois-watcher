@@ -39,14 +39,14 @@ class TestCalculateNextEmailCheck:
         )
         assert result == NOW + timedelta(days=1)
 
-    def test_has_both_returns_7_days(self) -> None:
-        """Есть и DMARC и SPF — проверяем раз в неделю."""
+    def test_has_both_still_returns_1_day_for_mx_freshness(self) -> None:
+        """Есть и DMARC и SPF — MX всё равно требуют суточной проверки."""
         result = calculate_next_email_check(
             has_dmarc=True,
             has_spf=True,
             now=NOW,
         )
-        assert result == NOW + timedelta(days=7)
+        assert result == NOW + timedelta(days=1)
 
     def test_high_fail_count_caps_to_1_day(self) -> None:
         """После 10 фейлов — раз в день независимо от данных."""
@@ -76,7 +76,7 @@ class TestCalculateNextEmailCheck:
             fail_count=3,
             now=NOW,
         )
-        assert result == NOW + timedelta(days=7)
+        assert result == NOW + timedelta(days=1)
 
     def test_default_now_is_utc(self) -> None:
         """Без now — должен взять текущее UTC."""

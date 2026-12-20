@@ -6,12 +6,13 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any, cast
 
-from sqlalchemy import delete, select, text
+from sqlalchemy import and_, case, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import CursorResult
 
 from src.db.models import EmailIntelCache, UserDomain
 from src.db.repositories.base import BaseRepository
+from src.email_intel.freshness import MX_MAX_AGE
 
 
 class EmailIntelCacheRepository(BaseRepository):
@@ -19,6 +20,15 @@ class EmailIntelCacheRepository(BaseRepository):
 
     async def get(self, domain: str) -> EmailIntelCache | None:
         return await self.session.get(EmailIntelCache, domain)
+
+    async def get_for_update(self, domain: str) -> EmailIntelCache | None:
+        result = await self.session.execute(
+            select(EmailIntelCache)
+            .where(EmailIntelCache.domain == domain)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return result.scalar_one_or_none()
 
     async def upsert(self, domain: str, /, **fields: Any) -> EmailIntelCache:
         """UPSERT через ``ON CONFLICT (domain) DO UPDATE``.
@@ -50,11 +60,11 @@ class EmailIntelCacheRepository(BaseRepository):
         return refreshed
 
     async def get_due_for_check(self, *, limit: int) -> Sequence[EmailIntelCache]:
-        """Доменные записи у которых ``next_check_at <= now()`` И есть
-        хотя бы один подписчик с ``track_email=true`` (включая не-muted).
+        """Due/expired MX with an active, unmuted email subscriber.
 
-        Ограничен ``limit`` — за один tick планировщика не берём больше.
-        Сортировка по ``next_check_at ASC`` — старшие первыми.
+        Old weekly schedules cannot extend successful MX observations.
+        Preserve failed-attempt backoff, bound the page, order by effective
+        due time with a stable domain tie-breaker.
         """
         # Используем EXISTS вместо JOIN/GROUP BY — короче, эквивалентно.
         subq = (
@@ -66,13 +76,47 @@ class EmailIntelCacheRepository(BaseRepository):
             )
             .limit(1)
         )
+        # A previously persisted weekly schedule cannot extend MX freshness.
+        # A failed refresh still observes its persisted retry backoff.
+        now = func.now()
+        success = EmailIntelCache.last_successful_check_at
+        failed = or_(
+            EmailIntelCache.fail_count > 0,
+            EmailIntelCache.last_error.is_not(None),
+            and_(
+                EmailIntelCache.last_result_code.is_not(None),
+                EmailIntelCache.last_result_code != "ok",
+            ),
+        )
+        expired = or_(
+            success.is_(None),
+            success > now,
+            success <= now - MX_MAX_AGE,
+            EmailIntelCache.fetched_at.is_distinct_from(success),
+            EmailIntelCache.mx_records.is_(None),
+            func.jsonb_typeof(EmailIntelCache.mx_records) != "array",
+        )
+        forced = and_(expired, ~failed)
         stmt = (
             select(EmailIntelCache)
             .where(
-                EmailIntelCache.next_check_at <= text("now()"),
+                or_(EmailIntelCache.next_check_at <= now, forced),
                 subq.exists(),
             )
-            .order_by(EmailIntelCache.next_check_at.asc())
+            .order_by(
+                case(
+                    (
+                        forced,
+                        func.least(
+                            EmailIntelCache.next_check_at,
+                            func.coalesce(success + MX_MAX_AGE, now),
+                            now,
+                        ),
+                    ),
+                    else_=EmailIntelCache.next_check_at,
+                ).asc(),
+                EmailIntelCache.domain.asc(),
+            )
             .limit(limit)
         )
         result = await self.session.execute(stmt)

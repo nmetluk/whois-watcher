@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import logging
+from hashlib import sha256
 from typing import Any, cast
 
 from arq import ArqRedis
@@ -58,7 +59,12 @@ async def email_intel_scheduler_tick(ctx: dict[str, Any]) -> None:
         return
 
     for entry in due:
-        await arq_redis.enqueue_job("check_email_intel", entry.domain)
+        version = f"{entry.domain}\0{entry.next_check_at}\0{entry.last_successful_check_at}"
+        await arq_redis.enqueue_job(
+            "check_email_intel",
+            entry.domain,
+            _job_id="email-intel:" + sha256(version.encode("utf-8")).hexdigest(),
+        )
     logger.info("email_intel_scheduler_tick: queued %d domain(s)", len(due))
 
 

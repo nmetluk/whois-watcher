@@ -13,11 +13,12 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, create_autospec, patch
 
 import pytest
 
 from src.db.models import EmailIntelCache, UserDomain
+from src.db.repositories import EmailIntelCacheRepository
 from src.email_intel.types import (
     DKIMInfo,
     DMARCRecord,
@@ -29,6 +30,7 @@ from src.email_intel.types import (
 
 
 def _ctx(*, sync_redis: AsyncMock, arq_redis: AsyncMock | None = None) -> dict[str, object]:
+    sync_redis.get.side_effect = lambda key: sync_redis.set.await_args.args[1]
     return {
         "sync_redis": sync_redis,
         "redis": arq_redis or AsyncMock(),
@@ -107,8 +109,13 @@ class TestSuccessfulFetch:
         arq_redis = AsyncMock()
         ctx = _ctx(sync_redis=sync_redis, arq_redis=arq_redis)
 
-        cache_repo = AsyncMock()
+        cache_repo = create_autospec(EmailIntelCacheRepository, instance=True)
+        cache_repo.get_for_update.side_effect = lambda domain: cache_repo.get.return_value
         cache_repo.get.return_value = None  # ещё ни разу не проверяли
+        cache_repo.get_for_update.side_effect = None
+        cache_repo.get_for_update.return_value = EmailIntelCache(
+            domain="example.com", is_reachable=False
+        )
         cache_repo.upsert = AsyncMock()
 
         monkeypatch.setattr("src.tasks.check_email_intel.get_session", _fake_session)
@@ -124,7 +131,9 @@ class TestSuccessfulFetch:
 
         await check_email_intel(ctx, "example.com")
 
-        cache_repo.upsert.assert_awaited_once()
+        assert cache_repo.upsert.await_count == 2
+        assert cache_repo.upsert.await_args_list[0].args == ("example.com",)
+        assert cache_repo.upsert.await_args.kwargs["last_result_code"] == "ok"
         # Нет подписчиков — нет change-notice. Самое важное: НЕ enqueue ничего.
         arq_redis.enqueue_job.assert_not_called()
 
@@ -147,7 +156,8 @@ class TestSuccessfulFetch:
             dkim=DKIMInfo(selectors=["google"]),
         )
 
-        cache_repo = AsyncMock()
+        cache_repo = create_autospec(EmailIntelCacheRepository, instance=True)
+        cache_repo.get_for_update.side_effect = lambda domain: cache_repo.get.return_value
         cache_repo.get.return_value = old
         cache_repo.upsert = AsyncMock()
 
@@ -195,7 +205,8 @@ class TestSuccessfulFetch:
         old = _make_cache()
         new_result = _make_result(mx_records=[MXRecord(host="mx2.example.com", priority=10)])
 
-        cache_repo = AsyncMock()
+        cache_repo = create_autospec(EmailIntelCacheRepository, instance=True)
+        cache_repo.get_for_update.side_effect = lambda domain: cache_repo.get.return_value
         cache_repo.get.return_value = old
         cache_repo.upsert = AsyncMock()
 
@@ -238,7 +249,8 @@ class TestSuccessfulFetch:
         old = _make_cache()
         new_result = _make_result(mx_records=[MXRecord(host="mx2.example.com", priority=10)])
 
-        cache_repo = AsyncMock()
+        cache_repo = create_autospec(EmailIntelCacheRepository, instance=True)
+        cache_repo.get_for_update.side_effect = lambda domain: cache_repo.get.return_value
         cache_repo.get.return_value = old
         cache_repo.upsert = AsyncMock()
 
@@ -286,7 +298,8 @@ class TestFailedFetch:
             message="DNS timeout",
         )
 
-        cache_repo = AsyncMock()
+        cache_repo = create_autospec(EmailIntelCacheRepository, instance=True)
+        cache_repo.get_for_update.side_effect = lambda domain: cache_repo.get.return_value
         cache_repo.get.return_value = old
         cache_repo.update_fail = AsyncMock()
 
@@ -338,7 +351,8 @@ class TestFailedFetch:
             message="still broken",
         )
 
-        cache_repo = AsyncMock()
+        cache_repo = create_autospec(EmailIntelCacheRepository, instance=True)
+        cache_repo.get_for_update.side_effect = lambda domain: cache_repo.get.return_value
         cache_repo.get.return_value = old
         cache_repo.update_fail = AsyncMock()
 
@@ -378,7 +392,8 @@ class TestFailedFetch:
             message="NXDOMAIN",
         )
 
-        cache_repo = AsyncMock()
+        cache_repo = create_autospec(EmailIntelCacheRepository, instance=True)
+        cache_repo.get_for_update.side_effect = lambda domain: cache_repo.get.return_value
         cache_repo.get.return_value = old
         cache_repo.update_fail = AsyncMock()
 

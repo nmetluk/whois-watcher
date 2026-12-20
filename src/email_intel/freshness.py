@@ -13,3 +13,8 @@ def mx_observation_is_fresh(observed_at: datetime | None, *, now: datetime) -> b
         return False
     age = now.astimezone(UTC) - observed_at.astimezone(UTC)
     return timedelta(0) <= age < MX_MAX_AGE
+
+
+# Shared with the on-demand report worker; independent from basic MX lifetime.
+DEEP_REPORT_MAX_AGE = timedelta(minutes=10)
+MX_SOURCE_KEY = "mx_source_v1"

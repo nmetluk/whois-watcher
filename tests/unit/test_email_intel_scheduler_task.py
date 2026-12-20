@@ -11,9 +11,12 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+
+from src.db.models import EmailIntelCache
 
 
 @asynccontextmanager
@@ -21,10 +24,9 @@ async def _fake_session(session_mock):  # type: ignore[no-untyped-def]
     yield session_mock
 
 
-def _make_due_entry(domain: str) -> MagicMock:
-    entry = MagicMock()
-    entry.domain = domain
-    return entry
+def _make_due_entry(domain: str) -> EmailIntelCache:
+    stamp = datetime(2026, 12, 20, tzinfo=UTC)
+    return EmailIntelCache(domain=domain, next_check_at=stamp, last_successful_check_at=stamp)
 
 
 class TestBootstrap:

@@ -30,6 +30,7 @@ _KIND_KEYS = {
     "subdomains": "tasks.deliver.failed.subdomains",
     "email_deep": "tasks.deliver.failed.email_deep",
     "email": "tasks.deliver.failed.email",
+    "email_mx": "tasks.deliver.failed.email_mx",
     "dns": "tasks.deliver.failed.dns",
     "ssl": "tasks.deliver.failed.ssl",
 }

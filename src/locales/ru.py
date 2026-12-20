@@ -194,6 +194,7 @@ LOCALE: dict[str, str] = {
     "deep_email.tls_rpt_none": "нет записи",
     "deep_email.section_dane": "DANE / TLSA (по MX)",
     "deep_email.dane_none": "нет данных",
+    "tasks.deliver.failed.email_mx": "⚠️ Свежие MX для {domain} сейчас недоступны. Повторите запрос.",
     "deep_email.section_bimi": "BIMI",
     "deep_email.bimi_present": "присутствует",
     "deep_email.bimi_none": "нет записи",

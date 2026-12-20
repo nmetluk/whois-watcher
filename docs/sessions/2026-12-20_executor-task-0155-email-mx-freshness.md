@@ -14,7 +14,7 @@ calculate_next_email_check при SPF+DMARC возвращает7days. Due repos
 
 Первый компонент: общий UTC predicate,7tests passed (Python3.12):0,
 24h−1us,24h,24h+1us,7days,future,unknown/naive/timezone equivalence.
-Пока не интегрирован в пользовательские/worker пути; это НЕ сдача.
+В первом коммите057e4f4 predicate ещё не был интегрирован; это был исходный checkpoint, не сдача.
 
 ## Выбранное направление
 
@@ -43,3 +43,96 @@ close warning и SOURCE reference из accepted job151573447817. Resume notes
 содержат proof12PG/Redis/HTTP passed обеPython и8ADR047receipt cases. TARGET
 observations старые намеренно: нужен actual target и возврат ci_restore order.
 Не сигналить старые PID/ports из прежней среды: ownership сейчас не подтверждён.
+
+
+## Реализация (рабочая редакция, ещё не сдача)
+
+Общий predicate допускает 0≤age<24h; ровно24h, future/naive/unknown
+не допускаются. Источник basic требует last_successful_check_at=fetched_at,
+реального массива MX (пустой массив — успех), без evidence последнего сбоя.
+WHOIS /check/text используют общий _send_whois_card: explicit basic refresh
+после выхода из исходной DB transaction, до форматирования. Resolver settings
+передаются прежнему worker/client. Неподписанный домен не становится подпиской.
+Ошибка даёт настоящий RU/EN fresh-MX-unavailable, не старые узлы/«нет MX».
+Компактный ответ сохраняет сортировку и показывает MX priority перед host.
+
+Deep worker перед DANE получает такой же подтверждённый basic snapshot;
+перед записью повторно проверяет его под row lock. Если за время сбора источник
+истёк или актуальный набор сменился, результат не объявляется текущим.
+В existing email_deep_cache.dane JSONB добавлен закрытый mx_source_v1:
+version=1, domain, aware observed_at и records[{host,priority}]. Новых колонок,
+DDL, default/backfill нет. Все found dane readers проверены: formatter читает
+host_tlsa отдельно; metadata-only не изображает отрицательный TLSA результат.
+Старый report без versioned origin не переиспользуется. Callback проверяет
+own10min И source24h И текущий MX set+priority. Basic сохраняет original FQDN,
+кнопка deep — прежнего registrable parent.
+
+Успех scheduler теперь daily даже с SPF+DMARC. Repository включает сохранённые
+weekly rows по age успешного MX, сохраняя active/unmuted EXISTS, limit500 и
+failure backoff. Стабильный ARQ jobId привязан к domain/next/success generation;
+два тика до исполнения не создают два задания. Локальный реальный Redis это
+подтверждает. Existing worker guard60s получил unique nonce, compare-delete;
+принятие success/failure под cache row lock проверяет ownership, diff строится
+из актуальной locked строки. Потерявший lease worker не пишет/не уведомляет и
+не удаляет заменивший lock. Это не новый durable delivery protocol и не
+история; будущий merge PR132 должен совместить nonce check с ADR051 acceptance
+fence, не убрать ни одну проверку. Mixed old/new writers не обещаются.
+
+Read-only freshness mapper помечает expired weekly email stale, неизвестный
+MX source unknown; чтение не делает DNS/enqueue. Последние известные даты
+сохраняются. Delivery нового deep report после commit по-прежнему отдельная
+0156: здесь не заявлено, что этот дефект исправлен.
+
+## Проверки и ограничения текущей редакции
+
+Frozen Python3.12.13 и3.11.15, локальный собственный PostgreSQL16.14(Homebrew),
+собранный из официального source Redis7.4.7. Services — случайные loopback
+порты51334/51335, отдельная ww0155 DB/queue keys, synthetic domains/users.
+Redis source SHA256 c97e57b0df330a9e091cacff012bebe763c275398cf36ff44cdba876814b595b.
+Это не production и не PG16.16 restore proof. Docker daemon локально недоступен;
+native/release/browser/restore proof должен дать неизменный CI.
+
+Реальные PG tests используют commit→новый AsyncSession; DNS подменяется
+только Resolver boundary настоящими dnspython MX/TXT/TLSA rdata, basic/deep
+collectors и DANE остаются настоящими. Bot I/O — spec/autospec; t() настоящий.
+Есть /whois RU/EN и no-subscription/unknown/future/24h−1us/exact24h/7days,
+original-subdomain и callback parent, original23h58→+3min при own10min TTL,
+смена MX/legacy report/fresh positive, source change/expiry во время collector,
+empty vs resolver failure, weekly due/daily next/bounded selection/backoff,
+реальный Redis duplicate job/nonce replacement/cancellation.
+
+In-memory mutations (исходники не менялись): callback legacy next_check-only
+даёт intended expired_source failure + свежий positive pass; снятие source-age
+проверки даёт intended 23h58→+3min failure + changed-set positive pass; снятие
+nonce ownership даёт intended overwrite-newest failure на реальном PG/Redis.
+Strict warnings не подавлялись. Предварительный запуск mutation до collection
+дал PytestAssertRewriteWarning и НЕ считается proof; подтверждённый запуск
+патчит после collection. Earlier invalid legacy fixture был отвергнут настоящим
+CHECK (ok без success); fixture исправлена на code/attempt=NULL, constraints
+не менялись.
+
+Для воспроизведения выставить CI=1, POSTGRES_HOST=127.0.0.1,
+POSTGRES_PORT/REDIS_PORT собственных сервисов, POSTGRES_USER/POSTGRES_DB своей
+пустой dev-БД и синтетический POSTGRES_PASSWORD. Затем в frozen окружении
+(полная используемая сопутствующая матрица перечислена выше):
+
+```text
+uv run --frozen --python 3.12 pytest tests/integration/test_email_mx_freshness.py tests/unit/test_email_mx_freshness.py tests/unit/test_email_mx_source.py -m "not integration"
+```
+
+Сопутствующие unit files и весь tests/unit запускались отдельно с той же
+изоляцией; --no-showlocals использован в локальном выводе, strict warnings
+не менялись. Existing CI сохраняет штатные flags/полный scope.
+
+Финальные counts/exact code CI будут добавлены после завершения проверок.
+Baseline057e4f4: Handoff50645430604 success; CI50645430712 остальные four jobs
+success, Release156274842037 ещё выполнялся при этой записи; его не отменять.
+
+
+Промежуточный итог актуального набора:215passed +1 live-domain integration
+case deselected на frozen3.12.13(11.75s) и3.11.15(9.91s).
+Это43 настоящих PG/Redis/bot cases плюс172 сопутствующих unit cases;
+не native/mobile/production proof. Mypy src обеPython clean; Ruff/Black/hooks
+и handoff validation153tasks clean. Final local unit suite:2812passed,35 Linux-only skips/1 live integration deselected,
+149.35s на3.12.13. Реальный mobile smoke не выполнялся. Full current-code CI ещё
+предстоит; claimed/draft сохраняются.

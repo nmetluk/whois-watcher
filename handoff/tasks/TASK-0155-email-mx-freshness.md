@@ -8,8 +8,8 @@ area: code
 depends_on: []
 branch: task/0155-email-mx-freshness
 owner: codex
-session: ""
-pr: ""
+session: docs/sessions/2026-12-20_executor-task-0155-email-mx-freshness.md
+pr: https://github.com/nmetluk/whois-watcher/pull/135
 created: 2026-12-20
 issue: https://github.com/nmetluk/whois-watcher/issues/133
 ---

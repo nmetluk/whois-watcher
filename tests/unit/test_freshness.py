@@ -28,6 +28,7 @@ def row(kind, *, code=None, success=GOOD, attempt=GOOD, error=None, count=0):
             last_successful_check_at=success,
             fetched_at=success,
             last_attempt_at=attempt if code else None,
+            mx_records=[] if success is not None else None,
         )
     else:
         fields.update(last_successful_check_at=success, last_checked_at=attempt)

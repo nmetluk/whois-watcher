@@ -354,7 +354,11 @@ def format_email_block(
     if mx:
         sorted_mx = sorted(mx, key=lambda r: r.get("priority", 0))
         shown = sorted_mx[:3]
-        mx_hosts = ", ".join(html.escape(r.get("host", "")) for r in shown)
+        mx_hosts = ", ".join(
+            (f"{r['priority']} " if isinstance(r.get("priority"), int) else "")
+            + html.escape(r.get("host", ""))
+            for r in shown
+        )
         if len(mx) > 3:
             mx_hosts += f" (+{len(mx) - 3})"
         lines.append("├ " + t("commands.whois.email_line_mx", lang, records=mx_hosts))
@@ -597,7 +601,7 @@ def format_email_deep(
         lines.append("")
 
     # DANE per-MX
-    if cache.dane:
+    if cache.dane and "host_tlsa" in cache.dane:
         dane = cache.dane or {}
         host_tlsa: dict[str, bool] = dane.get("host_tlsa") or {}
         dane_lines = [t("deep_email.section_dane", lang)]

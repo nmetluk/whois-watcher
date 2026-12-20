@@ -15,17 +15,34 @@ import pytest
 from aiogram.types import CallbackQuery, Message
 
 from src.bot.handlers.whois import _show_deep_email_from_whois_card
-from src.db.models import EmailDeepCache, User
+from src.db.models import EmailDeepCache, EmailIntelCache, User
+from src.email_intel.freshness import MX_SOURCE_KEY
+from src.email_intel.mx_source import current_mx_source
 
 
 def _make_deep_cache(*, next_check_at: datetime | None = None, **kwargs) -> EmailDeepCache:
-    cache = MagicMock(spec=EmailDeepCache)
-    cache.domain = kwargs.get("domain", "example.com")
-    cache.next_check_at = next_check_at or (datetime.now(tz=UTC) + timedelta(hours=1))
-    cache.spf = kwargs.get("spf")
-    cache.mta_sts = kwargs.get("mta_sts")
-    # ... остальные поля при необходимости
+    now = datetime.now(UTC)
+    basic = _make_basic_cache(now)
+    source = current_mx_source(basic, now=now)
+    cache = EmailDeepCache(
+        domain="example.com",
+        fetched_at=now,
+        next_check_at=next_check_at or now + timedelta(minutes=10),
+        is_reachable=True,
+        fail_count=0,
+        last_error=None,
+        dane={"host_tlsa": {}, MX_SOURCE_KEY: source.model_dump(mode="json")},
+    )
     return cache
+
+
+def _make_basic_cache(now):
+    return EmailIntelCache(
+        domain="example.com",
+        fetched_at=now,
+        last_successful_check_at=now,
+        mx_records=[{"host": "mx.example.com", "priority": 10}],
+    )
 
 
 class TestShowDeepEmailFromWhoisCard:
@@ -56,8 +73,12 @@ class TestShowDeepEmailFromWhoisCard:
         with (
             patch("src.bot.handlers.whois.get_session") as mock_session,
             patch("src.bot.handlers.whois.EmailDeepCacheRepository") as mock_repo_cls,
+            patch("src.bot.handlers.whois.EmailIntelCacheRepository") as basic_repo_cls,
             patch("src.bot.handlers.whois.format_email_deep") as mock_formatter,
         ):
+            basic_repo_cls.return_value.get = AsyncMock(
+                return_value=_make_basic_cache(fresh_cache.fetched_at)
+            )
             mock_repo = MagicMock()
             mock_repo.get = AsyncMock(return_value=fresh_cache)
             mock_repo_cls.return_value = mock_repo
@@ -87,7 +108,9 @@ class TestShowDeepEmailFromWhoisCard:
         with (
             patch("src.bot.handlers.whois.get_session") as mock_session,
             patch("src.bot.handlers.whois.EmailDeepCacheRepository") as mock_repo_cls,
+            patch("src.bot.handlers.whois.EmailIntelCacheRepository") as basic_repo_cls,
         ):
+            basic_repo_cls.return_value.get = AsyncMock(return_value=None)
             mock_repo = MagicMock()
             mock_repo.get = AsyncMock(return_value=None)
             mock_repo_cls.return_value = mock_repo

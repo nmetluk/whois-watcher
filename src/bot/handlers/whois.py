@@ -37,8 +37,10 @@ from src.db.repositories import (
 )
 from src.db.repositories.whois_intents import WhoisIntentRepository
 from src.db.session import get_session
+from src.email_intel.mx_source import deep_report_is_fresh
 from src.locales import t
 from src.services.domains import DomainService
+from src.services.email_mx import ensure_fresh_mx
 from src.services.formatters import (
     format_dns_block,
     format_email_block,
@@ -178,22 +180,15 @@ async def _send_whois_card(
             await arq_redis.enqueue_job(
                 "check_dns", dns_target, deliver_chat_id=message.chat.id, deliver_lang=lang
             )
-        # ADR 036: Email-intel блок аналогично — bootstrap + enqueue check_email_intel.
-        # Сама задача защищена redis-флагом email_check_in_progress.
-        email_repo = EmailIntelCacheRepository(session)
-        # TASK-0005 + ADR 036: для поддоменов берём email из поддомена, а не родителя
+        # Basic email belongs to the original FQDN. Its explicit refresh runs
+        # after this transaction, before rendering, without an uncommitted bootstrap.
         email_target = domain_input if is_sub else lookup_domain
-        email_cache = await email_repo.get(email_target)
-        if email_cache is None:
-            await email_repo.upsert(email_target)
-            await arq_redis.enqueue_job(
-                "check_email_intel",
-                email_target,
-                deliver_chat_id=message.chat.id,
-                deliver_lang=lang,
-            )
         whois_ns = list(cached.name_servers or []) if cached is not None else None
         own_subscription = await domain_repo.get_for_user(user.id, domain_input)
+
+    email_cache = await ensure_fresh_mx(
+        {"sync_redis": arq_redis, "redis": arq_redis, "settings": settings}, email_target
+    )
 
     # Формируем тело карточки
     body_parts = []
@@ -231,7 +226,9 @@ async def _send_whois_card(
     if email_block is not None:
         body_parts.append(email_block)
     elif email_cache is None:
-        body_parts.append(t("freshness.requested", lang, subsystem="EMAIL"))
+        body_parts.append(
+            t("tasks.deliver.failed.email_mx", lang, domain=from_punycode(email_target))
+        )
     body_parts.append(
         format_freshness_block(
             cached,
@@ -715,9 +712,10 @@ async def _show_deep_email_from_whois_card(
     async with get_session() as session:
         deep_repo = EmailDeepCacheRepository(session)
         cached: EmailDeepCache | None = await deep_repo.get(registrable)
+        intel = await EmailIntelCacheRepository(session).get(registrable)
 
     now = datetime.now(tz=UTC)
-    is_fresh = cached is not None and cached.next_check_at > now
+    is_fresh = deep_report_is_fresh(cached, intel, now=now)
 
     def _render_deep(c: EmailDeepCache) -> str:
         return format_email_deep(c, lang=lang)

@@ -6,7 +6,7 @@ from typing import Any
 from src.db.models import EmailIntelCache
 from src.db.repositories import EmailIntelCacheRepository
 from src.db.session import get_session
-from src.email_intel.mx_source import current_mx_source
+from src.services.mx_source import current_mx_source
 
 
 async def ensure_fresh_mx(ctx: dict[str, Any], domain: str) -> EmailIntelCache | None:

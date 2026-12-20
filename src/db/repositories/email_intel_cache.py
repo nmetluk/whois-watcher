@@ -12,7 +12,7 @@ from sqlalchemy.engine import CursorResult
 
 from src.db.models import EmailIntelCache, UserDomain
 from src.db.repositories.base import BaseRepository
-from src.email_intel.freshness import MX_MAX_AGE
+from src.utils.mx_freshness import MX_MAX_AGE
 
 
 class EmailIntelCacheRepository(BaseRepository):

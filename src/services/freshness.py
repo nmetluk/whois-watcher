@@ -243,7 +243,7 @@ def observation(
             state = "partial" if code == "partial" else "stale" if success else "failed"
             error = RefreshError(code=_error(code))
     if isinstance(cache, EmailIntelCache) and state == "available":
-        from src.email_intel.freshness import mx_observation_is_fresh
+        from src.utils.mx_freshness import mx_observation_is_fresh
 
         if cache.fetched_at != success_raw:
             state = "unknown"

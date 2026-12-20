@@ -37,7 +37,6 @@ from src.db.repositories import (
 )
 from src.db.repositories.whois_intents import WhoisIntentRepository
 from src.db.session import get_session
-from src.email_intel.mx_source import deep_report_is_fresh
 from src.locales import t
 from src.services.domains import DomainService
 from src.services.email_mx import ensure_fresh_mx
@@ -50,6 +49,7 @@ from src.services.formatters import (
 )
 from src.services.formatters_full import build_full_text_from_cache_row
 from src.services.freshness_format import format_freshness_block
+from src.services.mx_source import deep_report_is_fresh
 from src.services.pending_followups import register_pending_followup
 from src.services.whois_card import compose_card
 from src.services.whois_facade import WhoisFacade

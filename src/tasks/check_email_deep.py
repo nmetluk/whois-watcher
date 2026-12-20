@@ -27,18 +27,18 @@ from src.db.repositories import EmailDeepCacheRepository, EmailIntelCacheReposit
 from src.db.session import get_session
 from src.email_intel.deep_client import fetch_deep_email
 from src.email_intel.deep_types import DeepEmailError, DeepEmailResult
-from src.email_intel.freshness import MX_MAX_AGE, MX_SOURCE_KEY
-from src.email_intel.mx_source import current_mx_source, deep_report_is_fresh
 from src.observability import bind_log_context, clear_log_context
 from src.services.audit import audit
 from src.services.email_mx import ensure_fresh_mx
 from src.services.formatters import format_email_deep
+from src.services.mx_source import current_mx_source, deep_report_is_fresh
 from src.tasks._ondemand import deliver_ondemand_failure
+from src.utils.mx_freshness import DEEP_REPORT_MAX_AGE, MX_MAX_AGE, MX_SOURCE_KEY
 
 logger = logging.getLogger(__name__)
 
 _IN_PROGRESS_TTL_SECONDS = 90  # чуть дольше, чем типичный сбор deep (MTA-STS + per-MX DANE)
-DEEP_EMAIL_TTL_SECONDS = 10 * 60  # 10 минут — короткий TTL для on-demand (повтор не бьёт сеть)
+DEEP_EMAIL_TTL_SECONDS = int(DEEP_REPORT_MAX_AGE.total_seconds())
 
 
 def _in_progress_key(domain: str) -> str:

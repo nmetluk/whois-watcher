@@ -27,15 +27,15 @@ from src.config.settings import Settings
 from src.db.models import DNSCache, EmailDeepCache, EmailIntelCache, SSLCache, User, UserDomain
 from src.db.repositories import EmailIntelCacheRepository, UserRepository
 from src.email_intel import client, deep_client
-from src.email_intel.freshness import MX_SOURCE_KEY
-from src.email_intel.mx_source import current_mx_source, deep_report_is_fresh
 from src.locales import t
 from src.services import email_mx
 from src.services.domains import DomainService
+from src.services.mx_source import current_mx_source, deep_report_is_fresh
 from src.services.results import FacadeResult
 from src.tasks import check_email_deep as deep_task
 from src.tasks import check_email_intel as basic_task
 from src.tasks import email_intel_scheduler as scheduler
+from src.utils.mx_freshness import MX_SOURCE_KEY
 from src.whois.types import WhoisData
 
 pytestmark = pytest.mark.arq

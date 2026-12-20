@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from src.email_intel.freshness import MX_MAX_AGE
+from src.utils.mx_freshness import MX_MAX_AGE
 
 
 def calculate_next_email_check(

@@ -1,12 +1,37 @@
 """TASK0155: strict UTC observation boundary, not attempt/schedule/deep build time."""
 
+import subprocess
+import sys
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
-from src.email_intel.freshness import mx_observation_is_fresh
+from src.utils.mx_freshness import mx_observation_is_fresh
 
 NOW = datetime(2026, 12, 20, 12, 0, 0, 123456, tzinfo=UTC)
+
+
+def test_repository_freshness_policy_does_not_import_network_collectors():
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-W",
+            "error",
+            "-c",
+            """
+import sys
+from src.db.repositories.email_intel_cache import EmailIntelCacheRepository
+assert 'src.email_intel.deep_client' not in sys.modules, 'email_collectors_eagerly_loaded'
+print('repository_import_ok')
+""",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "repository_import_ok\n"
 
 
 @pytest.mark.parametrize(

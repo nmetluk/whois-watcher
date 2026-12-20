@@ -16,8 +16,8 @@ from aiogram.types import CallbackQuery, Message
 
 from src.bot.handlers.whois import _show_deep_email_from_whois_card
 from src.db.models import EmailDeepCache, EmailIntelCache, User
-from src.email_intel.freshness import MX_SOURCE_KEY
-from src.email_intel.mx_source import current_mx_source
+from src.services.mx_source import current_mx_source
+from src.utils.mx_freshness import MX_SOURCE_KEY
 
 
 def _make_deep_cache(*, next_check_at: datetime | None = None, **kwargs) -> EmailDeepCache:

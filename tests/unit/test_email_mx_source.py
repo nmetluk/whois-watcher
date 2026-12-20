@@ -5,8 +5,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from src.db.models import EmailDeepCache, EmailIntelCache
-from src.email_intel.freshness import MX_SOURCE_KEY
-from src.email_intel.mx_source import current_mx_source, deep_report_is_fresh
+from src.services.mx_source import current_mx_source, deep_report_is_fresh
+from src.utils.mx_freshness import MX_SOURCE_KEY
 
 NOW = datetime(2026, 12, 20, 12, tzinfo=UTC)
 

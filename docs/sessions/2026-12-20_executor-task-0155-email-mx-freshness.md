@@ -176,7 +176,33 @@ Actual scheduler job infos подтверждают function=check_email_intel �
 
 Итоговая расширенная матрица219cases (46PG/Redis/bot +173unit), 1 existing
 live integration smoke deselected. Python3.11.15:219passed/9.82s;
-Python3.12.13:219passed/11.72s. Product src не менялся
+Python3.12.13:219passed/11.72s. До локализации новых helpers ниже product src не менялся
 после6049a47; full unit2812 выше относится к этому product code до добавления
 одного pure regression, который включён в219. Full CI обязан проверить всё
 актуальное дерево. Никаких warning filters/skip новых cases/resources changes.
+
+
+### Финальная локализация новых helpers / exact pre-push checks
+
+Проверенный новый import edge: размещение pure policy в email_intel package
+загружало deep_client через существующий eager __init__ уже при import
+EmailIntelCacheRepository. Actual fresh process дал specific
+email_collectors_eagerly_loaded. Исправлен только введённый здесь edge:
+pure policy теперь src/utils/mx_freshness.py, origin read-model —
+src/services/mx_source.py. Existing email_intel.__init__ не переделан;
+это не global import cleanup и не доказательство причины исторических native
+отказов. Fresh-process regression с -W error проверяет repository import без
+почтовых collectors. Shared report TTL используется writer+reader, остаётся600s.
+JSON fields/version/24h/source rules не менялись.
+
+Точная финальная матрица:220passed/1existing-live-smoke deselected:
+Python3.12.13 12.46s; Python3.11.15 10.13s. Это46PG/Redis/bot cases +174unit.
+Full local unit после нового import edge:2814passed,35Linux-only skipped,
+1existing-live-smoke deselected,148.98s. Mypy src обеPython clean,
+Ruff/Black/handoff153tasks clean. Runtime/dependency/workflow/schema/API/auth
+не расширены; после локализации проверяется полный unchanged CI.
+
+Baseline057e4f4 завершён: все6checks SUCCESS, CI50645430712 и
+Handoff50645430604; Release job156274842037 —25passed/2729.44s,
+завершён2026-12-20T16:37:23Z. Run не отменялся. Это baseline, не verification
+внедрения0155. Теперь можно публиковать code/evidence вместе и проверять новый SHA.

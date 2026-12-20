@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from src.db.models import EmailDeepCache, EmailIntelCache
-from src.email_intel.freshness import DEEP_REPORT_MAX_AGE, MX_SOURCE_KEY, mx_observation_is_fresh
+from src.utils.mx_freshness import DEEP_REPORT_MAX_AGE, MX_SOURCE_KEY, mx_observation_is_fresh
 
 
 class MXRecordSource(BaseModel):

@@ -53,3 +53,24 @@ uv run --frozen --python 3.12 pytest tests/integration/test_email_mx_freshness.p
 содержит только отчёт и метаданные handoff. Обе версии для репетиции
 выпуска содержат исправленный воркер. Локальные PostgreSQL и Redis штатно
 остановлены после проверки принадлежности.
+
+Все шесть проверок `9adbe54cff97f6a7fb61298cb7f918552f460b30` прошли.
+Backend на PostgreSQL/Redis: 3123 passed, 27 skipped за 685.68 с.
+[CI](https://github.com/nmetluk/whois-watcher/actions/runs/50692311099) и
+[Handoff](https://github.com/nmetluk/whois-watcher/actions/runs/50692311409).
+
+В первом Release завершился с `readiness_fatal` дочерний процесс сценария
+потери подтверждения static. Получены 22 passed, 1 failed, 1603.97 с.
+Четыре pidfd-bound descendant exits подтверждены. Во втором Release
+загрузка Buildx остановилась до сборки на 56 623 104 из 68 296 864 байт
+за 180.003 с. Третий Release на том же SHA прошёл 25 тестов за 2674.05 с,
+подтвердил четыре pidfd-bound descendant exits и завершился в 00:26:41Z.
+[Первая попытка](https://github.com/nmetluk/whois-watcher/actions/runs/50692311099/job/156422149465),
+[вторая попытка](https://github.com/nmetluk/whois-watcher/actions/runs/50692311099/job/156431848895),
+[третья попытка](https://github.com/nmetluk/whois-watcher/actions/runs/50692311099/job/156434121374).
+Причина `readiness_fatal` внутри role probe остаётся неизвестной.
+
+После полного CI CLI перевёл задачу в `in_review` и записал
+`validated_head_sha=9adbe54cff97f6a7fb61298cb7f918552f460b30`. Этот коммит
+содержит статус и результаты проверенного кода. Результат полного CI
+коммита статуса будет в Issue #133.

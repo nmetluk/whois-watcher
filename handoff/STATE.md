@@ -5,7 +5,7 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено 2026-12-20.** Разобраны два дефекта глубокого email-анализа. Исполнителю передаётся [TASK-0155](tasks/TASK-0155-email-mx-freshness.md) о суточной свежести MX для пользователя и мониторинга, затем [TASK-0156](tasks/TASK-0156-deep-email-post-commit-delivery.md) о доставке результата после commit. Ветку истории доменов сохраняем для возобновления после этих исправлений. [Назначение](ACTIVE.md) · [Issue #133](https://github.com/nmetluk/whois-watcher/issues/133) · [Issue #134](https://github.com/nmetluk/whois-watcher/issues/134).
+**Обновлено 2026-12-24.** [TASK-0155](tasks/TASK-0155-email-mx-freshness.md) принята в `main` коммитом `a2796b7`. R155-01 закрыто. При повторном сборе MX и DANE обновились, но итоговый отчёт в чат не поступил. Исполнителю назначена [TASK-0156](tasks/TASK-0156-deep-email-post-commit-delivery.md) по доставке после подтверждённого commit. Историю доменов возобновляем после этого исправления. [Приёмка](../docs/sessions/2026-12-24_architect-task-0155-accepted-task-0156.md) · [Назначение](ACTIVE.md) · [Issue #134](https://github.com/nmetluk/whois-watcher/issues/134).
 
 ## Состояние на 14 декабря 2026 года
 

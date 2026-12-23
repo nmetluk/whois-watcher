@@ -1,7 +1,7 @@
 ---
 id: TASK-0155
 title: Свежие MX в ответах бота и суточном мониторинге
-status: in_review
+status: done
 milestone: email-reliability
 adr: ""
 area: code
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/135
 created: 2026-12-20
 issue: https://github.com/nmetluk/whois-watcher/issues/133
 validated_head_sha: 9adbe54cff97f6a7fb61298cb7f918552f460b30
+merge_commit: a2796b799eba581506b7f110d7579177992cd484
 ---
 
 # TASK-0155 — Свежие MX в ответах бота и суточном мониторинге

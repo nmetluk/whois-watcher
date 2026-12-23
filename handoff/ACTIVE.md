@@ -1,12 +1,12 @@
 # Текущее назначение
 
-**Обновлено 2026-12-20.** Исполнителю назначена [TASK-0155 — свежесть MX](tasks/TASK-0155-email-mx-freshness.md). Начать в отдельной ветке от свежего `main`. Первый приоритет — исключить использование устаревших MX при ответах бота и проверять активные домены минимум раз в сутки. [Issue #133](https://github.com/nmetluk/whois-watcher/issues/133).
-
-После приёмки TASK-0155 следующее назначение — [TASK-0156 — доставка нового отчёта после commit](tasks/TASK-0156-deep-email-post-commit-delivery.md). Требуется отдельный PR с проверкой на реальном PostgreSQL от нажатия кнопки до доставки в чат. [Issue #134](https://github.com/nmetluk/whois-watcher/issues/134).
+**Обновлено 2026-12-24.** Исполнителю назначена [TASK-0156 — доставка нового отчёта после commit](tasks/TASK-0156-deep-email-post-commit-delivery.md). Начать в отдельной ветке от свежего `main`. Проверить на настоящем PostgreSQL путь от одного нажатия до отправки в чат при первом сборе и обновлении. Отправлять результат именно этого запуска после подтверждения транзакции. [Issue #134](https://github.com/nmetluk/whois-watcher/issues/134).
 
 Работа по истории доменов отложена на время этих двух исправлений. Существующий [PR #132](https://github.com/nmetluk/whois-watcher/pull/132), ветка и материалы TASK-0111 сохраняются. Точка возврата — R111-07 и полное восстановление целевой БД после получения эталона PG16.16. [Последнее архитектурное ревью](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7695824758).
 
 ## Завершено
+
+- TASK-0155. MX обновляются на границе 24 часов. Завершившийся сбор освобождает свою блокировку Redis. Merge `a2796b7`. [PR #135](https://github.com/nmetluk/whois-watcher/pull/135) · [Приёмка](../docs/sessions/2026-12-24_architect-task-0155-accepted-task-0156.md).
 
 - TASK-0153. Карточка запрашивает подписки на первые 100 отображаемых имён. Замечание A129-04 закрыто в `main` коммитом `fa48e65`. [Ревью](https://github.com/nmetluk/whois-watcher/pull/130#pullrequestreview-6325221127) · [Отчёт архитектора](../docs/sessions/2026-12-14_architect-task-0153-accepted-task-0111.md).
 

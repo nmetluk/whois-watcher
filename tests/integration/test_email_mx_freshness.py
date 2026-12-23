@@ -13,23 +13,28 @@ import dns.rdata
 import dns.resolver
 import pytest
 from aiogram import Bot
+from aiogram.client.session.aiohttp import AiohttpSession
+from aiogram.exceptions import TelegramNetworkError
 from aiogram.filters import CommandObject
+from aiogram.methods import SendMessage
 from aiogram.types import CallbackQuery, Chat, Message
 from arq import create_pool
 from arq.connections import RedisSettings
 from arq.jobs import Job
-from sqlalchemy import DateTime, delete, func, literal, select
+from sqlalchemy import DateTime, delete, func, literal, select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from src.bot.handlers import whois
 from src.config.limits import Limits
 from src.config.settings import Settings
+from src.db import session as database
 from src.db.models import DNSCache, EmailDeepCache, EmailIntelCache, SSLCache, User, UserDomain
-from src.db.repositories import EmailIntelCacheRepository, UserRepository
+from src.db.repositories import EmailDeepCacheRepository, EmailIntelCacheRepository, UserRepository
 from src.email_intel import client, deep_client
 from src.locales import t
 from src.services import email_mx
 from src.services.domains import DomainService
+from src.services.formatters import format_email_deep
 from src.services.mx_source import current_mx_source, deep_report_is_fresh
 from src.services.results import FacadeResult
 from src.tasks import check_email_deep as deep_task
@@ -415,16 +420,7 @@ async def test_real_ready_callback_checks_original_source_not_only_own_ten_minut
             assert ("_25._tcp.mx-old.example.net", "TLSA") in mx.state.calls
 
 
-@pytest.mark.parametrize("lang", ["ru", "en"])
-async def test_real_deep_collection_then_button_at_exact_mx_expiry(mx, lang):
-    await seed(mx, age=timedelta(hours=23, minutes=59, seconds=59))
-    first = await deep_task.check_email_deep(mx.ctx, mx.domain)
-    assert first["status"] == "success"
-    assert ("_25._tcp.mx-old.example.net", "TLSA") in mx.state.calls
-    assert (mx.domain, "MX") not in mx.state.calls
-
-    mx.clock.now += timedelta(seconds=1)
-    mx.state.calls.clear()
+async def enqueue_deep_from_card(mx, lang):
     query = create_autospec(CallbackQuery, instance=True)
     query.answer = AsyncMock(spec=CallbackQuery.answer)
     query.message = create_autospec(Message, instance=True)
@@ -450,6 +446,20 @@ async def test_real_deep_collection_then_button_at_exact_mx_expiry(mx, lang):
     assert job.function == "check_email_deep"
     assert job.args == (mx.domain,)
     assert job.kwargs == {"deliver_chat_id": 123, "deliver_lang": lang}
+    return job
+
+
+@pytest.mark.parametrize("lang", ["ru", "en"])
+async def test_real_deep_collection_then_button_at_exact_mx_expiry(mx, lang):
+    await seed(mx, age=timedelta(hours=23, minutes=59, seconds=59))
+    first = await deep_task.check_email_deep(mx.ctx, mx.domain)
+    assert first["status"] == "success"
+    assert ("_25._tcp.mx-old.example.net", "TLSA") in mx.state.calls
+    assert (mx.domain, "MX") not in mx.state.calls
+
+    mx.clock.now += timedelta(seconds=1)
+    mx.state.calls.clear()
+    job = await enqueue_deep_from_card(mx, lang)
 
     second = await deep_task.check_email_deep(mx.ctx, *job.args, **job.kwargs)
     assert second["status"] == "success"
@@ -467,6 +477,198 @@ async def test_real_deep_collection_then_button_at_exact_mx_expiry(mx, lang):
             {"host": "mx-a.example.net", "priority": 10},
             {"host": "mx-b.example.net", "priority": 15},
         ]
+    assert await mx.queue.get("email_deep_in_progress:" + mx.domain) is None
+
+
+@pytest.fixture
+async def deep_delivery(mx, real_db_session, monkeypatch):
+    maker = async_sessionmaker(real_db_session.bind, expire_on_commit=False, autoflush=False)
+    monkeypatch.setattr(database, "_get_sessionmaker", lambda: maker)
+    monkeypatch.setattr(deep_task, "get_session", database.get_session)
+    transport = AiohttpSession()
+    request = create_autospec(transport.make_request, return_value=True)
+    monkeypatch.setattr(transport, "make_request", request)
+    bot = Bot(token="123:TEST", session=transport)
+    mx.ctx["bot"] = bot
+    async with bot.context():
+        yield request
+
+
+@pytest.mark.parametrize("lang", ["ru", "en"])
+@pytest.mark.parametrize("previous", [False, True])
+async def test_one_click_delivers_exact_committed_deep_report(mx, deep_delivery, lang, previous):
+    await seed(mx, age=timedelta(hours=23, minutes=59, seconds=59))
+    if previous:
+        initial = await deep_task.check_email_deep(mx.ctx, mx.domain)
+        assert initial["status"] == "success"
+        async with mx.tx() as session:
+            old = await session.get(EmailDeepCache, mx.domain)
+            assert set(old.dane["host_tlsa"]) == {"mx-old.example.net"}
+    mx.clock.now += timedelta(seconds=1)
+    deep_delivery.assert_not_awaited()
+    job = await enqueue_deep_from_card(mx, lang)
+    at_send = []
+
+    async def send(bot, method, timeout=None):
+        async with mx.tx() as reader:
+            saved = await reader.get(EmailDeepCache, mx.domain)
+            at_send.append(saved)
+        return True
+
+    deep_delivery.side_effect = send
+    result = await deep_task.check_email_deep(mx.ctx, *job.args, **job.kwargs)
+    assert result["status"] == "success"
+    deep_delivery.assert_awaited_once()
+    method = deep_delivery.await_args.args[1]
+    assert isinstance(method, SendMessage)
+    assert method.chat_id == 123
+    assert t("deep_email.header", lang, domain=mx.domain) in method.text
+    assert "mx-old.example.net" not in method.text
+    for _, host in mx.state.records:
+        assert host in method.text
+    (saved,) = at_send
+    assert saved is not None
+    assert saved.fetched_at == mx.clock.now
+    assert method.text == format_email_deep(saved, lang=lang)
+    assert saved.dane[MX_SOURCE_KEY]["records"] == [
+        {"host": host, "priority": priority} for priority, host in mx.state.records
+    ]
+
+
+async def test_deep_delivery_does_not_send_expired_source_after_commit(
+    mx, deep_delivery, monkeypatch
+):
+    await seed(mx, age=timedelta(hours=23, minutes=59, seconds=59))
+    job = await enqueue_deep_from_card(mx, "ru")
+
+    @asynccontextmanager
+    async def commit_at_expiry():
+        async with database.get_session() as session:
+            yield session
+        mx.clock.now += timedelta(seconds=1)
+
+    monkeypatch.setattr(deep_task, "get_session", commit_at_expiry)
+    result = await deep_task.check_email_deep(mx.ctx, *job.args, **job.kwargs)
+    assert result["status"] == "success"  # collection committed
+    deep_delivery.assert_awaited_once()
+    method = deep_delivery.await_args.args[1]
+    assert isinstance(method, SendMessage)
+    assert method.text == t("tasks.deliver.failed.email_deep", "ru", domain=mx.domain)
+    async with mx.tx() as reader:
+        cache = await reader.get(EmailDeepCache, mx.domain)
+        basic = await reader.get(EmailIntelCache, mx.domain)
+        assert cache is not None
+        assert not deep_report_is_fresh(cache, basic, now=mx.clock.now)
+
+
+async def test_deep_delivery_uses_own_snapshot_after_competing_commit(
+    mx, deep_delivery, monkeypatch
+):
+    await seed(mx)
+    job = await enqueue_deep_from_card(mx, "en")
+    writes = []
+
+    @asynccontextmanager
+    async def commit_then_replace():
+        async with database.get_session() as session:
+            yield session
+        # A separate transaction wins between this worker's commit and its send.
+        async with mx.tx() as writer:
+            repo = EmailDeepCacheRepository(writer)
+            own = await repo.get(mx.domain)
+            if own is not None and not writes:
+                writes.append(own.dane["host_tlsa"])
+                await repo.upsert(
+                    mx.domain,
+                    dane={
+                        **own.dane,
+                        "host_tlsa": {"mx-other-run.example.net": True},
+                    },
+                )
+
+    monkeypatch.setattr(deep_task, "get_session", commit_then_replace)
+    observed = []
+
+    async def send(bot, method, timeout=None):
+        async with mx.tx() as reader:
+            current = await reader.get(EmailDeepCache, mx.domain)
+            observed.append(current.dane["host_tlsa"] if current is not None else None)
+        return True
+
+    deep_delivery.side_effect = send
+    result = await deep_task.check_email_deep(mx.ctx, *job.args, **job.kwargs)
+    assert result["status"] == "success"
+    assert writes == [{host: True for _, host in mx.state.records}]
+    deep_delivery.assert_awaited_once()
+    assert observed == [{"mx-other-run.example.net": True}]
+    method = deep_delivery.await_args.args[1]
+    assert isinstance(method, SendMessage)
+    assert "mx-other-run.example.net" not in method.text
+    assert all(host in method.text for _, host in mx.state.records)
+
+
+@pytest.mark.parametrize("outcome", ["commit_failure", "transport_failure", "no_chat"])
+async def test_deep_commit_and_delivery_failures_are_independent(
+    mx, deep_delivery, monkeypatch, outcome
+):
+    await seed(mx)
+    if outcome == "commit_failure":
+        audit = create_autospec(deep_task.audit)
+        monkeypatch.setattr(deep_task, "audit", audit)
+
+        next_is_writer = True
+
+        @asynccontextmanager
+        async def fail_at_commit():
+            nonlocal next_is_writer
+            writer, next_is_writer = next_is_writer, False
+            async with database.get_session() as session:
+                yield session
+                if not writer:
+                    return
+                # The statements succeed here; PostgreSQL rejects the deferred
+                # constraint only when the production session manager commits.
+                await session.execute(
+                    text(
+                        "CREATE TEMP TABLE deep_commit_guard ("
+                        "id integer UNIQUE DEFERRABLE INITIALLY DEFERRED) ON COMMIT DROP"
+                    )
+                )
+                await session.execute(text("INSERT INTO deep_commit_guard VALUES (1), (1)"))
+
+        monkeypatch.setattr(deep_task, "get_session", fail_at_commit)
+    if outcome == "transport_failure":
+
+        async def fail_delivery(bot, method, timeout=None):
+            raise TelegramNetworkError(method=method, message="synthetic delivery failure")
+
+        deep_delivery.side_effect = fail_delivery
+
+    if outcome == "no_chat":
+        result = await deep_task.check_email_deep(mx.ctx, mx.domain)
+    else:
+        job = await enqueue_deep_from_card(mx, "en")
+        result = await deep_task.check_email_deep(mx.ctx, *job.args, **job.kwargs)
+    async with mx.tx() as reader:
+        saved = await reader.get(EmailDeepCache, mx.domain)
+    if outcome == "commit_failure":
+        assert result["status"] == "internal_error"
+        assert saved is None
+        audit.assert_awaited_once()
+        deep_delivery.assert_awaited_once()
+        method = deep_delivery.await_args.args[1]
+        assert isinstance(method, SendMessage)
+        assert method.text == t("tasks.deliver.failed.email_deep", "en", domain=mx.domain)
+    else:
+        assert result["status"] == "success"
+        assert saved is not None and saved.fetched_at == mx.clock.now
+        if outcome == "transport_failure":
+            deep_delivery.assert_awaited_once()
+            method = deep_delivery.await_args.args[1]
+            assert isinstance(method, SendMessage)
+            assert t("deep_email.header", "en", domain=mx.domain) in method.text
+        else:
+            deep_delivery.assert_not_awaited()
     assert await mx.queue.get("email_deep_in_progress:" + mx.domain) is None
 
 

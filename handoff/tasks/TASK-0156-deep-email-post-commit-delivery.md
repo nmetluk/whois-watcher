@@ -1,13 +1,13 @@
 ---
 id: TASK-0156
 title: Доставка нового глубокого email-отчёта после commit
-status: open
+status: claimed
 milestone: email-reliability
 adr: ""
 area: code
 depends_on: [TASK-0155]
-branch: ""
-owner: ""
+branch: task/0156-deep-email-post-commit-delivery
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-20

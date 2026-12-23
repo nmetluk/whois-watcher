@@ -74,9 +74,15 @@ async def test_repeated_empty_fetch_does_not_enqueue_notices(
     # Redis command methods are synchronous wrappers returning awaitables;
     # autospec preserves their signatures but needs an async side effect.
     redis.set.side_effect = redis_ok
-    redis.delete.side_effect = redis_ok
+    redis.eval.side_effect = redis_ok
+
+    async def current_token(_key: str) -> str:
+        return redis.set.call_args.args[1]
+
+    redis.get.side_effect = current_token
     repo = create_autospec(EmailIntelCacheRepository, instance=True)
     repo.get.return_value = cache
+    repo.get_for_update.return_value = cache
     session = create_autospec(AsyncSession, instance=True)
 
     @asynccontextmanager

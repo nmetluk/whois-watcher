@@ -96,6 +96,14 @@ async def test_real_worker_success_failure_recovery_and_cancel_new_sessions(
     redis.delete = AsyncMock(spec=Redis.delete, return_value=1)
     redis.eval = AsyncMock(spec=Redis.eval, return_value=1)
     redis.smembers = AsyncMock(spec=Redis.smembers, return_value=set())
+    if kind == "email_intel":
+        # Redis.get is a synchronous wrapper returning an awaitable. Model
+        # the nonce stored by the real worker's preceding SET, not a bare Mock.
+        async def stored_nonce(key: str) -> str:
+            assert key == "email_intel_check_in_progress:" + domain
+            return redis.set.await_args.args[1]
+
+        redis.get = AsyncMock(spec=Redis.get, side_effect=stored_nonce)
     queue = create_autospec(ArqRedis, instance=True)
     ctx = {
         "sync_redis": redis,

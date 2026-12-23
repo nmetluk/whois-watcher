@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 from datetime import UTC, datetime
 from typing import Any
+from uuid import uuid4
 
 from aiogram import Bot
 from arq import ArqRedis
@@ -38,6 +39,18 @@ logger = logging.getLogger(__name__)
 
 
 _IN_PROGRESS_TTL_SECONDS = 60
+_RELEASE_LOCK = """
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+    return redis.call('DEL', KEYS[1])
+end
+return 0
+"""
+
+
+async def _owns_check(ctx: dict[str, Any], domain: str, token: str) -> bool:
+    redis: AsyncRedis[str] = ctx["sync_redis"]
+    value: object = await redis.get(_in_progress_key(domain))
+    return value == token if isinstance(value, str) else value == token.encode("ascii")
 
 
 def _in_progress_key(domain: str) -> str:
@@ -104,9 +117,10 @@ async def check_email_intel(
     redis: AsyncRedis[str] = ctx["sync_redis"]
 
     bind_log_context(domain=domain, subsystem="email_intel")
+    token = uuid4().hex
     try:
         acquired = await redis.set(
-            _in_progress_key(domain), "1", ex=_IN_PROGRESS_TTL_SECONDS, nx=True
+            _in_progress_key(domain), token, ex=_IN_PROGRESS_TTL_SECONDS, nx=True
         )
         if not acquired:
             logger.debug("check_email_intel skipped (already in progress): %s", domain)
@@ -117,12 +131,14 @@ async def check_email_intel(
                 cache_repo = EmailIntelCacheRepository(session)
                 existing = await cache_repo.get(domain)
                 old_result = _cache_to_result(existing) if existing is not None else None
+                if existing is None:
+                    await cache_repo.upsert(domain)
 
             settings: Settings | None = ctx.get("settings")
             result = await fetch_email_intel(domain, settings=settings)
 
             if isinstance(result, EmailIntelError):
-                await _handle_failure(domain, result, ctx)
+                await _handle_failure(domain, result, ctx, token=token)
                 # TASK-0086: on-demand (с кнопки) — сообщить о фейле, а не молчать
                 await deliver_ondemand_failure(
                     ctx, deliver_chat_id, deliver_lang, kind="email", domain=domain
@@ -130,10 +146,19 @@ async def check_email_intel(
                 return
 
             await _handle_success(
-                domain, result, old_result, existing, ctx, deliver_chat_id, deliver_lang
+                domain,
+                result,
+                old_result,
+                existing,
+                ctx,
+                deliver_chat_id,
+                deliver_lang,
+                token=token,
             )
         finally:
-            await redis.delete(_in_progress_key(domain))
+            await redis.eval(  # type: ignore[no-untyped-call]  # redis-py Lua API is untyped.
+                _RELEASE_LOCK, 1, _in_progress_key(domain), token
+            )
     finally:
         clear_log_context()
 
@@ -151,6 +176,8 @@ async def _handle_success(
     ctx: dict[str, Any],
     deliver_chat_id: int | None = None,
     deliver_lang: str | None = None,
+    *,
+    token: str | None = None,
 ) -> None:
     """UPSERT в кэш, diff, постановка change-notice подписчикам."""
     now = datetime.now(tz=UTC)
@@ -184,6 +211,13 @@ async def _handle_success(
 
     async with get_session() as session:
         cache_repo = EmailIntelCacheRepository(session)
+        if token is not None:
+            # Serialize acceptance, then check the lease. A superseded worker
+            # cannot overwrite or diff against a newer accepted observation.
+            old_cache = await cache_repo.get_for_update(domain)
+            if old_cache is None or not await _owns_check(ctx, domain, token):
+                return
+            old_result = _cache_to_result(old_cache)
         await cache_repo.upsert(domain, **fields)
 
     # TASK-0076: если enqueue был с deliver (из /whois с pending), досылаем
@@ -268,6 +302,8 @@ async def _handle_failure(
     domain: str,
     error: EmailIntelError,
     ctx: dict[str, Any],
+    *,
+    token: str | None = None,
 ) -> None:
     """UPDATE fail_count + next_check_at + диф на became_unreachable.
 
@@ -277,7 +313,13 @@ async def _handle_failure(
     completed_at = datetime.now(tz=UTC)
     async with get_session() as session:
         cache_repo = EmailIntelCacheRepository(session)
-        existing = await cache_repo.get(domain)
+        existing = (
+            await cache_repo.get_for_update(domain)
+            if token is not None
+            else await cache_repo.get(domain)
+        )
+        if token is not None and (existing is None or not await _owns_check(ctx, domain, token)):
+            return
 
         # Снимок старого состояния — до записи fail'а
         old_result = _cache_to_result(existing) if existing is not None else None

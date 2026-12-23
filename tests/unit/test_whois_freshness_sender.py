@@ -47,6 +47,7 @@ class ParsedHTML(HTMLParser):
 
 @pytest.fixture
 def card(monkeypatch):
+    ensure_fresh_mx = whois.ensure_fresh_mx
     classes = {
         name: getattr(whois, name)
         for name in (
@@ -188,6 +189,12 @@ def card(monkeypatch):
             yield create_autospec(AsyncSession, instance=True)
 
         monkeypatch.setattr(whois, "get_session", session)
+        # This suite isolates card composition, not the explicit MX refresh action.
+        monkeypatch.setattr(
+            whois,
+            "ensure_fresh_mx",
+            create_autospec(ensure_fresh_mx, return_value=caches["EmailIntelCacheRepository"]),
+        )
         settings = Settings(dns_enabled=dns_enabled)
         message = create_autospec(Message, instance=True)
         message.chat = Chat(id=1, type="private")

@@ -1,22 +1,23 @@
 """Adaptive TTL для email-intel проверок (TASK-0016, ADR 036).
 
 Чистая функция без I/O — легко тестируется. Email/policy записи
-меняются редко (месяцы/годы), поэтому интервалы длинные:
+проверяются не реже раза в сутки для соблюдения свежести MX:
 
 | Состояние                  | Интервал |
 |----------------------------|----------|
 | Нет DMARC/SPF             | 1 день   |
-| Есть данные               | 7 дней   |
+| Есть данные               | 1 день   |
 | fail_count ≥ 10           | 1 день   |
 
 Философия: MX/SPF/DMARC меняются редко, но при первой настройке
-компании часто добавляют/изменяют записи — поэтому при отсутствии
-данных проверяем чаще (раз в день).
+компании часто добавляют/изменяют записи — поэтому все базовые снимки проверяем не реже раза в день.
 """
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
+
+from src.utils.mx_freshness import MX_MAX_AGE
 
 
 def calculate_next_email_check(
@@ -41,16 +42,9 @@ def calculate_next_email_check(
     if moment.tzinfo is None:
         raise ValueError("now must be timezone-aware")
 
-    if fail_count >= 10:
-        # Кэп от спама: после 10 фейлов раз в сутки
-        return moment + timedelta(days=1)
-
-    # Нет DMARC или SPF — проверяем чаще (может появиться)
-    if not has_dmarc or not has_spf:
-        return moment + timedelta(days=1)
-
-    # Есть данные — проверяем раз в неделю
-    return moment + timedelta(days=7)
+    # Keep the existing public signature; SPF/DMARC presence cannot extend
+    # the lifetime of the MX observation carried by the same basic snapshot.
+    return moment + MX_MAX_AGE
 
 
 __all__ = ["calculate_next_email_check"]

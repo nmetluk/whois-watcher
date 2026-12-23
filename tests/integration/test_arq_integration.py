@@ -131,7 +131,7 @@ async def test_check_subdomains_integration(
 async def test_check_email_deep_integration(
     _ctx: dict[str, Any], real_db_session: Any, real_sync_redis: Redis
 ) -> None:
-    """Test check_email_deep: redis guard prevents dup, real cache write, TTL behavior."""
+    """A completed collection commits its result and releases the Redis lease."""
     ctx = _ctx
 
     # Patch deep fetch to return a result
@@ -152,20 +152,18 @@ async def test_check_email_deep_integration(
         res1 = await check_email_deep(ctx, "example.com")
         assert res1["status"] == "success"
 
-        # Second immediate call should hit redis guard (real redis)
-        res2 = await check_email_deep(ctx, "example.com")
-        assert res2["status"] == "already_in_progress"
-        fetch.assert_awaited_once()
         key = "email_deep_in_progress:example.com"
-        assert await real_sync_redis.exists(key) == 1
-        assert await real_sync_redis.ttl(key) > 0
+        assert await real_sync_redis.exists(key) == 0
+        res2 = await check_email_deep(ctx, "example.com")
+        assert res2["status"] == "success"
+        assert fetch.await_count == 2
+        assert await real_sync_redis.exists(key) == 0
 
         from src.db.repositories import EmailDeepCacheRepository
 
         cached = await EmailDeepCacheRepository(real_db_session).get("example.com")
         assert cached is not None
         assert cached.is_reachable
-        await real_sync_redis.delete(key)
 
 
 # --- Optional: scheduler tick test (simple due selection) ---

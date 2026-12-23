@@ -242,6 +242,15 @@ def observation(
         else:
             state = "partial" if code == "partial" else "stale" if success else "failed"
             error = RefreshError(code=_error(code))
+    if isinstance(cache, EmailIntelCache) and state == "available":
+        from src.utils.mx_freshness import mx_observation_is_fresh
+
+        if cache.fetched_at != success_raw:
+            state = "unknown"
+        elif not mx_observation_is_fresh(success, now=now):
+            state = "stale"
+        elif cache.mx_records is None:
+            state = "unknown"
     schedule: Schedule
     if not enabled:
         schedule = "disabled"

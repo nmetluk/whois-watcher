@@ -54,3 +54,13 @@ uv run --frozen --python 3.12 pytest tests/integration/test_email_mx_freshness.p
 
 Коммит отчёта не меняет программу. Обе версии для репетиции выпуска содержат
 исправление. Полный CI требуется до submit и после отдельного коммита статуса.
+
+Все шесть проверок кода `a741ce35ee49cf23c9a21c5847180f7e88048db0` прошли
+с первой попытки. Backend 3132 passed, 27 skipped за 653.56 с.
+Release 25 passed за 2549.12 с, подтверждены четыре завершения процессов
+с привязкой к pidfd. WebApp build, browser scenarios, Restore и Handoff
+прошли. [CI кода](https://github.com/nmetluk/whois-watcher/actions/runs/51456194003)
+и [Handoff](https://github.com/nmetluk/whois-watcher/actions/runs/51456194068).
+CLI submit перевёл задачу в `in_review` и записал SHA выше в
+`validated_head_sha`. Итог проверок этого отдельного коммита статуса
+публикуется в Issue #134.

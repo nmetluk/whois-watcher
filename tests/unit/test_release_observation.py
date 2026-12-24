@@ -309,6 +309,34 @@ def test_actor_diagnostic_closed_values_and_missing_record(tmp_path):
     assert release_probe_observation.read_actor(path) is None
 
 
+@pytest.mark.parametrize("case", ["different_code", "generic_code", "implicit", "nested", "own"])
+def test_actor_ignores_unrelated_observations(tmp_path, case):
+    from scripts.release_lib.contracts import ReleaseError
+
+    code = "release_error" if case == "generic_code" else "probe_protocol"
+    outer = ReleaseError(code)
+    inner = ReleaseError("readiness_fatal" if case == "different_code" else code)
+    release_probe_observation.probe_failure(inner, 137, b"", b"private-sentinel")
+    if case == "implicit":
+        outer.__context__ = inner
+    elif case == "nested":
+        wrapper = ReleaseError(code)
+        wrapper.__cause__ = inner
+        outer.__cause__ = wrapper
+    else:
+        outer.__cause__ = inner
+    if case == "own":
+        outer.role_observations = []
+    path = tmp_path / "outcome"
+    release_probe_observation.write_actor(path, outer)
+    assert release_probe_observation.read_actor(path) == {
+        "version": 1,
+        "code": code,
+        "probe": None,
+        "roles": [],
+    }
+
+
 @pytest.mark.skipif(sys.platform != "linux", reason="actual Linux fork+pidfd ownership")
 def test_real_actor_transfers_cause_and_never_uses_stale_record(tmp_path, monkeypatch):
     from scripts.release_lib.contracts import ReleaseError

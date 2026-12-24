@@ -610,20 +610,27 @@ def test_buildkit_restart_does_not_skip_integrity_or_take_foreign_partial(
             return super().read(size)
 
     class Second(io.BytesIO):
+        reads = 0
+
         def read(self, size):
+            self.reads += 1
             if failure == "second_timeout":
                 raise TimeoutError("synthetic second timeout")
-            if failure == "second_late":
+            if failure == "second_late" and self.tell() == len(body) - mib:
                 now[0] = 180.001
             return super().read(size)
 
-    fetch = create_autospec(
-        ci_release.urllib.request.urlopen, side_effect=[First(body), Second(b"y" * len(body))]
-    )
+    payload = {
+        "second_corrupt": b"y" * len(body),
+        "second_extra": body + b"!",
+    }.get(failure, body)
+    second = Second(payload)
+    fetch = create_autospec(ci_release.urllib.request.urlopen, side_effect=[First(body), second])
     monkeypatch.setattr(ci_release.urllib.request, "urlopen", fetch)
     monkeypatch.setattr(ci_release.time, "monotonic", lambda: now[0])
     monkeypatch.setattr(signal, "setitimer", create_autospec(signal.setitimer))
-    spec = (ci_release.BUILDKIT[0], len(body), hashlib.sha256(body).hexdigest(), 12)
+    # Leave room for an extra byte after the discarded 2 MiB and the entire archive.
+    spec = (ci_release.BUILDKIT[0], len(body), hashlib.sha256(body).hexdigest(), 13)
     errors = {
         "second_timeout": TimeoutError,
         "second_corrupt": ValueError,
@@ -633,8 +640,18 @@ def test_buildkit_restart_does_not_skip_integrity_or_take_foreign_partial(
         "tls": ssl.SSLCertVerificationError,
         "cancel": KeyboardInterrupt,
     }
-    with pytest.raises(errors[failure]):
+    with pytest.raises(errors[failure]) as caught:
         ci_release.download(target, spec)
+    if failure == "second_extra":
+        # Reject the first excess byte before writing it or asking for EOF.
+        assert str(caught.value) == "tool_checksum"
+        assert second.reads == 11 and target.read_bytes() == body
+    elif failure == "second_late":
+        assert str(caught.value).startswith("tool_download_bound ")
+        assert second.reads == 10 and target.stat().st_size == len(body) - mib
+    elif failure == "second_corrupt":
+        assert str(caught.value) == "tool_checksum"
+        assert second.reads == 11 and target.read_bytes() == payload
     assert fetch.call_count == (2 if failure.startswith("second_") else 1)
     if failure == "replacement":
         assert target.read_bytes() == b"other owner"

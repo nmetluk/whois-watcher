@@ -533,6 +533,19 @@ def write_actor(path: Path, error: BaseException) -> None:
     from scripts.release_lib.state import atomic
 
     code = actor_code(error)
+    # Engine.drive journals HOLD and wraps the same code in a fresh ReleaseError.
+    # Only use that immediate, explicitly chained observation. Never search context
+    # or inherit a different failure that maps to the same generic actor code.
+    cause = error.__cause__
+    if (
+        type(error) is ReleaseError
+        and error.probe_observation is None
+        and error.role_observations is None
+        and type(cause) is ReleaseError
+        and error.args == cause.args == (code,)
+        and code != "release_error"
+    ):
+        error = cause
     probe = error.probe_observation if isinstance(error, ReleaseError) else None
     roles = error.role_observations if isinstance(error, ReleaseError) else None
     record = {

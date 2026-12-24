@@ -1,7 +1,7 @@
 ---
 id: TASK-0157
 title: Стабилизировать получение BuildKit и диагностику отказов Release contract
-status: in_review
+status: claimed
 milestone: release-reliability
 adr: ""
 area: infra

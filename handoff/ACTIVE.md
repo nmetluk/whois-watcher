@@ -1,10 +1,12 @@
 # Текущее назначение
 
-**Обновлено 2026-12-24.** Исполнителю назначена [TASK-0156 — доставка нового отчёта после commit](tasks/TASK-0156-deep-email-post-commit-delivery.md). Начать в отдельной ветке от свежего `main`. Проверить на настоящем PostgreSQL путь от одного нажатия до отправки в чат при первом сборе и обновлении. Отправлять результат именно этого запуска после подтверждения транзакции. [Issue #134](https://github.com/nmetluk/whois-watcher/issues/134).
+**Обновлено 2026-12-24.** Исполнителю назначена [TASK-0157](tasks/TASK-0157-release-ci-download-readiness.md). В отдельном PR от свежего `main` реализовать ограниченное восстановление загрузки BuildKit и уточнить диагностику готовности ролей. [Issue #137](https://github.com/nmetluk/whois-watcher/issues/137) · [Утверждённые границы](https://github.com/nmetluk/whois-watcher/issues/137#issuecomment-8021585885).
 
-Работа по истории доменов отложена на время этих двух исправлений. Существующий [PR #132](https://github.com/nmetluk/whois-watcher/pull/132), ветка и материалы TASK-0111 сохраняются. Точка возврата — R111-07 и полное восстановление целевой БД после получения эталона PG16.16. [Последнее архитектурное ревью](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7695824758).
+Работа по истории доменов отложена на время исправления CI. Существующий [PR #132](https://github.com/nmetluk/whois-watcher/pull/132), ветка и материалы TASK-0111 сохраняются. Точка возврата — R111-07 и полное восстановление целевой БД после получения эталона PG16.16. [Последнее архитектурное ревью](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7695824758).
 
 ## Завершено
+
+- TASK-0156. Воркер доставляет отчёт своего сбора после успешного commit. Merge `93a0890`. [PR #136](https://github.com/nmetluk/whois-watcher/pull/136) · [Приёмка](../docs/sessions/2026-12-24_architect-task-0156-accepted-task-0157.md).
 
 - TASK-0155. MX обновляются на границе 24 часов. Завершившийся сбор освобождает свою блокировку Redis. Merge `a2796b7`. [PR #135](https://github.com/nmetluk/whois-watcher/pull/135) · [Приёмка](../docs/sessions/2026-12-24_architect-task-0155-accepted-task-0156.md).
 

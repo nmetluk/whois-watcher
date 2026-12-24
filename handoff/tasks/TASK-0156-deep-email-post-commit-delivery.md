@@ -1,7 +1,7 @@
 ---
 id: TASK-0156
 title: Доставка нового глубокого email-отчёта после commit
-status: in_review
+status: done
 milestone: email-reliability
 adr: ""
 area: code
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/136
 created: 2026-12-20
 issue: https://github.com/nmetluk/whois-watcher/issues/134
 validated_head_sha: a741ce35ee49cf23c9a21c5847180f7e88048db0
+merge_commit: 93a0890ed857d36c5bfd77127f3892e81a0328fb
 ---
 
 # TASK-0156 — Доставка нового глубокого email-отчёта после commit

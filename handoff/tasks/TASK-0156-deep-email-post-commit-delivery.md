@@ -1,17 +1,18 @@
 ---
 id: TASK-0156
 title: Доставка нового глубокого email-отчёта после commit
-status: open
+status: in_review
 milestone: email-reliability
 adr: ""
 area: code
 depends_on: [TASK-0155]
-branch: ""
-owner: ""
-session: ""
-pr: ""
+branch: task/0156-deep-email-post-commit-delivery
+owner: codex
+session: docs/sessions/2026-12-24_executor-task-0156-deep-email-post-commit-delivery.md
+pr: https://github.com/nmetluk/whois-watcher/pull/136
 created: 2026-12-20
 issue: https://github.com/nmetluk/whois-watcher/issues/134
+validated_head_sha: a741ce35ee49cf23c9a21c5847180f7e88048db0
 ---
 
 # TASK-0156 — Доставка нового глубокого email-отчёта после commit

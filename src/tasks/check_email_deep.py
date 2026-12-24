@@ -152,7 +152,7 @@ async def check_email_deep(
                 )
                 return {"status": "mx_unavailable", "domain": domain}
             data["dane"] = {**(data["dane"] or {}), MX_SOURCE_KEY: source.model_dump(mode="json")}
-            await repo.upsert(
+            cache = await repo.upsert(
                 domain,
                 spf=data["spf"],
                 mta_sts=data["mta_sts"],
@@ -166,44 +166,44 @@ async def check_email_deep(
                 last_error=None,
             )
 
-            logger.info(
-                "Deep email collection completed for %s (spf=%s, mta_sts=%s, bimi=%s)",
-                domain,
-                "ok" if data["spf"] else "none",
-                "ok" if data["mta_sts"] else "none",
-                "ok" if data["bimi"] else "none",
-            )
+        logger.info(
+            "Deep email collection completed for %s (spf=%s, mta_sts=%s, bimi=%s)",
+            domain,
+            "ok" if data["spf"] else "none",
+            "ok" if data["mta_sts"] else "none",
+            "ok" if data["bimi"] else "none",
+        )
 
-            # TASK-0075: доставка результата on-demand (кнопка с карточки /whois)
-            if deliver_chat_id:
-                bot: Bot = ctx.get("bot")  # type: ignore[assignment]
-                if bot:
-                    try:
-                        async with get_session() as session:
-                            repo = EmailDeepCacheRepository(session)
-                            cache = await repo.get(domain)
-                        if deep_report_is_fresh(cache, current, now=datetime.now(UTC)):
-                            assert cache is not None
-                            text = format_email_deep(cache, lang=deliver_lang or "ru")
-                            await bot.send_message(deliver_chat_id, text)
-                            logger.info(
-                                "Delivered on-demand deep-email result to chat %s for %s",
-                                deliver_chat_id,
-                                domain,
-                            )
-                    except Exception as deliver_exc:
-                        logger.warning(
-                            "Failed to deliver deep-email result to %s: %s",
-                            deliver_chat_id,
-                            deliver_exc,
-                        )
+        # get_session commits and closes with expire_on_commit=False. The
+        # loaded row still represents this upsert even if another run commits.
+        bot: Bot | None = ctx.get("bot")
+        if deliver_chat_id and bot is not None:
+            try:
+                if deep_report_is_fresh(cache, current, now=datetime.now(UTC)):
+                    text = format_email_deep(cache, lang=deliver_lang or "ru")
+                    await bot.send_message(deliver_chat_id, text)
+                    logger.info(
+                        "Delivered on-demand deep-email result to chat %s for %s",
+                        deliver_chat_id,
+                        domain,
+                    )
+                else:
+                    await deliver_ondemand_failure(
+                        ctx, deliver_chat_id, deliver_lang, kind="email_deep", domain=domain
+                    )
+            except Exception as deliver_exc:
+                logger.warning(
+                    "Failed to deliver deep-email result to %s: %s",
+                    deliver_chat_id,
+                    deliver_exc,
+                )
 
-            return {
-                "status": "success",
-                "domain": domain,
-                "fetched_at": now.isoformat(),
-                "next_check_at": next_check_at.isoformat(),
-            }
+        return {
+            "status": "success",
+            "domain": domain,
+            "fetched_at": now.isoformat(),
+            "next_check_at": next_check_at.isoformat(),
+        }
 
     except Exception as exc:
         logger.exception("Unexpected error in check_email_deep for %s", domain)

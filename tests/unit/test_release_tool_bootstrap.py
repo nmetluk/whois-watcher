@@ -332,7 +332,7 @@ def test_q127_real_short_alarm_counts_returned_chunks_and_restores_handler(
     assert len(lines) == 1
     record = json.loads(lines[0].removeprefix("Tool download failure: "))
     assert record["tool"] == "buildkit" and record["bytes_returned"] == 2
-    assert record["expected_bytes"] == 14 and record["category"] == "timeout"
+    assert record["expected_bytes"] == 14 and record["category"] == "download_deadline"
     assert record["stage"] == "read" and 0 < record["elapsed_seconds"] < 0.5
     assert target.read_bytes() == b"ok" and target.stat().st_mode & 0o111 == 0
     fetch.assert_called_once()
@@ -493,3 +493,149 @@ def test_verified_download_observation_is_separate_from_failures_and_never_echoe
     output = capsys.readouterr().out
     assert "Tool download verified:" not in output
     assert "Tool download failure:" in output
+
+
+@pytest.mark.parametrize(
+    "tool,trigger,first_mib,checkpoint,cap,expected_attempts",
+    [
+        ("buildkit", "slow", 6, 20, 128, 2),
+        ("buildkit", "slow", 7, 60, 128, 2),
+        ("buildkit", "slow", 8, 20, 128, 1),
+        ("buildkit", "slow", 6, 19.999, 128, 1),
+        ("buildkit", "slow", 6, 60.001, 128, 1),
+        ("buildkit", "slow", 6, 20, 15, 1),
+        ("buildkit", "timeout", 6, 30, 128, 2),
+        ("buildkit", "timeout", 6, 60.001, 128, 1),
+        ("buildkit", "timeout", 6, 30, 15, 1),
+        ("compose", "slow", 6, 20, 128, 1),
+        ("buildx", "timeout", 6, 30, 128, 1),
+    ],
+)
+def test_restart_only_buildkit_with_early_progress_and_both_budgets(
+    tmp_path, monkeypatch, capsys, tool, trigger, first_mib, checkpoint, cap, expected_attempts
+):
+    import json
+    import signal
+
+    mib = 1024**2
+    body = b"x" * (10 * mib)
+    now = [0.0]
+    original_error = TimeoutError("private timeout")
+    target = tmp_path / "tool"
+
+    class First(io.BytesIO):
+        def read(self, size):
+            at_checkpoint = self.tell() == (first_mib - (trigger == "slow")) * mib
+            if at_checkpoint:
+                now[0] = checkpoint
+                if trigger == "timeout":
+                    raise original_error
+            return super().read(size)
+
+    first, second = First(body), io.BytesIO(body)
+
+    def open_tool(url, timeout):
+        assert timeout == 30
+        if fetch.call_count == 1:
+            return first
+        assert first.closed and not target.exists()
+        return second
+
+    fetch = create_autospec(ci_release.urllib.request.urlopen, side_effect=open_tool)
+    monkeypatch.setattr(ci_release.urllib.request, "urlopen", fetch)
+    monkeypatch.setattr(ci_release.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(signal, "setitimer", timer := create_autospec(signal.setitimer))
+    url = getattr(ci_release, tool.upper())[0]
+    spec = (url, len(body), hashlib.sha256(body).hexdigest(), cap)
+    if trigger == "timeout" and expected_attempts == 1:
+        with pytest.raises(TimeoutError) as caught:
+            ci_release.download(target, spec)
+        assert caught.value is original_error
+    else:
+        ci_release.download(target, spec)
+        assert target.read_bytes() == body
+    assert fetch.call_count == expected_attempts
+    assert all(call.args == (url,) for call in fetch.call_args_list)
+    assert [call.args for call in timer.call_args_list] == [
+        (signal.ITIMER_REAL, 180),
+        (signal.ITIMER_REAL, 0),
+    ]
+    output = capsys.readouterr().out.splitlines()
+    if expected_attempts == 2:
+        retry, end = (json.loads(line.split(": ", 1)[1]) for line in output)
+        assert retry["attempt"] == 1 and end["attempt"] == 2
+        assert retry["category"] == ("read_timeout" if trigger == "timeout" else "slow_progress")
+        assert retry["bytes_returned"] == first_mib * mib
+        assert end["total_bytes_returned"] == first_mib * mib + len(body)
+        assert second.closed
+    else:
+        assert len(output) == 1 and "retry:" not in output[0]
+    assert first.closed
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        "second_timeout",
+        "second_corrupt",
+        "second_extra",
+        "second_late",
+        "replacement",
+        "tls",
+        "cancel",
+    ],
+)
+def test_buildkit_restart_does_not_skip_integrity_or_take_foreign_partial(
+    tmp_path, monkeypatch, failure
+):
+    import signal
+    import ssl
+
+    mib = 1024**2
+    body = b"x" * (10 * mib)
+    now = [0.0]
+    target = tmp_path / "tool"
+
+    class First(io.BytesIO):
+        def read(self, size):
+            if self.tell() == mib:
+                now[0] = 20
+                if failure == "replacement":
+                    target.rename(tmp_path / "owned-moved")
+                    target.write_bytes(b"other owner")
+                if failure == "tls":
+                    raise ssl.SSLCertVerificationError("synthetic certificate")
+                if failure == "cancel":
+                    raise KeyboardInterrupt
+            return super().read(size)
+
+    class Second(io.BytesIO):
+        def read(self, size):
+            if failure == "second_timeout":
+                raise TimeoutError("synthetic second timeout")
+            if failure == "second_late":
+                now[0] = 180.001
+            return super().read(size)
+
+    fetch = create_autospec(
+        ci_release.urllib.request.urlopen, side_effect=[First(body), Second(b"y" * len(body))]
+    )
+    monkeypatch.setattr(ci_release.urllib.request, "urlopen", fetch)
+    monkeypatch.setattr(ci_release.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(signal, "setitimer", create_autospec(signal.setitimer))
+    spec = (ci_release.BUILDKIT[0], len(body), hashlib.sha256(body).hexdigest(), 12)
+    errors = {
+        "second_timeout": TimeoutError,
+        "second_corrupt": ValueError,
+        "second_extra": ValueError,
+        "second_late": ValueError,
+        "replacement": ValueError,
+        "tls": ssl.SSLCertVerificationError,
+        "cancel": KeyboardInterrupt,
+    }
+    with pytest.raises(errors[failure]):
+        ci_release.download(target, spec)
+    assert fetch.call_count == (2 if failure.startswith("second_") else 1)
+    if failure == "replacement":
+        assert target.read_bytes() == b"other owner"
+    assert not target.stat().st_mode & 0o111

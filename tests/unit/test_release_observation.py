@@ -174,6 +174,7 @@ def test_cli_source_cancellation_has_no_negative_or_success_output(tmp_path, mon
 def test_owned_readiness_logs_only_exact_observed_ids_without_masking_original(
     tmp_path, monkeypatch, capsys, condition
 ):
+    from scripts.release_lib import native
     from scripts.release_lib.contracts import ReleaseError
     from scripts.release_lib.native import Native
     from scripts.release_lib.owned import OwnedSandbox, _OwnedNative
@@ -207,6 +208,8 @@ def test_owned_readiness_logs_only_exact_observed_ids_without_masking_original(
             Native.containers, return_value=[item, item] if condition == "ambiguous" else [item]
         ),
     )
+    inspect = create_autospec(native.readonly, return_value=canonical([item]))
+    monkeypatch.setattr(native, "readonly", inspect)
     failure = ReleaseError("readiness_fatal")
 
     def fail(actual, roles, bundle, timeout, renew=True):
@@ -234,9 +237,208 @@ def test_owned_readiness_logs_only_exact_observed_ids_without_masking_original(
         process.assert_not_called()
     else:
         assert caught.value is failure
-        process.assert_called_once_with("c" * 64)
-        notes = "\n".join(caught.value.__notes__)
+        process.assert_called_once()
+        assert process.call_args.args == ("c" * 64,)
+        assert process.call_args.kwargs["since"] is None
+        assert 0 < process.call_args.kwargs["timeout"] <= 10
+        inspect.assert_called_once_with(["docker", "inspect", "c" * 64], timeout=10)
+        assert failure.role_observations[0]["state"] == "running"
+        notes = "\n".join(getattr(caught.value, "__notes__", ()))
         assert "private-sentinel" not in notes
         assert ("schema" in notes) == (condition == "valid")
     assert adapter._readiness_seen is None
     operation.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "status,packet,expected,code",
+    [
+        (2, b"x" * 4097, "oversize", "probe_protocol"),
+        (2, b"unstructured-private", "invalid_json", "probe_protocol"),
+        (2, b'{"ready":false,"private":true}', "invalid_shape", "record_fields"),
+        (2, b'{"ready":false,"stage":"starting"}', "exit_body_mismatch", "probe_protocol"),
+        (2, b'{"ready":false,"stage":"managed_probe"}', "accepted", "readiness_fatal"),
+        (0, b'{"ready":false,"stage":"busy"}', "exit_body_mismatch", "record_fields"),
+    ],
+)
+def test_native_probe_diagnostics_keep_rejected_stdout_and_closed_stderr(
+    monkeypatch, capsys, status, packet, expected, code
+):
+    import subprocess
+
+    from scripts.release_lib import native
+
+    release_probe_observation.emit("cli", "ipc_connect", 2, FileNotFoundError("private path"))
+    stderr = capsys.readouterr().err.encode() + b"private stderr\n"
+    probe = create_autospec(native.readonly)
+    if status:
+        probe.side_effect = subprocess.CalledProcessError(status, [], packet, stderr)
+    else:
+        probe.return_value = packet
+    monkeypatch.setattr(native, "readonly", probe)
+    result = native._read_probe("c" * 64, 10)
+    assert result.snapshot is None and result.negative is None
+    assert str(result.error) == code and result.error.__cause__ is None
+    record = result.error.probe_observation
+    assert record["stdout"] == expected and record["exit_status"] == status
+    assert [r["boundary"] for r in record["stderr"]] == (["ipc_connect"] if status else [])
+    assert "private" not in str(record)
+    probe.assert_called_once()
+
+
+def test_actor_diagnostic_closed_values_and_missing_record(tmp_path):
+    from scripts.release_lib.contracts import ReleaseError
+
+    absent = tmp_path / "absent"
+    path = tmp_path / "outcome"
+    failure = ReleaseError("probe_protocol")
+    failure.add_note("private-sentinel")
+    failure.probe_observation = {"stdout": "private-sentinel"}
+    release_probe_observation.write_actor(path, failure)
+    assert release_probe_observation.read_actor(path) == {
+        "version": 1,
+        "code": "probe_protocol",
+        "probe": None,
+        "roles": [],
+    }
+    assert b"private-sentinel" not in path.read_bytes()
+    assert release_probe_observation.read_actor(absent) is None
+    absent.symlink_to(path)
+    assert release_probe_observation.read_actor(absent) is None
+    path.write_text('{"version":1,"code":"private-sentinel","probe":null,"roles":[]}')
+    assert release_probe_observation.read_actor(path) is None
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="actual Linux fork+pidfd ownership")
+def test_real_actor_transfers_cause_and_never_uses_stale_record(tmp_path, monkeypatch):
+    from scripts.release_lib.contracts import ReleaseError
+    from scripts.release_lib.owned import OwnedSandbox
+
+    owner = object.__new__(OwnedSandbox)
+    owner.root = tmp_path
+    previous = tmp_path / "actor-outcome.json"
+    release_probe_observation.write_actor(previous, ReleaseError("readiness_fatal"))
+
+    def fail():
+        error = ReleaseError("probe_protocol")
+        error.probe_observation = {
+            "exit_status": "other",
+            "stdout": "exit_body_mismatch",
+            "stderr": [],
+        }
+        error.add_note("private-sentinel")
+        raise error
+
+    with pytest.raises(ReleaseError, match="synthetic_actor_failed:probe_protocol") as first:
+        owner._actor(fail)
+    assert "exit_body_mismatch" in first.value.__notes__[0]
+    assert "private-sentinel" not in first.value.__notes__[0]
+    assert list(tmp_path.iterdir()) == [previous]
+    monkeypatch.setattr(
+        release_probe_observation,
+        "write_actor",
+        create_autospec(
+            release_probe_observation.write_actor,
+            side_effect=OSError("private-sentinel"),
+        ),
+    )
+    with pytest.raises(ReleaseError, match="synthetic_actor_failed:probe_protocol") as missing:
+        owner._actor(fail)
+    assert missing.value.__notes__ == ["Synthetic actor observation unavailable"]
+    assert list(tmp_path.iterdir()) == [previous]
+    assert owner._actor(lambda: None) == 0
+
+
+@pytest.mark.parametrize(
+    "mode", ["running", "exited", "oom", "missing_start", "different_id", "wrong_owner", "missing"]
+)
+def test_role_observation_uses_exact_owned_container_and_confirmed_exit(monkeypatch, mode):
+    from scripts.release_lib import native
+
+    target = "a" * 64
+    item = {
+        "Id": "b" * 64 if mode == "different_id" else target,
+        "Config": {
+            "Labels": {
+                "ww.release.sandbox": "foreign" if mode == "wrong_owner" else "owner",
+                "com.docker.compose.project": "own-project",
+                "com.docker.compose.service": "worker",
+                "com.docker.compose.oneoff": "False",
+            }
+        },
+        "State": {
+            "Running": mode == "running",
+            "ExitCode": 1,
+            "OOMKilled": mode == "oom",
+            "StartedAt": None if mode == "missing_start" else "2026-12-24T05:30:55.005231731Z",
+        },
+    }
+    inspect = create_autospec(
+        native.readonly,
+        return_value=canonical([item]),
+        side_effect=OSError("private-sentinel") if mode == "missing" else None,
+    )
+    capture = create_autospec(
+        release_probe_observation.role_log_observation,
+        return_value={
+            "capture_state": "read",
+            "records": [],
+            "watch_timeout_role": "worker",
+        },
+    )
+    monkeypatch.setattr(native, "readonly", inspect)
+    monkeypatch.setattr(release_probe_observation, "role_log_observation", capture)
+    result = release_probe_observation.role_observation(target, "owner", "own-project", "worker")
+    inspect.assert_called_once_with(["docker", "inspect", target], timeout=10)
+    if mode in ("running", "exited", "oom", "missing_start"):
+        assert result["state"] == ("running" if mode == "running" else "exited")
+        capture.assert_called_once()
+        assert capture.call_args.args == (target,)
+        assert capture.call_args.kwargs["since"] == item["State"]["StartedAt"]
+        assert 0 < capture.call_args.kwargs["timeout"] <= 10
+    else:
+        assert result["state"] == "unavailable"
+        capture.assert_not_called()
+    assert result["cause"] == (
+        release_probe_observation.REDIS_WATCH_TIMEOUT if mode == "exited" else "unknown"
+    )
+    assert "private-sentinel" not in str(result)
+
+
+@pytest.mark.parametrize("cron_path", [True, False])
+async def test_role_failure_classifies_actual_arq_watch_connect_stack(
+    monkeypatch, capsys, cron_path
+):
+    from datetime import UTC, datetime
+
+    from arq import cron
+    from arq.connections import ArqRedis
+    from arq.worker import Worker
+    from redis.asyncio.connection import Connection
+    from redis.exceptions import TimeoutError as RedisTimeout
+
+    async def cron_task(ctx):
+        raise AssertionError("only cron admission is under test")
+
+    connect = create_autospec(Connection._connect, side_effect=TimeoutError("private-endpoint"))
+    monkeypatch.setattr(Connection, "_connect", connect)
+    with pytest.raises(RedisTimeout) as caught:
+        async with ArqRedis() as pool:
+            if cron_path:
+                worker = Worker(
+                    [],
+                    cron_jobs=[cron(cron_task, run_at_startup=True)],
+                    redis_pool=pool,
+                    handle_signals=False,
+                )
+                await worker.run_cron(datetime.now(UTC), 1)
+            else:
+                await pool.enqueue_job("ordinary", _job_id="single")
+    release_probe_observation.role_failure("scheduler", caught.value)
+    raw = ("\n".join(getattr(caught.value, "__notes__", ())) + "\n").encode()
+    assert b"private-endpoint" not in raw
+    cause = release_probe_observation.role_cause(raw, "scheduler")
+    assert cause == (release_probe_observation.REDIS_WATCH_TIMEOUT if cron_path else "unknown")
+    assert release_probe_observation.role_cause(raw + raw, "scheduler") == "unknown"
+    assert release_probe_observation.role_cause(raw, "worker") == "unknown"
+    assert connect.await_count == 1

@@ -123,6 +123,8 @@ def main() -> int:
             emit("cli", "resident_reply", status)
         return status
     except Exception as error:
+        if boundary == "ipc" and context is not None and context.probe_step is not None:
+            boundary = context.probe_step
         emit("cli", boundary, 2, error)
         return negative("managed_probe", 2)
     finally:

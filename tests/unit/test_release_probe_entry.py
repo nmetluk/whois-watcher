@@ -293,3 +293,49 @@ def test_cancelled_observation_closes_owned_fds_without_swallowing_cancel(tmp_pa
             os.fstat(fd)
     result = invoke(tmp_path)
     assert result.returncode == 0
+
+
+@pytest.mark.parametrize("failure", ["missing_socket", "missing_lock", "missing_directory"])
+def test_ipc_path_loss_reports_exact_boundary_and_stays_fatal(
+    tmp_path, monkeypatch, capsys, failure
+):
+    from unittest.mock import create_autospec
+
+    from scripts.release_lib.probe_observation import read
+    from src import release_probe
+
+    for key, value in probe_env(tmp_path).items():
+        monkeypatch.setenv(key, value)
+    marker(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["release_probe"])
+    actual = release_probe.inspect_result
+    displaced = tmp_path.with_name(tmp_path.name + "-owned")
+
+    def inspect(context, identity, deadline_ns):
+        if failure == "missing_lock":
+            (tmp_path / ".probe.lock").unlink()
+        if failure == "missing_directory":
+            tmp_path.rename(displaced)
+        try:
+            return actual(context, identity, deadline_ns)
+        finally:
+            if displaced.exists():
+                displaced.rename(tmp_path)
+
+    monkeypatch.setattr(
+        release_probe, "inspect_result", create_autospec(actual, side_effect=inspect)
+    )
+    assert release_probe.main() == 2
+    captured = capsys.readouterr()
+    assert json.loads(captured.out) == {"ready": False, "stage": "managed_probe"}
+    (note,) = read(captured.err.encode())
+    assert (
+        note["boundary"]
+        == {
+            "missing_socket": "ipc_socket_before",
+            "missing_lock": "ipc_lock",
+            "missing_directory": "ipc_parent",
+        }[failure]
+    )
+    assert note["kind"] == "FileNotFoundError"
+    assert str(tmp_path) not in captured.err

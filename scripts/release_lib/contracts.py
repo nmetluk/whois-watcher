@@ -20,6 +20,9 @@ SHA = re.compile(r"[0-9a-f]{40}\Z")
 class ReleaseError(ValueError):
     """Stable stage code; never include subprocess/env/SQL/provider payload."""
 
+    probe_observation: dict[str, object] | None = None
+    role_observations: list[dict[str, object]] | None = None
+
 
 def require(condition: bool, code: str) -> None:
     if not condition:
@@ -52,7 +55,7 @@ def probe_packet(raw: bytes) -> dict:
             object_pairs_hook=unique,
             parse_constant=lambda _: (_ for _ in ()).throw(ReleaseError("probe_protocol")),
         )
-    except (UnicodeError, ValueError) as error:
+    except (UnicodeError, ValueError, RecursionError) as error:
         raise ReleaseError("probe_protocol") from error
     require(isinstance(value, dict), "probe_protocol")
     return value

@@ -600,3 +600,62 @@ async def test_dead_cli_does_not_release_server_fd_or_start_another_full(listene
             await asyncio.to_thread(process.wait, 5)
         process.stdout.close()
         process.stderr.close()
+
+
+@pytest.mark.parametrize(
+    "operation,label",
+    [
+        ("before_connect", "ipc_connect"),
+        ("after_connect", "ipc_socket_after_connect"),
+        ("marker", "ipc_marker"),
+    ],
+)
+async def test_real_probe_disappearing_entry_keeps_fatal_boundary(
+    listener, monkeypatch, capsys, operation, label
+):
+    from scripts.release_lib.probe_observation import read
+    from src import release_probe
+
+    server, settings, _, observer = listener
+    environment = {
+        "WW_RELEASE_DIR": str(server.path),
+        "WW_RELEASE_MANIFEST": str(settings.ww_release_manifest),
+        "WW_RELEASE_ROLE": server.identity.role,
+        "WW_RELEASE_ID": server.identity.release,
+    }
+    for key, value in environment.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(sys, "argv", ["release_probe"])
+    path = server.path / ("ready.json" if operation == "marker" else ipc.SOCKET_NAME)
+    held = server.path / "held-for-test"
+    socket_inode, marker = ipc.Context.socket_inode, ipc.Context.marker
+
+    def stat_socket(context, *, private=True):
+        if operation == "after_connect" and context.probe_step == "ipc_socket_after_connect":
+            path.rename(held)
+        result = socket_inode(context, private=private)
+        if operation == "before_connect" and context.probe_step == "ipc_socket_before":
+            path.rename(held)
+        return result
+
+    def read_marker(context):
+        if operation == "marker" and context.probe_step == "ipc_marker":
+            path.rename(held)
+        return marker(context)
+
+    monkeypatch.setattr(
+        ipc.Context, "socket_inode", create_autospec(socket_inode, side_effect=stat_socket)
+    )
+    monkeypatch.setattr(ipc.Context, "marker", create_autospec(marker, side_effect=read_marker))
+    try:
+        assert await asyncio.to_thread(release_probe.main) == 2
+        captured = capsys.readouterr()
+        assert json.loads(captured.out) == {"ready": False, "stage": "managed_probe"}
+        (note,) = read(captured.err.encode())
+        assert note["boundary"] == label and note["kind"] == "FileNotFoundError"
+        assert str(server.path) not in captured.err
+        assert observer.await_count == int(operation == "marker")
+    finally:
+        if held.exists():
+            held.rename(path)
+        await until(lambda: not server.handlers)

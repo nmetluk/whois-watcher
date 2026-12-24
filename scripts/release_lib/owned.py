@@ -26,6 +26,7 @@ from scripts.release_lib.bundle import Bundle
 from scripts.release_lib.contracts import (
     ChartProof,
     ImageProof,
+    ReleaseError,
     canonical,
     load_json,
     probe_packet,
@@ -957,18 +958,26 @@ class OwnedSandbox:
                 )
 
     def _actor(self, action: Callable[[], None], timeout: int = 600) -> int:
+        from scripts.release_lib.probe_observation import (
+            actor_failure_code,
+            actor_failure_status,
+            read_actor,
+            write_actor,
+        )
+
+        # Per-invocation path inside this job's private owned directory.
+        outcome = self.root / ("actor-outcome-" + uuid.uuid4().hex + ".json")
         # Only this newly allocated synthetic target: no shipping mutation timeout.
         pid = os.fork()
         if pid == 0:
             try:
                 action()
             except BaseException as exc:
-                from scripts.release_lib.contracts import ReleaseError
-                from scripts.release_lib.state import atomic
-
-                code = str(exc) if isinstance(exc, ReleaseError) else type(exc).__name__
-                atomic(self.root / "actor-outcome.json", {"code": code})
-                os._exit(74)
+                exit_status = actor_failure_status(exc)
+                try:
+                    write_actor(outcome, exc)
+                finally:
+                    os._exit(exit_status)
             os._exit(0)
         fd = os.pidfd_open(pid)
         try:
@@ -977,9 +986,20 @@ class OwnedSandbox:
                 observed, status = os.waitpid(pid, os.WNOHANG)
                 if observed:
                     result = os.waitstatus_to_exitcode(status)
-                    if result == 74:
-                        code = json.loads((self.root / "actor-outcome.json").read_bytes())["code"]
-                        require(False, "synthetic_actor_failed:" + code)
+                    code = actor_failure_code(result)
+                    if code is not None:
+                        record = None
+                        with suppress(Exception):
+                            record = read_actor(outcome)
+                        error = ReleaseError(f"synthetic_actor_failed:{code}")
+                        with suppress(Exception):
+                            if record is not None and record["code"] == code:
+                                error.add_note(
+                                    "Synthetic actor observation: " + canonical(record).decode()
+                                )
+                            else:
+                                error.add_note("Synthetic actor observation unavailable")
+                        raise error
                     return result
                 time.sleep(0.1)
             raise TimeoutError("synthetic_actor_deadline")
@@ -997,6 +1017,8 @@ class OwnedSandbox:
                     signal.pidfd_send_signal(fd, signal.SIGKILL)
                     os.waitpid(pid, 0)
             os.close(fd)
+            with suppress(OSError):
+                outcome.unlink()
 
     def continuity(self, mode: str) -> dict:
         require(mode in ("seed", "snapshot", "consume"), "synthetic_fixture_mode")
@@ -1327,7 +1349,7 @@ class _OwnedNative(Native):
     def _readiness(
         self, roles: tuple[str, ...], bundle: Bundle, timeout: int, renew: bool = True
     ) -> tuple[dict[str, object], ...]:
-        from scripts.release_lib.probe_observation import role_log_observation
+        from scripts.release_lib.probe_observation import role_observation
 
         self._readiness_seen = {}
         try:
@@ -1335,15 +1357,18 @@ class _OwnedNative(Native):
         except Exception as error:
             # Only exact IDs just observed through owned resource/identity guards.
             # No extra FULL, exec, replacement lookup or acknowledgement of exit.
+            observations = []
             for role, identity in self._readiness_seen.items():
-                try:
-                    observation = role_log_observation(identity)
-                    error.add_note(
-                        "Owned resident probe observation: "
-                        + canonical({"role": role, **observation}).decode()
+                with suppress(Exception):
+                    observation = role_observation(
+                        identity, self._owned.owner, self._owned.project, role
                     )
-                except Exception:
-                    error.add_note("Owned resident probe observation unavailable")
+                    observations.append(observation)
+                    error.add_note(
+                        "Owned resident probe observation: " + canonical(observation).decode()
+                    )
+            if isinstance(error, ReleaseError):
+                error.role_observations = observations
             raise
         finally:
             self._readiness_seen = None

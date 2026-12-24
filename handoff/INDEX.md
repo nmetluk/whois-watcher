@@ -2,7 +2,7 @@
 
 > АВТО-генерируется `python scripts/handoff.py board`. Не править руками.
 
-Всего задач: 154
+Всего задач: 155
 
 | ID | Статус | Майлстоун | ADR | Область | Тема | Ветка |
 |----|--------|-----------|-----|---------|------|-------|
@@ -26,6 +26,7 @@
 | TASK-0131 | open | audit | — | audit | Аудит новых мониторингов и интеграций | — |
 | TASK-0143 | open | webapp-audit-followup | — | code | Remove temporary aiohttp override after upstream compatibility | — |
 | TASK-0147 | open | webapp-audit-followup | — | infra | Remove pytest <9.2 AnyIO compatibility cap | — |
+| TASK-0158 | open | release-reliability | — | infra | Восстановление загрузок Buildx и Compose в Release contract | — |
 | TASK-0157 | in_review | release-reliability | — | infra | Стабилизировать получение BuildKit и диагностику отказов Release contract | task/0157-release-ci-download-readiness |
 | TASK-0001 | done | v0.8.1 | 034 | code | Багфикс wishlist ↔ tracked (авто-промоут) | task/0001-wishlist-tracked-fix |
 | TASK-0002 | done | v0.9.0 | 035 | code | PSL — зависимость tldextract + src/utils/domains.py | task/0002-psl-utils-domains |

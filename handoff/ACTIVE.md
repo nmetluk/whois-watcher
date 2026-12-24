@@ -1,6 +1,8 @@
 # Текущее назначение
 
-**Обновлено 2026-12-24.** Исполнителю назначена [TASK-0157](tasks/TASK-0157-release-ci-download-readiness.md). В отдельном PR от свежего `main` реализовать ограниченное восстановление загрузки BuildKit и уточнить диагностику готовности ролей. [Issue #137](https://github.com/nmetluk/whois-watcher/issues/137) · [Утверждённые границы](https://github.com/nmetluk/whois-watcher/issues/137#issuecomment-8021585885).
+**Обновлено 2026-12-24.** Исполнителю доработать [TASK-0157](tasks/TASK-0157-release-ci-download-readiness.md) в [PR #138](https://github.com/nmetluk/whois-watcher/pull/138). После ревью остаются R157-01 и R157-02. Сохранить диагностику при обёртке ошибки в Engine.drive и исправить тесты превышения размера и общего срока второй попытки. [Ревью](https://github.com/nmetluk/whois-watcher/pull/138#pullrequestreview-6499684490).
+
+Следующее назначение после приёмки TASK-0157 — [TASK-0158](tasks/TASK-0158-release-buildx-compose-recovery.md). Расширить восстановление загрузок на Buildx и Compose отдельным PR. [Issue #139](https://github.com/nmetluk/whois-watcher/issues/139).
 
 Работа по истории доменов отложена на время исправления CI. Существующий [PR #132](https://github.com/nmetluk/whois-watcher/pull/132), ветка и материалы TASK-0111 сохраняются. Точка возврата — R111-07 и полное восстановление целевой БД после получения эталона PG16.16. [Последнее архитектурное ревью](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7695824758).
 

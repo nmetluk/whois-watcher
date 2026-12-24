@@ -53,3 +53,22 @@ workers. Сырой stderr, заметка, произвольный атриб�
 542 passed, 23 Linux-only skipped на macOS. Mypy на обеих версиях
 проверил 220 файлов. Все hooks, diff и handoff validate (155 задач)
 прошли. Нативная репетиция и Linux fork/pidfd проверяются в CI.
+
+## Повторная сдача
+
+На `21c8395792a4b05d23c39e3a478f46953f4da25e` шесть зелёных результатов,
+первая попытка. [CI](https://github.com/nmetluk/whois-watcher/actions/runs/51642608902) ·
+[Handoff](https://github.com/nmetluk/whois-watcher/actions/runs/51642608827).
+
+- [Backend](https://github.com/nmetluk/whois-watcher/actions/runs/51642608902/job/159628740641)
+  3181 passed, 27 skipped за 648,80 с. В логе подтверждены обе ветви
+  drive/Store, пять проверок границ цепочки исключений, Linux fork/pidfd
+  с недоступной записью, second_extra, second_late и second_corrupt.
+- [Release contract](https://github.com/nmetluk/whois-watcher/actions/runs/51642608902/job/159628740709)
+  25 passed за 2762,69 с. BuildKit с первой попытки, 94 665 900 байт за
+  4,869 с, верификация успешна. Контроллер подтвердил выход четырёх процессов.
+  Ветви повтора проверены синтетически. WebApp build, browser и Restore зелёные.
+
+После ready штатный submit записал SHA выше. Отдельный коммит статуса
+включает только этот отчёт, карточку и индекс. Ссылки на проверки конечного
+коммита будут в Issue #137 и PR #138.

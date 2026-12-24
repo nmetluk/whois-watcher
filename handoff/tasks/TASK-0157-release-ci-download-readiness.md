@@ -1,18 +1,18 @@
 ---
 id: TASK-0157
 title: Стабилизировать получение BuildKit и диагностику отказов Release contract
-status: claimed
+status: in_review
 milestone: release-reliability
 adr: ""
 area: infra
 depends_on: [TASK-0156]
 branch: task/0157-release-ci-download-readiness
 owner: codex
-session: docs/sessions/2026-12-24_executor-task-0157-release-ci-download-readiness.md
+session: docs/sessions/2026-12-24_executor-task-0157-review-fixes.md
 pr: https://github.com/nmetluk/whois-watcher/pull/138
 created: 2026-12-24
 issue: https://github.com/nmetluk/whois-watcher/issues/137
-validated_head_sha: ac12a83653c7b44d01499d29465a428341b59914
+validated_head_sha: 21c8395792a4b05d23c39e3a478f46953f4da25e
 ---
 
 # TASK-0157 — Устойчивость загрузки BuildKit и диагностика Release contract

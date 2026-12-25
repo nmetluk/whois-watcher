@@ -1,13 +1,13 @@
 ---
 id: TASK-0158
 title: Восстановление загрузок Buildx и Compose в Release contract
-status: open
+status: claimed
 milestone: release-reliability
 adr: ""
 area: infra
 depends_on: [TASK-0157]
-branch: ""
-owner: ""
+branch: task/0158-release-buildx-compose-recovery
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-24

@@ -20,7 +20,7 @@ import time
 import urllib.request
 import uuid
 from collections.abc import Iterator
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -44,7 +44,21 @@ COMPOSE = (
 )
 TOOL_DOWNLOAD_SECONDS = 180  # Q127-01; extraction remains independently bounded at120s.
 
+BUILDKIT_PROGRESS_SECONDS = 20
+BUILDKIT_PROGRESS_BYTES = 8 * 1024**2
+BUILDKIT_RETRY_MIN_SECONDS = 120
+
 KIT_HASH = "9a7693963bf3f3e8b77a6077ede843f7b6d77a5cad2d6cf35da116731d440aeb"
+
+
+def _alarm_error(reason: str) -> TimeoutError:
+    error = TimeoutError(reason)
+    error.release_alarm = reason
+    return error
+
+
+def _alarm_reason(error: BaseException) -> str | None:
+    return getattr(error, "release_alarm", None) if type(error) is TimeoutError else None
 
 
 class Cancellation:
@@ -98,7 +112,7 @@ def work_budget(seconds: float = 55 * 60):
 
     def expired(signum: int, frame: object) -> None:
         print("Release work deadline signal:", datetime.now(UTC).isoformat(), flush=True)
-        raise TimeoutError("ci_work_deadline")
+        raise _alarm_error("ci_work_deadline")
 
     main_thread = threading.main_thread().ident
     if main_thread is None:
@@ -125,11 +139,46 @@ def command(args: list[str], env: dict[str, str]) -> str:
 def download(path: Path, asset: tuple[str, int, str, int]) -> None:
     url, size, expected, mib = asset
     started = time.monotonic()
+    total = 0
+    cap = mib * 1024**2
+    is_buildkit = url == BUILDKIT[0]
+    attempt = 1
     count = 0
-    value = hashlib.sha256()
+
+    def elapsed() -> float:
+        return time.monotonic() - started
+
+    def can_retry() -> bool:
+        return (
+            is_buildkit
+            and attempt == 1
+            and TOOL_DOWNLOAD_SECONDS - elapsed() >= BUILDKIT_RETRY_MIN_SECONDS
+            and cap - total >= size
+        )
+
+    def observe(kind: str, category: str | None = None) -> None:
+        record = {
+            "tool": label,
+            "bytes_returned": count,
+            "expected_bytes": size,
+            "elapsed_seconds": round(elapsed(), 3),
+        }
+        if is_buildkit:
+            record.update(attempt=attempt, total_bytes_returned=total)
+        if category is not None:
+            record.update(stage=stage, category=category)
+        # A broken diagnostic stream is optional; the controller alarms are not.
+        try:
+            print(
+                "Tool download " + kind + ": " + json.dumps(record, separators=(",", ":")),
+                flush=True,
+            )
+        except Exception as error:
+            if _alarm_reason(error) is not None:
+                raise
 
     def alarm(signum: int, frame: object) -> None:
-        raise TimeoutError("tool_download_deadline")
+        raise _alarm_error("tool_download_deadline")
 
     previous = signal.signal(signal.SIGALRM, alarm)
     if signal.getitimer(signal.ITIMER_REAL)[0] != 0:
@@ -147,22 +196,61 @@ def download(path: Path, asset: tuple[str, int, str, int]) -> None:
     try:
         try:
             signal.setitimer(signal.ITIMER_REAL, TOOL_DOWNLOAD_SECONDS)
-            with urllib.request.urlopen(url, timeout=30) as source, path.open("xb") as output:
-                while True:
-                    stage = "read"
-                    chunk = source.read(min(1024 * 1024, mib * 1024**2 - count + 1))
-                    if not chunk:
-                        break
-                    # Count returned application bytes, not unobserved wire traffic.
-                    count += len(chunk)
-                    stage = "bounds"
-                    if count > mib * 1024**2 or time.monotonic() - started > TOOL_DOWNLOAD_SECONDS:
-                        raise ValueError(
-                            f"tool_download_bound bytes={count} elapsed={time.monotonic() - started:.2f}"
-                        )
-                    stage = "write"
-                    output.write(chunk)
-                    value.update(chunk)
+            while True:
+                count = 0
+                value = hashlib.sha256()
+                assessed = False
+                retry = None
+                stage = "open"
+                with urllib.request.urlopen(url, timeout=30) as source, path.open("xb") as output:
+                    own = os.fstat(output.fileno())
+                    while True:
+                        stage = "read"
+                        try:
+                            chunk = source.read(min(1024 * 1024, cap - total + 1))
+                        except TimeoutError as error:
+                            # Socket timeout only. Both controller alarms bypass retry.
+                            if _alarm_reason(error) is not None or not can_retry():
+                                raise
+                            retry = "read_timeout"
+                            break
+                        # Count returned application bytes, including any discarded attempt.
+                        count += len(chunk)
+                        total += len(chunk)
+                        stage = "bounds"
+                        if total > cap or elapsed() > TOOL_DOWNLOAD_SECONDS:
+                            raise ValueError(
+                                f"tool_download_bound bytes={total} elapsed={elapsed():.2f}"
+                            )
+                        if not chunk:
+                            break
+                        if is_buildkit and count > size:
+                            raise ValueError("tool_checksum")
+                        if (
+                            is_buildkit
+                            and attempt == 1
+                            and not assessed
+                            and elapsed() >= BUILDKIT_PROGRESS_SECONDS
+                        ):
+                            assessed = True
+                            if count < min(size, BUILDKIT_PROGRESS_BYTES) and can_retry():
+                                retry = "slow_progress"
+                                break
+                        stage = "write"
+                        output.write(chunk)
+                        value.update(chunk)
+                if retry is None:
+                    break
+                observe("retry", retry)
+                stage = "retry_cleanup"
+                current = path.lstat()
+                if (current.st_dev, current.st_ino) != (own.st_dev, own.st_ino):
+                    raise ValueError("tool_download_partial_identity")
+                path.unlink()
+                stage = "retry_budget"
+                if not can_retry():
+                    raise TimeoutError("tool_download_retry_budget")
+                attempt = 2
         finally:
             signal.setitimer(signal.ITIMER_REAL, 0)
             signal.signal(signal.SIGALRM, previous)
@@ -171,21 +259,7 @@ def download(path: Path, asset: tuple[str, int, str, int]) -> None:
             raise ValueError("tool_checksum")
         stage = "permissions"
         path.chmod(0o700)
-        # Same bounds/hash/permissions above; an observation is not artifact admission.
-        with suppress(Exception):
-            print(
-                "Tool download verified: "
-                + json.dumps(
-                    {
-                        "tool": label,
-                        "bytes_returned": count,
-                        "expected_bytes": size,
-                        "elapsed_seconds": round(time.monotonic() - started, 3),
-                    },
-                    separators=(",", ":"),
-                ),
-                flush=True,
-            )
+        observe("verified")
     except BaseException as exc:
         category = next(
             (
@@ -200,23 +274,13 @@ def download(path: Path, asset: tuple[str, int, str, int]) -> None:
             ),
             "unexpected",
         )
-        # A broken diagnostic stream cannot replace the original failure/cancellation.
-        with suppress(Exception):
-            print(
-                "Tool download failure: "
-                + json.dumps(
-                    {
-                        "tool": label,
-                        "bytes_returned": count,
-                        "expected_bytes": size,
-                        "elapsed_seconds": round(time.monotonic() - started, 3),
-                        "stage": stage,
-                        "category": category,
-                    },
-                    separators=(",", ":"),
-                ),
-                flush=True,
-            )
+        if is_buildkit and _alarm_reason(exc) == "tool_download_deadline":
+            category = "download_deadline"
+        elif is_buildkit and _alarm_reason(exc) == "ci_work_deadline":
+            category = "work_deadline"
+        elif is_buildkit and stage == "read" and isinstance(exc, TimeoutError):
+            category = "read_timeout"
+        observe("failure", category)
         raise
 
 

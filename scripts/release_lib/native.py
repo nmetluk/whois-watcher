@@ -72,6 +72,45 @@ def readonly(args: list[str], timeout: float = 30) -> bytes:
     return result.stdout
 
 
+@dataclasses.dataclass(frozen=True)
+class _ProbeExchange:
+    snapshot: dict[str, object] | None = dataclasses.field(default=None, repr=False)
+    negative: ProbeNegative | None = None
+    error: ReleaseError | None = None
+    timed_out: bool = False
+
+
+def _read_probe(container: str, timeout: float) -> _ProbeExchange:
+    # The throwing controller frame receives strict records and closed labels only.
+    from scripts.release_lib.probe_observation import probe_failure
+
+    try:
+        raw = readonly(
+            ["docker", "exec", container, "python", "-m", "src.release_probe"], timeout=timeout
+        )
+    except subprocess.TimeoutExpired:
+        return _ProbeExchange(timed_out=True)
+    except ReleaseError as error:
+        return _ProbeExchange(error=probe_failure(error, 0, b"", b"", oversize=True))
+    except subprocess.CalledProcessError as process:
+        output, stderr, status = process.output or b"", process.stderr or b"", process.returncode
+        try:
+            rejection = ProbeNegative.packet(output, status)
+        except ReleaseError as error:
+            return _ProbeExchange(error=probe_failure(error, status, output, stderr))
+        if status == 2:
+            return _ProbeExchange(
+                error=probe_failure(
+                    ReleaseError("readiness_fatal"), status, output, stderr, accepted=True
+                )
+            )
+        return _ProbeExchange(negative=rejection)
+    try:
+        return _ProbeExchange(snapshot=ProbeSnapshot.read(probe_packet(raw)).data())
+    except ReleaseError as error:
+        return _ProbeExchange(error=probe_failure(error, 0, raw, b""))
+
+
 class Native:
     def __init__(self, target: Target, store: Store) -> None:
         self.target, self.store = target, store
@@ -536,59 +575,47 @@ class Native:
             live(end)
             budget([role])
             item = self.one(role, deadline=end)
+            container, image = item["Id"], item["Image"]
+            running = item["State"]["Running"]
+            same_release = item["Config"]["Labels"].get("ww.release.id") == bundle.manifest.release
+            del item  # Daemon inspect has unrelated addresses, mounts and environment data.
             live(end)
-            require(
-                item["Image"] == bundle.manifest.runtime_identity.id
-                and item["Config"]["Labels"].get("ww.release.id") == bundle.manifest.release,
-                "running_image",
-            )
-            if not item["State"]["Running"]:
+            require(image == bundle.manifest.runtime_identity.id and same_release, "running_image")
+            if not running:
                 return None
             attempts[role] += 1  # Reserve BEFORE potentially FULL dispatch.
-            try:
-                raw = readonly(
-                    ["docker", "exec", item["Id"], "python", "-m", "src.release_probe"],
-                    timeout=min(10, end - time.monotonic()),
-                )
-            except subprocess.TimeoutExpired:
+            exchange = _read_probe(container, min(10, end - time.monotonic()))
+            live(end)  # A late operation/parse never becomes an admitted observation.
+            if exchange.timed_out:
                 outcomes[role]["timeout"] += 1
-                live(end)
                 return None  # Charged; does NOT establish remote exit/lock release.
-            except subprocess.CalledProcessError as error:
-                live(end)
-                rejection = ProbeNegative.packet(error.output or b"", error.returncode)
-                live(end)  # Parsing cannot turn a late outcome into an admitted one.
-                if error.returncode == 2:
-                    from scripts.release_lib.probe_observation import read as observation
-
-                    fatal = ReleaseError("readiness_fatal")
-                    fatal.add_note(
-                        "Managed probe observation: "
-                        + canonical(observation(error.stderr or b"")).decode()
-                    )
-                    raise fatal from error
-                outcomes[role][rejection.stage] += 1
-                if rejection.stage in ("starting", "busy"):
+            if exchange.error is not None:
+                raise exchange.error
+            if exchange.negative is not None:
+                stage = exchange.negative.stage
+                outcomes[role][stage] += 1
+                if stage in ("starting", "busy"):
                     attempts[role] -= 1  # Only this certified NOT-FULL reservation is exempt.
                 return None
-            live(end)
-            value = ProbeSnapshot.read(probe_packet(raw)).data()
             outcomes[role]["success"] += 1
             live(end)
-            require(
+            value = exchange.snapshot
+            assert value is not None
+            if not (
                 value["role"] == role
                 and value["release"] == bundle.manifest.release
                 and value["source"] == bundle.manifest.payload.source
                 and value["payload"] == bundle.manifest.payload.identity
                 and value["schema"] == bundle.manifest.payload.schema_head
-                and value["profile"] == bundle.manifest.payload.profile,
-                "readiness_identity",
-            )
+                and value["profile"] == bundle.manifest.payload.profile
+            ):
+                del value
+                raise ReleaseError("readiness_identity")
             value.update(
-                container=item["Id"],
+                container=container,
                 runtimeIdentity={
                     "adapter": bundle.manifest.runtime_identity.adapter,
-                    "id": item["Image"],
+                    "id": image,
                 },
             )
             return value

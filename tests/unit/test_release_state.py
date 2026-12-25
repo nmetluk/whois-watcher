@@ -137,6 +137,61 @@ def test_exact_order_and_terminal_unlock(tmp_path, monkeypatch):
     assert store.read(run.id).original_backup == snapshot
 
 
+@pytest.mark.parametrize("diagnostics", ["available", "unavailable"])
+def test_worker_failure_reaches_actor_through_drive(tmp_path, monkeypatch, diagnostics):
+    from scripts.release_lib import probe_observation as observation
+
+    artifact, store, plan, proof, snapshot, ops, gate = controls(tmp_path, monkeypatch)
+    engine = Engine(store, ops, gate)
+    run = engine.begin(plan, proof, snapshot, artifact)
+    failure = observation.probe_failure(ReleaseError("probe_protocol"), 137, b"", b"private-raw")
+    worker = {
+        "role": "worker",
+        "state": "exited",
+        "exit": "nonzero",
+        "oom": False,
+        "cause": "unknown",
+        "capture_state": "read",
+        "records": [],
+    }
+    failure.role_observations = [worker, {**worker, "extra": "private-field"}]
+    failure.add_note("private-note")
+    failure.detail = "private-attribute"
+
+    def execute(action, current, sealed):
+        if action == "workers":
+            raise failure
+
+    ops.execute.side_effect = execute
+    with pytest.raises(ReleaseError, match="^probe_protocol$") as caught:
+        engine.drive(run, artifact)
+    saved = store.read(run.id)
+    assert (saved.state, saved.action, saved.error) == ("HOLD", "workers", "probe_protocol")
+    assert store.current().active_run == run.id and (store.root / "lock").is_dir()
+    assert [call.args[0] for call in ops.execute.call_args_list].count("workers") == 1
+    assert ops.execute.call_args.args[0] == "workers"
+    assert caught.value.__cause__ is failure
+    status = observation.actor_failure_status(caught.value)
+    assert observation.actor_failure_code(status) == "probe_protocol"
+    path = tmp_path / "outcome"
+    if diagnostics == "unavailable":
+        path = tmp_path / "absent" / "outcome"
+        with pytest.raises(ReleaseError, match="^unsafe_state$"):
+            observation.write_actor(path, caught.value)
+        assert observation.read_actor(path) is None
+        assert observation.actor_failure_code(status) == "probe_protocol"
+        return
+    observation.write_actor(path, caught.value)
+    assert observation.read_actor(path) == {
+        "version": 1,
+        "code": "probe_protocol",
+        "probe": {"exit_status": "other", "stdout": "exit_body_mismatch", "stderr": []},
+        "roles": [worker],
+    }
+    assert b"private-" not in path.read_bytes()
+    assert b"private-" not in store.path(run.id).read_bytes()
+
+
 @pytest.mark.parametrize("kind", ["failure", "cancellation"])
 def test_unknown_or_cancelled_action_keeps_lock_and_receipt(tmp_path, monkeypatch, kind):
     artifact, store, plan, proof, snapshot, ops, gate = controls(tmp_path, monkeypatch)

@@ -11,6 +11,7 @@ import json
 import runpy
 import sys
 import time
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from typing import cast
 from unittest.mock import create_autospec
@@ -119,6 +120,10 @@ def main() -> None:
     try:
         runpy.run_module(sys.argv[0], run_name="__main__")
     except BaseException as error:
+        with suppress(Exception):
+            from scripts.release_lib.probe_observation import role_failure
+
+            role_failure(role, error)
         # Same exception/cancellation propagates. Exception notes appear AFTER
         # the traceback, inside the existing bounded owned-container log tail.
         # Main elapsed excludes imports before main; process CPU is total.

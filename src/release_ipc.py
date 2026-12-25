@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from scripts.release_lib.probe_observation import Boundary
+
 CAP = 4096
 WINDOW_NS = 10_000_000_000
 SOCKET_NAME = "inspect.sock"
@@ -250,6 +252,7 @@ class Context:
         self.lock: int | None = None
         self.marker_seen: tuple[int, int] | None = None
         self.held = False
+        self.probe_step: Boundary | None = None
         try:
             self.check()
         except BaseException:
@@ -257,6 +260,9 @@ class Context:
             raise
 
     def check(self) -> None:
+        step = self.probe_step
+        if step is not None:
+            self.probe_step = "ipc_parent"
         current, opened = self.path.lstat(), os.fstat(self.parent)
         private_parent(current)
         private_parent(opened)
@@ -265,6 +271,8 @@ class Context:
             and not os.get_inheritable(self.parent)
         )
         if self.lock is not None:
+            if step is not None:
+                self.probe_step = "ipc_lock"
             current = os.stat(".probe.lock", dir_fd=self.parent, follow_symlinks=False)
             opened = os.fstat(self.lock)
             private_file(current)
@@ -273,6 +281,7 @@ class Context:
                 (current.st_dev, current.st_ino) == (opened.st_dev, opened.st_ino)
                 and not os.get_inheritable(self.lock)
             )
+        self.probe_step = step
 
     def marker(self) -> Identity:
         self.check()
@@ -347,6 +356,7 @@ class Context:
 def inspect_client(
     context: Context, identity: Identity, deadline_ns: int
 ) -> tuple[int, dict[str, object]]:
+    context.probe_step = "ipc_socket_before"
     inode = context.socket_inode()
     deadline = remaining(deadline_ns)
     request = Request(
@@ -354,9 +364,13 @@ def inspect_client(
     )
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
         connection.settimeout(remaining(deadline_ns))
+        context.probe_step = "ipc_connect"
         connection.connect(str(context.path / SOCKET_NAME))
+        context.probe_step = "ipc_peer"
         peer(connection, identity)
+        context.probe_step = "ipc_socket_after_connect"
         require(context.socket_inode() == inode)
+        context.probe_step = "ipc_request"
         connection.settimeout(remaining(deadline_ns))
         connection.sendall(frame(request.data()))
         connection.shutdown(socket.SHUT_WR)
@@ -370,12 +384,17 @@ def inspect_client(
                 result += chunk
             return result
 
+        context.probe_step = "ipc_response"
         packet = decode(exact(length(exact(4))))
         connection.settimeout(remaining(deadline_ns))
         require(connection.recv(1) == b"")
         result = read_reply(packet, request)
         context.check()
-        require(context.socket_inode() == inode and context.marker() == identity)
+        context.probe_step = "ipc_socket_after_reply"
+        require(context.socket_inode() == inode)
+        context.probe_step = "ipc_marker"
+        require(context.marker() == identity)
+        context.probe_step = "ipc_peer"
         peer(connection, identity)
         remaining(deadline_ns)
         return result

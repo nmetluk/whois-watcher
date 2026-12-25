@@ -46,6 +46,16 @@ def test_uncaught_failure(tmp_path,monkeypatch):
             constructor.return_value.execute.assert_called_once()
             assert all(call.args[0][:2]!=['docker','rm'] for call in sandbox.command.call_args_list)
             raise
+    elif os.environ['OBSERVATION_KIND']=='stdout':
+        from scripts.release_lib import native
+        def run(args,timeout=30):
+            raise subprocess.CalledProcessError(2,args,source.read_bytes(),b'')
+        monkeypatch.setattr(native,'readonly',create_autospec(native.readonly,side_effect=run))
+        adapter=Native(target(tmp_path),store)
+        item={'Id':'c'*64,'Image':artifact.manifest.runtime_identity.id,
+              'State':{'Running':True},'Config':{'Labels':{'ww.release.id':artifact.manifest.release}}}
+        monkeypatch.setattr(adapter,'one',create_autospec(adapter.one,return_value=item))
+        adapter._readiness(('worker',),artifact,120)
     else:
         sandbox.profile=create_autospec(sandbox.profile,return_value=target(tmp_path))
         sandbox.store=create_autospec(sandbox.store,return_value=store)
@@ -63,7 +73,8 @@ def test_uncaught_failure(tmp_path,monkeypatch):
         monkeypatch.setattr(Native,'_readiness',operation)
         original=subprocess.Popen
         def run(args,**kwargs):
-            return subprocess.CompletedProcess(args,0,stdout=source.read_bytes(),stderr=b'')
+            import json
+            return subprocess.CompletedProcess(args,0,stdout=json.dumps([item]).encode(),stderr=b'')
         def popen(args,**kwargs):
             assert args==['docker','logs','--tail','30','c'*64]
             return original([sys.executable,'-c','import sys;from pathlib import Path;sys.stdout.buffer.write(Path(sys.argv[1]).read_bytes())',str(source)],**kwargs)
@@ -78,7 +89,12 @@ def test_uncaught_failure(tmp_path,monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "kind,code", [("chart", "native_outcome_unknown"), ("role", "readiness_fatal")]
+    "kind,code",
+    [
+        ("chart", "native_outcome_unknown"),
+        ("role", "readiness_fatal"),
+        ("stdout", "probe_protocol"),
+    ],
 )
 def test_real_pytest_traceback_contains_only_sanitized_observations(tmp_path, kind, code):
     root = Path(__file__).resolve().parents[2]

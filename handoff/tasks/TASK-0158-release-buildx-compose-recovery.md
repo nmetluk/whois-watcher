@@ -1,17 +1,18 @@
 ---
 id: TASK-0158
 title: Восстановление загрузок Buildx и Compose в Release contract
-status: claimed
+status: in_review
 milestone: release-reliability
 adr: ""
 area: infra
 depends_on: [TASK-0157]
 branch: task/0158-release-buildx-compose-recovery
 owner: codex
-session: ""
-pr: ""
+session: docs/sessions/2026-12-25_executor-task-0158-release-buildx-compose-recovery.md
+pr: https://github.com/nmetluk/whois-watcher/pull/140
 created: 2026-12-24
 issue: https://github.com/nmetluk/whois-watcher/issues/139
+validated_head_sha: dfe356eb257f1719ae7fd86444386ab2050938e4
 ---
 
 # TASK-0158 — Восстановление загрузок Buildx и Compose в Release contract

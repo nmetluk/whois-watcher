@@ -83,3 +83,30 @@ TimeoutError после первого открытия. Сохранены [и�
 бюджетов репетиции, контейнерных ресурсов, приложения и БД нет. Миграция
 не нужна. Эксперименты с замедлением сети на VDS и production не выполнялись.
 Наблюдения реальных CI-передач будут записаны отдельно с привязкой к jobs.
+
+## Свидетельство CI кода
+
+[Исправленный код и отчёт](https://github.com/nmetluk/whois-watcher/commit/dfe356e)
+получили шесть успешных проверок. [CI](https://github.com/nmetluk/whois-watcher/actions/runs/51749378923) ·
+[Validate](https://github.com/nmetluk/whois-watcher/actions/runs/51749378940).
+
+- В [Release](https://github.com/nmetluk/whois-watcher/actions/runs/51749378923/job/159978496858)
+  проверены Buildx 68 296 864 байта за 3,851 с, Compose 33 692 701 за
+  2,169 с, BuildKit 94 665 900 за 4,826 с. У всех attempt=1. Выбор Compose
+  в этом job реально потребовал его скачивания. Нативно 25 passed за
+  2851,14 с. Подтверждён выход четырёх процессов по pidfd.
+- [Первая попытка backend](https://github.com/nmetluk/whois-watcher/actions/runs/51749378923/job/159978497151)
+  завершилась 3244 passed, 27 skipped, 1 failed. В after_connect в тесте
+  resident на строке 654 было больше одной записи при распаковке единственного
+  элемента из захваченного stderr. Состав записей в traceback отсутствует.
+  Совместный захват CLI и resident допускает зависимость от порядка событий.
+  Причина не доказана. Оба исходника и тест идентичны с main. Шесть отдельных
+  локальных повторов трёх вариантов дали 18/18 на macOS. После завершения всего
+  запуска штатно повторено только упавшее задание на том же SHA.
+  [Повтор](https://github.com/nmetluk/whois-watcher/actions/runs/51749378923/job/159998965833)
+  прошёл с 3245 passed, 27 skipped за 665,52 с, включая after_connect и оба
+  случая drive. Этот повтор не устанавливает причину первого отказа.
+- Браузер 18 passed, Restore 210 passed, WebApp build и Validate успешны.
+  После полного CI кода PR #140 переведён в ready. CLI submit записал
+  validated_head_sha кода. Метаданные и этот раздел составляют отдельный
+  коммит. Доказательства проверок его точного SHA будут в Issue #139 и PR.

@@ -1,6 +1,6 @@
 # Текущее назначение
 
-**Обновлено 2026-12-25.** Исполнителю Codex начать [TASK-0158](tasks/TASK-0158-release-buildx-compose-recovery.md) от свежего main. Расширить механизм восстановления загрузки BuildKit на Buildx и Compose. Оформить claim, отдельную ветку и PR. Ход работы и ссылки на результат публиковать в [Issue #139](https://github.com/nmetluk/whois-watcher/issues/139).
+**Обновлено 2026-12-25.** Исполнитель Codex ведёт [TASK-0158](tasks/TASK-0158-release-buildx-compose-recovery.md) в [PR #140](https://github.com/nmetluk/whois-watcher/pull/140). Решения и сдачу публикуем в [Issue #139](https://github.com/nmetluk/whois-watcher/issues/139) по [протоколу передачи](README.md#передача-между-сессиями). При возобновлении проверить последнее решение и текущий SHA. Повторный claim не требуется.
 
 Работа по истории доменов отложена на время исправления CI. Существующий [PR #132](https://github.com/nmetluk/whois-watcher/pull/132), ветка и материалы TASK-0111 сохраняются. Точка возврата — R111-07 и полное восстановление целевой БД после получения эталона PG16.16. [Последнее архитектурное ревью](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7695824758).
 

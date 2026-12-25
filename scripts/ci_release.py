@@ -44,9 +44,14 @@ COMPOSE = (
 )
 TOOL_DOWNLOAD_SECONDS = 180  # Q127-01; extraction remains independently bounded at120s.
 
-BUILDKIT_PROGRESS_SECONDS = 20
-BUILDKIT_PROGRESS_BYTES = 8 * 1024**2
-BUILDKIT_RETRY_MIN_SECONDS = 120
+TOOL_PROGRESS_SECONDS = 20
+TOOL_RETRY_MIN_SECONDS = 120
+# Exact pinned URLs only. A steady 105 s Compose download clears 4 MiB by 20 s.
+TOOL_PROGRESS = {
+    BUILDX[0]: ("buildx", 8 * 1024**2),
+    BUILDKIT[0]: ("buildkit", 8 * 1024**2),
+    COMPOSE[0]: ("compose", 4 * 1024**2),
+}
 
 KIT_HASH = "9a7693963bf3f3e8b77a6077ede843f7b6d77a5cad2d6cf35da116731d440aeb"
 
@@ -141,7 +146,7 @@ def download(path: Path, asset: tuple[str, int, str, int]) -> None:
     started = time.monotonic()
     total = 0
     cap = mib * 1024**2
-    is_buildkit = url == BUILDKIT[0]
+    label, threshold = TOOL_PROGRESS.get(url, ("unknown", 0))
     attempt = 1
     count = 0
 
@@ -150,11 +155,15 @@ def download(path: Path, asset: tuple[str, int, str, int]) -> None:
 
     def can_retry() -> bool:
         return (
-            is_buildkit
+            threshold > 0
             and attempt == 1
-            and TOOL_DOWNLOAD_SECONDS - elapsed() >= BUILDKIT_RETRY_MIN_SECONDS
+            and TOOL_DOWNLOAD_SECONDS - elapsed() >= TOOL_RETRY_MIN_SECONDS
             and cap - total >= size
         )
+
+    def check_partial(current: os.stat_result, own: os.stat_result) -> None:
+        if not os.path.samestat(current, own) or current.st_uid != own.st_uid:
+            raise ValueError("tool_download_partial_identity")
 
     def observe(kind: str, category: str | None = None) -> None:
         record = {
@@ -162,9 +171,9 @@ def download(path: Path, asset: tuple[str, int, str, int]) -> None:
             "bytes_returned": count,
             "expected_bytes": size,
             "elapsed_seconds": round(elapsed(), 3),
+            "attempt": attempt,
+            "total_bytes_returned": total,
         }
-        if is_buildkit:
-            record.update(attempt=attempt, total_bytes_returned=total)
         if category is not None:
             record.update(stage=stage, category=category)
         # A broken diagnostic stream is optional; the controller alarms are not.
@@ -184,14 +193,6 @@ def download(path: Path, asset: tuple[str, int, str, int]) -> None:
     if signal.getitimer(signal.ITIMER_REAL)[0] != 0:
         signal.signal(signal.SIGALRM, previous)
         raise ValueError("unexpected_existing_timer")
-    label = next(
-        (
-            name
-            for name, spec in (("buildx", BUILDX), ("buildkit", BUILDKIT), ("compose", COMPOSE))
-            if url == spec[0]
-        ),
-        "unknown",  # Fixed sentinel for synthetic/unrecognized specs; never a caller string.
-    )
     stage = "open"
     try:
         try:
@@ -201,6 +202,7 @@ def download(path: Path, asset: tuple[str, int, str, int]) -> None:
                 value = hashlib.sha256()
                 assessed = False
                 retry = None
+                read_timeout = None
                 stage = "open"
                 with urllib.request.urlopen(url, timeout=30) as source, path.open("xb") as output:
                     own = os.fstat(output.fileno())
@@ -212,6 +214,7 @@ def download(path: Path, asset: tuple[str, int, str, int]) -> None:
                             # Socket timeout only. Both controller alarms bypass retry.
                             if _alarm_reason(error) is not None or not can_retry():
                                 raise
+                            read_timeout = error
                             retry = "read_timeout"
                             break
                         # Count returned application bytes, including any discarded attempt.
@@ -224,16 +227,11 @@ def download(path: Path, asset: tuple[str, int, str, int]) -> None:
                             )
                         if not chunk:
                             break
-                        if is_buildkit and count > size:
+                        if count > size:
                             raise ValueError("tool_checksum")
-                        if (
-                            is_buildkit
-                            and attempt == 1
-                            and not assessed
-                            and elapsed() >= BUILDKIT_PROGRESS_SECONDS
-                        ):
+                        if attempt == 1 and not assessed and elapsed() >= TOOL_PROGRESS_SECONDS:
                             assessed = True
-                            if count < min(size, BUILDKIT_PROGRESS_BYTES) and can_retry():
+                            if count < min(size, threshold) and can_retry():
                                 retry = "slow_progress"
                                 break
                         stage = "write"
@@ -243,12 +241,12 @@ def download(path: Path, asset: tuple[str, int, str, int]) -> None:
                     break
                 observe("retry", retry)
                 stage = "retry_cleanup"
-                current = path.lstat()
-                if (current.st_dev, current.st_ino) != (own.st_dev, own.st_ino):
-                    raise ValueError("tool_download_partial_identity")
+                check_partial(path.lstat(), own)
                 path.unlink()
                 stage = "retry_budget"
                 if not can_retry():
+                    if read_timeout is not None:
+                        raise read_timeout
                     raise TimeoutError("tool_download_retry_budget")
                 attempt = 2
         finally:
@@ -258,7 +256,13 @@ def download(path: Path, asset: tuple[str, int, str, int]) -> None:
         if count != size or value.hexdigest() != expected:
             raise ValueError("tool_checksum")
         stage = "permissions"
-        path.chmod(0o700)
+        # Grant execute permission only to the same file that received the verified bytes.
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        try:
+            check_partial(os.fstat(fd), own)
+            os.fchmod(fd, 0o700)
+        finally:
+            os.close(fd)
         observe("verified")
     except BaseException as exc:
         category = next(
@@ -274,11 +278,11 @@ def download(path: Path, asset: tuple[str, int, str, int]) -> None:
             ),
             "unexpected",
         )
-        if is_buildkit and _alarm_reason(exc) == "tool_download_deadline":
+        if _alarm_reason(exc) == "tool_download_deadline":
             category = "download_deadline"
-        elif is_buildkit and _alarm_reason(exc) == "ci_work_deadline":
+        elif _alarm_reason(exc) == "ci_work_deadline":
             category = "work_deadline"
-        elif is_buildkit and stage == "read" and isinstance(exc, TimeoutError):
+        elif stage == "read" and isinstance(exc, TimeoutError):
             category = "read_timeout"
         observe("failure", category)
         raise

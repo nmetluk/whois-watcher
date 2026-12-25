@@ -1,12 +1,12 @@
 # Текущее назначение
 
-**Обновлено 2026-12-24.** Исполнителю доработать [TASK-0157](tasks/TASK-0157-release-ci-download-readiness.md) в [PR #138](https://github.com/nmetluk/whois-watcher/pull/138). После ревью остаются R157-01 и R157-02. Сохранить диагностику при обёртке ошибки в Engine.drive и исправить тесты превышения размера и общего срока второй попытки. [Ревью](https://github.com/nmetluk/whois-watcher/pull/138#pullrequestreview-6499684490).
-
-Следующее назначение после приёмки TASK-0157 — [TASK-0158](tasks/TASK-0158-release-buildx-compose-recovery.md). Расширить восстановление загрузок на Buildx и Compose отдельным PR. [Issue #139](https://github.com/nmetluk/whois-watcher/issues/139).
+**Обновлено 2026-12-25.** Исполнителю Codex начать [TASK-0158](tasks/TASK-0158-release-buildx-compose-recovery.md) от свежего main. Расширить механизм восстановления загрузки BuildKit на Buildx и Compose. Оформить claim, отдельную ветку и PR. Ход работы и ссылки на результат публиковать в [Issue #139](https://github.com/nmetluk/whois-watcher/issues/139).
 
 Работа по истории доменов отложена на время исправления CI. Существующий [PR #132](https://github.com/nmetluk/whois-watcher/pull/132), ветка и материалы TASK-0111 сохраняются. Точка возврата — R111-07 и полное восстановление целевой БД после получения эталона PG16.16. [Последнее архитектурное ревью](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7695824758).
 
 ## Завершено
+
+- TASK-0157. Восстановление загрузки BuildKit и диагностика отказов выпуска. Merge `900170d`. [PR #138](https://github.com/nmetluk/whois-watcher/pull/138) · [Приёмка](../docs/sessions/2026-12-25_architect-task-0157-accepted-task-0158.md).
 
 - TASK-0156. Воркер доставляет отчёт своего сбора после успешного commit. Merge `93a0890`. [PR #136](https://github.com/nmetluk/whois-watcher/pull/136) · [Приёмка](../docs/sessions/2026-12-24_architect-task-0156-accepted-task-0157.md).
 

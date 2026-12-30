@@ -279,6 +279,8 @@ def test_q127_download_monotonic_guard_rejects_late_returned_chunk(tmp_path, mon
     assert len(line) == 1
     record = json.loads(line[0].removeprefix("Tool download failure: "))
     assert record == {
+        "attempt": 1,
+        "total_bytes_returned": 2,
         "tool": "compose",
         "bytes_returned": 2,
         "expected_bytes": 2,
@@ -341,7 +343,7 @@ def test_q127_real_short_alarm_counts_returned_chunks_and_restores_handler(
 @pytest.mark.parametrize(
     "error_type,category",
     [
-        (TimeoutError, "timeout"),
+        (TimeoutError, "read_timeout"),
         (OSError, "io"),
         (ValueError, "validation"),
         (RuntimeError, "unexpected"),
@@ -358,6 +360,7 @@ def test_q127_failure_observation_preserves_exception_and_privacy(
     import json
     import signal
 
+    attempts = 2 if error_type is TimeoutError else 1
     error = error_type("SENSITIVE provider/path/header/body")
 
     class Failing(io.BytesIO):
@@ -371,15 +374,19 @@ def test_q127_failure_observation_preserves_exception_and_privacy(
     previous = signal.getsignal(signal.SIGALRM)
     target = tmp_path / "private-path"
     with pytest.raises(error_type) as caught:
-        ci_release.download(target, (ci_release.BUILDX[0], 7, "0" * 64, 1))
+        ci_release.download(target, ci_release.BUILDX)
     assert caught.value is error
     assert signal.getsignal(signal.SIGALRM) is previous
     assert signal.getitimer(signal.ITIMER_REAL)[0] == 0
     output = capsys.readouterr().out
-    assert len(output.splitlines()) == 1
-    record = json.loads(output.removeprefix("Tool download failure: "))
+    lines = output.splitlines()
+    assert len(lines) == attempts
+    assert lines[-1].startswith("Tool download failure: ")
+    record = json.loads(lines[-1].removeprefix("Tool download failure: "))
     assert set(record) == {
         "tool",
+        "attempt",
+        "total_bytes_returned",
         "bytes_returned",
         "expected_bytes",
         "elapsed_seconds",
@@ -388,15 +395,17 @@ def test_q127_failure_observation_preserves_exception_and_privacy(
     }
     assert record["tool"] == "buildx" and record["category"] == category
     assert (
-        record["bytes_returned"] == 0
-        and record["expected_bytes"] == 7
+        record["attempt"] == attempts
+        and record["total_bytes_returned"] == 0
+        and record["bytes_returned"] == 0
+        and record["expected_bytes"] == ci_release.BUILDX[1]
         and record["stage"] == "read"
     )
     assert all(
         value not in output for value in ("SENSITIVE", "https://", str(tmp_path), "provider")
     )
     assert target.stat().st_mode & 0o111 == 0
-    fetch.assert_called_once()
+    assert fetch.call_count == attempts
 
 
 def test_q127_bad_hash_and_size_never_make_tool_executable(tmp_path, monkeypatch, capsys):
@@ -507,11 +516,21 @@ def test_verified_download_observation_is_separate_from_failures_and_never_echoe
         ("buildkit", "timeout", 6, 30, 128, 2),
         ("buildkit", "timeout", 6, 60.001, 128, 1),
         ("buildkit", "timeout", 6, 30, 15, 1),
-        ("compose", "slow", 6, 20, 128, 1),
-        ("buildx", "timeout", 6, 30, 128, 1),
+        ("compose", "slow", 3, 20, 64, 2),
+        ("compose", "timeout", 6, 30, 64, 2),
+        ("buildx", "slow", 6, 20, 80, 2),
+        ("buildx", "timeout", 6, 30, 80, 2),
+        ("buildx", "slow", 8, 20, 80, 1),
+        ("buildx", "slow", 7, 19.999, 80, 1),
+        ("buildx", "slow", 7, 60, 80, 2),
+        ("buildx", "timeout", 6, 60.001, 80, 1),
+        ("compose", "slow", 4, 20, 64, 1),
+        ("compose", "slow", 3, 19.999, 64, 1),
+        ("compose", "slow", 3, 60.001, 64, 1),
+        ("compose", "timeout", 6, 60, 64, 2),
     ],
 )
-def test_restart_only_buildkit_with_early_progress_and_both_budgets(
+def test_tool_restart_with_early_progress_and_both_budgets(
     tmp_path, monkeypatch, capsys, tool, trigger, first_mib, checkpoint, cap, expected_attempts
 ):
     import json
@@ -563,7 +582,12 @@ def test_restart_only_buildkit_with_early_progress_and_both_budgets(
     output = capsys.readouterr().out.splitlines()
     if expected_attempts == 2:
         retry, end = (json.loads(line.split(": ", 1)[1]) for line in output)
+        assert retry["tool"] == end["tool"] == tool
         assert retry["attempt"] == 1 and end["attempt"] == 2
+        assert retry["elapsed_seconds"] == checkpoint
+        assert retry["total_bytes_returned"] == retry["bytes_returned"]
+        assert end["bytes_returned"] == len(body)
+        assert all("https:" not in line and "private timeout" not in line for line in output)
         assert retry["category"] == ("read_timeout" if trigger == "timeout" else "slow_progress")
         assert retry["bytes_returned"] == first_mib * mib
         assert end["total_bytes_returned"] == first_mib * mib + len(body)
@@ -585,8 +609,9 @@ def test_restart_only_buildkit_with_early_progress_and_both_budgets(
         "cancel",
     ],
 )
-def test_buildkit_restart_does_not_skip_integrity_or_take_foreign_partial(
-    tmp_path, monkeypatch, failure
+@pytest.mark.parametrize("asset", [ci_release.BUILDKIT, ci_release.BUILDX, ci_release.COMPOSE])
+def test_tool_restart_does_not_skip_integrity_or_take_foreign_partial(
+    tmp_path, monkeypatch, failure, asset
 ):
     import signal
     import ssl
@@ -630,7 +655,7 @@ def test_buildkit_restart_does_not_skip_integrity_or_take_foreign_partial(
     monkeypatch.setattr(ci_release.time, "monotonic", lambda: now[0])
     monkeypatch.setattr(signal, "setitimer", create_autospec(signal.setitimer))
     # Leave room for an extra byte after the discarded 2 MiB and the entire archive.
-    spec = (ci_release.BUILDKIT[0], len(body), hashlib.sha256(body).hexdigest(), 13)
+    spec = (asset[0], len(body), hashlib.sha256(body).hexdigest(), 13)
     errors = {
         "second_timeout": TimeoutError,
         "second_corrupt": ValueError,

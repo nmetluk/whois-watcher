@@ -1,13 +1,13 @@
 ---
 id: TASK-0160
 title: Устранить нестабильность теста исчезновения IPC-сокета после подключения
-status: open
+status: claimed
 milestone: release-reliability
 adr: ""
 area: infra
 depends_on: [TASK-0154]
-branch: ""
-owner: ""
+branch: task/0160-release-ipc-stderr
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-31

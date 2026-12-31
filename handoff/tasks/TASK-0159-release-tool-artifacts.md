@@ -1,13 +1,13 @@
 ---
 id: TASK-0159
 title: Подготовка и проверка артефактов Buildx, BuildKit и Compose для Release contract
-status: open
+status: claimed
 milestone: release-reliability
 adr: ""
 area: infra
 depends_on: [TASK-0157]
-branch: ""
-owner: ""
+branch: task/0159-release-tool-artifacts
+owner: codex
 session: ""
 pr: ""
 created: 2026-12-31

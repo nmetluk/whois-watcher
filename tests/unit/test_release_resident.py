@@ -8,13 +8,15 @@ import sys
 import tempfile
 import threading
 import time
-from contextlib import suppress
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from unittest.mock import create_autospec
 
 import pytest
 
+from scripts.release_lib.probe_observation import PREFIX, Boundary, emit, read
 from src import release_ipc as ipc
+from src import release_probe
 from src.config.settings import Settings
 from src.services import release_probe as probe
 from src.services import release_probe_server as resident
@@ -29,8 +31,8 @@ async def until(predicate):
             await asyncio.sleep(0.01)
 
 
-@pytest.fixture
-async def listener(tmp_path, monkeypatch):
+@asynccontextmanager
+async def live_listener(tmp_path, monkeypatch):
     artifact = bundle(tmp_path)
     with tempfile.TemporaryDirectory(prefix="wwipc-", dir="/tmp") as name:
         root = Path(name)
@@ -87,6 +89,12 @@ async def listener(tmp_path, monkeypatch):
             yield server, settings, packet, observer
         finally:
             await server.stop()
+
+
+@pytest.fixture
+async def listener(tmp_path, monkeypatch):
+    async with live_listener(tmp_path, monkeypatch) as running:
+        yield running
 
 
 async def client(server, seconds=4):
@@ -602,60 +610,246 @@ async def test_dead_cli_does_not_release_server_fd_or_start_another_full(listene
         process.stderr.close()
 
 
+def cli_observation(boundary: Boundary) -> dict[str, object]:
+    return {
+        "version": 1,
+        "origin": "cli",
+        "boundary": boundary,
+        "status": 2,
+        "kind": "FileNotFoundError",
+        "reason": "unclassified",
+    }
+
+
+ADMISSION_EOF = {
+    "version": 1,
+    "origin": "resident",
+    "boundary": "admission",
+    "status": 2,
+    "kind": "other",
+    "reason": "unclassified",
+}
+
+
+def assert_disappearance_output(capsys, private_paths, expected):
+    capture = capsys.readouterr()
+    # Use fixed failures so neither pytest assertion rewriting nor --showlocals
+    # can publish untrusted output or the private path.
+    if any(path in capture.err or path in capture.out for path in private_paths):
+        pytest.fail("private IPC path appeared in probe output", pytrace=False)
+    if capture.out != '{"ready": false, "stage": "managed_probe"}\n':
+        pytest.fail("unexpected managed probe response", pytrace=False)
+    raw = capture.err.encode()
+    records = read(raw)
+    if len(raw.splitlines()) != len(records):
+        pytest.fail("stderr contains an unread observation line", pytrace=False)
+    if records != expected:
+        # read() has already validated each value against the closed sets.
+        pytest.fail(
+            f"unexpected probe observations: {records!r}, expected {expected!r}", pytrace=False
+        )
+
+
 @pytest.mark.parametrize(
-    "operation,label",
+    "operation,expected",
     [
-        ("before_connect", "ipc_connect"),
-        ("after_connect", "ipc_socket_after_connect"),
-        ("marker", "ipc_marker"),
+        ("before_connect", [cli_observation("ipc_connect")]),
+        ("rejected_at_admission", [cli_observation("ipc_socket_after_connect")]),
+        ("cli_first", [cli_observation("ipc_socket_after_connect"), ADMISSION_EOF]),
+        ("resident_first", [ADMISSION_EOF, cli_observation("ipc_socket_after_connect")]),
+        ("marker", [cli_observation("ipc_marker")]),
+    ],
+    ids=[
+        "before_connect",
+        "after_connect_rejected",
+        "after_connect_cli_first",
+        "after_connect_resident_first",
+        "marker",
     ],
 )
 async def test_real_probe_disappearing_entry_keeps_fatal_boundary(
-    listener, monkeypatch, capsys, operation, label
+    tmp_path, monkeypatch, capsys, operation, expected
 ):
-    from scripts.release_lib.probe_observation import read
-    from src import release_probe
-
-    server, settings, _, observer = listener
-    environment = {
-        "WW_RELEASE_DIR": str(server.path),
-        "WW_RELEASE_MANIFEST": str(settings.ww_release_manifest),
-        "WW_RELEASE_ROLE": server.identity.role,
-        "WW_RELEASE_ID": server.identity.release,
-    }
-    for key, value in environment.items():
-        monkeypatch.setenv(key, value)
-    monkeypatch.setattr(sys, "argv", ["release_probe"])
-    path = server.path / ("ready.json" if operation == "marker" else ipc.SOCKET_NAME)
-    held = server.path / "held-for-test"
+    client_reported = asyncio.Event()
+    entered_handler = threading.Event()
+    joined_handler = threading.Event()
+    handler_finished = asyncio.Event()
+    accept_tasks: list[asyncio.Task[None]] = []
+    observed_eof: list[bool] = []
+    admit, run, finish = resident.ProbeServer.admit, resident.Handler.run, resident.Handler.finish
     socket_inode, marker = ipc.Context.socket_inode, ipc.Context.marker
+    cli_emit, resident_emit = release_probe.emit, resident.emit
 
-    def stat_socket(context, *, private=True):
-        if operation == "after_connect" and context.probe_step == "ipc_socket_after_connect":
-            path.rename(held)
-        result = socket_inode(context, private=private)
-        if operation == "before_connect" and context.probe_step == "ipc_socket_before":
-            path.rename(held)
-        return result
+    async def reject_after_rename(server, reader, writer):
+        await client_reported.wait()
+        admit(server, reader, writer)
+        await writer.wait_closed()
+        handler_finished.set()
 
-    def read_marker(context):
-        if operation == "marker" and context.probe_step == "ipc_marker":
-            path.rename(held)
-        return marker(context)
+    def schedule_admission(server, reader, writer):
+        if operation == "rejected_at_admission":
+            accept_tasks.append(asyncio.create_task(reject_after_rename(server, reader, writer)))
+        else:
+            admit(server, reader, writer)
 
-    monkeypatch.setattr(
-        ipc.Context, "socket_inode", create_autospec(socket_inode, side_effect=stat_socket)
-    )
-    monkeypatch.setattr(ipc.Context, "marker", create_autospec(marker, side_effect=read_marker))
-    try:
-        assert await asyncio.to_thread(release_probe.main) == 2
-        captured = capsys.readouterr()
-        assert json.loads(captured.out) == {"ready": False, "stage": "managed_probe"}
-        (note,) = read(captured.err.encode())
-        assert note["boundary"] == label and note["kind"] == "FileNotFoundError"
-        assert str(server.path) not in captured.err
-        assert observer.await_count == int(operation == "marker")
-    finally:
-        if held.exists():
-            held.rename(path)
-        await until(lambda: not server.handlers)
+    async def run_handler(handler):
+        entered_handler.set()
+        if operation == "cli_first":
+            await client_reported.wait()
+        await run(handler)
+
+    async def finish_handler(handler):
+        await finish(handler)
+        joined_handler.set()
+        handler_finished.set()
+
+    # bind() captures admit as a bound callback, so install the spy before bind.
+    accepted = create_autospec(admit, side_effect=schedule_admission)
+    started = create_autospec(run, side_effect=run_handler)
+    finished = create_autospec(finish, side_effect=finish_handler)
+    monkeypatch.setattr(resident.ProbeServer, "admit", accepted)
+    monkeypatch.setattr(resident.Handler, "run", started)
+    monkeypatch.setattr(resident.Handler, "finish", finished)
+
+    async with live_listener(tmp_path, monkeypatch) as (server, settings, _, observer):
+        for key, value in {
+            "WW_RELEASE_DIR": server.path,
+            "WW_RELEASE_MANIFEST": settings.ww_release_manifest,
+            "WW_RELEASE_ROLE": server.identity.role,
+            "WW_RELEASE_ID": server.identity.release,
+        }.items():
+            monkeypatch.setenv(key, str(value))
+        monkeypatch.setattr(sys, "argv", ["release_probe"])
+        path = server.path / ("ready.json" if operation == "marker" else ipc.SOCKET_NAME)
+        held = server.path / "held-for-test"
+        original_inode = path.stat().st_ino
+
+        def stat_socket(context, *, private=True):
+            if (
+                operation in ("rejected_at_admission", "cli_first", "resident_first")
+                and context.probe_step == "ipc_socket_after_connect"
+            ):
+                if operation in ("cli_first", "resident_first") and not entered_handler.wait(5):
+                    pytest.fail("IPC handler did not start before rename", pytrace=False)
+                path.rename(held)
+            result = socket_inode(context, private=private)
+            if operation == "before_connect" and context.probe_step == "ipc_socket_before":
+                path.rename(held)
+            return result
+
+        def read_marker(context):
+            if operation == "marker" and context.probe_step == "ipc_marker":
+                path.rename(held)
+            return marker(context)
+
+        def emit_cli(origin, boundary, status, error=None):
+            if operation == "resident_first" and not joined_handler.wait(5):
+                pytest.fail("IPC handler did not finish before CLI diagnostic", pytrace=False)
+            cli_emit(origin, boundary, status, error)
+
+        def emit_resident(origin, boundary, status, error=None):
+            observed_eof.append(
+                isinstance(error, asyncio.IncompleteReadError)
+                and error.expected == 4
+                and error.partial == b""
+            )
+            resident_emit(origin, boundary, status, error)
+
+        for owner, name, original, spy in [
+            (ipc.Context, "socket_inode", socket_inode, stat_socket),
+            (ipc.Context, "marker", marker, read_marker),
+            (release_probe, "emit", cli_emit, emit_cli),
+            (resident, "emit", resident_emit, emit_resident),
+        ]:
+            monkeypatch.setattr(owner, name, create_autospec(original, side_effect=spy))
+
+        caller = asyncio.create_task(asyncio.to_thread(release_probe.main))
+        try:
+            async with asyncio.timeout(6):
+                status = await asyncio.shield(caller)
+                client_reported.set()
+                if operation != "before_connect":
+                    await handler_finished.wait()
+        finally:
+            client_reported.set()
+            # Release test barriers on failure too. Join the caller and any
+            # scheduled reject before restoring the renamed entry.
+            try:
+                async with asyncio.timeout(6):
+                    if not caller.done():
+                        await asyncio.shield(caller)
+                    if accept_tasks:
+                        await asyncio.shield(accept_tasks[0])
+            finally:
+                if held.exists():
+                    held.rename(path)
+
+        assert_disappearance_output(
+            capsys, (str(server.path), str(settings.ww_release_manifest)), expected
+        )
+        if status != 2:
+            pytest.fail("unexpected managed probe exit status", pytrace=False)
+        try:
+            restored = path.stat().st_ino == original_inode and not held.exists()
+        except OSError:
+            restored = False
+        if not restored:
+            pytest.fail("the renamed entry was not restored", pytrace=False)
+        if observer.await_count != int(operation == "marker"):
+            pytest.fail("unexpected number of FULL observations", pytrace=False)
+        if accepted.call_count != int(operation != "before_connect"):
+            pytest.fail("unexpected number of accepted socket connections", pytrace=False)
+        joined = int(operation in ("cli_first", "resident_first", "marker"))
+        if started.call_count != joined or finished.call_count != joined:
+            pytest.fail("unexpected number of IPC handlers", pytrace=False)
+        if joined_handler.is_set() != bool(joined) or server.handlers:
+            pytest.fail("unexpected IPC handler completion", pytrace=False)
+        if observed_eof != ([True] if operation in ("cli_first", "resident_first") else []):
+            pytest.fail("unexpected resident result reading the request header", pytrace=False)
+
+
+@pytest.mark.parametrize(
+    "fault,diagnosis",
+    [
+        ("missing_cli", "unexpected probe observations"),
+        ("duplicate_cli", "unexpected probe observations"),
+        ("wrong_boundary", "unexpected probe observations"),
+        ("extra_resident", "unexpected probe observations"),
+        ("invalid_resident", "stderr contains an unread observation line"),
+        ("non_observation", "stderr contains an unread observation line"),
+        ("past_record_cap", "stderr contains an unread observation line"),
+        ("past_byte_cap", "stderr contains an unread observation line"),
+        ("path_leak", "private IPC path appeared in probe output"),
+    ],
+)
+def test_disappearance_output_rejects_bad_shared_stderr(capsys, fault, diagnosis):
+    expected = [cli_observation("ipc_socket_after_connect"), ADMISSION_EOF]
+    private_path = "/private/synthetic-probe-path"
+    sys.stdout.write('{"ready": false, "stage": "managed_probe"}\n')
+    if fault != "missing_cli":
+        boundary = "ipc_connect" if fault == "wrong_boundary" else "ipc_socket_after_connect"
+        emit("cli", boundary, 2, FileNotFoundError(private_path))
+    eof = asyncio.IncompleteReadError(b"", 4)
+    if fault == "invalid_resident":
+        # read() would silently discard this line alongside the two valid ones.
+        bad = {**ADMISSION_EOF, "unexpected": True}
+        sys.stderr.write(PREFIX + json.dumps(bad) + "\n")
+    emit("resident", "admission", 2, eof)
+    if fault == "duplicate_cli":
+        emit("cli", "ipc_socket_after_connect", 2, FileNotFoundError(private_path))
+    if fault in ("extra_resident", "past_record_cap"):
+        emit("resident", "admission", 2, eof)
+    if fault == "past_record_cap":
+        for _ in range(2):
+            emit("resident", "admission", 2, eof)
+        expected += [ADMISSION_EOF, ADMISSION_EOF]  # Match all four records read() yields.
+    if fault == "non_observation":
+        sys.stderr.write("not an observation\n")
+    if fault == "past_byte_cap":
+        sys.stderr.write("x" * 4097 + "\n")
+    if fault == "path_leak":
+        sys.stderr.write(private_path + "\n")
+    with pytest.raises(
+        pytest.fail.Exception, match=diagnosis, check=lambda error: private_path not in str(error)
+    ):
+        assert_disappearance_output(capsys, (private_path,), expected)

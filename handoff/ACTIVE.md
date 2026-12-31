@@ -1,8 +1,10 @@
 # Текущее назначение
 
-**Обновлено 2026-12-31.** Единственное назначение исполнителю Codex — [TASK-0159](tasks/TASK-0159-release-tool-artifacts.md), [Issue #141](https://github.com/nmetluk/whois-watcher/issues/141). Новая ветка `task/0159-release-tool-artifacts` от свежего main через CLI claim. Разработать и проверить подготовку и получение артефактов Buildx, BuildKit и Compose. Доставка выключена, активные workflows и права не менять. Сдача и блокировки по [протоколу](README.md#передача-между-сессиями).
+**Обновлено 2026-12-31.** Единственное назначение исполнителю Codex — [TASK-0160](tasks/TASK-0160-release-ipc-stderr.md), [Issue #143](https://github.com/nmetluk/whois-watcher/issues/143). От свежего main через CLI claim создать `task/0160-release-ipc-stderr`. Установить причину нестабильности теста исчезновения IPC-сокета и исправить только тест при наличии доказательств. Сдача и блокировки по [протоколу](README.md#передача-между-сессиями).
 
 ## На паузе
+
+[TASK-0159](tasks/TASK-0159-release-tool-artifacts.md) остаётся в draft [PR #142](https://github.com/nmetluk/whois-watcher/pull/142) на `8a934e206c48cb043ce2dcb79568f4235c0e1a4d`. [Повторный отказ IPC-теста](https://github.com/nmetluk/whois-watcher/issues/141#issuecomment-8247248279). Без третьей попытки, push или submit. После приёмки TASK-0160 вернуться только по отдельному назначению.
 
 [TASK-0158](tasks/TASK-0158-release-buildx-compose-recovery.md) остаётся в [PR #140](https://github.com/nmetluk/whois-watcher/pull/140) на `034789dd4010318449ba2a8245bca1883ebf785d`. Пять из шести проверок успешны, Release остановлен на загрузке Buildx. [Решение Q158-CI-02](https://github.com/nmetluk/whois-watcher/issues/139#issuecomment-8068475908) · [Новая задача](../docs/sessions/2026-12-31_architect-task-0159.md). Не запускать повтор, не менять ветку и не сливать. Вернуться только по отдельному назначению.
 

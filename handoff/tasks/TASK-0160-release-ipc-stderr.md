@@ -1,17 +1,18 @@
 ---
 id: TASK-0160
 title: Устранить нестабильность теста исчезновения IPC-сокета после подключения
-status: claimed
+status: in_review
 milestone: release-reliability
 adr: ""
 area: infra
 depends_on: [TASK-0154]
 branch: task/0160-release-ipc-stderr
 owner: codex
-session: ""
-pr: ""
+session: docs/sessions/2026-12-31_executor-task-0160-release-ipc-stderr.md
+pr: https://github.com/nmetluk/whois-watcher/pull/144
 created: 2026-12-31
 issue: https://github.com/nmetluk/whois-watcher/issues/143
+validated_head_sha: a54ef3be30a43e856ecc87fc4b681e020fdf0e7f
 ---
 
 # TASK-0160 — Детерминированная проверка диагностики IPC

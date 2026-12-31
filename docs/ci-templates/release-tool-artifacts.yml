@@ -1,0 +1,77 @@
+# INACTIVE. Do not copy into .github/workflows before a separate activation decision.
+name: Prepare pinned Release tools
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-tool-artifacts-main
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Prepare release tools
+    if: >-
+      github.repository == 'nmetluk/whois-watcher' &&
+      github.repository_id == '1240092957' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected &&
+      vars.WW_RELEASE_TOOL_PREPARATION == '1'
+    environment: release-tool-preparation
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Fetch and verify upstream bytes
+        id: prepare
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          root="$RUNNER_TEMP/ww-release-tools-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          pinset="$(python3 scripts/ci_release.py --prepare-tools "$root")"
+          printf 'root=%s\npinset=%s\n' "$root" "$(printf '%s\n' "$pinset" | tail -n 1)" >> "$GITHUB_OUTPUT"
+      - name: Publish Buildx
+        id: buildx
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-tools-v1-${{ steps.prepare.outputs.pinset }}-buildx-${{ github.run_attempt }}
+          path: ${{ steps.prepare.outputs.root }}/docker-buildx
+          archive: true
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: false
+          retention-days: 30
+      - name: Publish BuildKit
+        id: buildkit
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-tools-v1-${{ steps.prepare.outputs.pinset }}-buildkit-${{ github.run_attempt }}
+          path: ${{ steps.prepare.outputs.root }}/buildkit.tgz
+          archive: true
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: false
+          retention-days: 30
+      - name: Publish Compose
+        id: compose
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-tools-v1-${{ steps.prepare.outputs.pinset }}-compose-${{ github.run_attempt }}
+          path: ${{ steps.prepare.outputs.root }}/docker-compose
+          archive: true
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: false
+          retention-days: 30
+      - name: Report artifact IDs
+        env:
+          BUILDX_ID: ${{ steps.buildx.outputs.artifact-id }}
+          BUILDKIT_ID: ${{ steps.buildkit.outputs.artifact-id }}
+          COMPOSE_ID: ${{ steps.compose.outputs.artifact-id }}
+        run: printf 'Buildx=%s BuildKit=%s Compose=%s\n' "$BUILDX_ID" "$BUILDKIT_ID" "$COMPOSE_ID"

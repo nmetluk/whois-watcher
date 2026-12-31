@@ -24,6 +24,11 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
+if __package__:
+    from . import release_tool_artifacts as artifacts
+else:
+    import release_tool_artifacts as artifacts
+
 BUILDX = (
     "https://github.com/docker/buildx/releases/download/v0.39.1/buildx-v0.39.1.linux-amd64",
     68296864,
@@ -136,7 +141,13 @@ def command(args: list[str], env: dict[str, str]) -> str:
     ).stdout.strip()
 
 
-def download(path: Path, asset: tuple[str, int, str, int]) -> None:
+def download(
+    path: Path,
+    asset: artifacts.Asset,
+    *,
+    delivery: artifacts.ArtifactDelivery | None = None,
+    executable: bool = True,
+) -> None:
     url, size, expected, mib = asset
     started = time.monotonic()
     total = 0
@@ -147,6 +158,12 @@ def download(path: Path, asset: tuple[str, int, str, int]) -> None:
 
     def elapsed() -> float:
         return time.monotonic() - started
+
+    def remaining() -> float:
+        seconds = TOOL_DOWNLOAD_SECONDS - elapsed()
+        if seconds <= 0:
+            raise _alarm_error("tool_download_deadline")
+        return seconds
 
     def can_retry() -> bool:
         return (
@@ -177,8 +194,21 @@ def download(path: Path, asset: tuple[str, int, str, int]) -> None:
             if _alarm_reason(error) is not None:
                 raise
 
+    def verified() -> None:
+        nonlocal stage
+        stage = "checksum"
+        if count != size or value.hexdigest() != expected:
+            raise ValueError("tool_checksum")
+        stage = "permissions"
+        if delivery is not None:
+            remaining()
+        path.chmod(0o700 if executable else 0o600)
+        observe("verified")
+
+    alarm_code = "tool_download_deadline"
+
     def alarm(signum: int, frame: object) -> None:
-        raise _alarm_error("tool_download_deadline")
+        raise _alarm_error(alarm_code)
 
     previous = signal.signal(signal.SIGALRM, alarm)
     if signal.getitimer(signal.ITIMER_REAL)[0] != 0:
@@ -195,7 +225,21 @@ def download(path: Path, asset: tuple[str, int, str, int]) -> None:
     stage = "open"
     try:
         try:
-            signal.setitimer(signal.ITIMER_REAL, TOOL_DOWNLOAD_SECONDS)
+            if delivery is None:
+                signal.setitimer(signal.ITIMER_REAL, TOOL_DOWNLOAD_SECONDS)
+            else:
+                if delivery.unresolved:
+                    # Arm the earlier subdeadline, then only the remainder of the
+                    # original file window. Neither lookup nor transfer buys more time.
+                    alarm_code = "artifact_lookup_deadline"
+                    signal.setitimer(
+                        signal.ITIMER_REAL, artifacts._until(started + artifacts.LOOKUP_SECONDS)
+                    )
+                    delivery.select(started, remaining)
+                    alarm_code = "tool_download_deadline"
+                signal.setitimer(signal.ITIMER_REAL, remaining())
+                if delivery.get(path, asset, started, remaining):
+                    return
             while True:
                 count = 0
                 value = hashlib.sha256()
@@ -251,15 +295,13 @@ def download(path: Path, asset: tuple[str, int, str, int]) -> None:
                 if not can_retry():
                     raise TimeoutError("tool_download_retry_budget")
                 attempt = 2
+            if delivery is not None:
+                verified()
+                return
         finally:
             signal.setitimer(signal.ITIMER_REAL, 0)
             signal.signal(signal.SIGALRM, previous)
-        stage = "checksum"
-        if count != size or value.hexdigest() != expected:
-            raise ValueError("tool_checksum")
-        stage = "permissions"
-        path.chmod(0o700)
-        observe("verified")
+        verified()
     except BaseException as exc:
         category = next(
             (
@@ -376,7 +418,11 @@ def signal_owned(fd: int, sig: int) -> None:
 
 @contextmanager
 def builder(
-    root: Path, env: dict[str, str], cancellation: Cancellation
+    root: Path,
+    env: dict[str, str],
+    cancellation: Cancellation,
+    *,
+    delivery: artifacts.ArtifactDelivery | None = None,
 ) -> Iterator[dict[str, str]]:
     kit = protected_helper("rootlesskit", env)
     if (
@@ -395,7 +441,7 @@ def builder(
     command([str(protected_helper("slirp4netns", env)), "--version"], env)
     for name in ("bin", "home", "runtime", "tmp"):
         (root / name).mkdir(mode=0o700)
-    download(root / "buildkit.tgz", BUILDKIT)
+    download(root / "buildkit.tgz", BUILDKIT, delivery=delivery)
     extract(root / "buildkit.tgz", root / "bin")
     nonce = uuid.uuid4().hex
     config = {
@@ -532,10 +578,12 @@ def builder(
 
 
 @contextmanager
-def plugin(cancellation: Cancellation) -> Iterator[dict[str, str]]:
+def plugin(
+    cancellation: Cancellation, *, delivery: artifacts.ArtifactDelivery | None = None
+) -> Iterator[dict[str, str]]:
     if sys.platform != "linux" or platform.machine() not in ("x86_64", "amd64"):
         raise ValueError("ci_tool_platform")
-    original = os.environ.copy()
+    original = {key: os.environ[key] for key in os.environ if key != artifacts.TOKEN_ENV}
     context = original.get("DOCKER_CONTEXT")
     host = original.get("DOCKER_HOST")
     if context or not host:
@@ -569,9 +617,9 @@ def plugin(cancellation: Cancellation) -> Iterator[dict[str, str]]:
         config = root / "docker"
         folder = config / "cli-plugins"
         folder.mkdir(parents=True, mode=0o700)
-        download(folder / "docker-buildx", BUILDX)
+        download(folder / "docker-buildx", BUILDX, delivery=delivery)
         if compose_version is None:
-            download(folder / "docker-compose", COMPOSE)
+            download(folder / "docker-compose", COMPOSE, delivery=delivery)
         elif isinstance(compose, str) and Path(compose).is_file():
             (folder / "docker-compose").symlink_to(Path(compose).resolve())
         else:
@@ -593,19 +641,40 @@ def plugin(cancellation: Cancellation) -> Iterator[dict[str, str]]:
         env["WW_RELEASE_TARGET_ROOT"] = str(targets)
         env["WW_RELEASE_TEST_ROOT"] = str(root / "pytest")
         env["WW_RELEASE_BUILD_LOG"] = str(root / "build-progress.log")
-        with builder(root, env, cancellation) as built:
+        with builder(root, env, cancellation, delivery=delivery) as built:
             yield built
         if command(["docker", "info", "--format", "{{.ID}}"], env) != before:
             raise ValueError("ci_daemon_changed")
 
 
+def _tools() -> tuple[artifacts.Tool, ...]:
+    return artifacts.toolset(BUILDX, BUILDKIT, COMPOSE)
+
+
+def prepare_tools(path: Path) -> None:
+    artifacts.producer_guard(os.environ)
+
+    def download_bytes(path: Path, asset: artifacts.Asset) -> None:
+        download(path, asset, executable=False)
+
+    with cancellation_signals():
+        artifacts.prepare(path, _tools(), download_bytes, seconds=TOOL_DOWNLOAD_SECONDS)
+    print(artifacts.pinset(_tools()), flush=True)
+
+
 def main() -> int:
     with cancellation_signals() as cancellation:
+        if os.environ.get(artifacts.SWITCH_ENV) == "1":
+            transport = artifacts.Transport(os.environ.pop(artifacts.TOKEN_ENV, ""))
+            return run(cancellation, delivery=artifacts.ArtifactDelivery(_tools(), transport))
         return run(cancellation)
 
 
-def run(cancellation: Cancellation) -> int:
-    with work_budget() as budget, plugin(cancellation) as env:
+def run(cancellation: Cancellation, *, delivery: artifacts.ArtifactDelivery | None = None) -> int:
+    configuration = (
+        plugin(cancellation) if delivery is None else plugin(cancellation, delivery=delivery)
+    )
+    with work_budget() as budget, configuration as env:
         process = subprocess.Popen(
             [
                 sys.executable,
@@ -676,4 +745,8 @@ def run(cancellation: Cancellation) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    if len(sys.argv) == 1:
+        raise SystemExit(main())
+    if len(sys.argv) != 3 or sys.argv[1] != "--prepare-tools":
+        raise SystemExit("release_entry_args")
+    prepare_tools(Path(sys.argv[2]))

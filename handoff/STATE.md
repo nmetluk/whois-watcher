@@ -5,6 +5,12 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
+**Обновлено 2026-12-31.** [TASK-0159](tasks/TASK-0159-release-tool-artifacts.md) назначена в [Issue #141](https://github.com/nmetluk/whois-watcher/issues/141). Разработка с выключенной доставкой и проверкой на тестовых данных. Открытый вопрос перед активацией — отдельно согласовать защиту main, окружение, права, обновление набора и реальные замеры. [Решение и ограничения](../docs/sessions/2026-12-31_architect-task-0159.md).
+
+[PR #140](https://github.com/nmetluk/whois-watcher/pull/140) отложен после пяти отказов Release. Успех другой ветки его проверок не заменяет. TASK-0111 остаётся на паузе. Порядок работы см. в [ACTIVE](ACTIVE.md).
+
+## Состояние на 25 декабря 2026 года
+
 **Обновлено 2026-12-25.** Обе задачи глубокого email-анализа приняты. [TASK-0155](tasks/TASK-0155-email-mx-freshness.md) вошла в main коммитом `a2796b7`, [TASK-0156](tasks/TASK-0156-deep-email-post-commit-delivery.md) — `93a0890`. На одном и том же коммите PR #136 репетиция выпуска прошла с шестой попытки. Оба замечания по TASK-0157 закрыты, [PR #138](https://github.com/nmetluk/whois-watcher/pull/138) вошёл в main коммитом `900170d`. Исполнителю назначена [TASK-0158](tasks/TASK-0158-release-buildx-compose-recovery.md) по загрузке Buildx и Compose. [Issue #139](https://github.com/nmetluk/whois-watcher/issues/139) · [Приёмка](../docs/sessions/2026-12-25_architect-task-0157-accepted-task-0158.md) · [Назначение](ACTIVE.md).
 
 ## Состояние на 14 декабря 2026 года

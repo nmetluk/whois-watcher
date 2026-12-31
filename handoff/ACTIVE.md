@@ -1,6 +1,10 @@
 # Текущее назначение
 
-**Обновлено 2026-12-25.** Исполнитель Codex ведёт [TASK-0158](tasks/TASK-0158-release-buildx-compose-recovery.md) в [PR #140](https://github.com/nmetluk/whois-watcher/pull/140). Решения и сдачу публикуем в [Issue #139](https://github.com/nmetluk/whois-watcher/issues/139) по [протоколу передачи](README.md#передача-между-сессиями). При возобновлении проверить последнее решение и текущий SHA. Повторный claim не требуется.
+**Обновлено 2026-12-31.** Единственное назначение исполнителю Codex — [TASK-0159](tasks/TASK-0159-release-tool-artifacts.md), [Issue #141](https://github.com/nmetluk/whois-watcher/issues/141). Новая ветка `task/0159-release-tool-artifacts` от свежего main через CLI claim. Разработать и проверить подготовку и получение артефактов Buildx, BuildKit и Compose. Доставка выключена, активные workflows и права не менять. Сдача и блокировки по [протоколу](README.md#передача-между-сессиями).
+
+## На паузе
+
+[TASK-0158](tasks/TASK-0158-release-buildx-compose-recovery.md) остаётся в [PR #140](https://github.com/nmetluk/whois-watcher/pull/140) на `034789dd4010318449ba2a8245bca1883ebf785d`. Пять из шести проверок успешны, Release остановлен на загрузке Buildx. [Решение Q158-CI-02](https://github.com/nmetluk/whois-watcher/issues/139#issuecomment-8068475908) · [Новая задача](../docs/sessions/2026-12-31_architect-task-0159.md). Не запускать повтор, не менять ветку и не сливать. Вернуться только по отдельному назначению.
 
 Работа по истории доменов отложена на время исправления CI. Существующий [PR #132](https://github.com/nmetluk/whois-watcher/pull/132), ветка и материалы TASK-0111 сохраняются. Точка возврата — R111-07 и полное восстановление целевой БД после получения эталона PG16.16. [Последнее архитектурное ревью](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7695824758).
 

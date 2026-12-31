@@ -28,7 +28,6 @@
 | TASK-0147 | open | webapp-audit-followup | — | infra | Remove pytest <9.2 AnyIO compatibility cap | — |
 | TASK-0158 | open | release-reliability | — | infra | Восстановление загрузок Buildx и Compose в Release contract | — |
 | TASK-0159 | open | release-reliability | — | infra | Подготовка и проверка артефактов Buildx, BuildKit и Compose для Release contract | — |
-| TASK-0160 | in_review | release-reliability | — | infra | Устранить нестабильность теста исчезновения IPC-сокета после подключения | task/0160-release-ipc-stderr |
 | TASK-0001 | done | v0.8.1 | 034 | code | Багфикс wishlist ↔ tracked (авто-промоут) | task/0001-wishlist-tracked-fix |
 | TASK-0002 | done | v0.9.0 | 035 | code | PSL — зависимость tldextract + src/utils/domains.py | task/0002-psl-utils-domains |
 | TASK-0003 | done | v0.9.0 | 035 | code | Схема user_domains (registrable_domain, is_subdomain) + WHOIS-джойны | task/0003-subdomain-schema-whois-joins |
@@ -163,3 +162,4 @@
 | TASK-0155 | done | email-reliability | — | code | Свежие MX в ответах бота и суточном мониторинге | task/0155-email-mx-freshness |
 | TASK-0156 | done | email-reliability | — | code | Доставка нового глубокого email-отчёта после commit | task/0156-deep-email-post-commit-delivery |
 | TASK-0157 | done | release-reliability | — | infra | Стабилизировать получение BuildKit и диагностику отказов Release contract | task/0157-release-ci-download-readiness |
+| TASK-0160 | done | release-reliability | — | infra | Устранить нестабильность теста исчезновения IPC-сокета после подключения | task/0160-release-ipc-stderr |

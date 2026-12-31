@@ -1,16 +1,16 @@
 # Текущее назначение
 
-**Обновлено 2026-12-31.** Единственное назначение исполнителю Codex — [TASK-0160](tasks/TASK-0160-release-ipc-stderr.md), [Issue #143](https://github.com/nmetluk/whois-watcher/issues/143). От свежего main через CLI claim создать `task/0160-release-ipc-stderr`. Установить причину нестабильности теста исчезновения IPC-сокета и исправить только тест при наличии доказательств. Сдача и блокировки по [протоколу](README.md#передача-между-сессиями).
+**Обновлено 2026-12-31.** Единственное назначение исполнителю Codex — возобновить [TASK-0159](tasks/TASK-0159-release-tool-artifacts.md) в [PR #142](https://github.com/nmetluk/whois-watcher/pull/142), [Issue #141](https://github.com/nmetluk/whois-watcher/issues/141). Сохранить claim и ветку `task/0159-release-tool-artifacts`. Влить свежий main с исправлением #144 обычным merge без переписывания истории. Новый CI на обновлённом SHA, без повторного запуска старого. Доставка выключена, активные workflows и права не менять. [Порядок возобновления](../docs/sessions/2026-12-31_architect-task-0160-accepted-task-0159.md) · [Протокол передачи](README.md#передача-между-сессиями).
 
 ## На паузе
-
-[TASK-0159](tasks/TASK-0159-release-tool-artifacts.md) остаётся в draft [PR #142](https://github.com/nmetluk/whois-watcher/pull/142) на `8a934e206c48cb043ce2dcb79568f4235c0e1a4d`. [Повторный отказ IPC-теста](https://github.com/nmetluk/whois-watcher/issues/141#issuecomment-8247248279). Без третьей попытки, push или submit. После приёмки TASK-0160 вернуться только по отдельному назначению.
 
 [TASK-0158](tasks/TASK-0158-release-buildx-compose-recovery.md) остаётся в [PR #140](https://github.com/nmetluk/whois-watcher/pull/140) на `034789dd4010318449ba2a8245bca1883ebf785d`. Пять из шести проверок успешны, Release остановлен на загрузке Buildx. [Решение Q158-CI-02](https://github.com/nmetluk/whois-watcher/issues/139#issuecomment-8068475908) · [Новая задача](../docs/sessions/2026-12-31_architect-task-0159.md). Не запускать повтор, не менять ветку и не сливать. Вернуться только по отдельному назначению.
 
 Работа по истории доменов отложена на время исправления CI. Существующий [PR #132](https://github.com/nmetluk/whois-watcher/pull/132), ветка и материалы TASK-0111 сохраняются. Точка возврата — R111-07 и полное восстановление целевой БД после получения эталона PG16.16. [Последнее архитектурное ревью](https://github.com/nmetluk/whois-watcher/issues/131#issuecomment-7695824758).
 
 ## Завершено
+
+- TASK-0160. Исправлен тест исчезновения IPC-сокета. Merge `2342705`. [PR #144](https://github.com/nmetluk/whois-watcher/pull/144) · [Приёмка](../docs/sessions/2026-12-31_architect-task-0160-accepted-task-0159.md).
 
 - TASK-0157. Восстановление загрузки BuildKit и диагностика отказов выпуска. Merge `900170d`. [PR #138](https://github.com/nmetluk/whois-watcher/pull/138) · [Приёмка](../docs/sessions/2026-12-25_architect-task-0157-accepted-task-0158.md).
 

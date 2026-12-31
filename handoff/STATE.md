@@ -5,7 +5,7 @@
 > архитектором после постановки/приёмки задач; исполнитель пишет отдельный
 > отчёт в docs/sessions/. Дата последнего обновления — обязательна.
 
-**Обновлено 2026-12-31.** Назначена [TASK-0160](tasks/TASK-0160-release-ipc-stderr.md) в [Issue #143](https://github.com/nmetluk/whois-watcher/issues/143). Два отказа одного IPC-теста заблокировали #142. Сначала подтвердить источники диагностических записей. Изменения разрешены только в тесте и документах передачи. [Решение](../docs/sessions/2026-12-31_architect-task-0160.md) · [Очередь](ACTIVE.md).
+**Обновлено 2026-12-31.** [TASK-0160](tasks/TASK-0160-release-ipc-stderr.md) завершена. Исправление IPC-теста вошло в main через [#144](https://github.com/nmetluk/whois-watcher/pull/144) (`2342705`). По решению владельца возобновлена [TASK-0159](tasks/TASK-0159-release-tool-artifacts.md) в том же [PR #142](https://github.com/nmetluk/whois-watcher/pull/142). После интеграции main нужны новые проверки. [Приёмка и назначение](../docs/sessions/2026-12-31_architect-task-0160-accepted-task-0159.md) · [Очередь](ACTIVE.md).
 
 ## Ранее 31 декабря 2026 года
 

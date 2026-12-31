@@ -1,7 +1,7 @@
 ---
 id: TASK-0160
 title: Устранить нестабильность теста исчезновения IPC-сокета после подключения
-status: in_review
+status: done
 milestone: release-reliability
 adr: ""
 area: infra
@@ -13,6 +13,7 @@ pr: https://github.com/nmetluk/whois-watcher/pull/144
 created: 2026-12-31
 issue: https://github.com/nmetluk/whois-watcher/issues/143
 validated_head_sha: a54ef3be30a43e856ecc87fc4b681e020fdf0e7f
+merge_commit: 23427057bca3f8454d599d95d3ef741e631bc83d
 ---
 
 # TASK-0160 — Детерминированная проверка диагностики IPC

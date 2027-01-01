@@ -1,17 +1,18 @@
 ---
 id: TASK-0159
 title: Подготовка и проверка артефактов Buildx, BuildKit и Compose для Release contract
-status: claimed
+status: in_review
 milestone: release-reliability
 adr: ""
 area: infra
 depends_on: [TASK-0157]
 branch: task/0159-release-tool-artifacts
 owner: codex
-session: ""
-pr: ""
+session: docs/sessions/2026-12-31_executor-task-0159-resume-after-ipc.md
+pr: https://github.com/nmetluk/whois-watcher/pull/142
 created: 2026-12-31
 issue: https://github.com/nmetluk/whois-watcher/issues/141
+validated_head_sha: c1439939431a4a5e675c321bfca61d4db29d9dff
 ---
 
 # TASK-0159 — Подготовка и проверка артефактов Buildx, BuildKit и Compose для Release contract

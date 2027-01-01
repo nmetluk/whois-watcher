@@ -107,3 +107,49 @@ production credentials. `GITHUB_TOKEN` имеет только `contents: read`,
 Источники: [GitHub — использование self-hosted runners](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/use-in-a-workflow),
 [GitHub — безопасность Actions](https://docs.github.com/en/actions/reference/security/secure-use),
 [Docker — rootless mode](https://docs.docker.com/engine/security/rootless/).
+
+## Подготовка закреплённых инструментов Release (TASK-0159)
+
+Этот путь выключен в штатном CI. В `.github/workflows` действует прежний
+job Release contract с прямым получением файлов. [Шаблон подготовки](ci-templates/release-tool-artifacts.yml)
+и [шаблон подключения](ci-templates/release-tool-consumer.yml) хранятся вне
+активных workflows. Проверка шаблонов синтетическими тестами не подтверждает
+доступность Actions storage или срок доставки на VDS.
+
+При отдельном согласовании владелец CI сначала подтверждает защиту `main`,
+создаёт окружение `release-tool-preparation` только для этой ветки, назначает
+утверждающего владельца и разрешает ручную подготовку через
+`WW_RELEASE_TOOL_PREPARATION=1`. Guard задан до входа в окружение. На
+GitHub-hosted Linux x64 workflow берёт точный SHA защищённого `main`,
+проверяет три исходных файла по pins и публикует по одному файлу на ZIP.
+Бинарники на этапе подготовки не запускаются. Имена артефактов содержат
+pinset и номер попытки. Владелец фиксирует три полученных ID. TTL — 30 дней.
+Подготовить свежий комплект надо не позднее чем за семь дней до expiry.
+Три упакованных файла занимают примерно 188 МиБ на комплект, отдельно
+учитывается перекрытие комплектов и общая квота Actions artifacts.
+[Документация GitHub по окружениям](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
+· [Хранение артефактов](https://github.com/actions/upload-artifact#retention-period).
+
+Потребитель выбирает полный комплект из одной подтверждённой попытки.
+Поиск занимает до 10 с внутри срока 180 с первого файла, REST JSON до
+256 КиБ. Транспортные пределы Buildx/BuildKit/Compose составляют
+80/128/64 МиБ, каждый ZIP также ограничен размером исходника плюс 64 КиБ.
+В приватном каталоге сверяются digest и длина ZIP из REST, затем длина и
+SHA-256 исходных байтов по pins из checkout. Проверка состава ZIP допускает
+один обычный файл в режиме STORE. Работающий Compose остаётся штатным.
+Отсутствующий или истёкший подходящий набор до выбора источника позволяет
+прямой путь в оставшееся время. Повреждение, ошибки связи или недоказанное
+происхождение завершают проверку. Допуск по-прежнему требует полного нативного
+Release и остальных обязательных проверок. [REST artifacts](https://docs.github.com/en/rest/actions/artifacts)
+· [REST jobs по попытке](https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run-attempt).
+
+Активация требует отдельного решения по job-local `actions: read`, защите
+`main`, маршрутам и совместимости доступа из чистого VDS и hosted fork.
+Порядок ввода — согласовать и опубликовать производителя, подготовить комплект,
+проверить получение и нативный Release без смены маршрутов, затем выставить
+`WW_RELEASE_ARTIFACTS=1` после архитектурного решения. При отключении снять
+эту переменную, после чего job использует прямую загрузку. Отдельно отключается
+подготовка через `WW_RELEASE_TOOL_PREPARATION`. Отложенный PR #140 и подготовка
+артефактов имеют разные назначения. Совместное изменение поведения прямых
+ретраев после #140 требует отдельного ревью. [TASK-0159](../handoff/tasks/TASK-0159-release-tool-artifacts.md)
+· [Issue #141](https://github.com/nmetluk/whois-watcher/issues/141).

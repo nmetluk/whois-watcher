@@ -1,0 +1,15 @@
+# INACTIVE patch sketch. Merge these keys into the existing Release contract job
+# only after the separate activation review. All existing steps and routing stay.
+jobs:
+  release-contract:
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      # Other existing steps stay in their current order.
+      - name: Owned synthetic release contracts
+        env:
+          WW_RELEASE_NATIVE: "1"
+          WW_RELEASE_ARTIFACTS: ${{ vars.WW_RELEASE_ARTIFACTS }}
+          WW_RELEASE_ARTIFACT_TOKEN: ${{ vars.WW_RELEASE_ARTIFACTS == '1' && github.token || '' }}
+        run: uv run --frozen python scripts/ci_release.py
